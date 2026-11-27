@@ -225,6 +225,9 @@ return [
     'monitor' => [
         'slide_sec' => [ 'name' => '모니터링 장 넘김 시간 ( 초 )', 'value' => '10', 'category' => 'RULE', 'type' => 'INT', 'editable_by' => 'SYSTEM_ADMIN',
                          'remark' => '모니터링 화면에서 설비가 한 화면을 넘을 때 다음 장으로 넘어가는 시간 ( 3 ~ 600초 )' ],
+        // 공지 흐름 시간 ( 11-27 ) — 기준정보관리 > 공지사항 에서 바꾼다 ( 메뉴 쓰기 권한 )
+        'notice_sec' => [ 'name' => '모니터링 공지 흐름 시간 ( 초 )', 'value' => null, 'category' => 'RULE', 'type' => 'INT', 'visible' => false,
+                          'remark' => '모니터링 화면 아래 공지가 한 바퀴 흐르는 시간 ( 10 ~ 600초 · 비우면 기본 45초 )' ],
     ],
 
     // ---- B-7. 회사 정보 · 거래명세서 ( 10-29 — docs/screens/60-출하.md §9 ) ----

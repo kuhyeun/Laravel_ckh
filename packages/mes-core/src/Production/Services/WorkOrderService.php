@@ -97,6 +97,10 @@ class WorkOrderService {
                 $errors["ops.{$i}.process_idx"] = ['공정을 찾을 수 없습니다.'];
                 continue;
             }
+            // 공정 기간 ( 시작 ~ 기한 · 11-27 )
+            if (!empty($op['start_date']) && !empty($op['due_date']) && $op['start_date'] > $op['due_date']) {
+                $errors["ops.{$i}.due_date"] = ['공정 시작이 기한보다 늦습니다.'];
+            }
             // 설비 여러 개 ( 11-25 ) — 모두 그 공정의 설비 후보여야 한다 · 같은 설비 두 번 X
             $eqList = self::opEquipments($op);
             if (count($eqList) !== count(array_unique($eqList))) {
@@ -318,7 +322,7 @@ class WorkOrderService {
             foreach ($wo->ops as $op) {
                 if ($row = $byIdx->get($op->work_order_op_idx)) {
                     $crews = self::opCrews($row);
-                    $op->fill(['due_date' => $row['due_date'] ?? null, 'worker_idx' => self::opWorkers($row)[0] ?? null])->save();
+                    $op->fill(['start_date' => ($row['start_date'] ?? null) ?: null, 'due_date' => $row['due_date'] ?? null, 'worker_idx' => self::opWorkers($row)[0] ?? null])->save();
                     $this->syncCrews($op->work_order_op_idx, $crews, true);   // 진행 중 : 설비 줄은 그대로 · 작업자만
                 }
             }
@@ -453,6 +457,7 @@ class WorkOrderService {
                 'equipment_idx'          => self::opEquipments($row)[0] ?? null,
                 'worker_idx'             => self::opWorkers($row)[0] ?? null,
                 'cycle_time_sec'         => (string) ($rl?->cycle_time_sec ?? 0),
+                'start_date'             => ($row['start_date'] ?? null) ?: null,   // 공정 시작 기한 ( 11-27 )
                 'due_date'               => ($row['due_date'] ?? null) ?: null,
                 'insp_first'             => $ifl && $this->yes($row['insp_first'] ?? 'N') ? 'Y' : 'N',
                 'insp_middle'            => $ifl && $this->yes($row['insp_middle'] ?? 'N') ? 'Y' : 'N',

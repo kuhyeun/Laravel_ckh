@@ -66,7 +66,7 @@ export const nextFeed = () => {
 export const productionInfoMock = () => {
     const now = nowMin();
     return EQUIPS.map(([name, item, code], i) => {
-        const state = [3, 12, 17].includes(i) ? 'STOP' : [1, 8, 10, 15].includes(i) ? 'IDLE' : 'RUN';   // 상태현황 예시와 같게 ( 점검은 여기선 대기 )
+        const state = [3, 12, 17].includes(i) ? 'STOP' : [1, 8, 10, 15].includes(i) ? 'IDLE' : 'RUN';   // 상태현황 예시와 같게
         const source = state === 'IDLE' ? 'NONE' : [5, 13].includes(i) ? 'NONE' : [2, 9, 16, 19].includes(i) ? 'RECENT' : 'ASSIGNED';
         const worked = state !== 'IDLE' || i === 8;   // 대기여도 오전에 일한 설비는 생산량이 있다
         const made = worked ? Math.round((80 + rand(i + 13) * 700) / 5) * 5 : 0;
@@ -90,7 +90,7 @@ export const productionInfoMock = () => {
 };
 
 // ---- 설비별 상태현황 ----
-//   상태 : RUN 가동 · IDLE 대기 · STOP 정지 · MAINT 점검 — 띠는 06:00 부터 지금까지 구간
+//   상태 : RUN 가동 · IDLE 대기 · STOP 정지 ( 점검은 뺐다 · 11-27 ) — 띠는 06:00 부터 지금까지 구간
 const STOP_REASONS = ['자재 대기', '금형 교체', '설비 이상', '작업자 부재', '품질 확인'];
 export const equipmentStatusMock = () => {
     const now = nowMin();
@@ -100,19 +100,19 @@ export const equipmentStatusMock = () => {
         let k = 0;
         while (t < now) {
             const r = rand(i * 17 + k);
-            const state = k === 0 ? 'RUN' : r < 0.62 ? 'RUN' : r < 0.78 ? 'IDLE' : r < 0.93 ? 'STOP' : 'MAINT';
+            const state = k === 0 ? 'RUN' : r < 0.62 ? 'RUN' : r < 0.8 ? 'IDLE' : 'STOP';
             const len = state === 'RUN' ? 40 + Math.floor(rand(i + k * 3) * 120) : 8 + Math.floor(rand(i + k * 5) * 40);
             const to = Math.min(now, t + len);
-            segs.push({ from: t, to, state, reason: state === 'STOP' ? STOP_REASONS[(i + k) % STOP_REASONS.length] : state === 'MAINT' ? '정기 점검' : null });
+            segs.push({ from: t, to, state, reason: state === 'STOP' ? STOP_REASONS[(i + k) % STOP_REASONS.length] : null });
             t = to; k++;
         }
-        // 지금 상태는 몇 대만 정지 · 점검 · 대기로 ( 예시 — 상태가 골고루 보이게 )
-        const cur = [3, 12, 17].includes(i) ? 'STOP' : [8].includes(i) ? 'MAINT' : [1, 10, 15].includes(i) ? 'IDLE' : 'RUN';
+        // 지금 상태는 몇 대만 정지 · 대기로 ( 예시 — 상태가 골고루 보이게 )
+        const cur = [3, 12, 17].includes(i) ? 'STOP' : [1, 8, 10, 15].includes(i) ? 'IDLE' : 'RUN';
         const last = segs[segs.length - 1];
         if (last && last.state !== cur) {
             const cut = Math.max(last.from + 1, now - (6 + Math.floor(rand(i + 3) * 50)));
             last.to = cut;
-            segs.push({ from: cut, to: now, state: cur, reason: cur === 'STOP' ? STOP_REASONS[i % STOP_REASONS.length] : cur === 'MAINT' ? '정기 점검' : null });
+            segs.push({ from: cut, to: now, state: cur, reason: cur === 'STOP' ? STOP_REASONS[i % STOP_REASONS.length] : null });
         }
         const curSeg = segs[segs.length - 1];
         const runMin = segs.filter(s => s.state === 'RUN').reduce((s, x) => s + (x.to - x.from), 0);
@@ -123,4 +123,4 @@ export const equipmentStatusMock = () => {
         };
     });
 };
-export const STATUS_LABEL = { RUN: '가동', IDLE: '대기', STOP: '정지', MAINT: '점검' };
+export const STATUS_LABEL = { RUN: '가동', IDLE: '대기', STOP: '정지' };

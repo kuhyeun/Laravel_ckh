@@ -1,9 +1,11 @@
 // 품목 구분값 ( 서버 Item::KINDS_BY_TYPE 과 동일하게 유지 )
-//   구분 기준은 "단독으로 파는가" — 단독 판매 FINISHED / 사내 소비 SEMI / 미조립 세트 SET
+//   구분 기준은 "단독으로 파는가" — 단독 판매 FINISHED / 사내 소비 SEMI
+//   세트 ( 11-27 ) : 대분류 SET — 구성 품목만 가진다 · 수주에서 고르면 구성품으로 펼친다 · 다른 메뉴에는 안 나온다
 
 export const ITEM_TYPES = [
     { value: 'MATERIAL', label: '자재' },
     { value: 'PRODUCT',  label: '제품' },
+    { value: 'SET',      label: '세트' },
 ];
 
 export const ITEM_KINDS = {
@@ -15,7 +17,9 @@ export const ITEM_KINDS = {
     PRODUCT: [
         { value: 'FINISHED', label: '완제품' },
         { value: 'SEMI',     label: '반제품' },
-        { value: 'SET',      label: '세트' },   // 미조립 세트 ( 포장공정 하나짜리 라우팅 )
+    ],
+    SET: [
+        { value: 'SET',      label: '세트' },   // 소분류 없음 ( 화면에 칸을 숨기고 늘 SET )
     ],
 };
 

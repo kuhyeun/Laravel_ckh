@@ -91,6 +91,7 @@
                             <DateApplyInput v-model="bulkDue" button-text="적용" @apply="applyBulkDue" />
                             <BaseButton v-if="canCreateItem" size="sm" variant="secondary" @click="openNewItem">+ 새 품목 등록</BaseButton>
                             <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
+                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
                     <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
@@ -100,14 +101,14 @@
                         <table class="w-full table-fixed text-xs">
                             <colgroup>
                                 <col class="w-10">
-                                <col class="w-64">
-                                <col class="w-28">
+                                <col class="w-80">
+                                <col class="w-24">
                                 <col class="w-14">
                                 <col class="w-32">
                                 <col class="w-32">
                                 <col class="w-40">
                                 <col class="w-24">
-                                <col class="w-24">
+                                <col class="w-20">
                                 <!-- <col class="w-48"> -->
                                 <col v-if="isEdit" class="w-32">
                                 <col v-if="!readonly" class="w-10">
@@ -248,6 +249,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { ORDER_STATUSES, EDITABLE_STATUSES, orderStatusLabel, orderStatusColor } from '@core/Components/Order/orderCodes';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { withSpec, fmtNum } from '@core/Utils/format';
 
@@ -318,12 +320,42 @@ const canCreateItem = ref(false);   // [+ 새 품목 등록] ( 품목관리 쓰�
 
 
 // 품목 고르기 : 제품 · 사용 중 · 판매단가 함께 ( 서버에서 30개씩 — ItemPicker 서버 모드 )
-// 수주할 수 있는 품목 = 판매 여부가 켜진 제품 ( 품목관리 · 11-13 )
-const ITEM_REMOTE = { types: ['PRODUCT'], use: 'SALE', extra: ['std_sale_price'] };
+// 수주할 수 있는 품목 = 판매 여부가 켜진 제품 ( 품목관리 · 11-13 ) · 판매 자재 · 세트 ( 11-27 — 세트는 고르면 구성품 줄로 펼친다 )
+const ITEM_REMOTE = { types: ['PRODUCT', 'MATERIAL', 'SET'], use: 'SALE', extra: ['std_sale_price'] };
+
+// 세트 펼치기 ( 11-27 ) — 세트를 고른 줄 자리에 구성품 줄들 ( 첫 구성품 = 그 줄 · 나머지는 바로 아래 ) · 수량 · 납품일은 그 줄 값 그대로 · 비고 「세트 품번」
+//   세트 자체는 수주에 남지 않는다
+async function expandSet(line, set) {
+    let parts = [];
+    try {
+        const { data } = await window.axios.get(route('order.sales.setItems', set.item_idx));
+        parts = data.rows ?? [];
+    } catch (e) { /* 아래에서 안내 */ }
+    if (!parts.length) {
+        Object.assign(line, { item_idx: '', item_code: '', item_name: '', item_spec: '' });
+        showAlert('세트', `${set.item_code} 세트에 들어 있는 품목이 없습니다. 품목관리에서 세트 구성을 확인하세요.`, 'info');
+        return;
+    }
+    const at = form.lines.indexOf(line);
+    const tag = `세트 ${set.item_code}`;
+    parts.forEach((it, k) => {
+        let target = line;
+        if (k > 0) {
+            target = blankLine();
+            Object.assign(target, { qty: line.qty, due_date: line.due_date });
+            form.lines.splice(at + k, 0, target);
+        }
+        target.item_idx = it.item_idx;
+        target.remark   = target.remark ? target.remark : tag;
+        onItemPicked(target, it, true);
+    });
+    showFlash(`${set.item_code} 세트 → 품목 ${parts.length}개로 넣었습니다.`);
+}
 
 // 품목을 고르면( 고른 줄 ) 단위 · 판매단가를 채우고 품목 공정( ② ) · 품목 BOM 을 불러온다
-async function onItemPicked(line, it) {
+async function onItemPicked(line, it, fromSet = false) {
     if (!it) return;
+    if (it.item_type === 'SET' && !fromSet) { expandSet(line, it); return; }
     const value = it.item_idx;
     line.item_spec  = it.spec;
     line.item_code  = it.item_code;
@@ -416,6 +448,26 @@ function openNewItem() {
         },
         { size: 'xl', closeOnClickOutside: false }
     );
+}
+
+// ---- 품목 여러 개 ( 11-27 ) — 품목 목록에서 체크해 한 번에 · 빈 줄부터 채우고 모자라면 줄을 더한다 ( 납품일 일괄 값이 있으면 그 날짜 ) ----
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '품목 여러 개 추가',
+        remote: ITEM_REMOTE, showType: true, multiple: true,   // 오른쪽에 선택한 품목 — 넓게
+        onPickMany: (items) => {
+            for (const it of items) {
+                let line = form.lines.find(x => (x.item_idx === '' || x.item_idx === null) && !x.locked);
+                if (!line) {
+                    addLine();
+                    line = form.lines[form.lines.length - 1];
+                }
+                line.item_idx = it.item_idx;
+                onItemPicked(line, it);   // 세트면 구성품 줄로 펼친다
+            }
+            if (items.some(it => it.item_type !== 'SET')) showFlash(`품목 ${items.length}개를 더했습니다. 수량을 넣으세요.`);
+        },
+    }, { size: 'xl' });
 }
 
 // ---- 줄 ----

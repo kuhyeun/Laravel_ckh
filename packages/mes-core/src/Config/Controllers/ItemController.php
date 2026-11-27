@@ -19,6 +19,7 @@ use MesCore\Config\Validation\ItemRules;
 use MesCore\Basic\Services\Import\ExcelImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -169,6 +170,9 @@ class ItemController extends Controller {
             'partners.*.contact_phone'    => 'nullable|string|max:30',
             'partners.*.unit_price'       => 'nullable|numeric|min:0|max:9999999999999',
             'partners.*.remark'           => 'nullable|string|max:500',
+            // 세트 구성 ( 11-27 · 대분류 세트만 ) — 구성 품목 IDX 목록 ( 순서대로 · 수량 없음 )
+            'set_items'                   => 'nullable|array|max:200',
+            'set_items.*'                 => 'integer|distinct',
         ] + RoutingService::lineRules('routing_lines'), ItemRules::MESSAGES + [
             'main_material.qty.gt'                     => '주 자재 소요는 0보다 커야 합니다.',
             'main_material.qty.required_with'          => '주 자재 소요를 넣으세요.',
@@ -187,7 +191,15 @@ class ItemController extends Controller {
         $templateIdx  = isset($validated['routing_idx']) ? (int) $validated['routing_idx'] : null;
         $routingLines = $isProduct && isset($validated['routing_lines']) ? array_values($validated['routing_lines']) : null;
         $partners     = isset($validated['partners']) ? array_values($validated['partners']) : null;
-        unset($validated['main_material'], $validated['policies'], $validated['lead_time'], $validated['routing_idx'], $validated['routing_lines'], $validated['partners']);
+        $isSet        = ($validated['item_type'] ?? null) === Item::TYPE_SET;
+        $setItems     = $isSet ? array_values(array_map('intval', $validated['set_items'] ?? [])) : null;
+        unset($validated['main_material'], $validated['policies'], $validated['lead_time'], $validated['routing_idx'], $validated['routing_lines'], $validated['partners'], $validated['set_items']);
+        // 세트 : 공정 · 단가 · 거래처 · 추가정보 없음 — 받지 않는다 ( 판매는 늘 켬 · 조달 = 생산 · 시리얼 끔 )
+        if ($isSet) {
+            $policyValues = null; $leadTime = null; $partners = null; $routingLines = null; $templateIdx = null;
+            $validated['is_sale'] = 'Y'; $validated['procure_type'] = 'NONE'; $validated['serial_use'] = 'N';
+            $this->assertSetItems($item, $setItems);
+        }
 
         $policy = app(PolicyService::class);
 
@@ -213,7 +225,7 @@ class ItemController extends Controller {
             : [];
 
         try {
-            DB::transaction(function () use ($item, $validated, $isProduct, $mainMaterial, $policyValues, $leadTime, $policy, $templateIdx, $routingLines, $partners, &$warnings) {
+            DB::transaction(function () use ($item, $validated, $isProduct, $mainMaterial, $policyValues, $leadTime, $policy, $templateIdx, $routingLines, $partners, $setItems, &$warnings) {
                 $item->fill($validated)->save();
                 $this->specs->ensure($item->spec);   // 없는 규격은 규격 코드에 더한다
                 // 품목 라우팅( ② ) — 제품이 아니면 미사용으로 · 1개 생산 표준시간도 여기서
@@ -236,6 +248,9 @@ class ItemController extends Controller {
                 }
                 if ($partners !== null) {
                     $this->syncPartners($item, $partners);
+                }
+                if ($setItems !== null) {
+                    $this->syncSetItems($item, $setItems);
                 }
             });
 
@@ -335,6 +350,49 @@ class ItemController extends Controller {
 
     // 품목 모달용 : 라우팅 틀 선택지 · 공정 선택지 · 품목 라우팅( ② ) · 자재 선택지 · 주 자재( BOM ) 현황
     //   BOM 줄이 2개 이상이면 주 자재 칸은 읽기 전용 → BOM관리에서 다룬다
+    // 세트 구성 검사 ( 11-27 ) — 구성품 = 사용 중 제품 · 판매 여부가 켜진 자재 ( 세트 · 자기 자신 X ) · 하나 이상
+    //   이미 들어 있던 구성품은 그 뒤 판매 · 사용이 꺼졌어도 그대로 둔다
+    private function assertSetItems(Item $item, array $ids): void {
+        if (!$ids) {
+            throw ValidationException::withMessages(['set_items' => ['세트에 넣을 품목을 하나 이상 고르세요.']]);
+        }
+        $kept = $item->exists ? DB::table('item_set_line')->where('set_item_idx', $item->item_idx)->pluck('child_item_idx')->map(fn ($v) => (int) $v)->all() : [];
+        $rows = Item::whereIn('item_idx', $ids)->get(['item_idx', 'item_code', 'item_type', 'is_sale', 'is_use'])->keyBy('item_idx');
+        foreach ($ids as $id) {
+            $r = $rows->get($id);
+            if ($item->exists && $id === (int) $item->item_idx) {
+                throw ValidationException::withMessages(['set_items' => ['세트에 자기 자신을 넣을 수 없습니다.']]);
+            }
+            if (!$r || $r->item_type === Item::TYPE_SET) {
+                throw ValidationException::withMessages(['set_items' => ['세트에는 제품 · 판매 자재만 넣을 수 있습니다. ( 세트 안에 세트 X )']]);
+            }
+            if (in_array($id, $kept, true)) continue;
+            if ($r->is_use !== 'Y' || ($r->item_type === 'MATERIAL' && $r->is_sale !== 'Y')) {
+                throw ValidationException::withMessages(['set_items' => ["{$r->item_code} : 사용 중인 제품 · 판매 여부가 켜진 자재만 넣을 수 있습니다."]]);
+            }
+        }
+    }
+
+    private function syncSetItems(Item $item, array $ids): void {
+        DB::table('item_set_line')->where('set_item_idx', $item->item_idx)->delete();
+        $now = now();
+        DB::table('item_set_line')->insert(array_map(fn ($id, $i) => [
+            'set_item_idx' => $item->item_idx, 'child_item_idx' => $id, 'seq' => $i + 1, 'create_account_idx' => Auth::id() ?? 0, 'create_datetime' => $now,
+        ], $ids, array_keys($ids)));
+    }
+
+    // 세트 구성품 ( 수주에서 세트를 고르면 — 11-27 ) : 순서대로 · 사용 중인 것만 · 수주 고르기와 같은 칸 + 판매단가
+    public function setItems(int $itemIdx) {
+        return response()->json(['rows' => $this->setRows($itemIdx, true)]);
+    }
+
+    // 세트 구성 줄 ( 순서대로 ) — $useOnly : 사용 중인 것만 ( 수주 펼치기 )
+    private function setRows(int $setIdx, bool $useOnly = false) {
+        $ids  = DB::table('item_set_line')->where('set_item_idx', $setIdx)->orderBy('seq')->pluck('child_item_idx')->map(fn ($v) => (int) $v)->all();
+        $rows = Item::forPicker(['std_sale_price'])->whereIn('item_idx', $ids ?: [0])->when($useOnly, fn ($q) => $q->where('is_use', 'Y'))->get()->keyBy('item_idx');
+        return collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values();
+    }
+
     public function formData(Request $request) {
         $validated = $request->validate([
             'item_idx' => 'nullable|integer|exists:item,item_idx',
@@ -437,6 +495,10 @@ class ItemController extends Controller {
                 'item'    => $itemIdx ? $days(LeadTime::where('item_idx', $itemIdx)->first()) : null,
             ],
             'serial_enabled'      => $policy->isEnabled('feature.serial'),
+            // 세트 ( 11-27 ) : 이 세트의 구성품 / 이 품목이 들어 있는 세트
+            'set_items'           => $itemIdx ? $this->setRows((int) $itemIdx) : [],
+            'included_sets'       => $itemIdx ? DB::table('item_set_line as sl')->join('item as s', 's.item_idx', '=', 'sl.set_item_idx')
+                ->where('sl.child_item_idx', $itemIdx)->orderBy('s.item_code')->get(['s.item_idx', 's.item_code', 's.item_name', 's.is_use']) : [],
         ]);
     }
 

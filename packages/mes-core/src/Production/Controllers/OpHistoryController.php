@@ -204,6 +204,7 @@ class OpHistoryController extends Controller {
                     'status'    => $o->status,
                     'is_qty'    => $o->isQtyOp(),
                     'qty'       => (float) $o->qty,
+                    'start_date' => $day($o->start_date),   // 공정 시작 기한 ( 11-27 — 있으면 간트 계획 시작 )
                     'due_date'  => $day($o->due_date),
                     'act_start' => $day($min([$o->started_at?->format('Y-m-d H:i:s'), $r?->first_at])),
                     'act_end'   => $day($max([$o->done_at?->format('Y-m-d H:i:s'), $r?->last_at])),

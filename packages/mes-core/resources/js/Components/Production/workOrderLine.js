@@ -6,7 +6,7 @@ let keySeq = 0;
 export const nextKey = () => ++keySeq;
 
 export const blankOp = (extra = {}) => ({
-    _key: nextKey(), work_order_op_idx: null, process_idx: '', routing_line_idx: null, source_routing_line_idx: null, due_date: '',
+    _key: nextKey(), work_order_op_idx: null, process_idx: '', routing_line_idx: null, source_routing_line_idx: null, start_date: '', due_date: '',
     crews: [blankCrew()],   // 「설비 - 작업자」 묶음 [{ _k, equipment_idx, worker_idxs }] ( 11-25 · 첫 묶음 = 대표 · 설비 없는 공정은 설비 '' 묶음 하나 )
     insp_first: 'N', insp_middle: 'N', insp_last: 'N', ...extra,
 });
@@ -21,7 +21,7 @@ const toCrews = (o) => {
 };
 // 서버 공정 → 화면 공정
 export const toOps = (list) => list.map(({ equipment_idx, worker_idx, crews, ...o }) => blankOp({
-    ...o, due_date: o.due_date ?? '', crews: toCrews({ equipment_idx, worker_idx, crews }),
+    ...o, start_date: o.start_date ?? '', due_date: o.due_date ?? '', crews: toCrews({ equipment_idx, worker_idx, crews }),
 }));
 
 export const blankLine = (extra = {}) => ({
@@ -95,7 +95,7 @@ export const linePayload = (l) => ({
         // 「설비 - 작업자」 묶음 ( 11-25 ) — 빈 줄은 뺀다 · 대표 칸 = 첫 설비 · 첫 작업자 ( 서버도 같은 규칙 )
         crews: o.crews.filter(c => c.equipment_idx !== '' || c.worker_idxs.length)
             .map(c => ({ equipment_idx: c.equipment_idx === '' ? null : Number(c.equipment_idx), worker_idxs: c.worker_idxs.map(Number) })),
-        due_date: o.due_date || null, insp_first: o.insp_first, insp_middle: o.insp_middle, insp_last: o.insp_last,
+        start_date: o.start_date || null, due_date: o.due_date || null, insp_first: o.insp_first, insp_middle: o.insp_middle, insp_last: o.insp_last,
     })),
     sources: l.sources.map(s => ({ sales_order_line_idx: s.sales_order_line_idx, qty: s.qty === '' ? null : s.qty })),
     production_plan_idx: l.production_plan_idx ?? null,

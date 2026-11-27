@@ -25,7 +25,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="flex justify-end mt-4 pt-4 border-t">
+        <div class="modal-foot flex justify-end mt-4 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="emit('close')">닫기</BaseButton>
         </div>
     </div>

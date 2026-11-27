@@ -52,7 +52,7 @@
         </label>
         <p v-if="errorMsg" class="mt-2 text-xs text-red-500">{{ errorMsg }}</p>
 
-        <div class="flex items-center justify-end gap-2 mt-3 pt-4 border-t">
+        <div class="modal-foot flex items-center justify-end gap-2 mt-3 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="emit('close')">취소</BaseButton>
             <BaseButton size="sm" variant="primary" :disabled="saving || !checkedIds.size" @click="submit">{{ checkedIds.size }}명에게 지정</BaseButton>
         </div>

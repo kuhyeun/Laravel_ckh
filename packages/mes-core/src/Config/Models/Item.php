@@ -17,11 +17,14 @@ class Item extends Model {
     const UPDATED_AT = 'update_datetime';
 
     // 대분류 → 허용 소분류 ( E_ITEM_KIND_MISMATCH 검증 기준 )
-    //   구분 기준은 "단독으로 파는가" — 단독 판매 FINISHED / 사내 소비 SEMI / 미조립 세트 SET
+    //   구분 기준은 "단독으로 파는가" — 단독 판매 FINISHED / 사내 소비 SEMI
+    //   세트 ( 11-27 ) : 대분류 SET — 소분류도 SET 하나 · 구성 품목만 가진다( item_set_line ) · 수주에서 고르면 구성품으로 펼친다 · 생산 · 재고 · 출하에는 쓰지 않는다
     const KINDS_BY_TYPE = [
         'MATERIAL' => ['RAW', 'SUB', 'OUTSOURCED'],   // 원자재 · 부자재 · 외주가공품 ( 11-12 — 원소재 STOCK 은 없앰 )
-        'PRODUCT'  => ['FINISHED', 'SEMI', 'SET'],
+        'PRODUCT'  => ['FINISHED', 'SEMI'],
+        'SET'      => ['SET'],
     ];
+    const TYPE_SET = 'SET';
 
     // 1개 생산 표준시간( cycle_time_sec ) = 기본 라우팅의 공정별 개당 시간 합계
     //   품목 저장( 라우팅 변경 ) · 라우팅 저장( 줄 변경 ) 때 다시 계산한다. 라우팅이 없으면 0

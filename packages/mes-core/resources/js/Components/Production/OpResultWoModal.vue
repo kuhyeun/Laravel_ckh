@@ -46,7 +46,7 @@
                                 </span>
                                 <span class="block text-xs text-gray-500 mt-0.5">
                                     <template v-if="o.is_qty || o.is_inspection">실적 <b class="text-gray-700">{{ fmtNum(o.qty) }}</b> / {{ o.base_qty === null ? '—' : fmtNum(o.base_qty) }}</template>
-                                    <template v-if="o.due_date"> · 기한 {{ o.due_date }}</template>
+                                    <template v-if="o.due_date"> · {{ o.start_date && o.start_date !== o.due_date ? `기간 ${o.start_date.slice(5)} ~ ${o.due_date.slice(5)}` : `기한 ${o.due_date}` }}</template>
                                 </span>
                                 <span v-if="o.ifl?.length" class="mt-0.5 inline-flex items-center gap-0.5">
                                     <span v-for="s in o.ifl" :key="s.stage" class="px-1 rounded text-[10px]" :class="IFL_CLASS[s.result] ?? 'bg-gray-100 text-gray-500'">{{ s.short }}</span>

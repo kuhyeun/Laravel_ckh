@@ -17,7 +17,7 @@ class CodeGenerator {
     private const DIGITS = 4;
 
     public static function item(?string $type, ?string $kind): string {
-        $prefix = $type === 'MATERIAL' ? 'MT' : ($kind === 'SEMI' ? 'SM' : 'PD');
+        $prefix = $type === 'MATERIAL' ? 'MT' : ($type === 'SET' ? 'ST' : ($kind === 'SEMI' ? 'SM' : 'PD'));   // 세트 ST ( 11-27 )
         return self::next('item', 'item_code', $prefix);
     }
 

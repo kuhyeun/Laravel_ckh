@@ -56,20 +56,20 @@
                     <table class="w-full table-fixed min-w-[832px] text-xs border rounded">
                         <colgroup>
                             <!-- 검사 칸이 남는 너비를 쓴다 ( 단계별 결과가 길어질 수 있음 ) -->
-                            <col class="w-10">
+                            <col class="w-14">
                             <col class="w-32">
                             <col class="w-14">
                             <col class="w-32">
                             <col class="w-32">
-                            <col class="w-16">
-                            <col class="w-32">
+                            <col class="w-24">
+                            <col class="w-24">
                             <col>
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr>
                                 <th class="px-2 py-1">순서</th><th class="px-2 py-1 text-left">공정</th><th class="px-2 py-1">상태</th>
                                 <th class="px-2 py-1">시작</th><th class="px-2 py-1">완료</th>
-                                <th class="px-2 py-1 text-right">수량</th><th class="px-2 py-1 text-left">미달</th><th class="px-2 py-1 text-left">검사</th>
+                                <th class="px-2 py-1 text-right">수량</th><th class="px-2 py-1 text-right">미달</th><th class="px-2 py-1 text-center">검사</th>
                             </tr>
                         </thead>
                         <tbody>

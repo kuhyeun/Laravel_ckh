@@ -2,7 +2,7 @@
      - 위 : 숫자 카드 ( 이번 달 수주 · 진행 중 지시 · 오늘 실적 · 검사대기 · 재고 부족 )
      - 차트 : 최근 7일 생산 실적( 제품 입고 양품 · 공정 불량 쌓은 막대 ) · 이번 달 불량 유형( 도넛 · 범례에 건수 · 비율 )
      - 가운데 : 진행 중 수주( 납기순 · 지연 / 임박 표시 ) · 작업지시 진행( 공정 진행률 )
-     - 아래 : 금일 생산( 오늘 실적 · 오늘 기한 공정 ) · 출하 리스트( 출하대기 + 최근 7일 완료 ) · 입고 예정 / 재고 부족
+     - 아래 : 금일 생산( 오늘 실적 · 오늘 할 공정 — 공정 기간에 오늘이 들어가는 것 · 11-27 ) · 출하 리스트( 출하대기 + 최근 7일 완료 ) · 입고 예정 / 재고 부족
      - 행 · 카드를 누르면 그 화면으로 — 그 화면 권한이 있을 때만 ( links ) · 목록은 50줄까지 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 overflow-auto text-gray-800 antialiased">
@@ -127,7 +127,7 @@
         <!-- 금일 생산 · 예정 / 재고 부족 -->
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 mt-2 shrink-0">
             <section class="border border-gray-200 rounded bg-white flex flex-col min-h-0">
-                <PanelHead title="금일 생산" :note="`오늘 실적 ${data.todayRuns.length}품목 · 오늘 기한 공정 ${data.todayOps.length}건`" />
+                <PanelHead title="금일 생산" :note="`오늘 실적 ${data.todayRuns.length}품목 · 오늘 할 공정 ${data.todayOps.length}건`" />
                 <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-100">
                     <div class="overflow-auto max-h-64">
                         <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-gray-500">오늘 실적 ( 제품 입고 · 공정 불량 )</div>
@@ -143,18 +143,18 @@
                         </table>
                     </div>
                     <div class="overflow-auto max-h-64">
-                        <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-gray-500">오늘 기한 공정</div>
+                        <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-gray-500">오늘 할 공정 <span class="font-normal text-gray-400">( 공정 기간에 오늘이 들어가는 것 )</span></div>
                         <table class="w-full text-xs">
                             <tbody>
                                 <tr v-for="p in data.todayOps" :key="p.id" class="border-t border-gray-100" :class="rowClass(links.opResult)" @click="go(links.opResult)">
                                     <td class="px-2 py-1.5 whitespace-nowrap">
                                         <span class="inline-block px-1.5 py-0.5 rounded text-[11px]" :class="OP_TONE[p.status]">{{ OP_LABEL[p.status] }}</span>
                                     </td>
-                                    <td class="px-2 py-1.5 whitespace-nowrap">{{ p.process }}</td>
+                                    <td class="px-2 py-1.5 whitespace-nowrap">{{ p.process }}<span v-if="p.due" class="ml-1 text-[11px] tabular-nums" :class="p.due === today ? 'text-amber-600 font-medium' : 'text-gray-400'" :title="`기한 ${p.due}`">~{{ md(p.due) }}</span></td>
                                     <td class="px-2 py-1.5 truncate max-w-[9rem] text-gray-600">{{ p.item }}</td>
                                     <td class="px-2 py-1.5 text-right tabular-nums text-gray-500 whitespace-nowrap">{{ fmtNum(p.done) }}/{{ fmtNum(p.target) }}</td>
                                 </tr>
-                                <EmptyRow v-if="!data.todayOps.length" :cols="4" text="오늘이 기한인 공정이 없습니다." />
+                                <EmptyRow v-if="!data.todayOps.length" :cols="4" text="오늘 할 공정이 없습니다." />
                             </tbody>
                         </table>
                     </div>

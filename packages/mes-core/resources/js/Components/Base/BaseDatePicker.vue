@@ -1,13 +1,15 @@
 <!-- 날짜 · 일시 선택 ( 2026-10-29 채택 — 모든 날짜 · 일시 입력 ) — @vuepic/vue-datepicker 11.0.3 을 감싼다
      - 라이브러리는 이 파일 안에서만 쓴다 ( 바꾸거나 지울 때 이 파일만 고치면 된다 — vite.config.js alias 2줄 · package.json )
      - 값은 브라우저 기본 입력과 같은 문자열 : date = "2026-10-29" / datetime = "2026-10-29T15:00" ( 서버 · 화면 로직을 바꾸지 않고 갈아 끼우게 )
-     - mode : date | datetime · size : sm | md ( BaseInput 과 같은 높이 ) · 일요일 빨강 · 토요일 파랑 · 테마 색은 시스템 파랑 -->
+     - mode : date | datetime · size : sm | md ( BaseInput 과 같은 높이 ) · 일요일 빨강 · 토요일 파랑 · 테마 색은 시스템 파랑
+     - range ( 11-27 · date 만 ) : 시작 ~ 끝을 한 번에 — 값 = [ 시작, 끝 ] ( 날짜 하나만 고르면 [ 그날, 그날 ] · 지우면 [ '', '' ] ) · 칸에는 「시작 ~ 끝」 -->
 <template>
-    <div class="base-dp" :class="[`base-dp--${size}`, mode === 'datetime' ? 'base-dp--dt' : 'base-dp--d']">
+    <div class="base-dp" :class="[`base-dp--${size}`, range ? 'base-dp--r' : mode === 'datetime' ? 'base-dp--dt' : 'base-dp--d']">
         <VueDatePicker
-            :model-value="modelValue || null"
+            :model-value="pickerValue"
             :model-type="mode === 'datetime' ? `yyyy-MM-dd'T'HH:mm` : 'yyyy-MM-dd'"
-            :format="mode === 'datetime' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd'"
+            :format="range ? rangeText : mode === 'datetime' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd'"
+            :range="range ? { partialRange: true } : false"
             :enable-time-picker="mode === 'datetime'"
             :time-picker-inline="true"
             :is-24="true"
@@ -23,7 +25,7 @@
             select-text="선택"
             cancel-text="취소"
             now-button-label="지금"
-            @update:model-value="v => emit('update:modelValue', v ?? '')"
+            @update:model-value="onUpdate"
             @internal-model-change="d => { inner = d instanceof Date ? d : null; }"
             @closed="inner = null"
         >
@@ -44,16 +46,37 @@ import VueDatePicker from '@vuepic/vue-datepicker';
 import '@vuepic/vue-datepicker/dist/main.css';
 
 const props = defineProps({
-    modelValue:  { type: [String, null], default: '' },   // 빈 값 '' · null 모두 받음 ( 지우면 '' )
+    modelValue:  { type: [String, Array, null], default: '' },   // 빈 값 '' · null 모두 받음 ( 지우면 '' ) · range 면 [ 시작, 끝 ]
     mode:        { type: String, default: 'date' },   // date | datetime
     size:        { type: String, default: 'md' },     // sm | md
     disabled:    { type: Boolean, default: false },
     clearable:   { type: Boolean, default: false },
     placeholder: { type: String, default: '' },
+    range:       { type: Boolean, default: false },   // 시작 ~ 끝 한 번에 ( date 만 · 11-27 )
 });
 const emit = defineEmits(['update:modelValue']);
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+// range ( 11-27 ) : [ 시작, 끝 ] ↔ 라이브러리 값 — 둘 다 비면 null · 하나만 있으면 그날 하루
+const pickerValue = computed(() => {
+    if (!props.range) return props.modelValue || null;
+    const [a, b] = Array.isArray(props.modelValue) ? props.modelValue : [];
+    if (!a && !b) return null;
+    return [a || b, b || a];
+});
+function onUpdate(v) {
+    if (!props.range) { emit('update:modelValue', v ?? ''); return; }
+    const [a, b] = Array.isArray(v) ? v : [];
+    emit('update:modelValue', a ? [a, b || a] : ['', '']);
+}
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => (d instanceof Date ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : '');
+const rangeText = (dates) => {
+    const [a, b] = Array.isArray(dates) ? dates : [dates];
+    if (!a) return '';
+    return !b || ymd(a) === ymd(b) ? `${ymd(a)} ~ ${ymd(a)}` : `${ymd(a)} ~ ${ymd(b)}`;
+};
 
 // 메뉴 안에서 고르는 중인 값( [선택] 전 ) — 없으면 입력값
 const inner = ref(null);
@@ -100,7 +123,7 @@ const curTime = computed(() => {
 }
 
 /* 입력칸 : BaseInput 과 같은 높이 · 테두리 · 포커스 */
-.base-dp .dp__input { height: 32px; color: theme('colors.gray.700'); }
+.base-dp .dp__input { height: 30px;   /* 11-27 : 32 → 30 ( 입력칸 · 버튼과 같게 ) */ color: theme('colors.gray.700'); }
 .base-dp--sm .dp__input { height: 28px; font-size: 13px; }
 .base-dp .dp__input_focus { box-shadow: 0 0 0 2px theme('colors.gray.500 / 12%'); }
 .base-dp .dp__input_icon { color: theme('colors.gray.400'); }
@@ -108,6 +131,7 @@ const curTime = computed(() => {
 .base-dp .dp__input_focus ~ .dp__input_icon { color: theme('colors.blue.600'); }
 .base-dp--d  { min-width: 8.75rem; }
 .base-dp--dt { min-width: 13rem; }
+.base-dp--r  { min-width: 14.5rem; }   /* 「2026-11-27 ~ 2026-11-30」 */
 
 /* 메뉴 : 그림자 · 머리 · 오늘 · 선택 · 주말 색 */
 .dp__menu { box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14); border-radius: 10px; }

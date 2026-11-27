@@ -7,7 +7,8 @@
      - [⚙] ( 시스템 계정만 · ☰ 옆 ) : 장 넘김 시간( 초 ) — 시스템 설정 monitor.slide_sec · 모든 모니터링 화면 · 모든 TV 공통 ( 11-26 )
        장 넘김이 있는 판은 제목 줄 아래 얇은 진행 막대로 다음 장까지 남은 시간을 보여 준다 ( MonitorPanel · useSlideTimer )
      - 색은 CSS 변수( --m-… ) — .mon( 밝게 ) / .mon.dark( 어둡게 ) · 화면 · 공통 부품은 변수만 쓴다 · 차트 색은 monitorTheme.chartColors
-     - 회사 · 공지는 지금 예시( monitorMock ) — 나중에 자사정보 · 공지 설정으로
+     - 회사는 지금 예시( monitorMock ) — 나중에 자사정보로
+     - 공지 = 기준정보관리 > 공지사항 ( 오늘 게시할 공지 · 흐름 시간 — 5분마다 다시 불러온다 · 11-27 )
      - 크기는 화면 높이 기준( vh ) — 1920 × 1080 TV 기준 -->
 <template>
     <div class="mon" :class="{ dark: monitorDark }">
@@ -67,8 +68,8 @@
         <footer class="mon-foot">
             <div class="mon-notice-label">공지사항</div>
             <div class="mon-notice-track">
-                <div class="mon-notice-text" :style="{ animationDuration: `${marqueeSec}s` }">
-                    <span v-for="(n, i) in info.notices" :key="i">◆ {{ n }}</span>
+                <div v-if="notices.length" :key="marqueeKey" class="mon-notice-text" :style="{ animationDuration: `${marqueeSec}s` }">
+                    <span v-for="(n, i) in notices" :key="i">◆ {{ n }}</span>
                 </div>
             </div>
         </footer>
@@ -83,6 +84,7 @@ import { ClockIcon, Bars3Icon } from '@heroicons/vue/24/outline';
 import { monitorMock } from '@core/Components/Monitor/monitorMock';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
+import { loadMonitorNotices, NOTICE_DEFAULT_SEC } from '@core/Components/Monitor/monitorNotice';
 
 const page = usePage();
 const info = reactive(monitorMock());
@@ -149,7 +151,20 @@ function tick() {
 }
 
 // ---- 공지 ( 글 길이에 맞춰 속도 ) ----
-const marqueeSec = computed(() => Math.max(20, Math.round(info.notices.join(' ').length * 0.35)));
+// 공지 ( 11-27 · 기준정보관리 > 공지사항 ) — 흐름 시간을 비워 두면 45초 · 글 · 시간이 바뀌면 처음부터 다시 흐른다
+const NOTICE_REFRESH_MS = 5 * 60 * 1000;
+const notices   = ref([]);
+const noticeSec = ref(null);
+const marqueeSec = computed(() => noticeSec.value || NOTICE_DEFAULT_SEC);
+const marqueeKey = computed(() => `${marqueeSec.value}|${notices.value.join('|')}`);
+async function refreshNotices() {
+    try {
+        const r = await loadMonitorNotices();
+        if (r.notices.join('|') !== notices.value.join('|')) notices.value = r.notices;
+        noticeSec.value = r.sec;
+    } catch (e) { /* 못 불러오면 그대로 */ }
+}
+let noticeTimer = null;
 
 // ---- 전체화면 · 나가기 ----
 const isFull = ref(false);
@@ -174,9 +189,12 @@ onMounted(() => {
     document.addEventListener('fullscreenchange', syncFull);
     document.addEventListener('mousedown', onDocClick);
     loadMonitorSettings();
+    refreshNotices();
+    noticeTimer = setInterval(refreshNotices, NOTICE_REFRESH_MS);
 });
 onBeforeUnmount(() => {
     clearInterval(timer);
+    clearInterval(noticeTimer);
     document.removeEventListener('fullscreenchange', syncFull);
     document.removeEventListener('mousedown', onDocClick);
 });

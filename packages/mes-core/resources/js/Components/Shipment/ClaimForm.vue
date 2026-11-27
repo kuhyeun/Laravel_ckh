@@ -34,7 +34,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="flex justify-end mt-4 pt-4 border-t"><BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton></div>
+            <div class="modal-foot flex justify-end mt-4 pt-4 border-t"><BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton></div>
         </template>
 
         <!-- ② 클레임 내용 -->

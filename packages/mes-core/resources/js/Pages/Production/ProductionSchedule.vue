@@ -1,9 +1,10 @@
 <!-- 생산일정관리 ( 4004 ) / 생산관리 > 생산일정관리 — 조회 전용 간트 ( 서버 production.schedule.list )
-     - 작업지시 공정( work_order_op ) 하나 = 막대 · 행 = 설비( 기본 ) 또는 공정
-     - 기간 = 실제로 한 날 ( 11-09 ) : 실적 공정 = 첫 실적일 ~ 마지막 실적일 / 완료만 하는 공정 = 시작일 ~ 완료일 · 대기 공정은 그리지 않음
+     - 작업지시 공정( work_order_op ) 하나 = 막대 두 가지 ( 11-27 ) · 행 = 설비( 기본 ) 또는 공정
+         계획( 연한 바탕 + 테두리 ) = 공정 기간( 시작 ~ 기한 · 작업지시에서 입력 — 시작이 없으면 앞 공정 기한부터 ) — 아직 시작 안 한 공정도 보인다 · 기한이 지났는데 미완료면 빨간 테두리
+         실제( 진한 색 ) = 실적을 등록한 날 ( 첫 실적일 ~ 마지막 실적일 / 완료만 하는 공정 = 시작일 ~ 완료일 )
      - [주 / 월] 보기 · ◀ ▶ 기간 이동 · [오늘] · [설비별 / 공정별]
      - **조회 전용** ( 11-05 사용자 결정 ) — 끌기 · 저장 없음. 날짜 · 설비를 바꾸려면 작업지시에서
-     - 막대 : 상태 색만 ( 진행 띠 · 기한 넘김 표시는 쓰지 않는다 ) · 누르면 작업지시서( 보기 — 작업지시 조회 권한이 있을 때 ) -->
+     - 막대 : 상태 색 · 누르면 작업지시서( 보기 — 작업지시 조회 권한이 있을 때 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 공통 검색바 ( 기간은 아래 기간 이동 ) -->
@@ -18,7 +19,7 @@
             <span class="min-w-[11rem] text-center text-base font-semibold">{{ periodLabel }}</span>
             <BaseButton variant="secondary" @click="shift(1)">▶</BaseButton>
             <BaseButton variant="secondary" @click="goToday">오늘</BaseButton>
-            <span class="text-xs text-gray-400">{{ loading ? '불러오는 중…' : `지시 공정 ${ops.length.toLocaleString()} 건` }}</span>
+            <span class="text-xs text-gray-400">{{ loading ? '불러오는 중…' : `지시 공정 ${opCount.toLocaleString()} 건` }}</span>
             <div class="flex-1"></div>
             <div class="inline-flex rounded border border-gray-300 overflow-hidden">
                 <button v-for="g in GROUPS" :key="g.key" type="button" class="px-3 h-8 text-sm" :class="group === g.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="group = g.key">{{ g.label }}</button>
@@ -32,13 +33,17 @@
             :rows="rows" :items="ganttItems" item-key="id" row-key="row_id"
             :from="range.from" :days="range.days" :day-width="view === 'week' ? 120 : 40" :label-width="170"
             :row-title="group === 'equipment' ? '설비' : '공정'"
-            :bar-style="barStyle" :bar-text="barText" :bar-title="barTitle"
+            :bar-style="barStyle" :bar-text="barText" :bar-title="barTitle" :flagged="isLate"
             @item-click="openWorkOrder" />
 
         <!-- 범례 -->
         <div class="flex items-center gap-3 pt-1.5 text-[11px] text-gray-500 shrink-0">
+            <span class="inline-flex items-center gap-1"><span class="w-6 h-3 rounded-sm border-[1.5px]" :style="{ background: PLAN_BG, borderColor: STATUS_COLOR.active }"></span><b class="font-semibold text-gray-600">계획</b> 공정 기간( 시작 ~ 기한 )</span>
+            <span class="inline-flex items-center gap-1"><span class="w-6 h-3 rounded-sm" :style="{ background: STATUS_COLOR.active }"></span><b class="font-semibold text-gray-600">실제</b> 실적을 등록한 날</span>
+            <span class="text-gray-300">|</span>
             <span v-for="s in OP_STATUSES" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="{ background: s.bar }"></span>{{ s.label }}</span>
-            <span class="ml-2 text-gray-400">막대에 마우스를 올리면 자세히{{ canViewWo ? ' · 누르면 작업지시서' : '' }} · 기간 = 실적을 등록한 날 ( 첫 실적 ~ 마지막 실적 · 대기 공정은 안 보임 )</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm ring-2 ring-red-500"></span>기한 지남</span>
+            <span class="ml-2 text-gray-400">막대에 마우스를 올리면 자세히{{ canViewWo ? ' · 누르면 작업지시서' : '' }}</span>
         </div>
     </div>
 </template>
@@ -70,7 +75,16 @@ const OP_STATUSES = [
     { value: 'DONE', label: '완료', bar: STATUS_COLOR.done,   text: COLORS.white },
 ];
 const STATUS_FILTER = [{ value: '', label: '상태 전체' }, ...OP_STATUSES.map(s => ({ value: s.value, label: s.label }))];
-const barStyle = (o) => { const s = OP_STATUSES.find(x => x.value === o.status); return { background: s?.bar, color: s?.text }; };
+// 계획 막대 = 연한 바탕 + 상태 색 테두리 · 글자 진하게 / 실제 막대 = 상태 색 채움 ( 11-27 )
+const PLAN_BG = '#f8fafc';
+const barStyle = (o) => {
+    const s = OP_STATUSES.find(x => x.value === o.status);
+    return o.kind === 'PLAN'
+        ? { background: PLAN_BG, color: COLORS.gray700, border: `1.5px solid ${s?.bar}` }
+        : { background: s?.bar, color: s?.text };
+};
+// 기한 지남 = 계획 끝이 오늘보다 앞인데 미완료 ( 계획 막대만 빨간 테두리 )
+const isLate = (o) => o.kind === 'PLAN' && o.status !== 'DONE' && !!o.plan_end && o.plan_end < today;
 
 // ---- 검색 ( 서버 applyKeyword 의 키 ) ----
 const SEARCH_FIELDS = [
@@ -156,10 +170,17 @@ const rows = computed(() => {
     return processes.value.filter(p => !pf || Number(p.id) === pf).map(p => ({ id: p.id, label: p.name, sub: p.equipments.join(' · ') }));
 });
 const ganttItems = computed(() => ops.value.map(o => ({ ...o, row_id: group.value === 'equipment' ? (o.equipment ?? NONE) : o.process })));
+const opCount = computed(() => new Set(ops.value.map(o => o.op_idx)).size);
 
 // 막대 글자 : 품목 · 공정 · 수량 ( 지시번호 · OP 는 툴팁에 — 11-05 )
-const barText  = (o) => `${o.item} · ${procName(o.process)} · ${fmtNum(o.target)}${o.spec_unit ? ' ' + o.spec_unit : ''}`;
-const barTitle = (o) => `${o.wo_no} ${o.seq_label} ${procName(o.process)} · ${OP_STATUSES.find(s => s.value === o.status)?.label}\n${withSpec(o.item, o.item_spec)} · 지시 ${fmtNum(o.target)} · 실적 ${fmtNum(o.done)} ${o.spec_unit ?? ''}\n${o.start_date} ~ ${o.end_date}`;
+const barText  = (o) => `${o.kind === 'PLAN' ? '계획 · ' : ''}${o.item} · ${procName(o.process)} · ${fmtNum(o.target)}${o.spec_unit ? ' ' + o.spec_unit : ''}`;
+const barTitle = (o) => [
+    `${o.wo_no} ${o.seq_label} ${procName(o.process)} · ${OP_STATUSES.find(s => s.value === o.status)?.label}`,
+    `${withSpec(o.item, o.item_spec)} · 지시 ${fmtNum(o.target)} · 실적 ${fmtNum(o.done)} ${o.spec_unit ?? ''}`,
+    `계획 ${o.plan_start ? `${o.plan_start} ~ ${o.plan_end}` : '없음'}`,
+    `실제 ${o.act_start ? `${o.act_start} ~ ${o.act_end}` : '실적 없음'}`,
+    isLate(o) ? '⚠ 기한이 지났습니다' : '',
+].filter(Boolean).join('\n');
 
 // 막대 → 작업지시서 ( 보기 — 여기서는 고치지 않는다 )
 function openWorkOrder(o) {

@@ -24,6 +24,8 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
             Route::get('/formData', [SalesOrderController::class, 'formData'])->name('formData');
             Route::get('/itemRouting/{itemIdx}', [SalesOrderController::class, 'itemRouting'])->whereNumber('itemIdx')->name('itemRouting');
             Route::get('/itemBom/{itemIdx}', [SalesOrderController::class, 'itemBom'])->whereNumber('itemIdx')->name('itemBom');
+            // 세트 구성품 ( 11-27 · 세트를 고르면 구성품 줄로 펼친다 )
+            Route::get('/setItems/{itemIdx}', [\MesCore\Config\Controllers\ItemController::class, 'setItems'])->whereNumber('itemIdx')->name('setItems');
         });
 
         Route::middleware($write)->group(function() {

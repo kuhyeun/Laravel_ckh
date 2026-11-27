@@ -1,8 +1,8 @@
 <!-- 설비별 상태현황 ( 모니터링 12005 · 11-26 ) — 「설비가 지금 어떤 상태인가」 ( 이상 감지 ) · 가운데만 ( 머리 · 아래 · 메뉴 · 밝게 / 어둡게는 MonitorLayout 공통 )
-     - 위 : 상태별 대수 — 가동 · 대기 · 정지 · 점검
-     - 가운데 : 설비 타일 ( 색 = 상태 · 정지 / 점검은 「n분째」 · 사유 — 많아도 한 화면 · 넘치면 장 넘김 )
-     - 아래 : 오늘 상태 띠 ( 설비별 06 ~ 24시 · 가동 / 대기 / 정지 / 점검 구간 · 지금 시각 주황 선 · 오른쪽 가동률 ) — 줄이 넘치면 위로 장 넘김
-     - 상태 : RUN 가동 · IDLE 대기 · STOP 정지 · MAINT 점검
+     - 위 : 상태별 대수 — 가동 · 대기 · 정지 ( 점검은 뺐다 · 11-27 — 받아 올 길이 없다 )
+     - 가운데 : 설비 타일 ( 색 = 상태 · 정지는 「n분째」 · 사유 — 많아도 한 화면 · 넘치면 장 넘김 )
+     - 아래 : 오늘 상태 띠 ( 설비별 06 ~ 24시 · 가동 / 대기 / 정지 구간 · 지금 시각 주황 선 · 오른쪽 가동률 ) — 줄이 넘치면 위로 장 넘김
+     - 상태 : RUN 가동 · IDLE 대기 · STOP 정지
      - 지금은 예시 데이터( equipmentStatusMock ) — 실제 데이터는 아직 없다 ( 정지 사유 · 시작 시각 기록이 필요 — 설비 상태 입력 또는 PLC 연동 ) -->
 <template>
     <div class="es">
@@ -11,7 +11,6 @@
             <MonitorStat label="가동" :value="count.RUN" unit="대" :sub="`전체의 ${share(count.RUN)}%`" tone="on" />
             <MonitorStat label="대기" :value="count.IDLE" unit="대" :sub="`전체의 ${share(count.IDLE)}%`" tone="idle" />
             <MonitorStat label="정지" :value="count.STOP" unit="대" :sub="longestStop" tone="off" />
-            <MonitorStat label="점검" :value="count.MAINT" unit="대" :sub="`전체의 ${share(count.MAINT)}%`" tone="maint" />
         </div>
 
         <div class="es-main">
@@ -19,7 +18,7 @@
             <MonitorPanel title="설비 상태" :slide-on="tilePages > 1" :slide-cycle="tileCycle">
                 <template #sub>{{ list.length }}대</template>
                 <template #right>
-                    <span class="es-key"><i class="run"></i>가동<i class="idle"></i>대기<i class="stop"></i>정지<i class="maint"></i>점검</span>
+                    <span class="es-key"><i class="run"></i>가동<i class="idle"></i>대기<i class="stop"></i>정지</span>
                     <span v-if="tilePages > 1" class="es-pager">
                         <i v-for="p in tilePages" :key="p" :class="{ on: p - 1 === tilePage }"></i>
                         <b>{{ tilePage + 1 }} / {{ tilePages }}</b>
@@ -100,7 +99,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const pos = (min) => Math.max(0, Math.min(100, (min - FROM) / (TO - FROM) * 100));
 const dur = (m) => m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
 
-const count = computed(() => ['RUN', 'IDLE', 'STOP', 'MAINT'].reduce((o, s) => ({ ...o, [s]: list.value.filter(e => e.state === s).length }), {}));
+const count = computed(() => ['RUN', 'IDLE', 'STOP'].reduce((o, s) => ({ ...o, [s]: list.value.filter(e => e.state === s).length }), {}));
 const share = (n) => list.value.length ? Math.round(n / list.value.length * 100) : 0;
 const longestStop = computed(() => {
     const s = list.value.filter(e => e.state === 'STOP').sort((a, b) => b.minutes - a.minutes)[0];
@@ -120,7 +119,7 @@ const { stage: rowStage, rowStyle, pageNo: rowPage, pages: rowPages, pageItems: 
 
 <style scoped>
 .es { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1.3vh; padding: 1.3vh; }
-.es-stats { flex: 0 0 13vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.3vh; }
+.es-stats { flex: 0 0 13vh; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.3vh; }
 .es-main { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1.15fr; gap: 1.3vh; }
 
 .es-key { display: flex; align-items: center; gap: 0.5vh; }
@@ -128,7 +127,6 @@ const { stage: rowStage, rowStyle, pageNo: rowPage, pages: rowPages, pageItems: 
 .es-key i.run { background: var(--m-on); }
 .es-key i.idle { background: var(--m-idle); }
 .es-key i.stop { background: var(--m-off); }
-.es-key i.maint { background: var(--m-maint); }
 .es-pager { display: flex; align-items: center; gap: 0.5vh; margin-left: 1.4vh; }
 .es-pager i { width: 0.9vh; height: 0.9vh; border-radius: 50%; background: var(--m-border); transition: width 0.3s, background 0.3s; }
 .es-pager i.on { width: 2.2vh; border-radius: 0.5vh; background: var(--m-bar); }
@@ -145,7 +143,6 @@ const { stage: rowStage, rowStyle, pageNo: rowPage, pages: rowPages, pageItems: 
 .es-tile { --c: var(--m-on); --soft: var(--m-on-soft); --t: var(--m-on-text); min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 1.1vh 1.3vh; border-radius: 1vh; background: var(--soft); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-left: 0.6vh solid var(--c); overflow: hidden; transition: background 0.3s; }
 .es-tile.idle { --c: var(--m-idle); --soft: var(--m-idle-soft); --t: var(--m-sub); }
 .es-tile.stop { --c: var(--m-off); --soft: var(--m-off-soft); --t: var(--m-off-text); animation: es-alert 2s ease-in-out infinite; }
-.es-tile.maint { --c: var(--m-maint); --soft: var(--m-maint-soft); --t: var(--m-maint); }
 @keyframes es-alert { 50% { box-shadow: 0 0 0 0.35vh color-mix(in srgb, var(--m-off) 35%, transparent); } }
 .es-tile .top { display: flex; align-items: center; justify-content: space-between; gap: 0.6vh; }
 .es-tile .name { font-size: 1.85vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -170,7 +167,6 @@ const { stage: rowStage, rowStyle, pageNo: rowPage, pages: rowPages, pageItems: 
 .es-tl-row .seg { position: absolute; top: 0; bottom: 0; background: var(--m-on); }
 .es-tl-row .seg.idle { background: color-mix(in srgb, var(--m-idle) 55%, transparent); }
 .es-tl-row .seg.stop { background: var(--m-off); }
-.es-tl-row .seg.maint { background: var(--m-maint); }
 .es-tl-row .now { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--m-now); box-shadow: 0 0 0 1px color-mix(in srgb, var(--m-now) 30%, transparent); }
 .es-tl-row .rate { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.2vh; }
 .es-tl-row .rate b { font-size: 1.7vh; font-weight: 800; color: var(--m-text); font-variant-numeric: tabular-nums; }

@@ -166,6 +166,7 @@ class OpResultController extends Controller {
                 'base_qty'          => $this->results->baseQty($wo, $ops, $o),
                 'qty'               => (float) $o->qty,
                 'status'            => $o->status,
+                'start_date'        => $o->start_date?->toDateString(),   // 공정 시작 기한 ( 11-27 )
                 'due_date'          => $o->due_date?->toDateString(),   // 공정 기한 ( 작업지시에서 입력 — 표시만 · 11-16 )
                 'short_qty'        => $o->short_qty !== null ? (float) $o->short_qty : null,
                 'short_reason'      => $o->short_reason ? ($reasons[$o->short_reason] ?? $o->short_reason) : null,

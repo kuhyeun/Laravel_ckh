@@ -55,8 +55,8 @@
                                 <div v-if="l.partner" class="sub"><em>외주처</em>{{ l.partner }}</div>
                                 <!-- 검사 : 작업자 = 검사자 ( 외주처처럼 아래에 · 11-26 ) -->
                                 <div v-if="inspectors(l).length" class="sub"><em>검사자</em>{{ inspectors(l).join(', ') }}</div>
-                                <!-- 기한 -->
-                                <div v-if="l.due_date" class="sub"><em>기한</em>{{ l.due_date }}</div>
+                                <!-- 기한 ( 시작이 있으면 기간 · 11-27 ) -->
+                                <div v-if="l.due_date" class="sub"><em>{{ l.start_date && l.start_date !== l.due_date ? '기간' : '기한' }}</em>{{ l.start_date && l.start_date !== l.due_date ? `${l.start_date} ~ ${l.due_date}` : l.due_date }}</div>
                             </td>
                             <td></td>
                             <td></td>

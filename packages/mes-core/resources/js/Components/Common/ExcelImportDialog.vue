@@ -55,7 +55,7 @@
             <p v-else class="mt-1 text-xs text-blue-700">오류가 없습니다. [반영]을 누르면 저장됩니다.</p>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-4 border-t">
+        <div class="modal-foot flex items-center justify-end gap-2 pt-4 border-t">
             <BaseButton v-if="result?.summary.error" size="sm" variant="secondary" :disabled="busy" @click="getErrorFile">오류 표시 파일 받기</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
             <BaseButton size="sm" variant="secondary" :disabled="busy || !file" @click="validate">{{ busy && step === 'validate' ? '검증 중…' : '검증' }}</BaseButton>

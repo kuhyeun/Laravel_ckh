@@ -2,7 +2,10 @@
      - ItemPicker 와 같은 두 모드 : 서버 모드( remote — common.items.search 30개씩 · [더 보기] ) / 목록 모드( options — 여는 쪽이 준 목록 안에서 )
      - 찾기 규칙도 같다 : 띄어 쓴 낱말이 모두 품번 · 품명 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 )
      - 행 클릭 · Enter( 결과 하나 또는 가리킨 줄 ) → onPick( 줄 ) 후 닫힘 · ↑ ↓ 로 줄 이동
-     - pinned ( 11-25 · MES_1125 #12 ) : 먼저 보이는 탭 — 예 : 외주 자재 출고의 「이 작업지시 BOM」( 단계 들여쓰기 · 자재 · 반제품 · 제품 모두 · 확인용 · 눌러서 고를 수도 ) -->
+     - pinned ( 11-25 · MES_1125 #12 ) : 먼저 보이는 탭 — 예 : 외주 자재 출고의 「이 작업지시 BOM」( 단계 들여쓰기 · 자재 · 반제품 · 제품 모두 · 확인용 · 눌러서 고를 수도 )
+     - multiple ( 11-27 · 수주 [품목 여러 개] ) : 찾기 목록에서 체크해 여러 개 → [선택한 n개 추가] = onPickMany( 줄 목록 · 고른 순서 )
+         검색어를 바꿔도 체크는 남는다 ( 여러 번 찾아 모아서 한 번에 ) · 줄 누르기 · Enter = 체크 토글
+         오른쪽 = 선택한 품목 ( 고른 순서 · 품번 · 품명 · 규격 · ✕ 로 빼기 ) — 지금 목록에 안 보이는 것도 여기 남는다 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="pinnedRows.length" class="flex gap-1 border-b mb-2">
@@ -51,11 +54,13 @@
                 @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ countText }}</span>
         </div>
-        <div ref="listEl" class="border rounded overflow-auto h-[60vh]" @scroll="onScroll">
+        <div class="flex gap-2">
+        <div ref="listEl" class="flex-1 min-w-0 border rounded overflow-auto h-[60vh]" @scroll="onScroll">
             <table class="w-full min-w-[680px] table-fixed text-xs">
-                <colgroup><col v-if="showType" class="w-16"><col class="w-48"><col><col class="w-28"><col class="w-24"><col class="w-14"></colgroup>
+                <colgroup><col v-if="multiple" class="w-9"><col v-if="showType" class="w-16"><col class="w-48"><col><col class="w-28"><col class="w-24"><col class="w-14"></colgroup>
                 <thead class="bg-gray-50 text-gray-500 sticky top-0">
                     <tr>
+                        <th v-if="multiple" class="px-2 py-1.5"><input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="allPageChecked" :indeterminate="pageCheckedCount > 0 && !allPageChecked" :disabled="!results.length" title="보이는 줄 모두" @change="togglePage" /></th>
                         <th v-if="showType" class="px-2 py-1.5">구분</th>
                         <th class="px-2 py-1.5 text-left">품번</th>
                         <th class="px-2 py-1.5 text-left">품명</th>
@@ -65,10 +70,13 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-if="!results.length && !loading"><td :colspan="showType ? 6 : 5" class="py-8 text-center text-gray-400">찾는 품목이 없습니다.</td></tr>
+                    <tr v-if="!results.length && !loading"><td :colspan="(showType ? 6 : 5) + (multiple ? 1 : 0)" class="py-8 text-center text-gray-400">찾는 품목이 없습니다.</td></tr>
                     <tr v-for="(m, i) in results" :key="m.item_idx" data-row class="border-t cursor-pointer"
-                        :class="[i === active ? 'bg-blue-100' : 'hover:bg-blue-50', Number(m.item_idx) === Number(value) ? 'text-blue-700 font-medium' : '']"
-                        @mousemove="active = i" @click="pick(m)">
+                        :class="[i === active ? 'bg-blue-100' : (multiple && picked.has(Number(m.item_idx)) ? 'bg-blue-50' : 'hover:bg-blue-50'), Number(m.item_idx) === Number(value) ? 'text-blue-700 font-medium' : '']"
+                        @mousemove="active = i" @click="multiple ? togglePicked(m) : pick(m)">
+                        <td v-if="multiple" class="px-2 py-1.5 text-center" @click.stop>
+                            <input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="picked.has(Number(m.item_idx))" @change="togglePicked(m)" />
+                        </td>
                         <td v-if="showType" class="px-2 py-1.5 text-center">
                             <span class="text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
                         </td>
@@ -82,11 +90,33 @@
             </table>
             <p v-if="loading" class="py-2 text-center text-xs text-gray-400">불러오는 중…</p>
         </div>
+        <!-- 선택한 품목 ( multiple · 11-27 ) -->
+        <div v-if="multiple" class="w-64 shrink-0 border rounded h-[60vh] flex flex-col">
+            <div class="shrink-0 flex items-center gap-2 px-2.5 py-1.5 bg-gray-50 border-b text-xs">
+                <span class="font-semibold text-gray-600">선택한 품목</span>
+                <span class="text-blue-700 font-semibold tabular-nums">{{ picked.size }}</span>
+                <div class="flex-1"></div>
+                <button v-if="picked.size" type="button" class="text-gray-400 hover:text-red-500" @click="picked = new Map()">모두 빼기</button>
+            </div>
+            <div class="flex-1 min-h-0 overflow-y-auto">
+                <p v-if="!picked.size" class="px-3 py-6 text-center text-xs text-gray-400 leading-relaxed">왼쪽에서 체크하면<br>여기에 모입니다.</p>
+                <div v-for="(m, k) in pickedList" :key="m.item_idx" class="group flex items-start gap-2 px-2.5 py-1.5 border-b border-gray-100 text-xs hover:bg-gray-50">
+                    <span class="w-4 shrink-0 text-right text-gray-400 tabular-nums">{{ k + 1 }}</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="truncate font-medium text-gray-800" :title="m.item_code">{{ m.item_code }}</div>
+                        <div class="truncate text-gray-500" :title="[m.item_name, m.spec].filter(Boolean).join(' · ')">{{ m.item_name }}<template v-if="m.spec"> · {{ m.spec }}</template></div>
+                    </div>
+                    <button type="button" class="shrink-0 px-0.5 text-gray-300 group-hover:text-gray-500 hover:!text-red-500" title="빼기" @click="togglePicked(m)">✕</button>
+                </div>
+            </div>
+        </div>
+        </div>
         </template>
         <ModalFooter>
-            <span class="flex-1 text-xs text-gray-400">{{ tab === 'pinned' ? (multi ? '체크한 품목을 한 번에 더합니다. 다른 품목은 [전체 찾기] 에서.' : '확인용 목록입니다. 줄을 누르면 그 품목을 고릅니다. 다른 품목은 [전체 찾기] 에서.') : '줄을 누르거나 ↑ ↓ 후 Enter 로 고릅니다.' }}</span>
+            <span class="flex-1 text-xs text-gray-400">{{ tab === 'pinned' ? (multi ? '체크한 품목을 한 번에 더합니다. 다른 품목은 [전체 찾기] 에서.' : '확인용 목록입니다. 줄을 누르면 그 품목을 고릅니다. 다른 품목은 [전체 찾기] 에서.') : multiple ? '줄을 눌러 체크합니다. 검색어를 바꿔도 체크는 남습니다.' : '줄을 누르거나 ↑ ↓ 후 Enter 로 고릅니다.' }}</span>
             <BaseButton size="sm" variant="secondary" @click="emit('close')">닫기</BaseButton>
             <BaseButton v-if="multi && tab === 'pinned'" size="sm" variant="primary" :disabled="!checked.size" @click="pickMany">선택한 {{ checked.size }}개 추가</BaseButton>
+            <BaseButton v-if="multiple && tab !== 'pinned'" size="sm" variant="primary" :disabled="!picked.size" @click="pickPicked">선택한 {{ picked.size }}개 추가</BaseButton>
         </ModalFooter>
     </div>
 </template>
@@ -109,6 +139,7 @@ const props = defineProps({
     pinned:   { type: Object,   default: null },         // { title, rows, multi } — 먼저 보이는 탭 ( 11-25 · multi = 체크해서 여러 개 )
     onPick:   { type: Function, default: null },
     onPickMany: { type: Function, default: null },       // pinned.multi 일 때 [선택한 n개 추가] → ( 줄 목록 )
+    multiple: { type: Boolean,  default: false },        // 찾기 목록에서 체크해 여러 개 → onPickMany ( 11-27 )
 });
 const emit = defineEmits(['close']);
 
@@ -206,7 +237,29 @@ function move(d) {
 }
 function pickActive() {
     const m = results.value[active.value] ?? (results.value.length === 1 ? results.value[0] : null);
-    if (m) pick(m);
+    if (m) props.multiple ? togglePicked(m) : pick(m);
+}
+
+// ---- 찾기 목록에서 여러 개 ( multiple · 11-27 ) — item_idx → 줄 ( 고른 순서 · 검색어를 바꿔도 남는다 ) ----
+const picked = ref(new Map());
+function togglePicked(m) {
+    const s = new Map(picked.value), id = Number(m.item_idx);
+    s.has(id) ? s.delete(id) : s.set(id, m);
+    picked.value = s;
+}
+const pickedList = computed(() => [...picked.value.values()]);
+const pageCheckedCount = computed(() => results.value.filter(m => picked.value.has(Number(m.item_idx))).length);
+const allPageChecked   = computed(() => results.value.length > 0 && pageCheckedCount.value === results.value.length);
+function togglePage() {
+    const s = new Map(picked.value);
+    if (allPageChecked.value) results.value.forEach(m => s.delete(Number(m.item_idx)));
+    else results.value.forEach(m => s.set(Number(m.item_idx), m));
+    picked.value = s;
+}
+function pickPicked() {
+    const list = [...picked.value.values()];
+    emit('close');
+    props.onPickMany?.(list);
 }
 function pick(m) {
     emit('close');

@@ -20,7 +20,7 @@ class WorkOrderOp extends Model {
 
     protected $fillable = [
         'work_order_idx', 'seq', 'process_idx', 'routing_line_idx', 'equipment_idx', 'worker_idx',
-        'cycle_time_sec', 'due_date', 'insp_first', 'insp_middle', 'insp_last',
+        'cycle_time_sec', 'start_date', 'due_date', 'insp_first', 'insp_middle', 'insp_last',
         'pre_approve_min', 'pre_approved_by_design', 'status', 'started_at', 'done_at', 'qty', 'short_qty', 'short_reason', 'remark',
     ];
 
@@ -32,6 +32,7 @@ class WorkOrderOp extends Model {
     protected function casts(): array {
         return [
             'cycle_time_sec' => 'decimal:2',
+            'start_date'     => 'date:Y-m-d',   // 공정 시작 기한 ( 계획 · 11-27 )
             'due_date'       => 'date:Y-m-d',
             'qty'            => 'decimal:6',
             'short_qty'      => 'decimal:6',

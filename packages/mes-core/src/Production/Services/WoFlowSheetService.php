@@ -82,6 +82,7 @@ class WoFlowSheetService {
                     'kind'         => $kind,   // RM_OUT · SUBCON · INSP · RUN · ETC — 공정흐름표가 줄 모양을 고른다 ( 검사 = 작업자를 「검사자」로 )
                     'equipment'    => $crews->pluck('equipment_idx')->filter()->map(fn ($e) => $eqName[$e] ?? null)->filter()->unique()->implode(', '),
                     'worker'       => $crews->flatMap(fn ($c) => $c['worker_idxs'])->map(fn ($w) => $wkName[$w] ?? null)->filter()->unique()->implode(', '),
+                    'start_date'   => self::d($o->start_date),   // 공정 기간 시작 ( 11-27 )
                     'due_date'     => self::d($o->due_date),
                     'op_code'      => 'OP-' . $o->work_order_op_idx,                  // QR · 바코드 같은 값
                 ];

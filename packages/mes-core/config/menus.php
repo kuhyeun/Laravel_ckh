@@ -165,6 +165,17 @@ return [
                 'menu_level' => 99,
             ],
             [
+                // 공지사항 ( 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 게시 기간 · 흐름 시간 · 데이터는 config.notice.*
+                'menu_code' => '1019',
+                'menu_name' => '공지사항',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'menu_route_name' => '',
+                'url_path' => '/config/notice',
+                'page_component' => 'Config/NoticeManage',
+                'menu_level' => 99,
+            ],
+            [
                 'menu_code' => '1003',
                 'menu_name' => '공정관리',
                 'menu_icon' => null,

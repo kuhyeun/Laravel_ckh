@@ -49,6 +49,7 @@ class WorkOrderController extends Controller {
         'lines.*.lot_rule_idx'      => 'LOT 규칙',
         'lines.*.ops'               => '공정',
         'lines.*.ops.*.process_idx' => '공정',
+        'lines.*.ops.*.start_date'  => '공정 시작',
         'lines.*.ops.*.due_date'    => '공정 기한',
         'lines.*.sources.*.qty'     => '담을 수량',
     ];
@@ -176,13 +177,14 @@ class WorkOrderController extends Controller {
     }
 
     // 생산계획표 작업 ( 11-20 ) — 작업지시 공정 중 설비가 있는 것 · 기간( from 부터 2주 )과 겹치는 것
-    //   날짜 범위 = 작업지시 착수일 ~ 공정 기한 ( 없으면 작업지시 납기 · 그것도 없으면 착수일 ) — 그 사이 매일 그 설비 칸에
+    //   날짜 범위 = 공정 시작( 없으면 작업지시 착수일 · 11-27 ) ~ 공정 기한 ( 없으면 작업지시 납기 · 그것도 없으면 착수일 ) — 그 사이 매일 그 설비 칸에
     //   대상 = 취소를 뺀 대기 · 진행 · 완료 · 도번 = 품번 · 수량 = 지시 수량 + 단위 · 작업자 = 공정 작업자 ( 11-25 : 설비 · 작업자 여러 개 )
     public function planSheetJobs(Request $request) {
         $data = $request->validate(['from' => ['required', 'date_format:Y-m-d']]);
         $from = $data['from'];
         $to   = date('Y-m-d', strtotime($from . ' +13 days'));
-        $end  = 'COALESCE(o.due_date, w.due_date, w.start_date)';
+        $start = 'COALESCE(o.start_date, w.start_date)';   // 공정 시작 기한 ( 11-27 )
+        $end   = 'COALESCE(o.due_date, w.due_date, o.start_date, w.start_date)';
 
         // 설비 여러 개 ( 11-25 · MES_1125 #5 ) — 공정의 설비마다 그 설비 칸에 한 건 · 작업자는 공정의 작업자 이름을 모아 ( '김 , 이' )
         $hasEquip = fn ($q) => $q->whereNotNull('o.equipment_idx')
@@ -192,11 +194,11 @@ class WorkOrderController extends Controller {
             ->join('item as i', 'i.item_idx', '=', 'w.item_idx')
             ->where($hasEquip)->whereNotNull('w.start_date')
             ->where('w.status', '!=', 'CANCELED')
-            ->where('w.start_date', '<=', $to)
+            ->whereRaw("{$start} <= ?", [$to])
             ->whereRaw("{$end} >= ?", [$from])
             ->orderBy('w.start_date')->orderBy('w.wo_no')->orderBy('o.seq')
             ->get([
-                'o.work_order_op_idx', 'o.equipment_idx', 'o.worker_idx', 'w.start_date as start', DB::raw("{$end} as end"),
+                'o.work_order_op_idx', 'o.equipment_idx', 'o.worker_idx', DB::raw("{$start} as start"), DB::raw("{$end} as end"),
                 'i.item_code as no', 'w.target_qty as qty', 'i.spec_unit as unit',
             ]);
         $assigns = WorkOrderService::opAssignments($rows);
@@ -323,6 +325,7 @@ class WorkOrderController extends Controller {
             'lines.*.ops.*.crews.*.equipment_idx'    => 'nullable|integer',
             'lines.*.ops.*.crews.*.worker_idxs'      => 'nullable|array|max:20',
             'lines.*.ops.*.crews.*.worker_idxs.*'    => ['integer', User::pickableRule()],
+            'lines.*.ops.*.start_date'               => 'nullable|date_format:Y-m-d',
             'lines.*.ops.*.due_date'                 => 'nullable|date_format:Y-m-d',
             'lines.*.ops.*.insp_first'               => 'nullable|in:Y,N',
             'lines.*.ops.*.insp_middle'              => 'nullable|in:Y,N',
@@ -565,6 +568,7 @@ class WorkOrderController extends Controller {
                 'worker_idx'        => $o->worker_idx,
                 'crews'             => $assign['crews'],   // 11-25 : 「설비 - 작업자」 묶음 ( 첫 묶음 = 대표 )
                 'cycle_time_sec'    => (float) $o->cycle_time_sec,
+                'start_date'        => $o->start_date?->toDateString(),
                 'due_date'          => $o->due_date?->toDateString(),
                 'insp_first'        => $o->insp_first,
                 'insp_middle'       => $o->insp_middle,

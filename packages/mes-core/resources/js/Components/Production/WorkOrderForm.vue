@@ -99,7 +99,7 @@
             <div class="flex gap-4 flex-1 min-h-0">
                 <!-- 줄 목록 -->
                 <!-- 너비 320px ( 11-18 — 240 에서는 품목 · LOT 이 잘렸다 ) · 품목 이름은 두 줄까지 -->
-                <div class="w-80 shrink-0 border rounded overflow-y-auto self-start max-h-full">
+                <div class="w-64 shrink-0 border rounded overflow-y-auto self-start max-h-full">
                     <button v-for="(l, i) in lines" :key="l._key" type="button"
                         class="w-full text-left px-2.5 py-2 border-b last:border-b-0 transition-colors"
                         :class="selected === i ? 'bg-blue-50' : 'hover:bg-gray-50'"

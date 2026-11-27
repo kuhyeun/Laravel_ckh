@@ -32,7 +32,7 @@
             </div>
             <p v-if="cur?.remark" class="mt-1.5 text-xs text-gray-500 whitespace-pre-line">{{ cur.remark }}</p>
         </template>
-        <div v-if="modal" class="flex justify-end mt-4 pt-4 border-t">
+        <div v-if="modal" class="modal-foot flex justify-end mt-4 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
         </div>
     </div>

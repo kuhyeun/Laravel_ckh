@@ -15,6 +15,7 @@ use MesCore\Config\Controllers\LotRuleController;
 use MesCore\Config\Controllers\SiteConfigController;
 use MesCore\Config\Controllers\DocTemplateController;
 use MesCore\Config\Controllers\NotificationPrefController;
+use MesCore\Config\Controllers\NoticeController;
 use MesCore\Auth\Middleware\UserAuth;
 use MesCore\Auth\Middleware\MenuAuth;
 
@@ -289,6 +290,12 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         Route::get('/list', [DocTemplateController::class, 'list'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_read')->name('list');
         Route::post('/save', [DocTemplateController::class, 'save'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_write')->name('save');
         Route::post('/delete', [DocTemplateController::class, 'delete'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_delete')->name('del');
+    });
+
+    // 공지사항 ( Config/NoticeManage · 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 흐름 시간 ( 목록에서 뺀 공지 삭제는 컨트롤러가 삭제 권한을 본다 )
+    Route::prefix('notice')->name('notice.')->group(function() {
+        Route::get('/data', [NoticeController::class, 'data'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_read')->name('data');
+        Route::post('/save', [NoticeController::class, 'save'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('save');
     });
 
     // 알림관리 ( Config/NotificationManage · 11-23 ) — 사용자 × 알림 종류 받기 설정 ( 내 알림 목록은 common.notifications.* )

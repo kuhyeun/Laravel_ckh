@@ -65,14 +65,16 @@
                         :class="viewMode === m.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="viewMode = m.value">{{ m.label }}</button>
                 </div>
                 <BaseCheckbox v-model="showOps" variant="checkbox">공정까지 보기</BaseCheckbox>
-                <div class="flex-1"></div>
-                <span class="flex items-center gap-2 text-[11px] text-gray-500">
-                    <span class="inline-flex items-center gap-1"><span class="w-5 h-2.5 rounded-sm border border-blue-300 bg-blue-50 relative overflow-hidden"><span class="absolute inset-y-0 left-0 w-1/2 bg-blue-400"></span></span>계획 · 진척( 생산 입고 ÷ 지시 )</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-5 h-1 rounded-full bg-gray-700/70"></span>실제</span>
-                    <span class="inline-flex items-center gap-1"><span class="text-gray-500">◆</span>공정 납기</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-400"></span>지연</span>
-                    <span class="text-gray-400">· 기간 = 지시서 일정이 겹치는 것( 비면 오늘 ±30 일 ) · 줄을 누르면 실적 상세</span>
-                </span>
+                <span class="text-[11px] text-gray-400">기간 = 지시서 일정이 겹치는 것( 비면 오늘 ±30 일 ) · 줄을 누르면 실적 상세 · 막대에 마우스를 올리면 자세히</span>
+            </div>
+            <!-- 범례 ( 11-27 · 표 바로 위 — 계획 · 실제를 위아래 두 막대로 ) -->
+            <div class="flex items-center flex-wrap gap-x-5 gap-y-1 px-3 py-1.5 border-t border-gray-200 bg-white shrink-0 text-xs text-gray-600">
+                <span class="inline-flex items-center gap-1.5"><span class="w-7 h-3 rounded-sm border border-slate-400 bg-slate-100"></span><b class="font-semibold">계획</b> 착수 ~ 기한 <span class="text-gray-400">( 공정은 작업지시의 공정 기간 · 시작이 없으면 앞 공정 기한부터 )</span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-7 h-2 rounded-sm bg-blue-500"></span><b class="font-semibold">실제</b> 진행 중 <span class="text-gray-400">( 첫 실적 ~ 오늘 )</span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-7 h-2 rounded-sm bg-green-500"></span>완료</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-7 h-2 rounded-sm bg-red-500"></span>기한 넘긴 날</span>
+                <span class="inline-flex items-center gap-1.5"><span class="text-gray-500">◆</span>기한 <span class="text-red-600">◆</span>기한 지남</span>
+                <span class="inline-flex items-center gap-1.5"><b class="text-blue-700">30%</b> 수량 진척 <span class="text-gray-400">( 생산 입고 ÷ 지시 )</span></span>
             </div>
             <div class="relative flex-1 min-h-0 flex">
                 <!-- 지시서별 : 왼쪽 목록 -->
@@ -323,7 +325,7 @@ function drillDown(row) {
 // ---- 일정 ( 간트 · 11-23 ) ----
 const VIEW_MODES = [{ value: 'sheet', label: '지시서별' }, { value: 'all', label: '전체' }];
 const viewMode      = ref('sheet');
-const showOps       = ref(false);
+const showOps       = ref(true);    // 공정까지 보기 — 기본 켬 ( 11-27 )
 const schedule      = reactive({ sheets: [], total: 0, from: '', to: '' });   // from · to = 조회한 기간 ( 서버가 돌려준 값 — 비우면 오늘 ±30 일 )
 const selectedSheet = ref(null);
 const ganttSheets = computed(() => viewMode.value === 'all' ? schedule.sheets : schedule.sheets.filter(s => s.sheet_idx === selectedSheet.value));

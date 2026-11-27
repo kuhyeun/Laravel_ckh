@@ -7,7 +7,9 @@
        추가정보 : 정책 덮어쓰기( 입고검사 · 출하검사 · 차감 위치 — 대분류별 ) + 리드타임( 기본값 따름 / 품목별 ) + 표준시간( 읽기 전용 )
        커스텀 컬럼은 커스텀 컬럼 기능 개발 시 추가
      - 시리얼 사용 스위치는 기능 스위치 feature.serial 이 켜져 있을 때만 ( 이미 켜진 품목은 끌 수 있게 보인다 )
-     - 삭제 없음 : 사용 여부로 내림 -->
+     - 삭제 없음 : 사용 여부로 내림
+     - 세트 ( 11-27 · 대분류 SET ) : 탭 = 기본 · 세트 구성 만 ( 공정 · 단가 · 거래처 · 추가정보 · 첨부 없음 ) · 기본에서도 소분류 · 조달 · 판매 · 시리얼은 숨김
+       세트 구성 = 묶을 품목( 제품 · 판매 자재 ) — 순서만 · 수량 없음 / 세트가 아닌 품목은 기본 탭 아래 「포함된 세트」 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
@@ -25,6 +27,7 @@
                 {{ t.label }}
                 <span v-if="t.key === 'files' && fileCount" class="ml-0.5 text-xs text-gray-400">{{ fileCount }}</span>
                 <span v-if="t.key === 'partners'" class="text-xs text-gray-400">( {{ itemPartners.length }} )</span>
+                <span v-if="t.key === 'set'" class="text-xs text-gray-400">( {{ setLines.length }} )</span>
                 <span v-if="tabHasError(t.key)" class="ml-0.5 text-red-500">•</span>
             </button>
         </div>
@@ -44,7 +47,7 @@
             <FormField label="대분류" required :error="errors.item_type">
                 <BaseSelect v-model="form.item_type" :options="typeOptions" class="w-full" :disabled="!canWrite" @update:model-value="onTypeChange" />
             </FormField>
-            <FormField label="소분류" required :error="errors.item_kind">
+            <FormField v-if="!isSet" label="소분류" required :error="errors.item_kind">
                 <BaseSelect v-model="form.item_kind" :options="kindOptions" class="w-full" :disabled="!canWrite" />
             </FormField>
             <FormField label="규격" :error="errors.spec">
@@ -60,13 +63,13 @@
             </FormField>
 
             <!-- 조달 구분 · 판매 여부 ( 11-13 ) — 발주서에는 구매만 · 수주 / 출하에는 판매만 나온다 -->
-            <div>
+            <div v-if="!isSet">
                 <label class="block text-gray-500 font-medium mb-1">조달 구분</label>
                 <BaseSelect v-model="form.procure_type" :options="procureOptions" class="w-full" :disabled="!canWrite" />
                 <p class="text-xs text-gray-400 mt-0.5">{{ procureHint }}</p>
                 <p v-if="errors.procure_type" class="text-xs text-red-500 mt-0.5">{{ errors.procure_type[0] }}</p>
             </div>
-            <FormField label="판매 여부" :error="errors.is_sale">
+            <FormField v-if="!isSet" label="판매 여부" :error="errors.is_sale">
                 <div class="h-8 flex items-center">
                     <BaseCheckbox variant="switch" v-model="form.is_sale" true-value="Y" false-value="N" :disabled="!canWrite">
                         {{ form.is_sale === 'Y' ? '판매함' : '판매 안 함' }}
@@ -81,7 +84,7 @@
                     </BaseCheckbox>
                 </div>
             </FormField>
-            <FormField v-if="serialEnabled || form.serial_use === 'Y'" label="시리얼" hint="낱개마다 번호 — 중요 제품만" :error="errors.serial_use">
+            <FormField v-if="!isSet && (serialEnabled || form.serial_use === 'Y')" label="시리얼" hint="낱개마다 번호 — 중요 제품만" :error="errors.serial_use">
                 <div class="h-8 flex items-center">
                     <BaseCheckbox variant="switch" v-model="form.serial_use" true-value="Y" false-value="N" :disabled="!canWrite">
                         {{ form.serial_use === 'Y' ? '사용' : '사용 안 함' }}
@@ -124,9 +127,46 @@
             </div>
 
             <!-- 비고 : 처음엔 한 줄( 다른 칸과 같은 높이 ) · 길면 모서리를 끌어 늘린다 / ! : 공통 textarea.base-input 이 최소 2줄 높이를 정해 두어서 -->
+            <!-- 포함된 세트 ( 11-27 · 세트가 아닌 품목 ) -->
+            <div v-if="!isSet && includedSets.length" class="col-span-4 flex items-center flex-wrap gap-1.5 text-xs">
+                <span class="text-gray-500 font-medium mr-1">포함된 세트</span>
+                <span v-for="s in includedSets" :key="s.item_idx" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700" :class="s.is_use !== 'Y' ? 'opacity-50 line-through' : ''" :title="s.item_name">{{ s.item_code }} {{ s.item_name }}</span>
+            </div>
             <FormField label="비고" class="col-span-4">
                 <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-8 !py-[5px] !leading-5" style="height: 32px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
             </FormField>
+        </div>
+
+        <!-- 탭 · 세트 구성 ( 11-27 · 세트만 ) — 묶을 품목 : 제품 · 판매 자재 · 순서만 ( 끌어 옮기기 ) · 수량 없음 -->
+        <div v-if="isSet" v-show="tab === 'set'" class="pt-4">
+            <div class="flex items-center gap-2 mb-2">
+                <span class="text-xs text-gray-500">수주에서 이 세트를 고르면 아래 품목들이 수주 품목으로 들어갑니다. ( 제품 · 판매 여부가 켜진 자재 )</span>
+                <div class="flex-1"></div>
+                <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="openSetPicker">+ 품목 여러 개</BaseButton>
+            </div>
+            <p v-if="errors.set_items" class="text-xs text-red-500 mb-1">{{ errors.set_items[0] }}</p>
+            <div class="border rounded overflow-auto max-h-[50vh]">
+                <table class="w-full table-fixed text-xs">
+                    <colgroup><col class="w-8"><col class="w-10"><col class="w-16"><col class="w-48"><col><col class="w-40"><col class="w-14"><col class="w-10"></colgroup>
+                    <thead class="bg-gray-50 text-gray-500 sticky top-0">
+                        <tr><th></th><th class="px-2 py-1.5">순서</th><th class="px-2 py-1.5">구분</th><th class="px-2 py-1.5 text-left">품번</th><th class="px-2 py-1.5 text-left">품명</th><th class="px-2 py-1.5 text-left">규격</th><th class="px-2 py-1.5">단위</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        <tr v-if="!setLines.length"><td colspan="8" class="px-3 py-6 text-center text-gray-400">세트에 넣을 품목이 없습니다.<template v-if="canWrite"> [+ 품목 여러 개] 로 고르세요.</template></td></tr>
+                        <tr v-for="(m, i) in setLines" :key="m.item_idx" class="border-t" :class="setDrag === i ? 'opacity-40' : ''"
+                            :draggable="canWrite" @dragstart="setDrag = i" @dragover.prevent @drop="dropSet(i)" @dragend="setDrag = null">
+                            <td class="px-1 text-center text-gray-300" :class="canWrite ? 'cursor-move' : ''">≡</td>
+                            <td class="px-2 py-1.5 text-center text-gray-500">{{ i + 1 }}</td>
+                            <td class="px-2 py-1.5 text-center"><span class="text-[10px] px-1 rounded" :class="m.item_type === 'MATERIAL' ? 'bg-gray-100 text-gray-600' : 'bg-blue-50 text-blue-700'">{{ m.item_type === 'MATERIAL' ? '자재' : '제품' }}</span></td>
+                            <td class="px-2 py-1.5 truncate" :title="m.item_code">{{ m.item_code }}<span v-if="m.is_use === 'N'" class="ml-1 text-[10px] text-red-500">미사용</span></td>
+                            <td class="px-2 py-1.5 truncate" :title="m.item_name">{{ m.item_name }}</td>
+                            <td class="px-2 py-1.5 truncate" :title="m.spec ?? ''">{{ m.spec }}</td>
+                            <td class="px-2 py-1.5 text-center text-gray-500">{{ m.spec_unit }}</td>
+                            <td class="px-1 text-center"><button v-if="canWrite" type="button" class="text-gray-400 hover:text-red-500" title="빼기" @click="setLines.splice(i, 1)">✕</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <!-- 탭 · 공정 ( 제품만 ) -->
@@ -409,6 +449,8 @@ import { showAlert } from '@core/Utils/message';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { fmtNum } from '@core/Utils/format';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -471,7 +513,8 @@ const FIELD_TAB = {
     ...Object.fromEntries(PRICE_FIELDS.map(f => [f.key, 'price'])),
 };
 // main_material.* 는 기본 탭, 라우팅은 공정 탭, 정책 · 리드타임은 추가정보 탭
-const tabOf = (field) => field.startsWith('routing_') ? 'routing'
+const tabOf = (field) => field.startsWith('set_items') ? 'set'
+    : field.startsWith('routing_') ? 'routing'
     : field.startsWith('partners') ? 'partners'
     : (field.startsWith('policies.') || field.startsWith('lead_time')) ? 'extra' : (FIELD_TAB[field] ?? 'basic');
 
@@ -599,6 +642,8 @@ async function loadFormData() {
         })));
         processes.value    = data.processes ?? [];
         bomLineCount.value = data.bom_line_count ?? 0;
+        setLines.splice(0, setLines.length, ...(data.set_items ?? []));   // 세트 구성 ( 11-27 )
+        includedSets.value = data.included_sets ?? [];
 
         if (data.main_material) {
             Object.assign(mainMaterial, data.main_material);
@@ -663,7 +708,31 @@ const defaultLeadText = computed(() => {
 
 // 대분류 변경 → 소분류가 맞지 않으면 첫 항목으로
 const isProduct = computed(() => form.item_type === 'PRODUCT');
-const visibleTabs = computed(() => TABS.filter(t => t.key !== 'routing' || isProduct.value));
+const isSet     = computed(() => form.item_type === 'SET');   // 세트 ( 11-27 ) : 기본 · 세트 구성 탭만
+const visibleTabs = computed(() => isSet.value
+    ? [TABS[0], { key: 'set', label: '세트 구성' }]
+    : TABS.filter(t => t.key !== 'routing' || isProduct.value));
+
+// ---- 세트 구성 ( 11-27 ) ----
+const setLines     = reactive([]);   // [{ item_idx, item_code, item_name, spec, spec_unit, item_type, is_use }] 순서대로
+const includedSets = ref([]);        // 이 품목이 들어 있는 세트
+const setDrag      = ref(null);
+const modalStore   = useModalStore();
+function dropSet(i) {
+    const from = setDrag.value;
+    setDrag.value = null;
+    if (from === null || from === i) return;
+    const [r] = setLines.splice(from, 1);
+    setLines.splice(i, 0, r);
+}
+function openSetPicker() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '세트에 넣을 품목',
+        remote: { use: 'SET_PART' }, showType: true, multiple: true,
+        exclude: [form.item_idx, ...setLines.map(m => m.item_idx)].filter(Boolean),
+        onPickMany: (rows) => rows.forEach(r => { if (!setLines.some(m => Number(m.item_idx) === Number(r.item_idx))) setLines.push(r); }),
+    }, { size: 'xl' });
+}
 
 // 조달 구분 선택지 — 자재 : 구매 · 생산 · 사급 / 제품 : 생산( 만들어 쓴다 ) · 구매( 사서 쓰는 상품 · 반제품 )
 //   생산 = 값 NONE ( 11-26 · 전에는 '해당 없음' — 이름만 바꿈 · 구매가 아니면 발주 대상이 아닌 것은 그대로 )
@@ -680,6 +749,8 @@ function onTypeChange(type) {
     // 대분류를 바꾸면 조달 구분 · 판매 여부도 그 대분류 기본값으로
     form.procure_type = type === 'MATERIAL' ? 'BUY' : 'NONE';
     form.is_sale      = type === 'MATERIAL' ? 'N' : 'Y';
+    if (type === 'SET') form.serial_use = 'N';
+    if (!visibleTabs.value.some(t => t.key === tab.value)) tab.value = 'basic';
     const kinds = ITEM_KINDS[type] ?? [];
     if (!kinds.some(k => k.value === form.item_kind)) {
         form.item_kind = kinds[0]?.value ?? '';
@@ -741,6 +812,7 @@ async function save() {
                 partner_idx: p.partner_idx === '' ? null : Number(p.partner_idx),
                 unit_price: p.unit_price === '' || p.unit_price === null ? null : p.unit_price,
             })),
+            set_items: isSet.value ? setLines.map(m => Number(m.item_idx)) : null,   // 세트 구성 ( 11-27 )
             lead_time: {
                 mode: leadTime.mode,
                 ...Object.fromEntries(LEAD_STAGES.map(st => [st.key, leadTime[st.key] === '' || leadTime[st.key] === null ? null : Number(leadTime[st.key])])),

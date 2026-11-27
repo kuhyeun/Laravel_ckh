@@ -41,7 +41,7 @@
         </div>
 
         <!-- 액션 -->
-        <div class="flex items-center justify-end gap-2 mt-3 pt-4 border-t">
+        <div class="modal-foot flex items-center justify-end gap-2 mt-3 pt-4 border-t">
             <BaseButton v-if="isEdit && canDelete" variant="danger" size="sm" @click="remove">삭제</BaseButton>
             <div class="flex-1"></div>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>

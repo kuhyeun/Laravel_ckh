@@ -44,7 +44,7 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 mt-4 pt-4 border-t shrink-0">
+        <div class="modal-foot flex items-center justify-end gap-2 mt-4 pt-4 border-t shrink-0">
             <BaseButton variant="danger" @click="$emit('close')">삭제</BaseButton>
             <div class="flex-1"></div>
             <BaseButton variant="secondary" @click="showErrors">오류 보기 ( 예시 )</BaseButton>

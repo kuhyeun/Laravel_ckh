@@ -25,7 +25,7 @@
             <DataGrid class="flex-1" :data="gridRows" :columns="columns" :options="{ rowHeight: 'auto' }" empty-text="해당하는 행이 없습니다." />
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-4 border-t">
+        <div class="modal-foot flex items-center justify-end gap-2 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
         </div>
     </div>

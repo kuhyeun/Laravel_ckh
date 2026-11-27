@@ -99,16 +99,17 @@ onUnmounted(() => {
     /* 위쪽 고정 : 가운데 정렬이면 탭을 바꿔 높이가 달라질 때 위쪽이 움직인다 → 위에서 일정 거리에 두고 아래로만 늘고 줄게
        화면보다 길면 모달 안에서 스크롤 */
     .modal-overlay {
-        padding-top: 6vh;
+        padding: 6vh 16px 0;   /* 좌우 16px : 화면이 모달보다 좁아도 가장자리에 붙지 않게 ( 11-27 ) */
     }
     .modal-overlay .modal-inner {
         max-height: 88vh;
     }
 
-    .size-sm { max-width: 400px; }
-    .size-md { max-width: 600px; }
-    .size-lg { max-width: 800px; }
-    .size-xl { max-width: 1240px; }
+    /* 11-27 : 크기마다 100px 넓힘 ( 좁다는 의견 — sm 400 · md 600 · lg 800 · xl 1240 → ) · 화면이 좁으면 화면 폭까지 */
+    .size-sm { max-width: 500px; }
+    .size-md { max-width: 700px; }
+    .size-lg { max-width: 900px; }
+    .size-xl { max-width: 1340px; }
     /* 거의 전체 화면 ( LOT 추적 흐름도 등 — 높이 고정 · 안쪽이 나눠 쓴다 ) */
     .size-full { max-width: 96vw; height: 88vh; }
 

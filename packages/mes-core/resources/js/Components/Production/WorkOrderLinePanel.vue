@@ -150,13 +150,13 @@
                 <table class="w-full min-w-[872px] table-fixed text-xs">
                     <colgroup>
                         <col class="w-6"><col class="w-12"><col><col class="w-14">
-                        <col class="w-[22rem]"><col class="w-36">
+                        <col class="w-[20rem]"><col class="w-60">
                         <col class="w-28"><col class="w-8">
                     </colgroup>
                     <thead class="bg-gray-50 text-gray-500">
                         <tr>
                             <th></th><th class="px-2 py-1.5">OP</th><th class="px-2 py-1.5 text-left">공정</th><th class="px-2 py-1.5">구분</th>
-                            <th class="px-2 py-1.5 text-left">설비 · 작업자 <span class="font-normal text-gray-400">( 설비마다 그 설비의 작업자 )</span></th><th class="px-2 py-1.5">기한</th>
+                            <th class="px-2 py-1.5 text-left">설비 · 작업자 <span class="font-normal text-gray-400">( 설비마다 그 설비의 작업자 )</span></th><th class="px-2 py-1.5">기간 <span class="font-normal text-gray-400">( 시작 ~ 기한 )</span></th>
                             <th class="px-2 py-1.5">초 · 중 · 종</th><th></th>
                         </tr>
                     </thead>
@@ -167,7 +167,7 @@
                             :draggable="structEditable" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
                             <td class="px-1 text-center text-gray-300" :class="structEditable ? 'cursor-move' : ''">≡</td>
                             <td class="px-2 py-1 text-center text-gray-500">{{ seqLabels[i] }}</td>
-                            <td class="px-2 py-1">{{ procOf(o)?.process_name }} <span class="text-gray-400">{{ procOf(o)?.process_code }}</span>
+                            <td class="px-2 py-1">{{ procOf(o)?.process_name }} <span class="text-gray-400 whitespace-nowrap">{{ procOf(o)?.process_code }}</span>
                                 <span v-if="!o.routing_line_idx" class="ml-1 text-[10px] text-blue-600">추가</span>
                                 <p v-if="errors[`ops.${i}.process_idx`]" class="err">{{ errors[`ops.${i}.process_idx`][0] }}</p>
                             </td>
@@ -177,7 +177,7 @@
                             <td class="px-1.5 py-1">
                                 <div v-for="(c, ci) in o.crews" :key="c._k" class="flex items-center gap-1" :class="ci ? 'mt-1' : ''">
                                     <template v-if="procOf(o)?.equipments?.length">
-                                        <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-36 shrink-0" :disabled="!structEditable" />
+                                        <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-28 shrink-0" :disabled="!structEditable" />
                                         <span class="text-gray-300 shrink-0">-</span>
                                     </template>
                                     <MultiSelect v-model="c.worker_idxs" :options="workerOptions" :first-tag="ci === 0 ? '대표' : ''" placeholder="작업자" empty-text="고를 수 있는 작업자가 없습니다." class="flex-1 min-w-0" :disabled="!runEditable" />
@@ -188,7 +188,12 @@
                                 <p v-if="errors[`ops.${i}.equipment_idx`]" class="err">{{ errors[`ops.${i}.equipment_idx`][0] }}</p>
                                 <p v-for="k in crewErrorKeys(i)" :key="k" class="err">{{ errors[k][0] }}</p>
                             </td>
-                            <td class="px-1.5 py-1"><BaseDatePicker v-model="o.due_date" size="md" class="w-full" :disabled="!runEditable" /></td>
+                            <!-- 공정 기간 ( 11-27 ) : 달력에서 시작 · 끝을 한 번에 ( 하루면 같은 날 두 번 또는 한 번 ) -->
+                            <td class="px-1.5 py-1">
+                                <BaseDatePicker :model-value="[o.start_date, o.due_date]" range clearable size="md" class="w-full" :disabled="!runEditable"
+                                    @update:model-value="([a, b]) => { o.start_date = a; o.due_date = b; }" />
+                                <p v-if="errors[`ops.${i}.due_date`]" class="err">{{ errors[`ops.${i}.due_date`][0] }}</p>
+                            </td>
                             <td class="px-2 py-1 text-center">
                                 <template v-if="isIfl(procOf(o))">
                                     <input v-for="k in IFL_KEYS" :key="k.key" type="checkbox" class="accent-blue-600 w-4 h-4 mx-1.5 align-middle cursor-pointer" true-value="Y" false-value="N" v-model="o[k.key]" :disabled="!structEditable" :title="`${k.label} 검사 — 판정은 품질관리 > 공정검사에서`" />

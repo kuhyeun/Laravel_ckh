@@ -178,19 +178,22 @@ class DashboardController extends Controller {
         ])->sortByDesc('qty')->values()->all();
     }
 
-    // 오늘 기한 공정 ( 공정 기한 = 오늘 · 비었으면 지시 기한 = 오늘 ) — 취소 지시 제외
+    // 오늘 할 공정 ( 11-27 · 전에는 오늘 기한 공정 ) — 공정 기간( 시작 ~ 기한 )에 오늘이 들어가는 공정 — 취소 지시 제외
+    //   시작이 없으면 기한 하루 · 기한도 없으면 지시 기한 하루 ( 전과 같음 )
     private function todayOps(string $t): array {
+        $due   = 'COALESCE(o.due_date, w.due_date)';
+        $start = "COALESCE(o.start_date, {$due})";
         return DB::table('work_order_op as o')
             ->join('work_order as w', 'w.work_order_idx', '=', 'o.work_order_idx')
             ->join('process as p', 'p.process_idx', '=', 'o.process_idx')
             ->join('item as i', 'i.item_idx', '=', 'w.item_idx')
             ->where('w.status', '!=', 'CANCELED')
-            ->whereRaw('COALESCE(o.due_date, w.due_date) = ?', [$t])
+            ->whereRaw("{$start} <= ? AND {$due} >= ?", [$t, $t])
             ->orderByRaw("FIELD(o.status, 'RUN', 'WAIT', 'DONE'), w.wo_no, o.seq")
             ->limit(self::LIMIT)
-            ->get(['o.work_order_op_idx as id', 'w.work_order_idx', 'w.sheet_idx', 'o.status', 'o.seq', 'p.process_name', 'p.system_key', 'i.item_code', 'i.item_name', 'o.qty', 'w.target_qty'])
+            ->get(['o.work_order_op_idx as id', 'w.work_order_idx', 'w.sheet_idx', 'o.status', 'o.seq', 'p.process_name', 'p.system_key', 'i.item_code', 'i.item_name', 'o.qty', 'w.target_qty', DB::raw("{$due} as due")])
             ->map(fn ($r) => [
-                'id' => $r->id, 'work_order_idx' => $r->work_order_idx, 'sheet_idx' => $r->sheet_idx, 'status' => $r->status,
+                'id' => $r->id, 'work_order_idx' => $r->work_order_idx, 'sheet_idx' => $r->sheet_idx, 'status' => $r->status, 'due' => $r->due,
                 'process' => \MesCore\Support\OpSeq::name($r->seq, \MesCore\Support\OpSeq::isRmKey($r->system_key), $r->process_name), 'item' => $this->itemText($r), 'done' => (float) $r->qty, 'target' => (float) $r->target_qty,
             ])->all();
     }

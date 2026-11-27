@@ -261,6 +261,12 @@ html, body, button, input, select, textarea, .swal2-popup {
     gap: 6px;
   }
 
+  /* 창 아래 단추 줄( ModalFooter · .modal-foot )의 단추만 조금 크게 ( 11-27 ) */
+  .modal-foot .base-btn {
+    height: 36px;
+    padding: 0 14px;
+  }
+
   .base-btn:not(:disabled):hover {
     background: theme('colors.gray.100');
     border-color: theme('colors.gray.400');
