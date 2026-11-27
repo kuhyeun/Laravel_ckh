@@ -142,29 +142,6 @@ return [
                 'level_perms' => [ 1 => [ 'can_write' => 'Y' ] ],
             ],
             [
-                // 라벨 양식 ( 11-18 ) — 격자로 칸을 나눠 라벨 배치를 만든다 ( 바코드 · QR ) · 데이터는 label.template.*
-                'menu_code' => '1017',
-                'menu_name' => '라벨 양식',
-                'menu_icon' => null,
-                'module_code' => 'Label',
-                'feature_key' => 'feature.barcode',
-                'menu_route_name' => '',
-                'url_path' => '/config/label-template',
-                'page_component' => 'Label/LabelTemplateManage',
-                'menu_level' => 99,
-            ],
-            [
-                // 문서 양식 ( 11-18 ) — A4 문서( 발주서 · 출하지시서 )의 배치 : 머리 격자 + 품목 표 + 아래 격자 · 데이터는 config.docTemplate.*
-                'menu_code' => '1018',
-                'menu_name' => '문서 양식',
-                'menu_icon' => null,
-                'module_code' => 'Config',
-                'menu_route_name' => '',
-                'url_path' => '/config/doc-template',
-                'page_component' => 'Config/DocTemplateManage',
-                'menu_level' => 99,
-            ],
-            [
                 // 공지사항 ( 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 게시 기간 · 흐름 시간 · 데이터는 config.notice.*
                 'menu_code' => '1019',
                 'menu_name' => '공지사항',
@@ -173,6 +150,18 @@ return [
                 'menu_route_name' => '',
                 'url_path' => '/config/notice',
                 'page_component' => 'Config/NoticeManage',
+                'menu_level' => 99,
+            ],
+            [
+                // 기타 설정 ( 11-27 ) — LOT 규칙 · 라벨 양식 · 문서 양식을 탭 하나로 ( 전에는 1011 · 1017 · 1018 메뉴 — 마이그레이션 000061 이 합침 )
+                //   권한은 이 메뉴 하나 · 탭은 기능 스위치( feature.lot · feature.barcode )로 숨긴다 · 데이터는 config.lot_rule.* · label.template.* · config.docTemplate.*
+                'menu_code' => '1020',
+                'menu_name' => '기타 설정',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'menu_route_name' => '',
+                'url_path' => '/config/etc',
+                'page_component' => 'Config/EtcSetting',
                 'menu_level' => 99,
             ],
             [
@@ -258,18 +247,6 @@ return [
                 'url_path' => '/config/lead-time',
                 'page_component' => 'Config/LeadTimeManage',
                 'is_display' => 'N',
-                'menu_level' => 99,
-                'level_perms' => [ 1 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 10 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 99 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ] ],
-            ],
-            [
-                'menu_code' => '1011',
-                'menu_name' => 'LOT규칙관리',
-                'menu_icon' => null,
-                'module_code' => 'Config',
-                'feature_key' => 'feature.lot',
-                'menu_route_name' => '',
-                'url_path' => '/config/lot-rule',
-                'page_component' => 'Config/LotRuleManage',
                 'menu_level' => 99,
                 'level_perms' => [ 1 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 10 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 99 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ] ],
             ],
@@ -428,17 +405,6 @@ return [
                 'menu_route_name' => '',
                 'url_path' => '/stock/adjust',
                 'page_component' => 'Stock/StockAdjust',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '3007',
-                'menu_name' => '창고이동',
-                'menu_icon' => null,
-                'module_code' => 'Material',
-                'menu_route_name' => '',
-                'url_path' => '/stock/move',
-                'page_component' => 'Stock/StockMove',
-                'is_display' => 'N',
                 'menu_level' => 99,
             ],
         ],
@@ -899,10 +865,13 @@ return [
         'children' => [
             [
                 'menu_code' => '11001',
-                'menu_name' => '도면 버전 관리 ( 미개발 )',
+                'menu_name' => '도면 버전 관리',
                 'menu_icon' => null,
                 'module_code' => 'Document',
+                // 제품 품목마다 도면 버전 · 버전마다 파일 여러 개 ( 11-27 — 파일은 첨부 ref_type drawing_version )
                 'menu_route_name' => '',
+                'url_path' => '/document/drawing',
+                'page_component' => 'Document/DrawingManage',
                 'menu_level' => 99,
             ],
             [

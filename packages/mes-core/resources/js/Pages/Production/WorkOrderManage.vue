@@ -191,7 +191,7 @@ function openModal(row) {
                 if (opts.silent) { load(); return; }   // 날짜 수정 : 알림은 수정 창이 띄웠다 ( 11-25 )
                 const base = saved.canceled ? `${saved.sheet_no} 를 취소했습니다.`
                     : saved.canceled_line ? `${saved.canceled_line} 줄을 취소했습니다.`
-                    : `${saved.sheet_no} ${row ? '수정' : '등록'}되었습니다.${saved.lines ? ` 품목 줄 ${saved.lines.length}개` : ''}`;
+                    : `${saved.sheet_no} ${row ? '수정' : '등록'}되었습니다.${saved.lines ? ` 품목 ${saved.lines.length}개` : ''}`;
                 showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
                 load();
             },
@@ -208,7 +208,7 @@ async function cancelChecked() {
         return;
     }
     const names = target.slice(0, 3).map(r => r.sheet_no).join(', ') + (target.length > 3 ? ` 외 ${target.length - 3}건` : '');
-    const r = await showAlert('작업지시서 취소', `${target.length}건( ${names} )의 품목 줄 전부를 취소합니다.`, 'warning', 'confirm');
+    const r = await showAlert('작업지시서 취소', `${target.length}건( ${names} )의 품목 전부를 취소합니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     busy.value = true;
     try {

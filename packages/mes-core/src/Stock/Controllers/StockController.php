@@ -196,14 +196,15 @@ class StockController extends Controller {
     }
 
     // 창고 선택지 ( 입고 등록과 같은 트리 이름 ) + 재고현황 팝업에서 열 수 있는 처리 ( 각 처리 메뉴 쓰기 권한 )
-    //   제품 : 출고 = 제품출고( 기타출고만 ) · 조정 = 제품 재고조정 · 입고 없음( 생산 입고는 공정실적 ) / 창고이동은 자재 · 제품 같이
+    //   제품 : 출고 = 제품출고( 기타출고만 ) · 조정 = 제품 재고조정 · 입고 없음( 생산 입고는 공정실적 )
+    //   창고이동 ( 11-27 ) = 이 재고 화면( 재고관리 · 제품재고 )의 쓰기 권한 — 창고이동 메뉴는 없앴다
     public function warehouses(Request $request, MenuPermissionService $permissions) {
         /** @var User $user */
         $user      = Auth::user();
         $isProduct = $this->itemScope($request) === 'PRODUCT';
         return response()->json([
             'warehouses' => Warehouse::options(),
-            'can_move'   => $permissions->canPage($user, 'Stock/StockMove', 'can_write'),
+            'can_move'   => $permissions->canPage($user, $isProduct ? 'Product/ProductStock' : 'Stock/StockStatus', 'can_write'),
             'can_adjust' => $permissions->canPage($user, $isProduct ? 'Product/ProductAdjust' : 'Stock/StockAdjust', 'can_write'),
             'can_issue'  => $permissions->canPage($user, $isProduct ? 'Product/ProductIssue' : 'Production/MaterialIssue', 'can_write'),   // [출고] — 자재 : 작업지시 출고 · 기타출고 / 제품 : 기타출고
             'can_receipt'=> !$isProduct && $permissions->canPage($user, 'Purchase/ReceiptManage', 'can_write'),                          // [입고]
@@ -230,11 +231,47 @@ class StockController extends Controller {
         return $out;
     }
 
+    // 잔고 여러 행 ( 여러 LOT 창고이동 창 · 11-27 ) — 고른 순서대로 · 없어진 행은 뺀다 · 권한은 balance 와 같다
+    public function balances(Request $request, MenuPermissionService $permissions) {
+        /** @var User|null $user */
+        $user = Auth::user();
+        if (!$user || !$permissions->canPage($user, ['Stock/StockStatus', 'Product/ProductStock'], 'can_read')) {
+            abort(403, 'Permission Denied.');
+        }
+        $v    = $request->validate(['idxs' => 'required|array|min:1|max:200', 'idxs.*' => 'integer']);
+        $rows = StockBalance::query()->from('stock_balance as b')
+            ->join('item as i', 'i.item_idx', '=', 'b.item_idx')
+            ->join('warehouse as w', 'w.warehouse_idx', '=', 'b.warehouse_idx')
+            ->leftJoin('lot as l', 'l.lot_idx', '=', 'b.lot_idx')
+            ->whereIn('b.stock_balance_idx', $v['idxs'])
+            ->get(['b.stock_balance_idx', 'b.item_idx', 'b.lot_idx', 'b.warehouse_idx', 'b.qty',
+                   'i.item_code', 'i.item_name', 'i.spec as item_spec', 'i.spec_unit', 'w.warehouse_name',
+                   \Illuminate\Support\Facades\DB::raw(\MesCore\Stock\Models\Lot::showSql('l') . ' as lot_no'), 'l.external_lot_no', 'l.spec_value'])
+            ->keyBy('stock_balance_idx');
+        $out = collect($v['idxs'])->map(fn ($idx) => $rows[$idx] ?? null)->filter()->map(fn ($b) => [
+            'stock_balance_idx' => (int) $b->stock_balance_idx,
+            'item_idx'          => (int) $b->item_idx,
+            'lot_idx'           => (int) $b->lot_idx,
+            'warehouse_idx'     => (int) $b->warehouse_idx,
+            'item_code'         => $b->item_code,
+            'item_name'         => $b->item_name,
+            'item_spec'         => $b->item_spec,
+            'spec_unit'         => $b->spec_unit,
+            'warehouse_name'    => $b->warehouse_name,
+            'lot_no'            => $b->lot_no,
+            'external_lot_no'   => $b->external_lot_no,
+            'spec_value'        => $b->spec_value !== null ? (float) $b->spec_value : null,
+            'qty'               => (float) $b->qty,
+        ])->values();
+
+        return response()->json(['balances' => $out, 'warehouses' => Warehouse::options(), 'now' => now()->format('Y-m-d\TH:i')]);
+    }
+
     // 잔고 한 행 ( 창고이동 · 재고조정 · 출고 창이 연다 ) — 자재 · 제품 재고 화면과 그 처리 메뉴 어느 쪽 권한으로도
     public function balance(MenuPermissionService $permissions, int $balanceIdx) {
         /** @var User|null $user */
         $user = Auth::user();
-        if (!$user || !$permissions->canPage($user, ['Stock/StockStatus', 'Stock/StockMove', 'Stock/StockAdjust', 'Production/MaterialIssue', 'Product/ProductStock', 'Product/ProductAdjust', 'Product/ProductIssue'], 'can_read')) {
+        if (!$user || !$permissions->canPage($user, ['Stock/StockStatus', 'Stock/StockAdjust', 'Production/MaterialIssue', 'Product/ProductStock', 'Product/ProductAdjust', 'Product/ProductIssue'], 'can_read')) {
             abort(403, 'Permission Denied.');
         }
 

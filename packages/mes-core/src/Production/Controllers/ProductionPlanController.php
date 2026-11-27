@@ -125,8 +125,8 @@ class ProductionPlanController extends Controller {
             'end_date'                       => 'required|date_format:Y-m-d',
             'remark'                         => 'nullable|string|max:200',
         ], [
-            'sources.required' => '수주 줄을 하나 이상 담으세요.',
-            'sources.min'      => '수주 줄을 하나 이상 담으세요.',
+            'sources.required' => '수주 품목을 하나 이상 담으세요.',
+            'sources.min'      => '수주 품목을 하나 이상 담으세요.',
             'sources.*.qty.gt' => '담을 수량은 0보다 커야 합니다.',
         ], ['sources.*.qty' => '담을 수량', 'start_date' => '시작일', 'end_date' => '완료 예정일', 'remark' => '비고']);
         $plan = null;

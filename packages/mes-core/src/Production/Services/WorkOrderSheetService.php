@@ -40,6 +40,9 @@ class WorkOrderSheetService {
             $warnings[] = '생산 기한이 이미 지났습니다.';
         }
 
+        $notifier = app(\MesCore\Support\BizNotifier::class);
+        $before   = $sheet ? $notifier->woSnapshot((int) $sheet->sheet_idx) : null;   // 수정 알림의 「바뀐 것」 ( 11-27 )
+
         $saved = DB::transaction(function () use ($data, $sheet, &$warnings) {
             $sheet = $sheet ?? new WorkOrderSheet();
             $sheet->fill([
@@ -60,7 +63,7 @@ class WorkOrderSheetService {
             foreach (array_values($data['lines']) as $n => $line) {
                 $wo = !empty($line['work_order_idx']) ? $existing->get($line['work_order_idx']) : null;
                 if (!empty($line['work_order_idx']) && !$wo) {
-                    $errors["lines.{$n}.item_idx"] = ['이 지시서의 품목 줄이 아닙니다.'];
+                    $errors["lines.{$n}.item_idx"] = ['이 지시서의 품목이 아닙니다.'];
                     continue;
                 }
                 // 완료 · 취소 줄은 건드리지 않는다
@@ -114,13 +117,14 @@ class WorkOrderSheetService {
                 throw ValidationException::withMessages($errors);
             }
             if (!WorkOrder::where('sheet_idx', $sheet->sheet_idx)->exists()) {
-                throw ValidationException::withMessages(['lines' => ['품목 줄을 하나 이상 넣으세요.']]);
+                throw ValidationException::withMessages(['lines' => ['품목을 하나 이상 넣으세요.']]);
             }
 
             $this->refreshStatus($sheet);
             return $sheet;
         });
 
+        $notifier->woSaved($saved, $before);   // 알림 : 등록 · 수정 ( 11-27 )
         return [$saved->fresh(['lines', 'manager']), array_values(array_unique($warnings))];
     }
 
@@ -147,6 +151,7 @@ class WorkOrderSheetService {
                 }
             }
             $this->refreshStatus($wo->sheet);
+            app(\MesCore\Support\BizNotifier::class)->woCanceled($wo->sheet, $wo, $notes);   // 알림 : 작업지시 취소 ( 트랜잭션 뒤 · 11-27 )
             return $notes;
         });
     }
@@ -175,7 +180,7 @@ class WorkOrderSheetService {
         $busy = $open->filter(fn (WorkOrder $w) => $w->status !== 'WAIT');
         if ($busy->isNotEmpty()) {
             throw ValidationException::withMessages(['status' => [
-                "{$sheet->sheet_no} 에 " . WorkOrder::STATUSES[$busy->first()->status] . " 상태인 품목 줄( {$busy->first()->wo_no} )이 있어 지시서 전체를 취소할 수 없습니다. 대기 상태인 줄만 [줄 취소] 하세요.",
+                "{$sheet->sheet_no} 에 " . WorkOrder::STATUSES[$busy->first()->status] . " 상태인 품목( {$busy->first()->wo_no} )이 있어 지시서 전체를 취소할 수 없습니다. 대기 상태인 줄만 [줄 취소] 하세요.",
             ]]);
         }
         if ($open->isEmpty()) {
@@ -184,6 +189,7 @@ class WorkOrderSheetService {
         DB::transaction(function () use ($sheet, $open) {
             $open->each(fn (WorkOrder $w) => $this->lines->cancel($w));
             $this->refreshStatus($sheet);
+            app(\MesCore\Support\BizNotifier::class)->woCanceled($sheet, null, [], $open->count());   // 알림 : 지시서 전체 취소 ( 11-27 )
         });
     }
 
@@ -194,7 +200,9 @@ class WorkOrderSheetService {
      * @return string[] 경고
      */
     public function editDates(WorkOrderSheet $sheet, array $input): array {
-        return DB::transaction(function () use ($sheet, $input) {
+        $notifier = app(\MesCore\Support\BizNotifier::class);
+        $before   = $notifier->woSnapshot((int) $sheet->sheet_idx);   // 알림 : 수정 ( 날짜 · 11-27 )
+        $warnings = DB::transaction(function () use ($sheet, $input) {
             $sheet = WorkOrderSheet::whereKey($sheet->sheet_idx)->lockForUpdate()->firstOrFail();
             if ($sheet->status === 'CANCELED') {
                 throw ValidationException::withMessages(['status' => ['취소된 작업지시서는 고칠 수 없습니다.']]);
@@ -221,6 +229,8 @@ class WorkOrderSheetService {
 
             return $due && $start && $due < $start ? ['생산 기한이 착수 예정일보다 앞입니다.'] : [];   // W_WO_DUE
         });
+        $notifier->woSaved($sheet->fresh(), $before);
+        return $warnings;
     }
 
     // 줄 상태로 지시서 상태를 다시 정한다 ( 생산 3단계에서 줄 상태가 바뀔 때도 부른다 )

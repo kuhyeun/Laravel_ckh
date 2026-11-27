@@ -1,5 +1,5 @@
 <!-- 수주 진행 — 공정 상세 ( 2002 수주진행관리의 줄 클릭 ) — docs/screens/30-수주.md §10
-     - 위 : 수주 줄 요약 + 단계 흐름( 지시 → 자재 출고 → 생산 → 출고검사 → 출하 )
+     - 위 : 수주 줄 요약 + 단계 흐름( 지시 → 자재 출고 → 생산 → 출하검사 → 출하 )
      - 작업지시마다 공정 표( 상태 · 시작 · 완료 · 수량 · 미달 · 검사 ) · 자재 표 / 아래 : 출하 내역
      - 조회만 — 처리는 각 메뉴에서
      - [공정 비교] 탭 : 품목 공정 → 수주 공정 → 작업지시 공정 + 변경 이력 ( RoutingCompare — 탭을 처음 열 때 불러온다 ) -->
@@ -133,10 +133,10 @@
                             <col class="w-24">
                             <col class="w-32">
                             <col class="w-20">
-                            <col class="w-36">
+                            <col v-if="shipInspOn" class="w-36">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500">
-                            <tr><th class="px-2 py-1 text-left">출하번호</th><th class="px-2 py-1">상태</th><th class="px-2 py-1">예정일</th><th class="px-2 py-1">출하일시</th><th class="px-2 py-1 text-right">수량</th><th class="px-2 py-1">출고검사</th></tr>
+                            <tr><th class="px-2 py-1 text-left">출하번호</th><th class="px-2 py-1">상태</th><th class="px-2 py-1">예정일</th><th class="px-2 py-1">출하일시</th><th class="px-2 py-1 text-right">수량</th><th v-if="shipInspOn" class="px-2 py-1">출하검사</th></tr>
                         </thead>
                         <tbody>
                             <tr v-for="s in shipments" :key="s.shipment_no" class="border-t">
@@ -145,7 +145,7 @@
                                 <td class="px-2 py-1 text-center">{{ s.plan_date || '' }}</td>
                                 <td class="px-2 py-1 text-center whitespace-nowrap">{{ s.shipped_at || '' }}</td>
                                 <td class="px-2 py-1 text-right">{{ fmtNum(s.qty) }}</td>
-                                <td class="px-2 py-1 text-center">
+                                <td v-if="shipInspOn" class="px-2 py-1 text-center">
                                     <span class="font-semibold" :style="{ color: inspectColor(s.inspect_status) }">{{ inspectLabel(s.inspect_status) }}</span>
                                     <span v-if="s.inspected_at" class="text-gray-400"> {{ s.inspected_at.slice(5) }}</span>
                                 </td>
@@ -176,7 +176,8 @@ import { woStatusLabel, woStatusColor } from '@core/Components/Production/produc
 import { inspectLabel, inspectColor } from '@core/Components/Shipment/shipmentCodes';
 
 const props = defineProps({
-    lineIdx: { type: Number, required: true },
+    lineIdx:    { type: Number,  required: true },
+    shipInspOn: { type: Boolean, default: true },   // 출하검사 사용 ( 시스템 설정 — 끄면 단계 · 출하 표의 출하검사를 숨긴다 · 11-27 )
 });
 defineEmits(['close']);
 
@@ -200,7 +201,7 @@ const progress   = ref({});
 const workOrders = ref([]);
 const shipments  = ref([]);
 
-// 단계 흐름 : 지시 → 자재 출고 → 생산 → 출고검사 → 출하
+// 단계 흐름 : 지시 → 자재 출고 → 생산 → 출하검사 → 출하
 const steps = computed(() => {
     const p = progress.value;
     const qty = line.value?.qty ?? 0;
@@ -216,14 +217,14 @@ const steps = computed(() => {
           text: p.op_state === 'NONE' ? '—' : p.op_state === 'DONE' ? '공정 완료' : `${p.op_current} ${p.op_state === 'RUN' ? '진행' : '대기'}`,
           sub: `${fmtNum(p.produced_qty)} / ${fmtNum(qty)}${p.op_total ? ` · 공정 ${p.op_done}/${p.op_total}` : ''}`,
           color: p.op_state === 'DONE' ? STATUS_COLOR.done : p.op_state === 'RUN' ? STATUS_COLOR.active : STATUS_COLOR.idle },
-        { label: '출고검사', on: p.ship_insp && p.ship_insp !== 'NONE',
+        props.shipInspOn && { label: '출하검사', on: p.ship_insp && p.ship_insp !== 'NONE',
           text: p.ship_insp === 'NONE' ? '—' : inspectLabel(p.ship_insp), sub: p.ship_insp_at ?? '',
           color: inspectColor(p.ship_insp) },
         { label: '출하', on: p.shipped_qty > 0 || p.pending_ship_qty > 0,
           text: `${fmtNum(p.shipped_qty)} / ${fmtNum(qty)}`,
           sub: [p.shipped_at, p.pending_ship_qty > 0 && `대기 ${fmtNum(p.pending_ship_qty)}`].filter(Boolean).join(' · '),
           color: p.shipped_qty + 0.000001 >= qty ? STATUS_COLOR.done : p.shipped_qty > 0 || p.pending_ship_qty > 0 ? STATUS_COLOR.attention : STATUS_COLOR.idle },
-    ];
+    ].filter(Boolean);   // 출하검사를 쓰지 않으면 그 단계는 빠진다
 });
 
 onMounted(async () => {
@@ -234,7 +235,7 @@ onMounted(async () => {
         workOrders.value = data.work_orders ?? [];
         shipments.value  = data.shipments ?? [];
     } catch (e) {
-        errorMsg.value = e.response?.status === 404 ? '수주 줄을 찾을 수 없습니다.' : '불러오지 못했습니다.';
+        errorMsg.value = e.response?.status === 404 ? '수주 품목을 찾을 수 없습니다.' : '불러오지 못했습니다.';
     } finally {
         loading.value = false;
     }

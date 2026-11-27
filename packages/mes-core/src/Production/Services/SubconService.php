@@ -232,6 +232,7 @@ class SubconService {
             if (!$this->inspectionOn()) {
                 $this->complete($idx, $qty, 0.0, $at, Auth::id());   // 검사 안 씀 → 바로 실적
             }
+            app(\MesCore\Support\BizNotifier::class)->subconReceived($idx);   // 알림 : 외주 입고 ( 트랜잭션 뒤 · 11-27 )
             return DB::table('subcon_receipt')->where('subcon_receipt_idx', $idx)->first();
         });
     }

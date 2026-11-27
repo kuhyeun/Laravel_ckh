@@ -10,7 +10,7 @@ use MesCore\Shipment\Models\ShipmentLine;
 use MesCore\Shipment\Services\ShipmentService;
 
 /**
- * 출고검사 ( 6003 · QUA-03 ) — docs/screens/70-품질.md §2 · 60-출하.md §0-1
+ * 출하검사 ( 6003 · QUA-03 ) — docs/screens/70-품질.md §2 · 60-출하.md §0-1
  *
  *   대상 = 출하대기 줄 중 검사 정책( quality.shipping_inspection — 품목 범위 )이 켜진 줄. 결재를 쓰면 승인된 출하만
  *   판정은 줄 단위 [합격] / [불합격]. 불합격이면 불량 수량( ≤ 출하 수량 ) · 유형 · 상세 → 불량 기록 ( 재고는 건드리지 않는다 )
@@ -29,7 +29,7 @@ class ShippingInspectionService {
         $s = $line->shipment;
         if ($s->status !== 'WAIT') return '출하대기 상태가 아닙니다.';
         if ($this->shipments->approvalRequired() && $s->approval_status !== 'APPROVED') return '결재 승인 뒤에 검사합니다.';
-        if (!$this->shipments->inspectRequired((int) $line->item_idx)) return '출고검사 대상 품목이 아닙니다.';
+        if (!$this->shipments->inspectRequired((int) $line->item_idx)) return '출하검사 대상 품목이 아닙니다.';
         return null;
     }
 

@@ -1,4 +1,4 @@
-<!-- 출고검사 ( 6003 · QUA-03 ) / 품질관리 > 출고검사 — docs/screens/70-품질.md §2 · 스타일 가이드 적용
+<!-- 출하검사 ( 6003 · QUA-03 ) / 품질관리 > 출하검사 — docs/screens/70-품질.md §2 · 스타일 가이드 적용
      - 검사할 출하 줄을 모아 보는 곳 ( 기본 = 검사할 것 : 출하대기 · 결재 통과 · 검사 정책이 켜진 품목 ). 출하 창에서도 같은 검사 창을 연다
      - 목록 : 서버 페이징 · 출하 줄 단위 / 행 클릭 → 검사 창( ShippingInspectionForm ) -->
 <template>
@@ -21,7 +21,7 @@
                 <span class="text-sm font-semibold text-gray-600">검사 목록 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="mainGrid" />
-                    <ExcelExportButton :rows="exportRows" :columns="columns" :grid="mainGrid" filename="출고검사목록" />
+                    <ExcelExportButton :rows="exportRows" :columns="columns" :grid="mainGrid" filename="출하검사목록" />
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
@@ -145,7 +145,7 @@ function openForm(row) {
                 showFlash(`${row.line_label} ${what === '완료' ? (result === 'FAIL' ? '불합격 처리했습니다' : '합격 처리했습니다') : '검사를 취소했습니다'}.`, what === '완료' && result === 'FAIL');
                 load();
             },
-            modalTitle: `출고검사 [ ${row.line_label} ]`,
+            modalTitle: `출하검사 [ ${row.line_label} ]`,
         },
         { size: 'lg', closeOnClickOutside: false }
     );

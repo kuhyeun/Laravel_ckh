@@ -11,7 +11,7 @@
         <!-- 머리 : 달 · 일 / 요일 -->
         <div class="sticky top-0 z-20 flex bg-white border-b border-gray-200">
             <div class="sticky left-0 z-30 shrink-0 flex items-end bg-white border-r border-gray-200 px-2 pb-1 text-gray-500" :style="{ width: `${LEFT_W}px` }">
-                <span class="flex-1">품목 줄</span><span class="w-[200px] text-right pr-1">입고 / 지시 · 진척</span>
+                <span class="flex-1">품목 리스트</span><span class="w-[200px] text-right pr-1">입고 / 지시 · 진척</span>
             </div>
             <div class="flex">
                 <div v-for="d in days" :key="d.key" class="shrink-0 text-center border-r border-gray-100 leading-tight py-0.5"
@@ -92,7 +92,7 @@
                 </template>
             </template>
             <div v-if="!s.lines.length" class="flex border-b border-gray-100">
-                <div class="sticky left-0 shrink-0 bg-white border-r border-gray-200 px-2 py-1.5 text-gray-400" :style="{ width: `${LEFT_W}px` }">품목 줄이 없습니다.</div>
+                <div class="sticky left-0 shrink-0 bg-white border-r border-gray-200 px-2 py-1.5 text-gray-400" :style="{ width: `${LEFT_W}px` }">품목이 없습니다.</div>
             </div>
         </template>
     </div>

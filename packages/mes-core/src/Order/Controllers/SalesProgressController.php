@@ -21,7 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 // 수주진행관리 ( SAL-03 · 2002 ) — docs/screens/30-수주.md §10 · 조회만
-//   목록 : 서버 페이징 · 한 행 = 수주 + 줄( _children ). 줄마다 지시 · 자재 · 공정 요약 · 출고검사 · 출하 · 단계
+//   목록 : 서버 페이징 · 한 행 = 수주 + 줄( _children ). 줄마다 지시 · 자재 · 공정 요약 · 출하검사 · 출하 · 단계
 //   줄 클릭 → 공정 상세 ( detail ) · [공정 비교] ( routingCompare — 품목 공정 → 수주 공정 → 작업지시 공정 + 변경 이력 · docs/라우팅-3단계-설계.md §4.4 )
 class SalesProgressController extends Controller {
     use SearchesKeyword;
@@ -106,8 +106,17 @@ class SalesProgressController extends Controller {
     // 고객사 거르기 선택지 ( 수주관리 권한 없이도 쓰게 따로 )
     public function formData() {
         return response()->json([
-            'partners' => Partner::where('is_customer', 'Y')->orderBy('partner_name')->forPicker()->get(),
+            'partners'    => Partner::where('is_customer', 'Y')->orderBy('partner_name')->forPicker()->get(),
+            'ship_insp_on' => $this->shipInspOn(),   // 출하검사를 쓰는가 ( 11-27 — 끄면 목록 · 상세에서 출하검사 칸을 숨긴다 )
         ]);
+    }
+
+    // 출하검사 사용 ( 시스템 설정 quality.shipping_inspection ) — 전체가 꺼져 있어도 품목 하나라도 켜 두었으면 쓴다
+    private function shipInspOn(): bool {
+        $p  = app(\MesCore\Basic\Services\PolicyService::class);
+        $on = fn ($v) => $v === true || in_array(strtoupper((string) $v), ['Y', '1', 'TRUE'], true);
+        if ($on($p->get('quality.shipping_inspection'))) return true;
+        return collect($p->overridesOf('quality.shipping_inspection', 'ITEM'))->contains($on);
     }
 
     // 공정 비교 ( 수주 줄 하나 ) — 맞추기( 같은 공정 · 더함 · 뺌 · 값 다름 )는 화면이 공정 순서로 한다
@@ -260,6 +269,8 @@ class SalesProgressController extends Controller {
             'status'          => $o->status,
             'stage'           => $stage,
             'line_done'       => $children->where('stage', 'DONE')->count(),
+            // 작업지시를 낸 줄 수 ( 취소 제외 · 11-27 ) — 머리가 미지시인데 지시한 줄이 있으면 화면이 「일부 미지시」
+            'line_directed'   => $children->filter(fn ($c) => !in_array($c['stage'], ['NONE', 'CANCELED'], true))->count(),
             'line_count'      => $children->count(),
             'late'            => $children->contains('late', true),
             '_children'       => $children->all(),

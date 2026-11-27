@@ -249,11 +249,18 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         });
     });
 
-    // LOT규칙관리 ( Config/LotRuleManage )
+    // 기타 설정 ( Config/EtcSetting · 11-27 ) — LOT 규칙 · 라벨 양식 · 문서 양식 탭 · 권한은 이 메뉴 하나
+    //   tabs : 보일 탭 ( 기능 스위치 ) · 예전 메뉴 주소( /config/lot-rule · /config/label-template · /config/doc-template )는 그 탭으로 보낸다
+    Route::get('/etc/tabs', [\MesCore\Config\Controllers\EtcSettingController::class, 'tabs'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_read')->name('etc.tabs');
+    Route::get('/lot-rule', fn () => redirect('/config/etc?tab=lot'))->name('etc.oldLot');
+    Route::get('/label-template', fn () => redirect('/config/etc?tab=label'))->name('etc.oldLabel');
+    Route::get('/doc-template', fn () => redirect('/config/etc?tab=doc'))->name('etc.oldDoc');
+
+    // LOT 규칙 ( 기타 설정 탭 · 전에는 Config/LotRuleManage 메뉴 )
     Route::prefix('lot-rule')->name('lot_rule.')->group(function() {
-        $lotRuleRead   = MenuAuth::class . ':Config/LotRuleManage,can_read';
-        $lotRuleWrite  = MenuAuth::class . ':Config/LotRuleManage,can_write';
-        $lotRuleDelete = MenuAuth::class . ':Config/LotRuleManage,can_delete';
+        $lotRuleRead   = MenuAuth::class . ':Config/EtcSetting,can_read';
+        $lotRuleWrite  = MenuAuth::class . ':Config/EtcSetting,can_write';
+        $lotRuleDelete = MenuAuth::class . ':Config/EtcSetting,can_delete';
 
         Route::middleware($lotRuleRead)->group(function() {
             Route::get('/list', [LotRuleController::class, 'list'])->name('list');
@@ -285,17 +292,20 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         });
     });
 
-    // 문서 양식 ( Config/DocTemplateManage · 11-18 ) — A4 문서( 발주서 · 출하지시서 ) 배치
+    // 문서 양식 ( 기타 설정 탭 · 11-18 · 11-27 권한 = Config/EtcSetting ) — A4 문서( 발주서 · 출하지시서 ) 배치
     Route::prefix('doc-template')->name('docTemplate.')->group(function() {
-        Route::get('/list', [DocTemplateController::class, 'list'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_read')->name('list');
-        Route::post('/save', [DocTemplateController::class, 'save'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_write')->name('save');
-        Route::post('/delete', [DocTemplateController::class, 'delete'])->middleware(MenuAuth::class . ':Config/DocTemplateManage,can_delete')->name('del');
+        Route::get('/list', [DocTemplateController::class, 'list'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_read')->name('list');
+        Route::post('/save', [DocTemplateController::class, 'save'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_write')->name('save');
+        Route::post('/delete', [DocTemplateController::class, 'delete'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_delete')->name('del');
     });
 
     // 공지사항 ( Config/NoticeManage · 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 흐름 시간 ( 목록에서 뺀 공지 삭제는 컨트롤러가 삭제 권한을 본다 )
     Route::prefix('notice')->name('notice.')->group(function() {
         Route::get('/data', [NoticeController::class, 'data'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_read')->name('data');
         Route::post('/save', [NoticeController::class, 'save'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('save');
+        // 긴급 공지 ( 11-27 ) — 띄우기 · 내리기
+        Route::post('/urgent', [NoticeController::class, 'urgent'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('urgent');
+        Route::post('/urgent/stop', [NoticeController::class, 'urgentStop'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('urgentStop');
     });
 
     // 알림관리 ( Config/NotificationManage · 11-23 ) — 사용자 × 알림 종류 받기 설정 ( 내 알림 목록은 common.notifications.* )

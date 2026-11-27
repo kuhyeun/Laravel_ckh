@@ -9,7 +9,7 @@ use MesCore\Quality\Models\Inspection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-// 수주 진행 ( SAL-03 · 2002 수주진행관리 ) — 수주 줄마다 지시 · 자재 · 공정 · 출고검사 · 출하를 모은다 ( 조회만 )
+// 수주 진행 ( SAL-03 · 2002 수주진행관리 ) — 수주 줄마다 지시 · 자재 · 공정 · 출하검사 · 출하를 모은다 ( 조회만 )
 //   목록 : 한 페이지의 줄을 한꺼번에 읽는다 ( forLines ) / 공정 상세 모달 : detail
 //   원자재 입고 = 이 줄 작업지시에 출고된 자재 LOT 의 입고일 ( 수주 → 발주 연결 전까지 — docs/screens/30-수주.md §10 )
 //   작업지시 하나가 여러 수주 줄을 담으면( 병합 ) 그 지시는 줄마다 같이 보인다
@@ -101,7 +101,7 @@ class SalesProgressService {
             $opDone  = $allOps->where('status', 'DONE')->count();
             $current = $allOps->firstWhere('status', 'RUN') ?? $allOps->firstWhere('status', 'WAIT');
 
-            // 출고검사 : 불합격 > 대기 > 합격
+            // 출하검사 : 불합격 > 대기 > 합격
             $sl      = $ships->get($id, collect());
             $insp    = $sl->pluck('inspect_status')->filter(fn ($s) => $s && $s !== 'NONE');
             $shipInsp = $insp->contains('FAIL') ? 'FAIL' : ($insp->contains('WAIT') ? 'WAIT' : ($insp->contains('PASS') ? 'PASS' : 'NONE'));

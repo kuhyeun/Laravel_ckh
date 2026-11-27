@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use MesCore\Document\Controllers\DocumentController;
+use MesCore\Document\Controllers\DrawingController;
 use MesCore\Auth\Middleware\UserAuth;
 use MesCore\Auth\Middleware\MenuAuth;
 
@@ -27,5 +28,19 @@ Route::prefix('document')->name('document.')->middleware([UserAuth::class])->gro
         Route::middleware($docDelete)->group(function() {
             Route::post('/folder/delete', [DocumentController::class, 'delete'])->name('folder.delete');
         });
+    });
+
+    // 도면 버전 관리 ( Document/DrawingManage · 11-27 ) — 파일 올리기 · 받기 · 삭제는 공용 첨부 API( ref_type drawing_version )
+    Route::prefix('drawing')->name('drawing.')->group(function() {
+        $read   = MenuAuth::class . ':Document/DrawingManage,can_read';
+        $write  = MenuAuth::class . ':Document/DrawingManage,can_write';
+        $delete = MenuAuth::class . ':Document/DrawingManage,can_delete';
+
+        Route::middleware($read)->group(function() {
+            Route::get('/items', [DrawingController::class, 'items'])->name('items');
+            Route::get('/versions/{itemIdx}', [DrawingController::class, 'versions'])->whereNumber('itemIdx')->name('versions');
+        });
+        Route::post('/save', [DrawingController::class, 'save'])->middleware($write)->name('save');
+        Route::post('/delete', [DrawingController::class, 'delete'])->middleware($delete)->name('delete');
     });
 });

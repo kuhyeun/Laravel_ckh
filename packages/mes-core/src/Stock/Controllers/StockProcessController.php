@@ -37,10 +37,21 @@ class StockProcessController extends Controller {
     // 재고조정 메뉴의 전표 종류 — 수량 조정 + LOT 전환 ( 11-25 )
     private const ADJUST_TYPES = [StockAdjustService::TXN_TYPE, StockLotChangeService::TXN_TYPE];
 
-    // ---- 창고이동 ----
+    // ---- 창고이동 ( 11-27 : 창고이동 메뉴 없앰 — 권한 = 옮기는 품목의 재고 화면 쓰기 · 이력 · 취소 없음 ) ----
 
-    public function moveList(Request $request) {
-        return $this->history($request, StockMoveService::TXN_TYPE, 'moves');
+    /** 잔고 행들의 품목 구분마다 그 재고 화면 쓰기 권한 ( 자재 = 재고관리 · 제품 = 제품재고 ) — 없으면 403 */
+    private function assertMoveAllowed(array $balanceIdxs): void {
+        /** @var User|null $user */
+        $user  = \Illuminate\Support\Facades\Auth::user();
+        $perms = app(\MesCore\Menu\Services\MenuPermissionService::class);
+        $types = DB::table('stock_balance as b')->join('item as i', 'i.item_idx', '=', 'b.item_idx')
+            ->whereIn('b.stock_balance_idx', $balanceIdxs ?: [0])->distinct()->pluck('i.item_type');
+        foreach ($types as $type) {
+            $page = $type === 'MATERIAL' ? 'Stock/StockStatus' : 'Product/ProductStock';
+            if (!$user || !$perms->canPage($user, $page, 'can_write')) {
+                abort(403, 'Permission Denied.');
+            }
+        }
     }
 
     public function move(Request $request) {
@@ -53,17 +64,55 @@ class StockProcessController extends Controller {
         ], ['qty.gt' => '수량은 0보다 커야 합니다.'], [
             'to_warehouse_idx' => '받는 창고', 'qty' => '수량', 'occurred_at' => '이동일시', 'remark' => '비고',
         ]);
+        $this->assertMoveAllowed([(int) $data['stock_balance_idx']]);
 
         return $this->run(fn () => $this->moves->move($data), '창고이동');
     }
 
-    public function moveCancel(Request $request, int $txnIdx) {
-        $this->moves->cancel($this->findTxn($request, $txnIdx, StockMoveService::TXN_TYPE));
-        return response()->json(['message' => 'Success']);
-    }
+    // 여러 LOT 한꺼번에 ( 재고관리 LOT 탭 체크 → 창고이동 · 11-27 ) — 받는 창고 · 일시 · 비고는 공통 · 줄마다 수량
+    //   LOT 마다 이동 전표 하나( StockMoveService::move — 이력 · 취소는 그대로 ) · 한 줄이라도 실패하면 전부 되돌린다
+    public function moveMany(Request $request) {
+        $v = $request->validate([
+            'to_warehouse_idx'          => 'required|integer',
+            'occurred_at'               => 'required|date_format:Y-m-d\TH:i',
+            'remark'                    => 'nullable|string|max:200',
+            'lines'                     => 'required|array|min:1|max:200',
+            'lines.*.stock_balance_idx' => 'required|integer|distinct',
+            'lines.*.qty'               => 'required|numeric|gt:0|max:999999999999',
+        ], ['lines.*.qty.gt' => '수량은 0보다 커야 합니다.', 'lines.required' => '옮길 LOT 이 없습니다.'], [
+            'to_warehouse_idx' => '받는 창고', 'occurred_at' => '이동일시', 'remark' => '비고', 'lines.*.qty' => '이동 수량',
+        ]);
+        $this->assertMoveAllowed(array_map(fn ($l) => (int) $l['stock_balance_idx'], $v['lines']));
 
-    public function moveEditDate(Request $request) {
-        return $this->editTxnDate($request, StockMoveService::TXN_TYPE, '이동일시');
+        try {
+            [$nos, $warnings] = DB::transaction(function () use ($v) {
+                $nos = []; $warnings = [];
+                foreach (array_values($v['lines']) as $i => $l) {
+                    try {
+                        [$txn, $w] = $this->moves->move([
+                            'stock_balance_idx' => (int) $l['stock_balance_idx'], 'to_warehouse_idx' => (int) $v['to_warehouse_idx'],
+                            'qty' => $l['qty'], 'occurred_at' => $v['occurred_at'], 'remark' => $v['remark'] ?? null,
+                        ]);
+                    } catch (ValidationException $e) {
+                        // 줄 오류는 그 줄 칸으로 ( lines.N.qty ) · 공통 칸( 받는 창고 )은 그대로
+                        $msgs = [];
+                        foreach ($e->errors() as $field => $m) {
+                            $msgs[$field === 'to_warehouse_idx' ? $field : "lines.{$i}.qty"] = $m;
+                        }
+                        throw ValidationException::withMessages($msgs);
+                    }
+                    $nos[] = $txn->txn_no;
+                    $warnings = array_merge($warnings, $w);
+                }
+                return [$nos, array_values(array_unique($warnings))];
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('창고이동( 여러 LOT ) 실패 : ' . $e->getMessage());
+            return response()->json(['message' => 'Failed'], 500);
+        }
+        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'txn_nos' => $nos, 'count' => count($nos)]);
     }
 
     // ---- 재고조정 ----

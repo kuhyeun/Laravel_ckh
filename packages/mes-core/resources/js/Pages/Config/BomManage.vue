@@ -96,7 +96,10 @@
                                 <span class="text-sm font-semibold text-gray-600">자재</span>
                                 <span v-if="SHOW_OP" class="ml-1 text-xs text-gray-400">투입 지점을 비우면 언제나 소요됩니다. 같은 자재를 투입 지점만 다르게 두 줄 넣을 수 있습니다.</span>
                             </div>
-                            <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
+                            <div v-if="canWrite" class="flex items-center gap-2">
+                                <BaseButton size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
+                                <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
+                            </div>
                         </div>
 
                         <div class="border rounded overflow-x-auto">
@@ -261,6 +264,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import BomTree from '@core/Components/Config/BomTree.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -420,6 +424,20 @@ function addLine() {
         child_item_idx: '', routing_line_idx: '', qty: 1, calc_code: '', ext_n01: '', remark: '',
         substitutes: [], _open: false,
     });
+}
+
+// 자재 여러 개 ( 11-27 ) — 자재 칸과 같은 조건( 이 품목 · 이미 있는 자재 제외 ) · 빈 줄부터 채우고 모자라면 줄 추가 · 소요 1
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '자재 여러 개 추가',
+        remote: {}, showType: true, multiple: true,
+        exclude: [selectedItem.value?.item_idx, ...form.lines.map(l => l.child_item_idx)].filter(x => x !== '' && x !== null && x !== undefined),
+        onPickMany: (items) => items.forEach(it => {
+            let l = form.lines.find(x => x.child_item_idx === '' || x.child_item_idx === null);
+            if (!l) { addLine(); l = form.lines[form.lines.length - 1]; }
+            Object.assign(l, { child_item_idx: it.item_idx, child_item_code: it.item_code, child_item_name: it.item_name, child_item_spec: it.spec ?? '' });
+        }),
+    }, { size: 'xl' });
 }
 
 // 버전 추가 : 현재 버전을 복사 ( 승인 정보는 복사하지 않음 )

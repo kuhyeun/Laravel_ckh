@@ -1,8 +1,8 @@
-<!-- 창고이동 · 재고조정 이력 ( INV-04 · INV-05 메뉴 본체 ) — docs/screens/40-구매자재.md §18 · §19
+<!-- 재고조정 이력 ( INV-05 메뉴 본체 ) 외 — docs/screens/40-구매자재.md §19 ( 11-27 : 창고이동 메뉴 · 이력 없앰 )
      - 처리는 재고관리( 재고현황 )에서 LOT 행을 골라 한다 ( 화면목록 §5-2 — 처리 코드는 한 곳 )
      - 여기서는 이력 + 취소 ( 행 클릭 → 확인 → 역분개 ). 막히는 경우는 서버가 사유를 돌려준다
      - 일시 수정 ( 11-25 · cfg.editDate ) : 행 클릭 → [일시 수정] / [취소 처리] / [닫기] 고르기 → 일시만 고친다 ( DateEditDialog · 전표 · 원장 일시 )
-     - type : move | adjust | misc ( 기타출고 — 출고관리의 탭 ) | production ( 생산 입고 — 제품입고 ) | shipment ( 출하 — 제품출고의 탭 )
+     - type : adjust | misc ( 기타출고 — 출고관리의 탭 ) | production ( 생산 입고 — 제품입고 ) | shipment ( 출하 — 제품출고의 탭 )
        production · shipment 는 조회만 ( 입고 · 취소는 공정실적, 출하 · 취소는 출하관리 ) — 생산 입고 행 클릭 = 그 작업지시의 공정실적
      - scope : material | product — API 범위 ( stockCodes STOCK_ROUTES · 품목 구분은 서버 라우트 )
      - slot head : 버튼 줄 왼쪽 ( 출고관리 · 제품출고 탭 버튼 ) — 화면 제목은 상단 TopFrame 이 메뉴 이름으로
@@ -78,7 +78,7 @@ import { useToast } from '@core/Composables/useToast';
 import { openStockTxnDateEdit } from '@core/Components/Stock/stockTxnDateEdit';
 
 const props = defineProps({
-    type:  { type: String, required: true },          // move | adjust | misc | production | shipment
+    type:  { type: String, required: true },          // adjust | misc | production | shipment
     scope: { type: String, default: 'material' },     // material | product
 });
 const R         = STOCK_ROUTES[props.scope];
@@ -109,20 +109,6 @@ const common = [
 ];
 
 const CONFIG = {
-    move: {
-        title: '창고이동', noLabel: '이동번호', dateLabel: '이동일',
-        list: R.moveList, cancel: R.moveCancel, editDate: R.moveEditDate,
-        columns: [
-            { header: '이동번호', name: 'txn_no', width: 115, sortable: true },
-            { ...common[0], header: '이동일시' }, common[1], common[2], common[3],
-            { header: '보낸 창고', name: 'warehouse_name', width: 95, escapeHTML: true },
-            { header: '받은 창고', name: 'to_warehouse', width: 95, escapeHTML: true },
-            { header: '수량', name: 'qty', width: 90, align: 'right', formatter: ({ row }) => qtyText(row.qty, row.spec_unit, row.spec_value) },
-            { header: '비고', name: 'remark', minWidth: 90, escapeHTML: true },
-            { header: '처리자', name: 'user_name', width: 70, escapeHTML: true },
-            { header: '상태', name: 'status', width: 60, align: 'center', formatter: statusCell },
-        ],
-    },
     adjust: {
         title: '재고조정', noLabel: '조정번호', dateLabel: '조정일',
         list: R.adjustList, cancel: R.adjustCancel, editDate: R.adjustEditDate,

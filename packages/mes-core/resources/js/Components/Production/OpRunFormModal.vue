@@ -5,14 +5,35 @@
            칸이 없는 서버 오류만 토스트
      - #10 「수량」 → 「양품 수량」
      - #11 불량 : [불량 입력] → 작은 창( DefectInputModal — 유형 · 수량 · 상세 ) · 양품과 따로 기록 · 저장 때 같이
-     - 저장하면 닫고 onDone( 글 , 경고 ) -->
+     - 저장하면 닫고 onDone( 글 , 경고 )
+     - 남은 수량 ( 11-27 ) : 맨 위 요약 — 기준( 첫 수량 공정 = 지시 수량 · 그 뒤 = 앞 공정 실적 ) · 지금까지 실적 · 이번 양품 · 남은 수량( 입력하는 동안 바로 )
+       막대 = 실적( 초록 ) + 이번( 파랑 ) / 기준 · 기준을 넘으면 넘는 만큼 빨갛게 알린다 ( 막지는 않는다 — 서버 규칙 그대로 ) -->
 <template>
     <div class="text-sm flex flex-col">
-        <div class="mb-3 px-3 py-2 rounded bg-gray-50 text-xs text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
-            <span><b class="text-gray-800">{{ op.seq_label }} {{ op.name }}</b></span>
-            <template v-if="op.is_first_qty"><span>지시 {{ fmtNum(op.base_qty) }}</span><span>실적 {{ fmtNum(op.qty) }}</span></template>
-            <template v-else><span>앞 공정 실적 {{ fmtNum(op.base_qty) }}</span><span>실적 {{ fmtNum(op.qty) }}</span><span>더 넣을 수 있는 수량 <b class="text-gray-800">{{ fmtNum(Math.max(0, op.base_qty - op.qty)) }}</b></span></template>
-            <span v-if="op.cycle_time_sec > 0">개당 {{ fmtMin(op.cycle_time_sec) }}</span>
+        <!-- 수량 요약 ( 11-27 ) — 남은 수량을 입력하는 동안 바로 -->
+        <div class="mb-3 rounded border border-gray-200 bg-gray-50/60 px-3 py-2.5">
+            <div class="flex items-center gap-3 text-xs text-gray-500">
+                <b class="text-sm text-gray-800">{{ op.seq_label }} {{ op.name }}</b>
+                <span>지시 {{ fmtNum(line.target_qty) }} {{ unit }}</span>
+                <span v-if="op.cycle_time_sec > 0">개당 {{ fmtMin(op.cycle_time_sec) }}</span>
+            </div>
+            <div class="mt-2 grid grid-cols-4 gap-2">
+                <div class="qbox border-gray-200 bg-white"><span class="qlbl">{{ op.is_first_qty ? '지시 수량' : '앞 공정 실적' }}</span><span class="qval text-gray-800">{{ fmtNum(base) }}</span></div>
+                <div class="qbox border-gray-200 bg-white"><span class="qlbl">지금까지 실적</span><span class="qval text-green-700">{{ fmtNum(done) }}</span></div>
+                <div class="qbox border-gray-200 bg-white"><span class="qlbl">이번 양품</span><span class="qval text-blue-700">{{ thisQty > 0 ? `+ ${fmtNum(thisQty)}` : '0' }}</span></div>
+                <div class="qbox" :class="over > 0 ? 'border-red-300 bg-red-50' : left === 0 ? 'border-green-300 bg-green-50' : 'border-blue-300 bg-blue-50'">
+                    <span class="qlbl">{{ over > 0 ? '기준 초과' : '저장 후 남은 수량' }}</span>
+                    <span class="qval" :class="over > 0 ? 'text-red-600' : left === 0 ? 'text-green-700' : 'text-blue-700'">{{ over > 0 ? `+ ${fmtNum(over)}` : left === 0 ? '완료' : fmtNum(left) }}</span>
+                </div>
+            </div>
+            <div class="mt-2 h-2.5 rounded-full bg-gray-200 overflow-hidden flex" :title="`실적 ${fmtNum(done)} + 이번 ${fmtNum(thisQty)} / 기준 ${fmtNum(base)}`">
+                <div class="h-full bg-green-500 transition-all" :style="{ width: `${pctDone}%` }"></div>
+                <div class="h-full transition-all" :class="over > 0 ? 'bg-red-500' : 'bg-blue-500'" :style="{ width: `${pctThis}%` }"></div>
+            </div>
+            <p class="mt-1 text-[11px] text-gray-400">
+                {{ fmtNum(base) }} − 실적 {{ fmtNum(done) }} − 이번 {{ fmtNum(thisQty) }} = <b :class="over > 0 ? 'text-red-600' : 'text-gray-600'">{{ over > 0 ? `${fmtNum(over)} 초과` : `${fmtNum(left)} 남음` }}</b>
+                · 불량은 빼고 양품만 셉니다<span v-if="!op.is_first_qty"> · 앞 공정 실적이 늘면 기준도 늘어납니다</span>
+            </p>
         </div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -112,6 +133,18 @@ const emit = defineEmits(['close']);
 const { showFlash } = useToast();
 
 const runLot = computed(() => props.line.lot_mode === 'RUN');
+
+// 수량 요약 ( 11-27 ) — 기준 · 지금까지 실적 · 이번 양품 · 남은 수량
+const unit    = computed(() => props.line.spec_unit ?? '');
+const base    = computed(() => Number(props.op.base_qty ?? props.line.target_qty ?? 0));
+const done    = computed(() => Number(props.op.qty ?? 0));
+const thisQty = computed(() => { const n = Number(form.qty); return isFinite(n) && n > 0 ? n : 0; });
+const rest    = computed(() => +(base.value - done.value - thisQty.value).toFixed(6));
+const left    = computed(() => Math.max(0, rest.value));
+const over    = computed(() => Math.max(0, -rest.value));
+const pctOf   = (v) => base.value > 0 ? Math.min(100, Math.max(0, (v / base.value) * 100)) : 0;
+const pctDone = computed(() => pctOf(done.value));
+const pctThis = computed(() => Math.min(100 - pctDone.value, pctOf(thisQty.value)));
 const pad = (n) => String(n).padStart(2, '0');
 const fmtLocal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const parseLocal = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; };
@@ -267,6 +300,10 @@ async function save() {
 <style scoped>
 .lbl  { display: block; color: theme('colors.gray.500'); font-weight: 500; font-size: 13px; margin-bottom: 0.25rem; }
 .hint { margin-top: 2px; font-size: 11px; color: theme('colors.gray.400'); }
+/* 수량 요약 칸 ( 11-27 ) */
+.qbox { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-width: 1px; border-radius: 6px; }   /* 테두리 · 바탕 색은 클래스로 ( 남은 칸이 상태에 따라 바뀐다 ) */
+.qlbl { font-size: 11px; color: theme('colors.gray.500'); }
+.qval { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
 /* 오류 칸 ( #8 ) : 빨간 테두리 */
 .fld-err :deep(.base-input),
 .fld-err :deep(.base-select),

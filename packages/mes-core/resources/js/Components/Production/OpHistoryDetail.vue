@@ -181,7 +181,7 @@ onMounted(async () => {
         const focusOp = line.value.runs.find(r => r.run_idx === props.runIdx)?.work_order_op_idx;
         line.value.ops.forEach(o => { open[o.work_order_op_idx] = focusOp ? o.work_order_op_idx === focusOp : o.runs.length > 0; });
     } catch (e) {
-        errorMsg.value = e.response?.status === 404 ? '품목 줄을 찾을 수 없습니다.' : failMsg(e);
+        errorMsg.value = e.response?.status === 404 ? '작업지시를 찾을 수 없습니다.' : failMsg(e);
     } finally {
         loading.value = false;
     }

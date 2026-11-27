@@ -1,6 +1,6 @@
 <!-- 수주진행관리 ( SAL-03 · 2002 ) / 수주관리 > 수주진행관리 — docs/screens/30-수주.md §10 · 조회만
      - 한 행 = 수주, ▸ 로 줄 펼침( 줄이 하나면 한 행 — 스타일 가이드 §5 트리 )
-     - 줄마다 지시 · 원자재 입고 / 출고 · 공정 요약 · 생산 · 출고검사 · 출하 · 진행 단계 · 납기 지연
+     - 줄마다 지시 · 원자재 입고 / 출고 · 공정 요약 · 생산 · 출하검사 · 출하 · 진행 단계 · 납기 지연
      - 줄 클릭 → 공정 상세 모달( SalesProgressDetail ) / 머리 클릭 → 펼침 · 접기
      - 한 줄에 작업지시가 여럿이면 그 줄 아래로 지시마다 한 행 ( 지시 수량 · 생산 · 공정 · 원자재 출고 · 상태 — 11-12 ) -->
 <template>
@@ -26,7 +26,7 @@
                 <span class="text-sm font-semibold text-gray-600">수주 진행 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="mainGrid" />
-                    <ExcelExportButton :rows="exportRows" :columns="exportColumns" filename="수주진행" />
+                    <ExcelExportButton :rows="exportRows" :columns="shownExportColumns" filename="수주진행" />
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
@@ -36,7 +36,7 @@
                     setting-key="main"
                     class="flex-1"
                     :data="rows"
-                    :columns="columns"
+                    :columns="shownColumns"
                     :options="gridOptions"
                     :pagination="paging"
                     empty-text="조건에 맞는 수주가 없습니다."
@@ -50,7 +50,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import DataGrid from '@core/Components/Common/DataGrid.vue';
@@ -154,18 +154,20 @@ const columns = [
     { header: '생산', name: 'produced_qty', width: 100, align: 'right', className: 'cursor-pointer',
       formatter: onLineOrWo(r => qtyOf(r.produced_qty, r.qty, r.produced_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700),
           r => qtyOf(r.wo_made, r.wo_qty, r.wo_made + 0.000001 >= r.wo_qty ? STATUS_COLOR.done : COLORS.gray700)) },
-    { header: '출고검사', name: 'ship_insp', width: 110, align: 'center', className: 'cursor-pointer',
+    { header: '출하검사', name: 'ship_insp', width: 110, align: 'center', className: 'cursor-pointer',
       formatter: onLine(r => r.ship_insp === 'NONE' ? '' : tint(inspectColor(r.ship_insp), inspectLabel(r.ship_insp), true) + (r.ship_insp_at ? muted(` ${r.ship_insp_at.slice(5)}`) : '')) },
     { header: '출하', name: 'shipped_qty', width: 140, align: 'right', className: 'cursor-pointer',
       formatter: onLine(r => (r.pending_ship_qty > 0 ? tint(STATUS_COLOR.attention, `대기 ${fmtNum(r.pending_ship_qty)} · `) : '')
           + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700)) },
     { header: '출하일', name: 'shipped_at', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: onLine(r => r.shipped_at ?? '') },
-    { header: '진행', name: 'stage', width: 120, align: 'center', className: 'cursor-pointer',
-      formatter: ({ row }) => row.is_wo ? '' : tint(progressColor(row.stage), progressLabel(row.stage), true)
-          + (!lineLike(row) && row.line_count > 1 ? muted(` ${row.line_done}/${row.line_count}`) : '')
-          + (row.late ? ' ' + tint(STATUS_COLOR.bad, '지연', true) : '') },
+    // 머리( 줄 여럿 ) : 가장 늦은 줄의 단계 · 지시한 줄과 안 한 줄이 섞이면 「일부 미지시」 · 뒤 숫자 = 완료한 품목 / 전체 품목 ( 11-27 )
+    { header: '진행', name: 'stage', width: 150, align: 'center', className: 'cursor-pointer',
+      formatter: ({ row }) => row.is_wo ? '' : tint(progressColor(row.stage), headStageLabel(row), true)
+          + (!lineLike(row) && row.line_count > 1 ? muted(` · 완료 ${row.line_done}/${row.line_count}`) : '') },
 ];
+
+const headStageLabel = (row) => (!lineLike(row) && row.stage === 'NONE' && row.line_directed > 0) ? '일부 미지시' : progressLabel(row.stage);
 
 const rows    = ref([]);
 const loading = ref(false);
@@ -213,7 +215,7 @@ function onRowClick(row) {
     if (lineLike(row) || row.is_wo) {
         modalStore.open(
             SalesProgressDetail,
-            { lineIdx: row.sales_order_line_idx, modalTitle: `수주 진행 [ ${row.order_no} - ${row.line_no} ]` },
+            { lineIdx: row.sales_order_line_idx, shipInspOn: shipInspOn.value, modalTitle: `수주 진행 [ ${row.order_no} - ${row.line_no} ]` },
             { size: 'xl' }
         );
         return;
@@ -225,6 +227,11 @@ function onRowClick(row) {
 }
 
 // ---- 엑셀 : 줄 단위 ----
+// 출하검사를 쓰지 않으면( 시스템 설정 ) 목록 · 엑셀에서 출하검사 칸을 뺀다 ( 11-27 )
+const shipInspOn = ref(true);
+const shownColumns       = computed(() => shipInspOn.value ? columns : columns.filter(c => c.name !== 'ship_insp'));
+const shownExportColumns = computed(() => shipInspOn.value ? exportColumns : exportColumns.filter(c => c.name !== 'ship_insp_text'));
+
 const exportColumns = [
     { header: '수주번호', name: 'order_no' },
     { header: '수주일', name: 'order_date' },
@@ -242,7 +249,7 @@ const exportColumns = [
     { header: '원자재 출고', name: 'mat_out_at' },
     { header: '공정', name: 'op_text' },
     { header: '생산', name: 'produced_qty' },
-    { header: '출고검사', name: 'ship_insp_text' },
+    { header: '출하검사', name: 'ship_insp_text' },
     { header: '출하', name: 'shipped_qty' },
     { header: '출하 대기', name: 'pending_ship_qty' },
     { header: '출하일', name: 'shipped_at' },
@@ -266,6 +273,7 @@ onMounted(async () => {
     try {
         const { data } = await window.axios.get(route('order.progress.formData'));
         partners.value = data.partners ?? [];
+        shipInspOn.value = data.ship_insp_on !== false;
     } catch (e) {
         partners.value = [];
     }

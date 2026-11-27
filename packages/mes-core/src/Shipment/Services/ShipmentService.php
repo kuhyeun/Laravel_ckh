@@ -152,6 +152,7 @@ class ShipmentService {
      */
     public function save(array $data, ?Shipment $s): array {
         $warnings = [];
+        $isNew    = $s === null;
         $saved = DB::transaction(function () use ($data, $s, &$warnings) {
             if ($s) {
                 $s = Shipment::whereKey($s->shipment_idx)->lockForUpdate()->first();
@@ -213,7 +214,7 @@ class ShipmentService {
                 if (!empty($l['sales_order_line_idx'])) {
                     $so = SalesOrderLine::with('order')->find($l['sales_order_line_idx']);
                     if (!$so || !$so->order || (int) $so->order->partner_idx !== (int) $data['partner_idx']) {
-                        $errors["lines.{$n}.item_idx"] = ['이 고객사의 수주 줄이 아닙니다.'];
+                        $errors["lines.{$n}.item_idx"] = ['이 고객사의 수주 품목이 아닙니다.'];
                         continue;
                     }
                     if ($so->order->status !== 'CONFIRMED' || $so->line_status === 'CANCELED') {
@@ -221,7 +222,7 @@ class ShipmentService {
                         continue;
                     }
                     if ((int) $so->item_idx !== (int) $item->item_idx) {
-                        $errors["lines.{$n}.item_idx"] = ['수주 줄의 품목과 다릅니다.'];
+                        $errors["lines.{$n}.item_idx"] = ['수주 품목의 품목과 다릅니다.'];
                         continue;
                     }
                     $left = $this->soRemaining($so, $s->shipment_idx);
@@ -292,6 +293,9 @@ class ShipmentService {
             return $s;
         });
 
+        if ($isNew) {
+            app(\MesCore\Support\BizNotifier::class)->shipmentCreated($saved->fresh());   // 알림 : 출하 등록( 출하대기 ) ( 11-27 )
+        }
         return [$saved->fresh(), $warnings];
     }
 
@@ -433,6 +437,7 @@ class ShipmentService {
             $this->refreshOrders($s);
         });
 
+        app(\MesCore\Support\BizNotifier::class)->shipmentDone($s->fresh());   // 알림 : 출하 처리 ( 11-27 )
         return array_values($warnings);
     }
 
@@ -496,6 +501,7 @@ class ShipmentService {
             if ($s->status === 'CANCELED') {
                 throw ValidationException::withMessages(['status' => ["{$s->shipment_no} 는 이미 취소되었습니다."]]);
             }
+            $wasDone = $s->status === 'DONE';   // 알림 ( 11-27 )
             if ($s->status === 'DONE') {
                 // 건 전체 역분개 — 원장 · 수주 출하 수량
                 $txnLines = StockTxnLine::whereIn('shipment_line_idx', $s->lines->pluck('shipment_line_idx'))->where('line_status', 'DONE')->lockForUpdate()->get();
@@ -513,6 +519,7 @@ class ShipmentService {
             }
             $s->fill(['status' => 'CANCELED', 'canceled_by' => Auth::id(), 'canceled_at' => now()])->save();
             $this->refreshOrders($s);
+            app(\MesCore\Support\BizNotifier::class)->shipmentCanceled($s, $wasDone);   // 알림 : 출하 취소 ( 트랜잭션 뒤 · 11-27 )
 
             return 0;   // 폐기한 라벨 장수 — 출하 줄 라벨을 없애 늘 0 ( 11-25 · 현품표는 LOT 라벨이라 출하 취소와 상관없다 )
         });

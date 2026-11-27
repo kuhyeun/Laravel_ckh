@@ -54,9 +54,10 @@
                 <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) -->
                 <SpecPicker v-model="form.spec" :can-create="canWrite" :disabled="!canWrite" />
             </FormField>
-            <!-- 재질 ( 11-26 다시 엶 ) — 라벨 「규격 / 재질」 · 공정흐름표 · BOM 카드에 나온다 -->
+            <!-- 재질 ( 11-26 다시 엶 ) — 라벨 「규격 / 재질」 · 공정흐름표 · BOM 카드에 나온다
+                 11-27 : 규격과 같이 코드관리 재질( MATERIAL )에서 찾기 · 새 재질도 그대로 ( 저장하면 재질 코드에 추가 ) -->
             <FormField label="재질" :error="errors.material">
-                <BaseInput v-model="form.material" class="w-full" maxlength="100" placeholder="예: SUS304" :disabled="!canWrite" />
+                <SpecPicker v-model="form.material" group="MATERIAL" label="재질" placeholder="예: SUS304" :can-create="canWrite" :disabled="!canWrite" />
             </FormField>
             <FormField label="단위" required :error="errors.spec_unit">
                 <UnitSelect v-model="form.spec_unit" :disabled="!canWrite" empty-hint />

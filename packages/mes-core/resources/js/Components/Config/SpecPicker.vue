@@ -7,7 +7,8 @@
          지금 값이 목록에 있으면( 바꾸기 전 ) 목록을 다 보인다 · open : 목록을 열 때 ( 여는 쪽이 이때 불러온다 )
      - commit : 규격을 정했을 때( 목록에서 고름 · Enter · 칸을 떠남 · 새 규격 추가 ) — 규격으로 품목을 바꾸는 곳( 수주 [자재] 창 )이 쓴다
      - 키보드 : ↓ / ↑ 로 목록 이동( 마지막은 [+ 새 규격 추가] ) · Enter 로 고름( 가리킨 줄이 없으면 결과가 하나일 때 그것 · 아니면 입력한 그대로 ) · Esc 닫기
-     - 목록은 body 로 띄운다 ( 겹친 모달보다 위 — z 5000 · ItemPicker 와 같다 ) -->
+     - 목록은 body 로 띄운다 ( 겹친 모달보다 위 — z 5000 · ItemPicker 와 같다 )
+     - group = 'MATERIAL' ( 11-27 ) : 같은 방식으로 코드관리 재질 — label 로 안내 문구( 「새 재질 추가」 등 )를 바꾼다 -->
 <template>
     <div ref="root" class="relative">
         <input ref="input" :value="modelValue ?? ''" class="base-input w-full" :class="sizeClass" :placeholder="placeholder" :disabled="disabled" maxlength="100"
@@ -26,7 +27,7 @@
                 <div v-if="showAdd" class="border-t p-1.5">
                     <button type="button" tabindex="-1" class="w-full text-left px-1.5 py-1 text-blue-700 rounded" :class="active === results.length ? 'bg-blue-100' : 'hover:bg-blue-50'"
                         :disabled="adding" @mousemove="active = results.length" @mousedown.prevent="addSpec">
-                        + 새 규격 추가 ( {{ text }} )
+                        + 새 {{ label }} 추가 ( {{ text }} )
                     </button>
                 </div>
             </div>
@@ -48,15 +49,17 @@ const props = defineProps({
     size:        { type: String,  default: 'md' },
     options:     { type: Array,   default: null },     // [ '100x10', … ] — 주면 이 목록만 ( 코드관리 규격 대신 )
     newHint:     { type: String,  default: '' },       // options 모드 : 목록에 없는 규격일 때 안내
+    group:       { type: String,  default: 'SPEC' },   // 코드관리 그룹 — SPEC( 규격 ) · MATERIAL( 재질 · 11-27 )
+    label:       { type: String,  default: '규격' },
 });
 const emit = defineEmits(['update:modelValue', 'commit', 'open']);
 
 const LIMIT = 50;
-const { codes } = useCommonCode(['SPEC']);   // codes.SPEC = [{ key, name, value, is_use }] ( 사용 중만 )
+const { codes } = useCommonCode([props.group]);   // codes[group] = [{ key, name, value, is_use }] ( 사용 중만 )
 const added = ref([]);   // 이 화면에서 새로 더한 규격 ( 캐시를 다시 부르지 않고 바로 보이게 )
 const specs = computed(() => {
     if (props.options) return props.options.filter(Boolean).map(name => ({ key: specKey(name), name }));
-    const list = codes.SPEC ?? [];
+    const list = codes[props.group] ?? [];
     const keys = new Set(list.map(c => specKey(c.name)));
     return [...list, ...added.value.filter(c => !keys.has(specKey(c.name)))];
 });
@@ -84,7 +87,7 @@ const showAdd = computed(() => !props.options && props.canCreate && text.value !
 const hint = computed(() => {
     if (text.value === '' || props.disabled) return null;
     if (props.options) return exact.value || !props.newHint ? null : { text: props.newHint, cls: 'text-amber-600' };
-    return exact.value ? null : { text: '새 규격입니다. 저장하면 규격 코드에 추가됩니다.', cls: 'text-gray-400' };
+    return exact.value ? null : { text: `새 ${props.label}입니다. 저장하면 ${props.label} 코드에 추가됩니다.`, cls: 'text-gray-400' };
 });
 
 watch(text, () => { active.value = -1; });
@@ -159,9 +162,9 @@ function onBlur() {
 async function addSpec() {
     adding.value = true;
     try {
-        const { data } = await window.axios.post(route('config.item.quickSpec'), { spec: text.value });
+        const { data } = await window.axios.post(route('config.item.quickSpec'), { spec: text.value, group: props.group });
         added.value.push({ key: data.code.key, name: data.code.name });
-        clearCommonCodeCache(['SPEC']);
+        clearCommonCodeCache([props.group]);
         pick(data.code.name);
     } catch (e) {
         // 권한이 없거나 실패해도 입력한 값은 그대로 — 품목을 저장하면 서버가 규격 코드에 더한다

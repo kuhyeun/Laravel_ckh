@@ -32,6 +32,7 @@ class PurchaseOrderService {
      */
     public function save(array $data, ?PurchaseOrder $order): array {
         $order    = $order ?? new PurchaseOrder();
+        $isNew    = !$order->exists;   // 알림 : 자재 발주 등록 ( 11-27 )
         $existing = $order->exists ? $order->lines()->get()->keyBy('purchase_order_line_idx') : collect();
         $lines    = array_values($data['lines']);
         $errors   = [];
@@ -116,9 +117,9 @@ class PurchaseOrderService {
                 if (!$d && $kept) {
                     // 이미 저장된 줄 그대로 ( 11-10 반제품 전개 전에 반제품으로 담은 줄 등 — 지금 소요에는 없지만 막지 않는다 )
                 } elseif (!$d) {
-                    $errors["lines.{$i}.item_idx"] = ['이 수주 줄의 자재가 아닙니다. 수주 자재에서 다시 담으세요.'];
+                    $errors["lines.{$i}.item_idx"] = ['이 수주 품목의 자재가 아닙니다. 수주 자재에서 다시 담으세요.'];
                 } elseif (isset($seenPair[$key])) {
-                    $errors["lines.{$i}.item_idx"] = ["같은 수주 줄 · 자재( {$d['order_no']} #{$d['line_no']} )가 두 번 들어 있습니다. 한 줄로 합치세요."];
+                    $errors["lines.{$i}.item_idx"] = ["같은 수주 품목 · 자재( {$d['order_no']} #{$d['line_no']} )가 두 번 들어 있습니다. 한 줄로 합치세요."];
                 } elseif (!$kept && ($d['order_status'] ?? 'CONFIRMED') !== 'CONFIRMED') {
                     $errors["lines.{$i}.item_idx"] = ['확정 상태 수주의 자재만 담을 수 있습니다.'];
                 } elseif (count($row['_sources']) === 1 && (float) $row['qty'] > $d['remain_qty'] + 1e-9) {
@@ -219,6 +220,10 @@ class PurchaseOrderService {
             $order->save();
         });
 
+        if ($isNew) {
+            app(\MesCore\Support\BizNotifier::class)->purchaseOrderCreated($order);
+        }
+
         return [$order->fresh(['partner', 'lines.item']), array_values(array_unique($warnings))];
     }
 
@@ -231,7 +236,8 @@ class PurchaseOrderService {
      * @return string 'deleted' | 'canceled'
      */
     public function delete(PurchaseOrder $order): string {
-        return $this->deleteOrCancel($order, 'purchase_order');   // Support/OrderHeaderActions
+        // 알림 : 발주 취소 ( 삭제 · 취소 — 11-27 )
+        return app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'PO', fn () => $this->deleteOrCancel($order, 'purchase_order'));   // Support/OrderHeaderActions
     }
 
     // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )

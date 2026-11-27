@@ -3,7 +3,8 @@
      자재관리 > 물품표( MaterialTag )와 같은 방식 — 대상만 제품 LOT ( 생산 입고 IN_PRODUCTION )
      - 목록 : 제품 LOT 1개 = 1행 ( 지시 번호 · 입고 수량 · 지금 재고 · 마지막 인쇄 )
      - 행 클릭 = 그 LOT / 체크 → [미리보기 · 인쇄] — 라벨이 없으면 기본 양식 · 기본 장수( 입고 수량 ÷ 입수 )로 발행
-     - LOT 표시 번호 변경 · [새로 발행] ( 미리보기 ) · 양식 선택 -->
+     - LOT 표시 번호 변경 · [새로 발행] ( 미리보기 ) · 양식 선택
+     - [재고없음 제외] ( 11-27 · 기본 체크 ) : 체크하면 지금 재고가 없는 LOT 은 빼고 보인다 ( 서버 stock=Y ) · 끄면 전부 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
@@ -17,8 +18,12 @@
         </div>
 
         <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="load">
-            <BaseSelect v-model="search.stock" :options="STOCK_OPTIONS" class="w-28" />
             <BaseSelect v-model="search.printed" :options="PRINTED_OPTIONS" class="w-28" />
+            <template #append>
+                <label class="inline-flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer select-none whitespace-nowrap">
+                    <input type="checkbox" class="accent-blue-600" true-value="Y" false-value="" v-model="search.stock" @change="load" /> 재고없음 제외
+                </label>
+            </template>
         </SearchBar>
 
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
@@ -63,9 +68,8 @@ const canWrite = computed(() => (page.props.permissions?.[page.props.menuCode] ?
 
 const DATE_BASES = [{ value: 'in', label: '생산 입고 일시' }];
 const SEARCH_FIELDS = [{ value: 'lot_no', label: 'LOT' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'wo_no', label: '지시 번호' }];
-const STOCK_OPTIONS   = [{ value: '', label: '재고 전체' }, { value: 'Y', label: '재고 있음' }, { value: 'N', label: '재고 없음' }];
 const PRINTED_OPTIONS = [{ value: '', label: '인쇄 전체' }, { value: 'N', label: '미인쇄' }, { value: 'Y', label: '인쇄함' }];
-const blankFilters = () => ({ stock: '', printed: '' });
+const blankFilters = () => ({ stock: 'Y', printed: '' });   // 재고없음 제외 = 기본 체크 ( 11-27 )
 const search = reactive({ date_basis: 'in', from: '', to: '', keyword: '', search_field: '', ...blankFilters() });
 const grid = ref(null);
 const enabled  = ref(true);

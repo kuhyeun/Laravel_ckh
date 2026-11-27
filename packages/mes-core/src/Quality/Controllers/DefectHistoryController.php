@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 // 품목별 불량이력 ( 6004 · QUA-05 ) — docs/screens/70-품질.md §4
-//   입고 · 공정 · 출고 검사의 불량( defect )을 한 목록으로. 집계 · 차트는 화면이 이 목록으로 계산한다
+//   입고 · 공정 · 출하 검사의 불량( defect )을 한 목록으로. 집계 · 차트는 화면이 이 목록으로 계산한다
 //   기간 = 발생 일시 · 한 번에 MAX_ROWS 까지 ( 넘으면 truncated — 조건을 좁히게 )
 //   근거 번호 : 입고 = 입고번호 · 공정 = 품목 줄 번호 · 출고 = 출하번호 - 줄
 class DefectHistoryController extends Controller {

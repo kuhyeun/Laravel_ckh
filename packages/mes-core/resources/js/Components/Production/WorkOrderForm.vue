@@ -62,7 +62,7 @@
 
             <!-- 품목 줄 -->
             <div class="flex items-center gap-2 mt-4 mb-1.5 shrink-0">
-                <span class="text-xs font-semibold text-gray-500">품목 줄</span>
+                <span class="text-xs font-semibold text-gray-500">품목 리스트</span>
                 <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
                 <p v-if="errors.lines" class="err">{{ errors.lines[0] }}</p>
                 <div class="flex-1"></div>
@@ -73,14 +73,15 @@
                         반제품 함께 지시
                     </label>
                     <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                    <BaseButton size="sm" variant="secondary" @click="togglePicker">+ 수주 줄</BaseButton>
+                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                    <BaseButton size="sm" variant="secondary" @click="togglePicker">+ 수주 품목</BaseButton>
                 </template>
             </div>
 
             <!-- 수주 줄 고르기 ( 모든 품목 — 같은 품목 줄에 병합, 없으면 새 줄 ) -->
             <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40 max-h-48 overflow-y-auto shrink-0">
                 <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">담을 수 있는 확정 수주 줄이 없습니다.</p>
+                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">담을 수 있는 확정 수주 품목이 없습니다.</p>
                 <table v-else class="w-full text-xs">
                     <tbody>
                         <tr v-for="l in pickable" :key="l.sales_order_line_idx" class="border-t border-blue-100">
@@ -121,7 +122,7 @@
                             <span class="ml-auto shrink-0 whitespace-nowrap font-semibold" :style="{ color: woStatusColor(l.status) }">{{ woStatusLabel(l.status) }}</span>
                         </div>
                     </button>
-                    <p v-if="!lines.length" class="px-3 py-4 text-center text-xs text-gray-400">[+ 품목] 또는 [+ 수주 줄]로 줄을 넣으세요.</p>
+                    <p v-if="!lines.length" class="px-3 py-4 text-center text-xs text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 줄을 넣으세요.</p>
                 </div>
 
                 <!-- 선택한 줄 -->
@@ -133,7 +134,7 @@
 
         <ModalFooter>
             <div class="flex-1"></div>
-            <BaseButton v-if="canDelete && current?.work_order_idx && current.status === 'WAIT'" variant="danger" size="sm" :disabled="busy" @click="cancelLine">줄 취소</BaseButton>
+            <BaseButton v-if="canDelete && current?.work_order_idx && current.status === 'WAIT'" variant="danger" size="sm" :disabled="busy" @click="cancelLine">품목 취소</BaseButton>
             <BaseButton v-if="canDelete && sheet.sheet_idx && ['WAIT'].includes(sheet.status)" variant="danger" size="sm" :disabled="busy" @click="cancelSheet">지시서 취소</BaseButton>
             <!-- 완료 지시서 : [수정] → 날짜 칸만 열림 → [취소] [저장] ( 11-25 ) -->
             <template v-if="dateEditing">
@@ -158,6 +159,7 @@ import UserSelect from '@core/Components/Common/UserSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import WorkOrderLinePanel from '@core/Components/Production/WorkOrderLinePanel.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
 import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -214,6 +216,35 @@ const newLine = () => blankLine({ lot_rule_idx: ctx.lot.rules[0]?.lot_rule_idx ?
 function addLine() {
     lines.value.push(newLine());
     selected.value = lines.value.length - 1;
+}
+// 품목 여러 개 ( 11-27 · 수주 · 발주와 같은 창 ) — 품목 칸과 같은 조건( 제품 ) · 빈 줄부터 채우고 모자라면 줄 추가
+//   줄마다 품목 공정 · 활성 BOM 을 불러오고 「반제품 함께 지시」 가 켜져 있으면 하위 반제품 줄도 ( 한 줄씩 고를 때와 같음 )
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '품목 여러 개 추가',
+        remote: { types: ['PRODUCT'] }, showType: true, multiple: true,
+        onPickMany: async (items) => {
+            let n = 0;
+            for (const it of items) {
+                const empty = emptyLine();
+                const line  = empty ?? newLine();
+                let defaults;
+                try {
+                    defaults = await applyItemDefaults(line, it.item_idx);
+                } catch (e) {
+                    errorMsg.value = `${it.item_code} : 품목 정보를 불러오지 못했습니다.`;
+                    continue;
+                }
+                line.item_idx  = it.item_idx;
+                line.savedItem = `${it.item_code} ${it.item_name}${it.spec ? ` · ${it.spec}` : ''}`;
+                if (!empty) lines.value.push(line);
+                try { await addSemiFor(line, defaults?.semi_parts); } catch (e) { errorMsg.value = '반제품 정보를 불러오지 못했습니다.'; }
+                selected.value = lines.value.indexOf(line);
+                n++;
+            }
+            if (n) showFlash(`품목 ${n}개를 더했습니다. 지시 수량을 넣으세요.`);
+        },
+    }, { size: 'xl' });
 }
 // 저장 안 한 줄 지우기 — 완제품 줄이면 함께 넣은 ( 저장 안 한 ) 반제품 줄도
 function removeLine(i) {
@@ -522,13 +553,13 @@ async function cancelLine() {
     if (waitSemi.length) {
         const list = waitSemi.map(x => `· ${x.wo_no} ${itemLabel(x)}`).join('\n');
         const rest = semi.length > waitSemi.length ? `\n( 진행 · 완료된 반제품 지시 ${semi.length - waitSemi.length}개는 취소되지 않습니다 )` : '';
-        const r = await showAlert('줄 취소', `${head}\n\n연결된 반제품 지시도 함께 취소할까요?\n${list}${rest}`, 'warning', 'confirm', {
-            showDenyButton: true, confirmButtonText: '함께 취소', denyButtonText: '이 줄만', cancelButtonText: '닫기',
+        const r = await showAlert('품목 취소', `${head}\n\n연결된 반제품 지시도 함께 취소할까요?\n${list}${rest}`, 'warning', 'confirm', {
+            showDenyButton: true, confirmButtonText: '함께 취소', denyButtonText: '현재 품목만', cancelButtonText: '닫기',
         });
         if (!r.isConfirmed && !r.isDenied) return;
         withSemi = r.isConfirmed;
     } else {
-        const r = await showAlert('줄 취소', head, 'warning', 'confirm');
+        const r = await showAlert('품목 취소', head, 'warning', 'confirm');
         if (!r.isConfirmed) return;
     }
 
@@ -546,7 +577,7 @@ async function cancelLine() {
 }
 
 async function cancelSheet() {
-    const r = await showAlert('지시서 취소', `${sheet.sheet_no} 의 품목 줄 전부를 취소합니다.\n발급된 LOT 번호는 미사용으로 남습니다.`, 'warning', 'confirm');
+    const r = await showAlert('지시서 취소', `${sheet.sheet_no} 의 품목 전부를 취소합니다.\n발급된 LOT 번호는 미사용으로 남습니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     busy.value = true; errorMsg.value = '';
     try {

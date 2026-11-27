@@ -196,21 +196,21 @@ const params = (extra = {}) => {
 // ---- 실적 이력 ----
 const columns = [
     { header: '작업 일시', name: 'worked_at', width: 130, align: 'center', sortable: true, className: 'cursor-pointer' },
-    { header: '줄 번호', name: 'wo_no', width: 150, sortable: true, className: 'cursor-pointer' },
+    { header: '작업지시 번호', name: 'wo_no', width: 150, sortable: true, className: 'cursor-pointer' },
     { header: '품목', name: 'item_code', minWidth: 160, sortable: true, className: 'cursor-pointer', escapeHTML: true, formatter: ({ row }) => itemLabel(row) },
-    { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
-    { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    { header: '규격', name: 'item_spec', width: 120, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    { header: '재질', name: 'item_material', width: 100, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: 'LOT', name: 'lot_no', width: 140, className: 'cursor-pointer', escapeHTML: true },
     { header: '공정', name: 'op_label', width: 110, className: 'cursor-pointer', escapeHTML: true },
     { header: '설비', name: 'equipment_name', width: 100, className: 'cursor-pointer', escapeHTML: true },
-    { header: '작업자', name: 'operator_name', width: 80, align: 'center', className: 'cursor-pointer', escapeHTML: true },
-    { header: '수량', name: 'qty', width: 100, align: 'right', className: 'cursor-pointer', formatter: ({ row }) => fmtQty(row.qty, row.spec_unit) },
-    { header: '입고', name: 'received', width: 50, align: 'center', className: 'cursor-pointer', formatter: ({ value }) => value ? `<span style="color:${COLORS.blue700}">입고</span>` : '' },
-    { header: '비고', name: 'remark', minWidth: 120, className: 'cursor-pointer', escapeHTML: true },
-    { header: '입력자', name: 'creator_name', width: 80, align: 'center', className: 'cursor-pointer', escapeHTML: true },
+    { header: '작업자', name: 'operator_name', width: 100, align: 'center', className: 'cursor-pointer', escapeHTML: true },
+    { header: '수량', name: 'qty', width: 80, align: 'right', className: 'cursor-pointer', formatter: ({ row }) => fmtQty(row.qty, row.spec_unit) },
+    // { header: '입고', name: 'received', width: 50, align: 'center', className: 'cursor-pointer', formatter: ({ value }) => value ? `<span style="color:${COLORS.blue700}">입고</span>` : '' },
+    { header: '입력자', name: 'creator_name', width: 90, align: 'center', className: 'cursor-pointer', escapeHTML: true },
     { header: '등록 일시', name: 'created_at', width: 130, align: 'center', sortable: true, className: 'cursor-pointer' },
     { header: '착수 예정', name: 'start_date', width: 90, align: 'center', sortable: true, className: 'cursor-pointer' },
     { header: '취소', name: 'canceled_text', width: 150, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    { header: '비고', name: 'remark', minWidth: 200, className: 'cursor-pointer', escapeHTML: true },
 ];
 
 const rows    = ref([]);
@@ -275,7 +275,7 @@ const summaryColumns = computed(() => {
         day:       { header: '일자', minWidth: 120 },
     }[group.value];
     const extra = {
-        item:      [num('line_count', '품목 줄'), num('done_count', '완료 줄')],
+        item:      [num('line_count', '품목 수'), num('done_count', '완료 품목')],
         process:   [num('op_count', '지시 공정'), num('short_count', '미달 종료'), num('short_sum', '미달 합', 100)],
         operator:  [num('process_count', '공정 수')],
         equipment: [],

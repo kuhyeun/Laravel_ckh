@@ -18,9 +18,10 @@
             <table class="min-w-full text-sm">
                 <thead class="bg-gray-50 text-gray-600 sticky top-0 z-10">
                     <tr>
-                        <th class="px-3 py-2 text-left font-semibold w-48 border-b border-gray-200">사용자</th>
-                        <th class="px-3 py-2 text-left font-semibold w-36 border-b border-gray-200">아이디</th>
-                        <th v-for="k in kinds" :key="k.value" class="px-3 py-2 w-44 text-center font-semibold border-b border-l border-gray-200" :title="kindTitle(k)">
+                        <th class="px-3 py-2 text-left font-semibold min-w-[9rem] whitespace-nowrap border-b border-gray-200 sticky left-0 z-20 bg-gray-50">사용자</th>
+                        <th class="px-3 py-2 text-left font-semibold min-w-[6rem] whitespace-nowrap border-b border-gray-200">아이디</th>
+                        <!-- 종류가 12개 ( 11-27 업무 알림 ) — 낱말 단위로 줄바꿈 · 칸이 모자라면 가로 스크롤 -->
+                        <th v-for="k in kinds" :key="k.value" class="px-2 py-2 min-w-[7.5rem] text-center font-semibold border-b border-l border-gray-200" style="word-break: keep-all" :title="kindTitle(k)">
                             <div>{{ k.label }}</div>
                             <div class="text-[11px] font-normal text-gray-400">{{ k.to }}</div>
                             <label class="mt-1 inline-flex items-center gap-1 text-xs font-normal" :class="canWrite ? 'cursor-pointer' : 'opacity-60'">
@@ -33,8 +34,8 @@
                 <tbody>
                     <tr v-if="!shown.length"><td :colspan="kinds.length + 3" class="px-3 py-8 text-center text-xs text-gray-400">{{ loading ? '불러오는 중…' : '사용자가 없습니다.' }}</td></tr>
                     <tr v-for="u in shown" :key="u.account_idx" class="border-t border-gray-100 hover:bg-gray-50/70">
-                        <td class="px-3 py-1.5">{{ u.user_name }}</td>
-                        <td class="px-3 py-1.5 text-gray-500">{{ u.user_id }}</td>
+                        <td class="px-3 py-1.5 whitespace-nowrap sticky left-0 z-[5] bg-white">{{ u.user_name }}</td>
+                        <td class="px-3 py-1.5 whitespace-nowrap text-gray-500">{{ u.user_id }}</td>
                         <td v-for="k in kinds" :key="k.value" class="px-3 py-1.5 text-center border-l border-gray-100" :class="isDirty(u, k.value) ? 'bg-amber-50' : ''">
                             <label class="inline-flex items-center gap-1.5" :class="canWrite ? 'cursor-pointer' : 'opacity-60'"
                                 :title="u.eligible[k.value] ? '' : `권한 없음 — ${k.needs ?? '권한'}이 없어 켜 둬도 오지 않습니다`">

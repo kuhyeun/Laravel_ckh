@@ -9,10 +9,14 @@
      - 스캔 ( 11-25 ) : 줄이 없어도 스캔 칸이 늘 보인다 · 찍으면 LOT → 작업지시 → 수주 줄을 찾아( lotOrders ) 그 수주 줄을 자동으로 담는다
        이미 그 수주 줄 · 같은 품목 줄이 있으면 거기에 · 수주가 여럿이면 스캔 칸 아래에서 고르기 · 다른 고객사 수주면 막음 ( 고객사가 비어 있으면 그 수주 고객사로 )
        수주 없이 만든 LOT · 수주를 다 출하한 LOT 은 「수주 없이」 품목 줄로
-       다른 입력 칸 · 선택 칸에 있지 않으면 커서는 늘 스캔 칸 ( 위에 다른 창이 떠 있으면 건드리지 않는다 ) -->
+       다른 입력 칸 · 선택 칸에 있지 않으면 커서는 늘 스캔 칸 ( 위에 다른 창이 떠 있으면 건드리지 않는다 )
+     - 선택 품목 출하 ( 11-27 · presetLots ) : 출하관리 「생산완료 품목」 탭에서 체크한 LOT 을 새 출하 창에 담는다 — 스캔과 같은 처리( addLot )로
+       수주 줄 · 고객사를 찾아 담고 수량은 1 씩이 아니라 그 LOT 의 출하 가능 전량( 수주 남은 수량까지 ) · 담지 못한 LOT 은 위에 모아 알린다 -->
 <template>
     <div ref="root" class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line shrink-0">{{ errorMsg }}</div>
+        <!-- 선택 품목 출하 결과 ( 11-27 ) -->
+        <div v-if="presetNote" class="mb-3 px-3 py-2 rounded border text-xs whitespace-pre-line shrink-0" :class="presetNote.warn ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-green-200 bg-green-50 text-green-800'">{{ presetNote.text }}</div>
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중…</p>
 
         <template v-else>
@@ -72,10 +76,10 @@
                 <p v-if="errors.lines" class="text-xs text-red-500">{{ errors.lines[0] }}</p>
                 <div class="flex-1"></div>
                 <template v-if="editable">
-                    <BaseButton variant="secondary" :disabled="!form.partner_idx" @click="togglePicker">+ 수주 줄</BaseButton>
-                    <!-- 11-24 : 고르기 → [추가] ( UI 통일 ) -->
-                    <ItemPicker v-model="addItemIdx" :remote="SALE_REMOTE" show-type class="w-56" placeholder="품목 ( 수주 없이 )" @select="it => addItem = it" />
-                    <BaseButton size="sm" variant="secondary" :disabled="!addItemIdx" @click="addItemLine(addItem)">추가</BaseButton>
+                    <BaseButton variant="secondary" :disabled="!form.partner_idx" @click="togglePicker">+ 수주 품목</BaseButton>
+                    <!-- 11-27 : 고르면 바로 줄 추가 ( [추가] 단추 없앰 — 고른 뒤 칸은 다시 비워 다음 품목을 바로 고른다 ) -->
+                    <ItemPicker v-model="addItemIdx" :remote="SALE_REMOTE" show-type class="w-56" placeholder="+ 품목 ( 수주 없이 )" @select="it => it && addItemLine(it)" />
+                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄 ( 수주 없이 )" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                 </template>
             </div>
 
@@ -83,7 +87,7 @@
             <div v-if="editable && canScan" class="mb-2 flex items-center gap-2 px-2 py-1.5 rounded border border-dashed border-blue-200 bg-blue-50/40 shrink-0">
                 <span class="text-xs font-semibold text-blue-700 whitespace-nowrap">현품표 스캔</span>
                 <BaseInput ref="scanEl" v-scan-input v-model="scan.text" size="md" class="w-64" placeholder="바코드를 찍거나 LOT 번호 + Enter" :select-on-focus="true" @keydown.enter.prevent="onScanEnter" />
-                <span class="flex-1 min-w-0 truncate text-xs" :class="scan.error ? 'text-red-600 font-semibold' : 'text-green-700'">{{ scan.msg || '찍으면 그 LOT 의 수주 줄을 자동으로 담고 1 씩 올립니다 · 출하 수량 = 지정 합 · 수량은 손으로 고칠 수 있습니다' }}</span>
+                <span class="flex-1 min-w-0 truncate text-xs" :class="scan.error ? 'text-red-600 font-semibold' : 'text-green-700'">{{ scan.msg || '스캔 하면 그 LOT 의 수주 품목을 자동으로 담고 수량을 1 씩 올립니다' }}</span>
             </div>
             <!-- 스캔한 LOT 의 수주가 여럿 — 고르기 -->
             <div v-if="scanChoice" class="mb-2 border rounded border-amber-300 bg-amber-50/60 shrink-0">
@@ -111,7 +115,7 @@
             <!-- 수주 줄 고르기 -->
             <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40 max-h-48 overflow-y-auto shrink-0">
                 <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 고객사에 출하할 확정 수주 줄이 없습니다.</p>
+                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 고객사에 출하할 확정 수주 품목이 없습니다.</p>
                 <table v-else class="w-full text-xs">
                     <thead class="text-gray-400"><tr><th class="text-left font-normal px-2">수주</th><th class="text-left font-normal px-2">품목</th><th class="text-center font-normal px-2">납품일</th><th class="text-right font-normal px-2">수량</th><th class="text-right font-normal px-2">생산</th><th class="text-right font-normal px-2">출하</th><th class="text-right font-normal px-2">남은</th><th></th></tr></thead>
                     <tbody>
@@ -130,7 +134,7 @@
             </div>
 
             <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2">
-                <p v-if="!lines.length" class="py-6 text-center text-xs text-gray-400">[+ 수주 줄] 또는 [+ 품목] 으로 줄을 넣으세요.</p>
+                <p v-if="!lines.length" class="py-6 text-center text-xs text-gray-400">[+ 수주 품목] 또는 [+ 품목] 으로 줄을 넣으세요.</p>
                 <div v-for="(l, i) in lines" :key="l._key" class="border border-gray-200 rounded">
                     <!-- 줄 머리 -->
                     <div class="flex items-center gap-3 px-2 py-1.5 bg-gray-50">
@@ -143,7 +147,7 @@
                         <span v-if="pending" class="text-xs text-gray-500">가용 {{ fmtNum(available(l)) }}</span>
                         <div class="flex-1"></div>
                         <span v-if="l.inspect_required || l.inspect_status !== 'NONE'" class="text-xs font-semibold" :style="{ color: inspectColor(l.inspect_status) }">{{ inspectLabel(l.inspect_status === 'NONE' ? 'WAIT' : l.inspect_status) }}</span>
-                        <!-- 출고검사 창 ( 6003 — 판정 · 취소는 출고검사 쓰기 권한, 저장된 줄만 ) -->
+                        <!-- 출하검사 창 ( 6003 — 판정 · 취소는 출하검사 쓰기 권한, 저장된 줄만 ) -->
                         <button v-if="l.shipment_line_idx && !dirty && (l.inspect_required || l.inspect_status !== 'NONE')" type="button"
                             class="text-xs text-blue-700 hover:underline" @click="openInspection(l)">검사</button>
                         <label class="text-xs text-gray-500">출하</label>
@@ -221,7 +225,7 @@
                 <BaseButton variant="secondary" :disabled="busy" @click="cancelDateEdit">취소</BaseButton>
                 <BaseButton variant="primary" :disabled="busy" @click="saveDateEdit">{{ busy ? '저장 중…' : '저장' }}</BaseButton>
             </template>
-            <BaseButton v-else-if="canWrite && form.status === 'DONE'" variant="secondary" :disabled="busy" @click="startDateEdit">수정</BaseButton>
+            <BaseButton v-else-if="canWrite && form.status === 'DONE'" variant="primary" :disabled="busy" @click="startDateEdit">수정</BaseButton>
             <BaseButton v-if="editable" variant="primary" :disabled="busy || loading" @click="save">{{ busy ? '저장 중…' : (form.shipment_idx ? '저장' : '등록') }}</BaseButton>
         </ModalFooter>
     </div>
@@ -245,6 +249,7 @@ import ShippingInspectionForm from '@core/Components/Quality/ShippingInspectionF
 import { useModalStore } from '@core/Stores/modalStore';
 import { useLabelAccess } from '@core/Composables/useLabelAccess';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { vScanInput } from '@core/Composables/scanInput';   // 스캔 칸 : 한글 → 영문 ( 11-26 )
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
@@ -255,6 +260,7 @@ const props = defineProps({
     canWrite:    { type: Boolean, default: false },
     canDelete:   { type: Boolean, default: false },
     onSaved:     { type: Function, default: null },   // ( text, warnings ) — 목록 새로고침 · 알림
+    presetLots:  { type: Array,    default: () => [] },   // 선택 품목 출하 ( 11-27 ) — [{ lot_idx, lot_no }] · 새 출하에서만
     // 읽는 주소 — 출하이력( 7002 )에서 열면 그 메뉴 권한의 주소 ( 고치기 · 처리는 7001 주소 그대로 — canWrite 가 꺼져 있어 버튼이 없다 )
     readRoutes:  { type: Object, default: () => ({
         show: 'shipment.manage.show', formData: 'shipment.manage.formData', candidates: 'shipment.manage.candidates', soLines: 'shipment.manage.soLines',
@@ -382,14 +388,24 @@ async function addSoLine(p) {
 // 수주 없이 출하할 수 있는 품목 = 판매 여부가 켜진 것 ( 제품 + 판매하는 자재 — 품목관리 · 11-13 )
 const SALE_REMOTE = { use: 'SALE', extra: ['std_sale_price'] };
 // 수주 없이 품목 줄 더하기 ( 고른 줄 — 서버 모드 ItemPicker )
-const addItem = ref(null);   // 고른 품목 ( [추가] 때 · 11-24 )
 async function addItemLine(it) {
-    addItemIdx.value = ''; addItem.value = null;   // 고르기 칸은 비운다
+    nextTick(() => { addItemIdx.value = ''; });   // 고르기 칸은 비운다 ( 다음 품목을 바로 · 11-27 — 고른 값이 v-model 로 들어온 뒤에 )
     if (!it) return;
     const l = blankLine({ item_idx: it.item_idx, item_label: withSpec(`${it.item_code} ${it.item_name}`, it.spec), spec_unit: it.spec_unit,
                           unit_price: it.std_sale_price === null || it.std_sale_price === undefined ? '' : String(it.std_sale_price) });
     lines.value.push(l);
     await loadCands(l);
+}
+// 품목 여러 개 ( 11-27 · 수주 · 발주와 같은 창 ) — 품목 칸과 같은 조건( 판매 여부가 켜진 것 · 세트 X ) · 고른 순서대로 수주 없는 줄 · 줄마다 LOT 후보를 불러 선입선출
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '품목 여러 개 추가 ( 수주 없이 )',
+        remote: SALE_REMOTE, showType: true, multiple: true,
+        onPickMany: async (items) => {
+            for (const it of items) await addItemLine(it);
+            if (items.length) showFlash(`품목 ${items.length}개를 더했습니다. 수량 · LOT 을 확인하세요.`);
+        },
+    }, { size: 'xl' });
 }
 
 // ---- 오류 ( lines.{n}.* → 줄별 ) ----
@@ -555,15 +571,15 @@ async function cancel() {
     });
 }
 
-// 출고검사 창 ( 6003 — 같은 창 ) : 판정 · 취소 뒤 이 창과 목록을 다시 읽는다
+// 출하검사 창 ( 6003 — 같은 창 ) : 판정 · 취소 뒤 이 창과 목록을 다시 읽는다
 function openInspection(l) {
     modalStore.open(ShippingInspectionForm, {
         lineIdx: l.shipment_line_idx,
         onDone: (what, result) => {
             load();
-            props.onSaved?.(`${form.shipment_no} 출고검사 ${what === '완료' ? (result === 'FAIL' ? '불합격' : '합격') : '취소'}했습니다.`, []);
+            props.onSaved?.(`${form.shipment_no} 출하검사 ${what === '완료' ? (result === 'FAIL' ? '불합격' : '합격') : '취소'}했습니다.`, []);
         },
-        modalTitle: `출고검사 [ ${form.shipment_no} ]`,
+        modalTitle: `출하검사 [ ${form.shipment_no} ]`,
     }, { size: 'lg', closeOnClickOutside: false });
 }
 
@@ -583,7 +599,11 @@ function onScanEnter() {
     if (!no) return;
     scanQueue = scanQueue.then(() => scanOne(no));   // 빠르게 찍어도 순서대로
 }
-const say = (msg, error = false) => { scan.msg = msg; scan.error = error; };
+let sayCollect = null;   // 선택 품목 출하 중에는 문구를 모은다 ( 11-27 )
+const say = (msg, error = false) => {
+    if (sayCollect) { sayCollect.push({ msg, error }); return; }
+    scan.msg = msg; scan.error = error;
+};
 async function scanOne(no) {
     let r;
     try {
@@ -593,7 +613,12 @@ async function scanOne(no) {
     }
     if (r.status === 'SCRAPPED') { say(`${no} : 폐기된 라벨입니다.${r.scrap_reason ? ` ( ${r.scrap_reason} )` : ''}`, true); return; }
     if (r.status !== 'OK' || !r.lot_idx) { say(`${no} : 현품표( 제품 LOT ) 번호가 아닙니다.`, true); return; }
-    const lotIdx = Number(r.lot_idx);
+    await addLot(Number(r.lot_idx), no, false);
+}
+
+// LOT 하나 담기 ( 스캔 · 선택 품목 출하 공통 — 11-27 ) : all = false → 1 씩( 스캔 ) / true → 출하 가능 전량( 수주 남은 수량까지 )
+//   담았으면 true
+async function addLot(lotIdx, no, all) {
     const hitsIn = (l) => l.cands.filter(c => Number(c.lot_idx) === lotIdx);
 
     // 그 LOT 의 수주 줄 ( LOT → 작업지시 → 수주 )
@@ -613,27 +638,27 @@ async function scanOne(no) {
             const { data } = await window.axios.get(route(props.readRoutes.candidates), { params: { item_idx: itemIdx, shipment_idx: form.shipment_idx ?? undefined } });
             avail = (data.lots ?? []).filter(c => Number(c.lot_idx) === lotIdx).reduce((t, c) => t + Number(c.available || 0), 0);
         } catch (e) { /* 확인 못 하면 아래에서 */ }
-        if (!(avail > 0)) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 재고 0 이거나 다른 출하대기에 잡혀 있음 )`, true); return; }
+        if (!(avail > 0)) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 재고 0 이거나 다른 출하대기에 잡혀 있음 )`, true); return false; }
     }
 
     // 1 ) 이미 담은 그 수주 줄( 남은 수량이 찬 줄은 건너뛴다 ) → 2 ) 수주가 없거나 다 나간 LOT 이면 같은 품목 줄 — 있는 줄은 다시 만들지 않는다
-    const full = (l) => l.so_remaining !== null && l.so_remaining !== undefined && num(l.qty) + 1 > Number(l.so_remaining) + 1e-9;
+    const full = (l) => l.so_remaining !== null && l.so_remaining !== undefined && num(l.qty) + (all ? 0 : 1) > Number(l.so_remaining) + (all ? -1e-9 : 1e-9);
     let line = lines.value.find(l => l.sales_order_line_idx && soIdxs.has(l.sales_order_line_idx) && !full(l));
     if (!line && !soIdxs.size) line = lines.value.find(l => hitsIn(l).length) ?? (itemIdx ? lines.value.find(l => !l.sales_order_line_idx && Number(l.item_idx) === Number(itemIdx)) : null);
     if (!line) {
         const lotNo = no;
         // 이미 담아 남은 수량을 다 채운 수주 줄은 뺀다
         let orders = (info.lines ?? []).filter(o => !lines.value.some(l => l.sales_order_line_idx === o.sales_order_line_idx && full(l)));
-        if (!orders.length && (info.lines ?? []).length) { say(`${no} : 이 LOT 의 수주 줄을 모두 채웠습니다. ( 남은 수량 )`, true); return; }
+        if (!orders.length && (info.lines ?? []).length) { say(`${no} : 이 LOT 의 수주 품목을 모두 채웠습니다. ( 남은 수량 )`, true); return false; }
         if (orders.length) {
             // 다른 고객사의 수주는 막는다 ( 고객사가 비어 있으면 그 수주의 고객사로 )
             if (form.partner_idx) {
                 const mine = orders.filter(o => Number(o.partner_idx) === Number(form.partner_idx));
-                if (!mine.length) { say(`${lotNo} : ${orders[0].partner_name ?? '다른 고객사'} 수주( ${orders[0].order_no} )의 LOT 입니다. 이 출하의 고객사와 다릅니다.`, true); return; }
+                if (!mine.length) { say(`${lotNo} : ${orders[0].partner_name ?? '다른 고객사'} 수주( ${orders[0].order_no} )의 LOT 입니다. 이 출하의 고객사와 다릅니다.`, true); return false; }
                 orders = mine;
             }
             const pick = orders.length === 1 ? orders[0] : await askScanOrder(lotNo, orders);
-            if (!pick) { say(`${lotNo} : 수주를 고르지 않아 넣지 않았습니다.`, true); return; }
+            if (!pick) { say(`${lotNo} : 수주를 고르지 않아 넣지 않았습니다.`, true); return false; }
             if (!form.partner_idx) { form.partner_idx = pick.partner_idx; onPartnerChange(pick.partner_idx); }
             line = lines.value.find(l => l.sales_order_line_idx === pick.sales_order_line_idx);
             if (!line) {
@@ -642,23 +667,38 @@ async function scanOne(no) {
             }
         } else {
             // 수주 없이 만든 LOT · 수주를 다 출하한 LOT → 「수주 없이」 품목 줄 ( 같은 품목 줄이 있으면 거기 )
-            if (!info.item) { say(`${lotNo} : 출하할 수 없는 LOT 입니다. ( 품목을 찾지 못함 )`, true); return; }
-            if (info.item.is_sale === 'N') { say(`${lotNo} : ${info.item.item_code} 은( 는 ) 판매 품목이 아닙니다. ( 품목관리 판매 여부 )`, true); return; }
+            if (!info.item) { say(`${lotNo} : 출하할 수 없는 LOT 입니다. ( 품목을 찾지 못함 )`, true); return false; }
+            if (info.item.is_sale === 'N') { say(`${lotNo} : ${info.item.item_code} 은( 는 ) 판매 품목이 아닙니다. ( 품목관리 판매 여부 )`, true); return false; }
             await addItemLine(info.item);
             line = lines.value[lines.value.length - 1];
             if (info.had_orders) say(`${lotNo} : 수주를 모두 출하해 「수주 없이」 줄로 담았습니다.`);
         }
     }
-    if (!hitsIn(line).length) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 다른 출하대기에 잡혀 있거나 재고 0 )`, true); return; }
+    if (!hitsIn(line).length) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 다른 출하대기에 잡혀 있거나 재고 0 )`, true); return false; }
 
     // 그 LOT 이 처음 찍히는 줄이면 선입선출 지정을 비운다
     if (!line._scanned) {
         line.cands.forEach(c => { c.fill = ''; });
         line._scanned = true;
     }
-    const hit = hitsIn(line).find(c => num(c.fill) + 1 <= c.available + 1e-9);
-    if (!hit) { say(`${hitsIn(line)[0].lot_no} : 가용( ${fmtNum(hitsIn(line).reduce((t, c) => t + c.available, 0))} )을 다 채웠습니다.`, true); return; }
-    hit.fill = String(+(num(hit.fill) + 1).toFixed(6));
+    let hit;
+    if (all) {
+        // 출하 가능 전량 — 창고 줄마다 남은 가용만큼 · 수주 남은 수량( 이 줄의 다른 지정 포함 )을 넘지 않게
+        const hasRem = line.so_remaining !== null && line.so_remaining !== undefined;
+        let room = hasRem ? Math.max(0, Number(line.so_remaining) - picked(line)) : Infinity;
+        for (const c of hitsIn(line)) {
+            const add = Math.min(Math.max(0, c.available - num(c.fill)), room);
+            if (add <= 1e-9) continue;
+            c.fill = String(+(num(c.fill) + add).toFixed(6));
+            room -= add;
+            hit = hit ?? c;
+        }
+        if (!hit) { say(`${no} : ${hasRem && room <= 1e-9 ? '수주 남은 수량을 다 채웠습니다.' : '가용을 다 채웠습니다.'}`, true); return false; }
+    } else {
+        hit = hitsIn(line).find(c => num(c.fill) + 1 <= c.available + 1e-9);
+        if (!hit) { say(`${hitsIn(line)[0].lot_no} : 가용( ${fmtNum(hitsIn(line).reduce((t, c) => t + c.available, 0))} )을 다 채웠습니다.`, true); return false; }
+        hit.fill = String(+(num(hit.fill) + 1).toFixed(6));
+    }
     line.qty = String(+picked(line).toFixed(6));
     line._open = true;
     hit._hit = true;
@@ -667,6 +707,29 @@ async function scanOne(no) {
     await nextTick();
     document.querySelector(`[data-scan-key="${line._key}:${hit.key}"]`)?.scrollIntoView({ block: 'nearest' });
     focusScan();
+    return true;
+}
+
+// 선택 품목 출하 ( 11-27 ) — 창을 연 뒤 고른 LOT 을 차례로 담는다 ( 스캔과 같은 순서 처리 · 수주를 골라야 하면 스캔 칸 아래에서 기다린다 )
+const presetNote = ref(null);
+async function applyPresetLots() {
+    if (!props.presetLots.length || props.shipmentIdx) return;
+    const skipped = [];
+    let ok = 0;
+    for (const p of props.presetLots) {
+        sayCollect = [];
+        const done = await addLot(Number(p.lot_idx), p.lot_no, true);
+        const errs = sayCollect.filter(s => s.error).map(s => s.msg);
+        sayCollect = null;
+        if (done) ok++;
+        else skipped.push(errs[0] ?? `${p.lot_no} : 담지 못했습니다.`);
+    }
+    scan.msg = ''; scan.error = false;
+    presetNote.value = {
+        warn: skipped.length > 0,
+        text: `고른 LOT ${props.presetLots.length}개 중 ${ok}개를 담았습니다. 수량을 확인하고 [저장]하면 출하대기가 됩니다.`
+            + (skipped.length ? `\n담지 못한 LOT :\n· ${skipped.join('\n· ')}` : ''),
+    };
 }
 
 // 수주가 여럿이면 스캔 칸 아래에서 고르기 ( 고를 때까지 다음 스캔은 기다린다 )
@@ -728,5 +791,8 @@ function openInvoice() {
     modalStore.open(InvoicePreview, { modalTitle: `거래명세서 [ ${form.shipment_no} ]`, ids: [form.shipment_idx] }, { size: 'xl' });
 }
 
-onMounted(load);
+onMounted(async () => {
+    await load();
+    await applyPresetLots();   // 선택 품목 출하 ( 11-27 )
+});
 </script>

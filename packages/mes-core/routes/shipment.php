@@ -27,6 +27,7 @@ Route::prefix('shipment')->name('shipment.')->middleware([UserAuth::class])->gro
             Route::get('/formData', [ShipmentController::class, 'formData'])->name('formData');
             Route::get('/soLines', [ShipmentController::class, 'soLines'])->name('soLines');
             Route::get('/lotOrders', [ShipmentController::class, 'lotOrders'])->name('lotOrders');   // 현품표 스캔 — LOT 의 수주 줄 ( 11-25 )
+            Route::get('/doneLots', [ShipmentTagController::class, 'doneLots'])->name('doneLots');   // 「생산완료 품목」 탭 ( 11-27 · 현품표 목록 + 출하 가능 · 수주 )
             Route::get('/candidates', [ShipmentController::class, 'candidates'])->name('candidates');
             Route::get('/orderSheets', [ShipmentController::class, 'orderSheets'])->name('orderSheets');   // [출하지시서] 미리보기 · 인쇄 ( 11-18 )
         });

@@ -27,15 +27,13 @@ Route::prefix('stock')->name('stock.')->middleware([UserAuth::class])->group(fun
 
     // 잔고 한 행 ( 이동 · 조정 창 ) — 재고현황 · 창고이동 · 재고조정 어느 쪽 권한으로도 ( 컨트롤러가 검사 )
     Route::get('/balance/{balanceIdx}', [StockController::class, 'balance'])->whereNumber('balanceIdx')->name('balance');
+    Route::get('/balances', [StockController::class, 'balances'])->name('balances');   // 여러 행 ( 여러 LOT 창고이동 창 · 11-27 )
 
-    // 창고이동 ( Stock/StockMove )
+    // 창고이동 ( 11-27 — 창고이동 메뉴 없앰 ) : 재고관리 · 제품재고의 LOT 에서 · 권한 = 옮기는 품목의 재고 화면 쓰기 ( 컨트롤러가 검사 — 자재 = 재고관리 · 제품 = 제품재고 )
+    //   이력 · 취소 화면은 없다 ( 이동 기록은 LOT 입출고 이력에 남는다 · 잘못 옮기면 다시 옮긴다 )
     Route::prefix('move')->name('move.')->group(function() {
-        Route::middleware(MenuAuth::class . ':Stock/StockMove,can_read')->get('/list', [StockProcessController::class, 'moveList'])->name('list');
-        Route::middleware(MenuAuth::class . ':Stock/StockMove,can_write')->group(function() {
-            Route::post('/save', [StockProcessController::class, 'move'])->name('save');
-            Route::post('/cancel/{txnIdx}', [StockProcessController::class, 'moveCancel'])->whereNumber('txnIdx')->name('cancel');
-            Route::post('/editDate', [StockProcessController::class, 'moveEditDate'])->name('editDate');   // 이동일시만 수정 ( 11-25 )
-        });
+        Route::post('/save', [StockProcessController::class, 'move'])->name('save');
+        Route::post('/saveMany', [StockProcessController::class, 'moveMany'])->name('saveMany');   // 여러 LOT 한꺼번에 ( 11-27 )
     });
 
     // 재고조정 ( Stock/StockAdjust — 관리자에게만 메뉴 권한을 연다 )

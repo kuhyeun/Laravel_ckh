@@ -24,7 +24,7 @@ use MesCore\Stock\Models\StockTxnLine;
  * 검사성적서 보기 · 인쇄 ( 11-23 · docs/검사성적서-설계.md §6 ) — 저장된 검사 기록( mode = SHEET ) 기준
  *   show   : 한 건의 측정 기록 ( 공정검사 이력의 [성적서] )
  *   sheets : 인쇄 데이터 ( 문서 양식 INSPECTION_REPORT — DocPreview )
- *   권한 : 그 검사를 여는 화면 어느 쪽이든 읽기 ( 입고 = 입고검사 · 입고관리 / 공정 = 공정검사 · 공정실적 / 출하 = 출고검사 · 출하관리 · 출하이력 )
+ *   권한 : 그 검사를 여는 화면 어느 쪽이든 읽기 ( 입고 = 입고검사 · 입고관리 / 공정 = 공정검사 · 공정실적 / 출하 = 출하검사 · 출하관리 · 출하이력 )
  */
 class InspectionReportController extends Controller {
 

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
 //   stock_ledger                : 재고 원장 ( 추가만 )
 //   stock_balance               : 재고 잔고 ( 원장의 캐시 )
 //   inspection                  : 검사
-//   defect                      : 불량 ( 입고 · 공정 · 출고 검사 불합격분 )
+//   defect                      : 불량 ( 입고 · 공정 · 출하 검사 불합격분 )
 //
 // ── 처음 만들 때의 설계 메모 ──
 // 재고 엔진 · 입고 · 입고검사 — docs/screens/40-구매자재.md §10 ~ §16 · 재고-수불-설계 · ERD §7
@@ -185,7 +185,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('lot_idx')->default(0)->comment('LOT IDX');
             $table->unsignedBigInteger('partner_idx')->nullable()->comment('거래처 ( 입고 = 구매처 · 출고 = 고객사 )');
             $table->unsignedBigInteger('work_order_op_idx')->nullable()->comment('발생 공정 ( 공정검사 )');
-            $table->unsignedBigInteger('shipment_line_idx')->nullable()->comment('출하 줄 ( 출고검사 )');
+            $table->unsignedBigInteger('shipment_line_idx')->nullable()->comment('출하 줄 ( 출하검사 )');
             $table->decimal('qty', 18, 6)->comment('불량 수량');
             $table->string('defect_type_code', 30)->nullable()->comment('불량 유형 ( 코드관리 DEFECT_TYPE )');
             $table->string('reason', 200)->nullable();
@@ -197,7 +197,7 @@ return new class extends Migration {
             $table->index('defect_type_code');
             $table->index(['insp_type', 'occurred_at']);
             $table->index(['item_idx', 'occurred_at']);
-            $table->comment('불량 ( 입고 · 공정 · 출고 검사 불합격분 )');
+            $table->comment('불량 ( 입고 · 공정 · 출하 검사 불합격분 )');
         });
     }
 

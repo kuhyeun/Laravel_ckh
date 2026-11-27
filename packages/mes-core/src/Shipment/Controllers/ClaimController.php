@@ -224,7 +224,7 @@ class ClaimController extends Controller {
             // 줄 : 있으면 고치고 · 없으면 넣고 · 빠진 줄은 지운다( 첨부가 있으면 막음 )
             $keep = collect($d['lines'])->pluck('shipment_line_idx')->map(fn ($x) => (int) $x)->all();
             $gone = DB::table('claim_line')->where('claim_idx', $claim->claim_idx)->whereNotIn('shipment_line_idx', $keep)->pluck('claim_line_idx');
-            $this->blockIfFiles($gone->all(), '첨부가 있는 품목 줄은 뺄 수 없습니다. 그 줄의 첨부를 먼저 지우세요.');
+            $this->blockIfFiles($gone->all(), '첨부가 있는 품목은 뺄 수 없습니다. 그 줄의 첨부를 먼저 지우세요.');
             DB::table('claim_line')->whereIn('claim_line_idx', $gone)->delete();
             foreach ($d['lines'] as $l) {
                 $vals = ['qty' => number_format((float) $l['qty'], 6, '.', ''), 'claim_type_code' => ($l['claim_type_code'] ?? null) ?: null, 'content' => $l['content'] ?? null];
@@ -247,7 +247,7 @@ class ClaimController extends Controller {
         $d = $request->validate(['claim_idx' => 'required|integer']);
         DB::transaction(function () use ($d) {
             $lines = DB::table('claim_line')->where('claim_idx', $d['claim_idx'])->pluck('claim_line_idx')->all();
-            $this->blockIfFiles($lines, '첨부가 있는 클레임은 삭제할 수 없습니다. 품목 줄의 첨부를 먼저 지우세요.');
+            $this->blockIfFiles($lines, '첨부가 있는 클레임은 삭제할 수 없습니다. 품목의 첨부를 먼저 지우세요.');
             DB::table('claim_line')->where('claim_idx', $d['claim_idx'])->delete();
             DB::table('claim')->where('claim_idx', $d['claim_idx'])->delete();
         });
@@ -284,7 +284,7 @@ class ClaimController extends Controller {
         $mine = DB::table('claim_line')->where('claim_idx', $claim->claim_idx)->pluck('claim_line_idx')->flip();
         $keep = collect($d['lines'])->pluck('claim_line_idx')->filter()->map(fn ($x) => (int) $x)->filter(fn ($x) => $mine->has($x))->all();
         $gone = $mine->keys()->diff($keep)->values()->all();
-        $this->blockIfFiles($gone, '첨부가 있는 품목 줄은 뺄 수 없습니다. 그 줄의 첨부를 먼저 지우세요.');
+        $this->blockIfFiles($gone, '첨부가 있는 품목은 뺄 수 없습니다. 그 줄의 첨부를 먼저 지우세요.');
         DB::table('claim_line')->whereIn('claim_line_idx', $gone)->delete();
         foreach ($d['lines'] as $l) {
             $vals = ['item_idx' => (int) $l['item_idx'], 'qty' => number_format((float) $l['qty'], 6, '.', ''), 'claim_type_code' => ($l['claim_type_code'] ?? null) ?: null, 'content' => $l['content'] ?? null];

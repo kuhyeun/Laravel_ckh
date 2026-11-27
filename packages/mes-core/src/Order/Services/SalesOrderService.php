@@ -38,6 +38,7 @@ class SalesOrderService {
      */
     public function save(array $data, ?SalesOrder $order): array {
         $order    = $order ?? new SalesOrder();
+        $isNew    = !$order->exists;   // 알림 : 수주 등록 ( 11-27 )
         $existing = $order->exists ? $order->lines()->get()->keyBy('sales_order_line_idx') : collect();
         $lines    = array_values($data['lines']);
         $errors   = [];
@@ -209,6 +210,10 @@ class SalesOrderService {
             $order->save();
         });
 
+        if ($isNew) {
+            app(\MesCore\Support\BizNotifier::class)->salesOrderCreated($order);
+        }
+
         return [$order->fresh(['partner', 'lines.item']), array_values(array_unique($warnings))];
     }
 
@@ -225,7 +230,7 @@ class SalesOrderService {
         $label    = $line->item?->item_code ?? '#' . $line->line_no;
 
         if (!in_array($line->order?->status, SalesOrder::EDITABLE_STATUSES, true) || $line->line_status === 'CANCELED') {
-            throw ValidationException::withMessages(['line' => ['완료 · 취소된 수주 줄은 공정 · 자재를 바꿀 수 없습니다.']]);
+            throw ValidationException::withMessages(['line' => ['완료 · 취소된 수주 품목은 공정 · 자재를 바꿀 수 없습니다.']]);
         }
         $locked = $line->directedQty() > 0;
 
@@ -308,7 +313,8 @@ class SalesOrderService {
      * @return string 'deleted' | 'canceled'
      */
     public function delete(SalesOrder $order): string {
-        return $this->deleteOrCancel($order, 'sales_order');   // Support/OrderHeaderActions
+        // 알림 : 수주 취소 ( 삭제 · 취소 — 11-27 )
+        return app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'SO', fn () => $this->deleteOrCancel($order, 'sales_order'));   // Support/OrderHeaderActions
     }
 
     // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )

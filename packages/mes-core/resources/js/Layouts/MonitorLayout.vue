@@ -9,7 +9,8 @@
      - 색은 CSS 변수( --m-… ) — .mon( 밝게 ) / .mon.dark( 어둡게 ) · 화면 · 공통 부품은 변수만 쓴다 · 차트 색은 monitorTheme.chartColors
      - 회사는 지금 예시( monitorMock ) — 나중에 자사정보로
      - 공지 = 기준정보관리 > 공지사항 ( 오늘 게시할 공지 · 흐름 시간 — 5분마다 다시 불러온다 · 11-27 )
-     - 크기는 화면 높이 기준( vh ) — 1920 × 1080 TV 기준 -->
+     - 긴급 공지 ( 11-27 ) : 10초마다 확인 · 처음 보이면 10초 동안 화면 가운데 크게( 뒤 어둡게 · 테두리 깜빡 ) → 그 뒤 끝날 때까지 머리 아래 빨간 띠 · 소리 없음
+       남은 시간은 서버가 준 남은 초로 센다( 모니터 시계가 틀려도 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 ) -->
 <template>
     <div class="mon" :class="{ dark: monitorDark }">
         <header class="mon-head">
@@ -44,8 +45,8 @@
                         <div class="hint" :class="{ err: setMsg.error, ok: setMsg.ok }">{{ setMsg.text || `${MIN_SEC} ~ ${MAX_SEC}초 · 모든 모니터링 화면에 적용` }}</div>
                     </div>
                 </div>
-                <div class="mon-logo">{{ info.company.short }}</div>
-                <div class="mon-company">{{ info.company.name }}</div>
+                <!-- 자사정보관리 로고 · 상호 ( 11-27 · 로고가 없으면 칸을 뺀다 · 상호가 없으면 MES ) -->
+                <img v-if="company.logo" :src="company.logo" class="mon-logo-img" alt="" />
             </div>
             <div class="mon-title">{{ title }}</div>
             <div class="mon-head-right">
@@ -55,15 +56,34 @@
                 </div>
                 <!-- 밝게 · 어둡게 -->
                 <button type="button" class="mon-theme" :title="monitorDark ? '밝게' : '어둡게'" :aria-label="monitorDark ? '밝게' : '어둡게'" @click="toggleMonitorDark">
-                    <svg v-if="monitorDark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>
-                    <svg v-else viewBox="0 0 24 24" fill="currentColor"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11z" /></svg>
+                    <SunIcon v-if="monitorDark" />
+                    <MoonIcon v-else />
                 </button>
             </div>
         </header>
 
+        <!-- 긴급 공지 띠 ( 크게 보인 뒤 끝날 때까지 ) -->
+        <div v-if="urgent && !urgentBig" class="mon-urgent-band">
+            <span class="tag">⚠ 긴급</span>
+            <span class="txt">{{ urgent.content }}</span>
+            <span class="left">남은 {{ urgentLeftText }}</span>
+        </div>
+
         <main class="mon-body">
             <slot />
         </main>
+
+        <!-- 긴급 공지 크게 ( 처음 10초 ) -->
+        <div v-if="urgent && urgentBig" class="mon-urgent-cover">
+            <div class="mon-urgent-box">
+                <div class="head"><span>⚠ 긴급 공지</span><span class="time">{{ urgent.start }} ~ {{ urgent.end }}</span></div>
+                <div class="body">{{ urgent.content }}</div>
+                <div class="foot">
+                    <div class="bar"><i :style="{ width: `${urgentPct}%` }"></i></div>
+                    <span>남은 시간 {{ urgentLeftText }}</span>
+                </div>
+            </div>
+        </div>
 
         <footer class="mon-foot">
             <div class="mon-notice-label">공지사항</div>
@@ -80,13 +100,14 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
-import { ClockIcon, Bars3Icon } from '@heroicons/vue/24/outline';
+import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline';
 import { monitorMock } from '@core/Components/Monitor/monitorMock';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
-import { loadMonitorNotices, NOTICE_DEFAULT_SEC } from '@core/Components/Monitor/monitorNotice';
+import { loadMonitorNotices, NOTICE_DEFAULT_SEC, loadUrgent, URGENT_POLL_MS, URGENT_BIG_MS } from '@core/Components/Monitor/monitorNotice';
 
 const page = usePage();
+const company = computed(() => page.props.company ?? {});   // 자사정보관리 상호 · 로고 ( 11-27 )
 const info = reactive(monitorMock());
 
 // ---- 메뉴 : 지금 화면이 속한 상위 메뉴( 모니터링 )의 하위 화면들 ----
@@ -148,6 +169,7 @@ function tick() {
     const n = new Date();
     clock.date = `${n.getFullYear()}년 ${pad(n.getMonth() + 1)}월 ${pad(n.getDate())}일 ( ${WEEK[n.getDay()]} )`;
     clock.time = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+    nowMs.value = n.getTime();   // 긴급 공지 남은 시간 · 크게 → 띠 ( 11-27 )
 }
 
 // ---- 공지 ( 글 길이에 맞춰 속도 ) ----
@@ -165,6 +187,35 @@ async function refreshNotices() {
     } catch (e) { /* 못 불러오면 그대로 */ }
 }
 let noticeTimer = null;
+
+// ---- 긴급 공지 ( 11-27 ) ----
+const urgent    = ref(null);    // { notice_idx, content, start, end, total_sec, remain_sec }
+const urgentAt  = ref(0);       // 받은 시각( ms ) — 남은 초를 여기서부터 센다
+const nowMs     = ref(Date.now());
+const bigUntil  = ref(0);       // 크게 보일 끝 시각( ms )
+let   bigShownId = null;        // 크게 보인 공지 ( 같은 공지는 한 번만 크게 )
+const urgentLeft = computed(() => urgent.value ? Math.max(0, urgent.value.remain_sec - (nowMs.value - urgentAt.value) / 1000) : 0);
+const urgentBig  = computed(() => nowMs.value < bigUntil.value);
+const urgentPct  = computed(() => urgent.value ? Math.max(0, Math.min(100, (urgentLeft.value / urgent.value.total_sec) * 100)) : 0);
+const urgentLeftText = computed(() => {
+    const s = Math.ceil(urgentLeft.value);
+    if (s >= 3600) return `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분`;
+    if (s >= 60) return `${Math.floor(s / 60)}분 ${s % 60}초`;
+    return `${s}초`;
+});
+async function refreshUrgent() {
+    try {
+        const u = await loadUrgent();
+        urgentAt.value = Date.now();
+        urgent.value = u;
+        if (u && u.notice_idx !== bigShownId) {   // 새 긴급 공지 — 크게
+            bigShownId = u.notice_idx;
+            bigUntil.value = Date.now() + URGENT_BIG_MS;
+        }
+        if (!u) bigUntil.value = 0;
+    } catch (e) { /* 못 불러오면 그대로 */ }
+}
+let urgentTimer = null;
 
 // ---- 전체화면 · 나가기 ----
 const isFull = ref(false);
@@ -191,10 +242,13 @@ onMounted(() => {
     loadMonitorSettings();
     refreshNotices();
     noticeTimer = setInterval(refreshNotices, NOTICE_REFRESH_MS);
+    refreshUrgent();
+    urgentTimer = setInterval(refreshUrgent, URGENT_POLL_MS);
 });
 onBeforeUnmount(() => {
     clearInterval(timer);
     clearInterval(noticeTimer);
+    clearInterval(urgentTimer);
     document.removeEventListener('fullscreenchange', syncFull);
     document.removeEventListener('mousedown', onDocClick);
 });
@@ -230,9 +284,24 @@ onBeforeUnmount(() => {
 .mon { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--m-bg); color: var(--m-text-2); font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; transition: background 0.3s, color 0.3s; }
 
 /* 머리 */
+/* 긴급 공지 ( 11-27 ) — 띠 : 머리 아래 · 크게 : 화면 덮기( 뒤 어둡게 · 테두리 깜빡 3번 ) */
+.mon-urgent-band { flex: none; display: flex; align-items: center; gap: 1.4vw; padding: 0.9vh 1.6vw; background: #dc2626; color: #fff; font-weight: 700; position: relative; z-index: 15; box-shadow: 0 2px 10px rgba(220, 38, 38, 0.35); }
+.mon-urgent-band .tag { flex: none; font-size: 2vh; letter-spacing: 0.15em; padding: 0.3vh 1vh; border-radius: 6px; background: rgba(255, 255, 255, 0.2); }
+.mon-urgent-band .txt { flex: 1; min-width: 0; font-size: 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-urgent-band .left { flex: none; font-size: 1.9vh; opacity: 0.9; font-variant-numeric: tabular-nums; }
+.mon-urgent-cover { position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.62); }
+.mon-urgent-box { width: min(80vw, 1400px); background: #fff; color: #111827; border: 0.8vh solid #dc2626; border-radius: 2vh; box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.4); animation: mon-urgent-blink 0.7s ease-in-out 3; overflow: hidden; }
+.mon-urgent-box .head { display: flex; align-items: center; justify-content: space-between; padding: 1.6vh 2.4vw; background: #dc2626; color: #fff; font-size: 3vh; font-weight: 800; letter-spacing: 0.1em; }
+.mon-urgent-box .head .time { font-size: 2.2vh; font-weight: 600; letter-spacing: 0; opacity: 0.9; font-variant-numeric: tabular-nums; }
+.mon-urgent-box .body { padding: 5vh 3vw; font-size: 6vh; font-weight: 800; line-height: 1.35; text-align: center; word-break: keep-all; }
+.mon-urgent-box .foot { display: flex; align-items: center; gap: 1.6vw; padding: 0 2.4vw 2.6vh; font-size: 2.3vh; font-weight: 700; color: #b91c1c; font-variant-numeric: tabular-nums; }
+.mon-urgent-box .bar { flex: 1; height: 1.2vh; border-radius: 99px; background: #fee2e2; overflow: hidden; }
+.mon-urgent-box .bar i { display: block; height: 100%; background: #dc2626; transition: width 1s linear; }
+@keyframes mon-urgent-blink { 0%, 100% { border-color: #dc2626; } 50% { border-color: #fecaca; } }
+
 .mon-head { flex: 0 0 9vh; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 1.4vw 0 1.2vw; background: var(--m-surface); border-bottom: 1px solid var(--m-border); box-shadow: var(--m-head-shadow); position: relative; z-index: 20; transition: background 0.3s, border-color 0.3s; }
 .mon-head-left { display: flex; align-items: center; gap: 1vw; min-width: 0; }
-.mon-logo { flex: none; width: 5.4vh; height: 5.4vh; border-radius: 1.2vh; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 2.2vh; color: var(--m-accent); background: var(--m-accent-soft); }
+.mon-logo-img { flex: none; height: 5.4vh; max-width: 16vh; object-fit: contain; }
 .mon-company { font-size: 2.3vh; font-weight: 700; letter-spacing: 0.08em; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mon-title { font-size: 4vh; font-weight: 800; letter-spacing: 0.5em; padding-left: 0.5em; color: var(--m-text); white-space: nowrap; }
 .mon-head-right { display: flex; align-items: center; justify-content: flex-end; gap: 1.6vh; }
@@ -241,7 +310,7 @@ onBeforeUnmount(() => {
 .mon-time { font-size: 3vh; font-weight: 800; color: var(--m-accent); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
 .mon-theme { flex: none; width: 4.4vh; height: 4.4vh; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--m-sub); background: var(--m-surface-2); border: 1px solid var(--m-border); cursor: pointer; transition: color 0.2s, background 0.2s, transform 0.3s; }
 .mon-theme:hover { color: var(--m-accent); transform: rotate(-15deg); }
-.mon-theme svg { width: 2.3vh; height: 2.3vh; }
+.mon-theme :deep(svg) { width: 2.3vh; height: 2.3vh; }
 .mon.dark .mon-theme { color: #f6c76b; }
 
 /* 모니터링 메뉴 이동 ( 마우스를 올리면 목록 ) */

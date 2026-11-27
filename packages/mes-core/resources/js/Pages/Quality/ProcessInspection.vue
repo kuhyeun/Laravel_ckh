@@ -87,7 +87,7 @@ const blankFilters = () => ({ status: 'TODO' });   // 거르기 기본값 — �
 const search = reactive({ date_basis: 'start_date', from: '', to: '', keyword: '', ...blankFilters() });
 
 const columns = [
-    { header: '품목 줄', name: 'wo_no', width: 170, sortable: true, className: 'cursor-pointer', lockHide: true },
+    { header: '작업지시', name: 'wo_no', width: 170, sortable: true, className: 'cursor-pointer', lockHide: true },
     { header: '공정', name: 'op_name', width: 140, className: 'cursor-pointer', escapeHTML: true },
     { header: '구분', name: 'kind', width: 80, align: 'center', className: 'cursor-pointer',
       formatter: ({ row, value }) => row.is_stage ? `<span style="color:#6d28d9;font-weight:600">${value}</span>` : value },

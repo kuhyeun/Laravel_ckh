@@ -228,6 +228,7 @@ class ItemController extends Controller {
             DB::transaction(function () use ($item, $validated, $isProduct, $mainMaterial, $policyValues, $leadTime, $policy, $templateIdx, $routingLines, $partners, $setItems, &$warnings) {
                 $item->fill($validated)->save();
                 $this->specs->ensure($item->spec);   // 없는 규격은 규격 코드에 더한다
+                $this->specs->ensureMaterial($item->material);   // 없는 재질은 재질 코드에 더한다 ( 11-27 )
                 // 품목 라우팅( ② ) — 제품이 아니면 미사용으로 · 1개 생산 표준시간도 여기서
                 $warnings = array_merge($warnings, $this->routings->syncItemRouting($item, $templateIdx, $routingLines));
                 if ($isProduct) {
@@ -333,9 +334,10 @@ class ItemController extends Controller {
     }
 
     // 규격 고르기의 [+ 새 규격 추가] — 규격 코드에 더하고( 같은 규격이 있으면 그것 ) 돌려준다 · 품목관리 쓰기 권한
+    //   group = MATERIAL 이면 재질 코드 ( 재질 고르기의 [+ 새 재질 추가] · 11-27 )
     public function quickSpec(Request $request) {
-        $v = $request->validate(['spec' => 'required|string|max:100'], [], ['spec' => '규격']);
-        $code = $this->specs->ensure($v['spec']);
+        $v = $request->validate(['spec' => 'required|string|max:100', 'group' => 'nullable|in:' . implode(',', SpecCodeService::GROUPS)], [], ['spec' => '규격']);
+        $code = $this->specs->ensure($v['spec'], $v['group'] ?? SpecCodeService::GROUP);
         return response()->json(['code' => ['key' => $code->system_code_key, 'name' => $code->system_code_name, 'is_use' => $code->is_use]]);
     }
 

@@ -73,6 +73,7 @@
                     <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
                     <div class="flex-1"></div>
                     <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addDirectLine">+ 품목</BaseButton>
+                    <BaseButton v-if="canWrite" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                 </div>
                 <div class="overflow-auto border border-gray-200 rounded">
                     <table class="w-full min-w-[960px] table-fixed text-sm">
@@ -129,8 +130,8 @@
 
             <!-- 첨부 : 저장된 줄마다 -->
             <div class="mt-4">
-                <div class="mb-1.5 text-xs font-semibold text-gray-500">첨부 <span class="font-normal text-gray-400">( 품목 줄마다 · 사진 · 고객 문서 — 올리거나 지우면 바로 반영 )</span></div>
-                <p v-if="!savedLines.length" class="text-xs text-gray-400">저장한 뒤 품목 줄마다 첨부할 수 있습니다.</p>
+                <div class="mb-1.5 text-xs font-semibold text-gray-500">첨부 <span class="font-normal text-gray-400">( 품목마다 · 사진 · 고객 문서 — 올리거나 지우면 바로 반영 )</span></div>
+                <p v-if="!savedLines.length" class="text-xs text-gray-400">저장한 뒤 품목마다 첨부할 수 있습니다.</p>
                 <div v-for="l in savedLines" :key="l.claim_line_idx" class="mb-3 px-3 py-2 rounded border border-gray-200">
                     <div class="mb-1 text-xs font-medium text-gray-600">{{ itemLabel(l) }} · 클레임 {{ fmtNum(l.saved_qty) }}</div>
                     <AttachFiles ref-type="claim_line" :ref-id="l.claim_line_idx" category="ETC" :readonly="!canWrite" />
@@ -159,6 +160,8 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
@@ -205,6 +208,20 @@ async function startDirect() {
 }
 const addDirectLine = () => lines.value.push(blankDirect());
 const onDirectItem  = (l, it) => Object.assign(l, { item_code: it?.item_code ?? '', item_name: it?.item_name ?? '', item_spec: it?.spec ?? '', spec_unit: it?.spec_unit ?? '' });
+// 품목 여러 개 ( 11-27 ) — 품목 칸과 같은 조건 · 빈 줄부터 채우고 모자라면 줄 추가
+const modalStore = useModalStore();
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '클레임 품목 여러 개 추가',
+        remote: {}, showType: true, multiple: true,
+        onPickMany: (items) => items.forEach(it => {
+            let l = lines.value.find(x => !x.claim_line_idx && (x.item_idx === '' || x.item_idx === null));
+            if (!l) { addDirectLine(); l = lines.value[lines.value.length - 1]; }
+            l.item_idx = it.item_idx;
+            onDirectItem(l, it);
+        }),
+    }, { size: 'xl' });
+}
 const today = ref(new Date().toISOString().slice(0, 10));
 
 const savedLines = computed(() => lines.value.filter(l => l.claim_line_idx));

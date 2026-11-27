@@ -73,12 +73,14 @@ class CoreServiceProvider extends ServiceProvider {
             $service->register('work_order', 'Production/WorkOrderManage', WorkOrder::class);
             // 지시 공정 ( 공정검사 성적서 · 11-18 ) — 검사 공정 · 초중종 공정 · 검사 전후 언제든 · 공정검사 권한
             $service->register('work_order_op', ['Quality/ProcessInspection', 'Production/OpResult'], \MesCore\Production\Models\WorkOrderOp::class);   // 공정실적의 [검사] 창에서도 ( 11-19 )
-            // 출하 줄 ( 출고검사 성적서 ) — 출고검사 · 출하관리 어느 쪽 권한으로도
+            // 출하 줄 ( 출하검사 성적서 ) — 출하검사 · 출하관리 어느 쪽 권한으로도
             $service->register('shipment_line', ['Quality/ShippingInspection', 'Shipment/ShipmentManage'], \MesCore\Shipment\Models\ShipmentLine::class);
             // 클레임 품목 줄 ( 사진 · 고객 문서 ) — 클레임관리 권한
             $service->register('claim_line', 'Shipment/ClaimManage', \MesCore\Shipment\Models\ClaimLine::class);
             // 문서관리 폴더 ( 웹 폴더 ) — 파일 삭제는 삭제 권한 ( 다른 첨부는 쓰기 권한 )
             $service->register(\MesCore\Document\Models\DocFolder::REF_TYPE, 'Document/DocumentManage', \MesCore\Document\Models\DocFolder::class, 'can_delete');
+            // 도면 버전 ( 11-27 ) — 도면 버전 관리 권한 ( 올리기 · 지우기 = 쓰기 )
+            $service->register(\MesCore\Document\Models\DrawingVersion::REF_TYPE, 'Document/DrawingManage', \MesCore\Document\Models\DrawingVersion::class);
             return $service;
         });
     }

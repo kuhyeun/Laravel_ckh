@@ -217,8 +217,8 @@
                 <BaseButton variant="primary" size="sm" :disabled="saving" @click="saveDateEdit">{{ saving ? '저장 중…' : '저장' }}</BaseButton>
             </template>
             <template v-else>
-                <BaseButton v-if="canWrite && form.status === 'CLOSED'" variant="secondary" size="sm" :disabled="saving" @click="startDateEdit">수정</BaseButton>
-                <BaseButton variant="secondary" size="sm" @click="$emit('close')">{{ readonly ? '닫기' : '취소' }}</BaseButton>
+                <BaseButton v-if="!readonly" variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
+                <BaseButton v-if="canWrite && form.status === 'CLOSED'" variant="primary" size="sm" :disabled="saving" @click="startDateEdit">수정</BaseButton>
                 <BaseButton v-if="!readonly" variant="primary" size="sm" :disabled="saving || loading || underMin.length > 0" @click="save">
                     {{ isEdit ? '저장' : '등록' }}
                 </BaseButton>

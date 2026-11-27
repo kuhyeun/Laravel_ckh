@@ -15,7 +15,7 @@
                     <p class="h-8 flex items-center text-gray-700">{{ form.plan_no || '저장할 때 자동으로 매깁니다' }}</p>
                 </FormField>
                 <FormField label="품목">
-                    <p class="h-8 flex items-center text-gray-700 truncate" :title="itemLabel">{{ itemLabel || '수주 줄을 담으면 정해집니다' }}</p>
+                    <p class="h-8 flex items-center text-gray-700 truncate" :title="itemLabel">{{ itemLabel || '수주 품목을 담으면 정해집니다' }}</p>
                 </FormField>
                 <FormField label="생산 시작일" required :error="errors.start_date">
                     <BaseDatePicker v-model="form.start_date" class="w-full" :disabled="readonly" @update:model-value="onStartChange" />
@@ -31,11 +31,11 @@
             <!-- 담긴 수주 줄 -->
             <section class="mt-4">
                 <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold text-gray-500">수주 줄 <span class="text-red-500">*</span></span>
+                    <span class="text-xs font-semibold text-gray-500">수주 품목 <span class="text-red-500">*</span></span>
                     <span class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 수량 <b class="text-gray-700">{{ fmtNum(totalQty) }}</b> {{ unit }}</span>
                     <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 줄은 바꿀 수 없고 수량만 )</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="!readonly && canChangeLines" size="sm" variant="secondary" @click="togglePicker">{{ picking ? '접기' : '+ 수주 줄 담기' }}</BaseButton>
+                    <BaseButton v-if="!readonly && canChangeLines" size="sm" variant="secondary" @click="togglePicker">{{ picking ? '접기' : '+ 수주 품목 담기' }}</BaseButton>
                 </div>
                 <p v-if="errors.sources" class="text-xs text-red-500 mb-1">{{ errors.sources[0] }}</p>
 
@@ -53,7 +53,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-if="!form.sources.length"><td :colspan="(!readonly && canChangeLines) ? 7 : 6" class="px-2 py-4 text-center text-gray-400">수주 줄을 담으세요.</td></tr>
+                            <tr v-if="!form.sources.length"><td :colspan="(!readonly && canChangeLines) ? 7 : 6" class="px-2 py-4 text-center text-gray-400">수주 품목을 담으세요.</td></tr>
                             <!-- 글자 칸은 입력 칸( sm 30px )과 같은 줄 높이 · 세로 가운데 — 오류 문구가 붙어도 글자는 입력 칸 높이에 맞춰 위쪽 -->
                             <tr v-for="(s, i) in form.sources" :key="s.sales_order_line_idx" class="border-t align-top">
                                 <td class="px-2 whitespace-nowrap py-1 leading-8">{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></td>
@@ -73,12 +73,12 @@
                     </table>
                 </div>
 
-                <!-- 수주 줄 고르기 -->
+                <!-- 수주 품목 고르기 -->
                 <div v-if="picking" class="mt-2 border rounded border-blue-200">
                     <div class="flex items-center gap-2 p-2 border-b bg-blue-50/40">
                         <BaseInput v-model="lineKeyword" size="md" class="w-64" placeholder="수주번호 · 고객 · 품번 · 품명" @keydown.enter.prevent="loadLines" />
                         <BaseButton size="sm" variant="secondary" :disabled="linesLoading" @click="loadLines">찾기</BaseButton>
-                        <span class="text-xs text-gray-400">{{ form.sources.length ? '같은 품목 · 같은 공정 · 자재인 수주 줄만 담을 수 있습니다' : '계획 안 잡힌 수량이 있는 확정 수주 줄' }}</span>
+                        <span class="text-xs text-gray-400">{{ form.sources.length ? '같은 품목 · 같은 공정 · 자재인 수주 품목만 담을 수 있습니다' : '계획 안 잡힌 수량이 있는 확정 수주 품목' }}</span>
                     </div>
                     <div class="max-h-56 overflow-auto">
                         <table class="w-full min-w-[760px] table-fixed text-xs">
@@ -93,7 +93,7 @@
                             </thead>
                             <tbody>
                                 <tr v-if="linesLoading"><td colspan="7" class="px-2 py-4 text-center text-gray-400">불러오는 중…</td></tr>
-                                <tr v-else-if="!pickable.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">담을 수 있는 수주 줄이 없습니다.</td></tr>
+                                <tr v-else-if="!pickable.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">담을 수 있는 수주 품목이 없습니다.</td></tr>
                                 <tr v-for="l in pickable" v-else :key="l.sales_order_line_idx" class="border-t"
                                     :class="l._why ? 'text-gray-400' : 'cursor-pointer hover:bg-blue-50'" :title="l._why" @click="!l._why && addLine(l)">
                                     <td class="px-2 py-1 whitespace-nowrap">{{ l.order_no }} <span class="text-gray-400">#{{ l.line_no }}</span></td>
@@ -113,7 +113,7 @@
             <!-- 공정 · 자재 ( 담긴 수주 줄의 것 ) -->
             <section v-if="form.sources.length" class="mt-4 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60 flex items-center gap-3">
                 <span class="text-xs font-semibold text-gray-500">공정 · 자재</span>
-                <span class="text-xs text-gray-400">담긴 수주 줄 {{ form.sources.length }}개의 공정 · 자재를 같이 고칩니다 ( [적용] 하면 바로 저장 )</span>
+                <span class="text-xs text-gray-400">담긴 수주 품목 {{ form.sources.length }}개의 공정 · 자재를 같이 고칩니다 ( [적용] 하면 바로 저장 )</span>
                 <div class="flex-1"></div>
                 <template v-if="setup">
                     <button type="button" class="text-blue-700 hover:underline" @click="openRouting">공정 {{ setup.routing.lines.length }}</button>
@@ -211,7 +211,7 @@ async function loadLines() {
             if (f) firstKeys.value = { r: f.routing_key, m: f.material_key };
         }
     } catch (e) {
-        errorMsg.value = '수주 줄을 불러오지 못했습니다.';
+        errorMsg.value = '수주 품목을 불러오지 못했습니다.';
     } finally {
         linesLoading.value = false;
     }
@@ -265,13 +265,13 @@ async function loadSetup() {
         const { data } = await window.axios.get(route('production.plan.lineSetup', first), { params: { with: rest } });
         setup.value = { ...data, material: { ...data.material, lines: linkRouting(data.material.lines ?? [], data.routing.lines ?? []) } };
     } catch (e) {
-        errorMsg.value = '수주 줄의 공정 · 자재를 불러오지 못했습니다.';
+        errorMsg.value = '수주 품목의 공정 · 자재를 불러오지 못했습니다.';
     }
 }
 async function saveSetup(payload, what) {
     try {
         const { data } = await window.axios.post(route('production.plan.saveLineSetup'), { sales_order_line_idxs: sourceIdxs(), ...payload });
-        showFlash(`${what}을 저장했습니다. ( 수주 줄 ${form.sources.length}개 )` + (data.warnings?.length ? ` ⚠ ${data.warnings.join(' / ')}` : ''));
+        showFlash(`${what}을 저장했습니다. ( 수주 품목 ${form.sources.length}개 )` + (data.warnings?.length ? ` ⚠ ${data.warnings.join(' / ')}` : ''));
         await loadSetup();
     } catch (e) {
         const s = e.response?.status;
@@ -279,7 +279,7 @@ async function saveSetup(payload, what) {
         showAlert(`${what} 저장`, msg, 'error');
     }
 }
-const setupTitle = () => `${itemLabel.value} · 수주 줄 ${form.sources.length}개`;
+const setupTitle = () => `${itemLabel.value} · 수주 품목 ${form.sources.length}개`;
 function openRouting() {
     modalStore.open(OrderLineRoutingForm, {
         initial: setup.value.routing.lines,

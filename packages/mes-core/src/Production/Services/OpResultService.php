@@ -234,7 +234,7 @@ class OpResultService {
         return DB::transaction(function () use ($run, $startedAt, $workedAt, $viaSubcon) {
             $wo = WorkOrder::whereKey($run->op->work_order_idx)->lockForUpdate()->first();
             if (!$wo || $wo->status === 'CANCELED') {
-                throw ValidationException::withMessages(['worked_at' => ['취소된 품목 줄의 실적은 고칠 수 없습니다.']]);
+                throw ValidationException::withMessages(['worked_at' => ['취소된 작업지시의 실적은 고칠 수 없습니다.']]);
             }
             $run = WorkOrderOpRun::whereKey($run->run_idx)->lockForUpdate()->first();
             if ($run->is_canceled === 'Y') {
@@ -473,7 +473,7 @@ class OpResultService {
         DB::transaction(function () use ($wo) {
             $wo = WorkOrder::whereKey($wo->work_order_idx)->lockForUpdate()->first();
             if ($wo->status !== 'DONE') {
-                throw ValidationException::withMessages(['status' => ["{$wo->wo_no} 는 완료된 품목 줄이 아닙니다."]]);
+                throw ValidationException::withMessages(['status' => ["{$wo->wo_no} 는 완료된 작업지시가 아닙니다."]]);
             }
 
             // 완료 때 한 입고만 ( 실적마다 한 부분 입고는 실적 취소로 되돌린다 )
@@ -560,7 +560,7 @@ class OpResultService {
         $wo = WorkOrder::whereKey($op->work_order_idx)->lockForUpdate()->first();
         if (!$wo || !in_array($wo->status, ['WAIT', 'RUN'], true)) {
             $s = $wo ? WorkOrder::STATUSES[$wo->status] : '없는';
-            throw ValidationException::withMessages(['status' => ["{$s} 품목 줄에는 실적 · 완료를 할 수 없습니다. ( 대기 · 진행만 )"]]);
+            throw ValidationException::withMessages(['status' => ["{$s} 작업지시에는 실적 · 완료를 할 수 없습니다. ( 대기 · 진행만 )"]]);
         }
         $ops = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
         return [$wo, $ops, $ops->firstWhere('work_order_op_idx', $op->work_order_op_idx)];
@@ -616,6 +616,9 @@ class OpResultService {
 
         $wo->status = 'DONE';
         $wo->save();
+        // 알림 : 생산완료 ( 트랜잭션이 끝난 뒤 · 11-27 )
+        $whName = $warehouseIdx ? Warehouse::whereKey($warehouseIdx)->value('warehouse_name') : null;
+        app(\MesCore\Support\BizNotifier::class)->prodDone($wo, $this->receivedQty($wo), $whName);
         return $warnings;
     }
 

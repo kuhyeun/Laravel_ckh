@@ -4,7 +4,8 @@
             <button id="sidebar-toggle" class="p-1 mr-2 border border-transparent rounded-md box-border hover:border-black" @click="toggleSidebar">
                 <Bars3BottomLeftIcon class="h-5 w-5" />
             </button>
-            <h1 class="top-frame-title">{{ page.props.appName }}</h1>
+            <!-- 자사정보관리 상호 ( 11-27 · 없으면 MES ) -->
+            <h1 class="top-frame-title">{{ page.props.company?.name || 'MES' }}</h1>
         </div>
 
         <h2 v-if="pageTitle" class="top-page-title text-lg tracking-tight text-gray-800 truncate">

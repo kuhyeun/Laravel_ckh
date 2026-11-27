@@ -31,6 +31,8 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
     Route::post('/monitor/settings', [\MesCore\Production\Controllers\MonitorSettingController::class, 'save'])->name('monitor.settingsSave');
     // 모니터링 아래 공지 ( 11-27 · 오늘 게시할 공지 · 흐름 시간 — 로그인한 누구나 · 고치는 곳은 기준정보관리 > 공지사항 )
     Route::get('/monitor/notices', [\MesCore\Config\Controllers\NoticeController::class, 'showing'])->name('monitor.notices');
+    // 긴급 공지 ( 11-27 · 모니터링이 10초마다 — 지금 띄우는 것 하나 )
+    Route::get('/monitor/urgent', [\MesCore\Config\Controllers\NoticeController::class, 'urgentNow'])->name('monitor.urgent');
 
     // 생산일정 ( Production/ProductionSchedule ) — 조회 전용 간트
     Route::middleware(MenuAuth::class . ':Production/ProductionSchedule,can_read')

@@ -42,20 +42,20 @@ class ProductionPlanService {
         $directed = $plan->exists ? $plan->directedQty() : 0.0;
 
         if (!$sources) {
-            $errors['sources'] = ['수주 줄을 하나 이상 담으세요.'];
+            $errors['sources'] = ['수주 품목을 하나 이상 담으세요.'];
         }
         if (count($lineIdxs) !== count(array_unique($lineIdxs))) {
-            $errors['sources'] = ['같은 수주 줄이 두 번 들어 있습니다.'];
+            $errors['sources'] = ['같은 수주 품목이 두 번 들어 있습니다.'];
         }
         if ($directed > 0 && (array_diff($lineIdxs, $oldIdxs) || array_diff($oldIdxs, $lineIdxs))) {
-            $errors['sources'] = ['작업지시가 생긴 계획은 담긴 수주 줄을 바꿀 수 없습니다. ( 수량만 )'];
+            $errors['sources'] = ['작업지시가 생긴 계획은 담긴 수주 품목을 바꿀 수 없습니다. ( 수량만 )'];
         }
 
         $itemIdx = null;
         foreach ($sources as $i => $s) {
             $line = $lines->get((int) $s['sales_order_line_idx']);
             if (!$line || !$line->order) {
-                $errors["sources.{$i}.qty"] = ['수주 줄을 찾을 수 없습니다.'];
+                $errors["sources.{$i}.qty"] = ['수주 품목을 찾을 수 없습니다.'];
                 continue;
             }
             $label = "{$line->order->order_no} #{$line->line_no}";
@@ -65,7 +65,7 @@ class ProductionPlanService {
             }
             $itemIdx ??= (int) $line->item_idx;
             if ((int) $line->item_idx !== $itemIdx) {
-                $errors["sources.{$i}.qty"] = ["{$label} : 품목이 첫 수주 줄과 다릅니다. ( 계획 하나 = 품목 하나 )"];
+                $errors["sources.{$i}.qty"] = ["{$label} : 품목이 첫 수주 품목과 다릅니다. ( 계획 하나 = 품목 하나 )"];
                 continue;
             }
             // 같은 수주 줄의 다른 계획 몫 + 이 몫 > 수주 수량 → 경고
@@ -92,9 +92,9 @@ class ProductionPlanService {
                 }
                 $line = $lines->get($id);
                 if (($pk[$id] ?? '') !== ($pk[$lineIdxs[0]] ?? '')) {
-                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} : 첫 수주 줄과 공정이 달라 같이 담을 수 없습니다."];
+                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} : 첫 수주 품목과 공정이 달라 같이 담을 수 없습니다."];
                 } elseif (($mk[$id] ?? '') !== ($mk[$lineIdxs[0]] ?? '')) {
-                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} : 첫 수주 줄과 자재가 달라 같이 담을 수 없습니다."];
+                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} : 첫 수주 품목과 자재가 달라 같이 담을 수 없습니다."];
                 }
             }
         }

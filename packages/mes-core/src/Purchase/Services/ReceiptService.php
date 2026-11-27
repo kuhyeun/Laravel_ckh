@@ -176,6 +176,7 @@ class ReceiptService {
             return $txn;
         });
 
+        app(\MesCore\Support\BizNotifier::class)->receiptCreated($txn);   // 알림 : 자재 입고 ( 11-27 )
         return [$txn->fresh(['lines']), array_values(array_unique($warnings))];
     }
 

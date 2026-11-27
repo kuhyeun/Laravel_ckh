@@ -13,17 +13,59 @@ use Illuminate\Support\Facades\DB;
 //   sheets : LOT 마다 가장 최근 발행 라벨 · 없으면 기본 양식 · 기본 장수로 발행( LabelService::labelsForLots ) → 인쇄용 데이터 ( 제목 「현품표」 )
 //   출하 때 이 바코드를 찍으면 그 LOT 이 출하 LOT 으로 1 씩 ( ShipmentForm 스캔 ) · 예전 출하 줄 라벨 발행은 없앴다
 //   [인쇄] 기록은 라벨 미리보기( LabelPreview → label.printed — 현품표 쓰기 권한 포함 )
+//   doneLots ( 11-27 ) : 출하관리 「생산완료 품목」 탭 — 같은 목록 + 출하 가능( 사용 창고 재고 − 출하대기 지정 ) · 수주 · 고객사 ( 출하관리 읽기 권한 )
 class ShipmentTagController extends Controller {
     use SearchesKeyword;
 
     public function __construct(private LabelService $labels) {}
 
     public function list(Request $request) {
-        $v = $request->validate([
+        $v    = $this->validateList($request);
+        $rows = $this->listQuery($v)->orderByDesc('l.in_at')->orderByDesc('l.lot_idx')->limit(2000)->get();
+        return response()->json(['rows' => $rows->map(fn ($r) => $this->listRow($r))->values()]);
+    }
+
+    // 출하관리 「생산완료 품목」 탭 ( 11-27 ) — 현품표 목록 + 출하 가능 · 수주 · 고객사
+    public function doneLots(Request $request) {
+        $v = $this->validateList($request);
+        $q = $this->listQuery($v)
+            // 출하 가능 = 사용 중 창고의 재고 − 출하대기( WAIT )에 지정된 수량
+            ->leftJoinSub(DB::table('stock_balance as ub')->join('warehouse as uw', 'uw.warehouse_idx', '=', 'ub.warehouse_idx')->where('uw.is_use', 'Y')
+                ->groupBy('ub.lot_idx')->selectRaw('ub.lot_idx, SUM(ub.qty) as qty'), 'ub', 'ub.lot_idx', '=', 'l.lot_idx')
+            ->leftJoinSub(DB::table('shipment_pick as p')->join('shipment_line as sl', 'sl.shipment_line_idx', '=', 'p.shipment_line_idx')
+                ->join('shipment as s', 's.shipment_idx', '=', 'sl.shipment_idx')->where('s.status', 'WAIT')
+                ->groupBy('p.lot_idx')->selectRaw('p.lot_idx, SUM(p.qty) as qty'), 'rv', 'rv.lot_idx', '=', 'l.lot_idx')
+            ->addSelect('l.item_idx', DB::raw('COALESCE(ub.qty, 0) - COALESCE(rv.qty, 0) as avail_qty'));
+        $rows = $q->orderByDesc('l.in_at')->orderByDesc('l.lot_idx')->limit(2000)->get();
+
+        // 수주 · 고객사 : 지시 번호 → 작업지시 → 수주 줄 ( 여럿이면 첫 수주 + 외 N )
+        $orders = DB::table('work_order as w')->join('work_order_source as ws', 'ws.work_order_idx', '=', 'w.work_order_idx')
+            ->join('sales_order_line as sol', 'sol.sales_order_line_idx', '=', 'ws.sales_order_line_idx')
+            ->join('sales_order as so', 'so.sales_order_idx', '=', 'sol.sales_order_idx')
+            ->leftJoin('partner as pt', 'pt.partner_idx', '=', 'so.partner_idx')
+            ->whereIn('w.wo_no', $rows->pluck('wo_no')->filter()->unique()->values()->all() ?: [''])
+            ->orderBy('so.order_no')->get(['w.wo_no', 'so.order_no', 'pt.partner_name'])->groupBy('wo_no');
+
+        return response()->json(['rows' => $rows->map(function ($r) use ($orders) {
+            $os = ($orders[$r->wo_no] ?? collect())->unique('order_no')->values();
+            return $this->listRow($r) + [
+                'item_idx'     => (int) $r->item_idx,
+                'avail_qty'    => max(0, (float) $r->avail_qty),
+                'order_no'     => $os->count() ? $os[0]->order_no . ($os->count() > 1 ? ' 외 ' . ($os->count() - 1) : '') : null,
+                'partner_name' => $os->pluck('partner_name')->filter()->unique()->implode(', ') ?: null,
+            ];
+        })->values()]);
+    }
+
+    private function validateList(Request $request): array {
+        return $request->validate([
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30',
             'stock' => 'nullable|in:Y,N', 'printed' => 'nullable|in:Y,N',
         ]);
+    }
+
+    private function listQuery(array $v) {
         $q = $this->lots()
             ->leftJoinSub(DB::table('stock_balance')->groupBy('lot_idx')->selectRaw('lot_idx, SUM(qty) as qty'), 'sb', 'sb.lot_idx', '=', 'l.lot_idx')
             ->leftJoinSub(DB::table('barcode_label')->where('status', 'ISSUED')->whereNotNull('lot_idx')->groupBy('lot_idx')
@@ -47,8 +89,11 @@ class ShipmentTagController extends Controller {
             'item_name' => fn ($q, $kw) => $q->where('i.item_name', 'like', $kw),
             'wo_no'     => fn ($q, $kw) => $q->where('rin.wo_no', 'like', $kw),
         ]);
-        $rows = $q->orderByDesc('l.in_at')->orderByDesc('l.lot_idx')->limit(2000)->get();
-        return response()->json(['rows' => $rows->map(fn ($r) => [
+        return $q;
+    }
+
+    private function listRow(object $r): array {
+        return [
             'lot_idx'    => $r->lot_idx,
             'lot_no'     => $r->lot_no,
             'in_at'      => substr((string) $r->in_at, 0, 16),
@@ -63,7 +108,7 @@ class ShipmentTagController extends Controller {
             'print_times'     => (int) $r->print_times,
             'print_sheets'    => (int) $r->print_sheets,
             'printed_at' => $r->printed_at ? substr((string) $r->printed_at, 0, 16) : null,
-        ])->values()]);
+        ];
     }
 
     public function formData() {

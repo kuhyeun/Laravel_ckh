@@ -49,7 +49,8 @@
                     <span v-if="kind" class="px-1.5 py-0.5 rounded text-[11px]" :class="kind === 'ITEM' ? 'bg-violet-50 text-violet-700' : 'bg-blue-50 text-blue-700'">{{ kind === 'ITEM' ? '품목 외주' : '작업지시 외주' }}</span>
                     <div class="flex-1"></div>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'ITEM'" :title="kind === 'ITEM' ? '품목 외주 발주에는 작업지시 외주 공정을 넣을 수 없습니다' : '작업지시의 외주 공정을 담습니다'" @click="openPick">+ 외주 공정</BaseButton>
-                    <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목 줄을 넣을 수 없습니다' : '작업지시 없이 품목으로 외주를 냅니다'" @click="openItemPick">+ 품목</BaseButton>
+                    <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '작업지시 없이 품목으로 외주를 냅니다'" @click="openItemPick">+ 품목</BaseButton>
+                    <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '품목 목록에서 체크해 한 번에 여러 줄'" @click="openItemPick(true)">+ 품목 여러 개</BaseButton>
                 </div>
                 <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
                 <div class="border rounded overflow-x-auto">
@@ -273,12 +274,9 @@ function openPick() {
         },
     }, { size: 'xl' });
 }
-// 품목 외주 줄 ( 11-26 ) — 자재 · 제품 모두 · 하나씩 담는다
-function openItemPick() {
-    modalStore.open(ItemSearchModal, {
-        modalTitle: '외주 품목 담기 — 외주처에서 받을 품목',
-        remote: {}, showType: true,
-        onPick: (m) => {
+// 품목 외주 줄 ( 11-26 ) — 자재 · 제품 모두 · 하나씩 / many = 여러 개 한 번에 ( 11-27 · 체크 )
+function openItemPick(many = false) {
+    const push = (m) => {
             form.lines.push({
                 _key: ++keySeq, kind: 'ITEM', subcon_order_line_idx: null, work_order_idx: null, work_order_op_idx: null,
                 item_idx: m.item_idx, item_type: m.item_type, item_code: m.item_code, item_name: m.item_name, item_spec: m.spec ?? m.item_spec, spec_unit: m.spec_unit,
@@ -286,8 +284,12 @@ function openItemPick() {
                 qty: '1', unit_price: '0', due_date: form.due_date || '', remark: '', issued_qty: 0, received_qty: 0,
             });
             errors.value = {};
-        },
-    }, { size: 'lg' });
+    };
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '외주 품목 담기 — 외주처에서 받을 품목',
+        remote: {}, showType: true,
+        ...(many === true ? { multiple: true, onPickMany: (rows) => rows.forEach(push) } : { onPick: push }),
+    }, { size: many === true ? 'xl' : 'lg' });
 }
 function removeLine(i) {
     form.lines.splice(i, 1);

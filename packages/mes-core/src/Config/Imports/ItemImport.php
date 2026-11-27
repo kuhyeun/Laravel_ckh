@@ -99,6 +99,7 @@ class ItemImport implements ImportHandler {
         unset($validated['routing_idx']);   // item.routing_idx 는 품목 라우팅( ② ) — 서비스가 맞춘다
         $item->fill($validated)->save();
         app(\MesCore\Config\Services\SpecCodeService::class)->ensure($item->spec);   // 없는 규격은 규격 코드에 더한다
+        app(\MesCore\Config\Services\SpecCodeService::class)->ensureMaterial($item->material);   // 없는 재질은 재질 코드에 ( 11-27 )
         app(RoutingService::class)->syncItemRouting($item, $templateIdx ? (int) $templateIdx : null, null);
         return $item;
     }

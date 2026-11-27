@@ -1,14 +1,29 @@
 <!-- 출하관리 ( 7001 · SHP-01 · SHP-02 ) / 출하관리 > 출하관리 — docs/screens/60-출하.md · 스타일 가이드 적용
      - 검색 : 기간( 출하 예정 / 출하 일시 ) + 검색어( 출하번호 · 고객사 · 품번 · 품명 · 수주번호 ) + 상태( 기본 진행 중 = 출하대기 )
      - 목록 : 출하 건 + 줄 펼침( 줄이 하나면 그 줄 값을 건 행에 ) · 단계 색( 결재 · 검사 · 출하 가능 · 완료 )
-     - 행 클릭 → 출하 창( ShipmentForm — 대기면 고치기 · 단계 버튼 ) / [+ 출하 등록] / 체크 → [취소] -->
+     - 행 클릭 → 출하 창( ShipmentForm — 대기면 고치기 · 단계 버튼 ) / [+ 출하 등록] / 체크 → [취소]
+     - 탭 ( 11-27 ) : [출하 목록]( 기본 ) · [생산완료 품목]( ShipmentDoneLots — 생산 입고된 제품 LOT · 현품표 목록과 같은 기준 )
+       생산완료 품목에서 체크 → [선택 품목 출하 ( N )] → 새 출하 창에 그 LOT 들을 담는다( ShipmentForm presetLots ) · 저장하면 두 목록 다 새로 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <div class="flex items-center gap-1 pb-2 shrink-0">
-            <BaseButton v-if="canWrite" variant="primary" @click="openForm(null)">+ 출하 등록</BaseButton>
-            <BaseButton v-if="canDelete" variant="danger" :disabled="!checkedRows.length || busy" @click="cancelChecked">취소</BaseButton>
+        <!-- 탭 ( 11-27 ) -->
+        <div class="flex items-end gap-1 border-b border-gray-200 shrink-0 mb-2">
+            <button v-for="t in TABS" :key="t.key" type="button"
+                class="px-4 py-2 text-sm border-b-2 -mb-px transition-colors"
+                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                @click="tab = t.key">{{ t.label }}</button>
         </div>
 
+        <div class="flex items-center gap-1 pb-2 shrink-0">
+            <BaseButton v-if="canWrite" variant="primary" @click="openForm(null)">+ 출하 등록</BaseButton>
+            <BaseButton v-if="canWrite && tab === 'done' && doneChecked.length" variant="primary" @click="openFormWithLots">선택 품목 출하 ( {{ doneChecked.length }} )</BaseButton>
+            <BaseButton v-if="canDelete && tab === 'list'" variant="danger" :disabled="!checkedRows.length || busy" @click="cancelChecked">취소</BaseButton>
+        </div>
+
+        <!-- 생산완료 품목 ( 11-27 ) — 한 번 연 뒤에는 살려 둔다( 거르기 · 체크 유지 ) -->
+        <ShipmentDoneLots v-if="doneOpened" v-show="tab === 'done'" ref="doneList" @select="sel => doneChecked = sel" />
+
+        <template v-if="tab === 'list'">
         <SearchBar
             v-model="search"
             :date-bases="DATE_BASES"
@@ -46,11 +61,12 @@
                 />
             </div>
         </div>
+        </template>
     </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -62,6 +78,7 @@ import SearchBar from '@core/Components/Common/SearchBar.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import ShipmentForm from '@core/Components/Shipment/ShipmentForm.vue';
+import ShipmentDoneLots from '@core/Components/Shipment/ShipmentDoneLots.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast, failMsg } from '@core/Composables/useToast';
@@ -157,6 +174,28 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 
+// ---- 탭 ( 11-27 ) ----
+const TABS = [{ key: 'list', label: '출하 목록' }, { key: 'done', label: '생산완료 품목' }];
+const tab         = ref('list');
+const doneOpened  = ref(false);   // 처음 열 때 불러온다
+const doneList    = ref(null);
+const doneChecked = ref([]);      // 체크한 LOT ( 출하 가능한 것만 )
+watch(tab, t => { if (t === 'done') doneOpened.value = true; });
+
+// 선택 품목 출하 — 새 출하 창에 고른 LOT 을 담는다 ( 수주 · 고객사는 창이 LOT 으로 찾는다 )
+function openFormWithLots() {
+    const lots = doneChecked.value.map(r => ({ lot_idx: r.lot_idx, lot_no: r.lot_no }));
+    if (!lots.length) return;
+    modalStore.open(ShipmentForm, {
+        modalTitle: `출하 등록 [ 선택 LOT ${lots.length}개 ]`,
+        shipmentIdx: null,
+        presetLots: lots,
+        canWrite: canWrite.value,
+        canDelete: canDelete.value,
+        onSaved: (text, warnings = []) => { showFlash(text, false, warnings); load(); doneList.value?.load(); },
+    }, { size: 'xl' });
+}
+
 function openForm(shipmentIdx) {
     const row = rows.value.find(r => r.shipment_idx === shipmentIdx);
     modalStore.open(ShipmentForm, {
@@ -164,7 +203,7 @@ function openForm(shipmentIdx) {
         shipmentIdx,
         canWrite: canWrite.value,
         canDelete: canDelete.value,
-        onSaved: (text, warnings = []) => { showFlash(text, false, warnings); load(); },
+        onSaved: (text, warnings = []) => { showFlash(text, false, warnings); load(); doneList.value?.load(); },
     }, { size: 'xl' });
 }
 

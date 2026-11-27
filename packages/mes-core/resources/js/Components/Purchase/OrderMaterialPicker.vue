@@ -78,7 +78,7 @@
         <div v-if="pickedSum.length" class="mt-2 shrink-0">
             <div class="flex items-center gap-2 mb-1">
                 <span class="text-xs font-semibold text-gray-600">고른 줄 자재별 합계</span>
-                <span class="text-[11px] text-gray-400">필요 발주 = 남은 소요 합 − 현재고 · [합쳐서 담기] = 자재마다 이 수량으로 한 줄 ( 수주는 출처로 기록 ) · [담기] = 수주 줄마다 따로</span>
+                <span class="text-[11px] text-gray-400">필요 발주 = 남은 소요 합 − 현재고 · [합쳐서 담기] = 자재마다 이 수량으로 한 줄 ( 수주는 출처로 기록 ) · [담기] = 수주 품목마다 따로</span>
             </div>
             <div class="max-h-[18vh] overflow-auto border rounded">
                 <table class="w-full table-fixed text-xs">
@@ -110,7 +110,7 @@
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
-            <BaseButton variant="secondary" size="sm" :disabled="!picked.size" title="수주 줄마다 따로 ( 수량 = 그 수주의 남은 소요 )" @click="apply(false)">담기 ( {{ picked.size }} )</BaseButton>
+            <BaseButton variant="secondary" size="sm" :disabled="!picked.size" title="수주 품목마다 따로 ( 수량 = 그 수주의 남은 소요 )" @click="apply(false)">담기 ( {{ picked.size }} )</BaseButton>
             <BaseButton variant="primary" size="sm" :disabled="!picked.size" title="자재마다 한 줄 ( 수량 = 남은 소요 합 − 현재고 · 수주는 출처로 )" @click="apply(true)">합쳐서 담기 ( 자재 {{ pickedSum.length }} )</BaseButton>
         </ModalFooter>
     </div>

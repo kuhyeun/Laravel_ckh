@@ -5,7 +5,7 @@ namespace MesCore\Quality\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
-// 불량 — 입고 · 공정 · 출고 검사 불합격분 ( DefectService ). 유형 = DEFECT_TYPE · 검사 취소면 is_canceled = Y
+// 불량 — 입고 · 공정 · 출하 검사 불합격분 ( DefectService ). 유형 = DEFECT_TYPE · 검사 취소면 is_canceled = Y
 class Defect extends Model {
 
     protected $table      = 'defect';

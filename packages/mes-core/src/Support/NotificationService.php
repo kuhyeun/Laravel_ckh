@@ -20,16 +20,43 @@ class NotificationService {
     // 종류 = 업무 + 사건 ( 11-23 — 결재가 출하 말고도 생기면 따로 받기 설정하도록 업무를 키에 넣는다 · 이름은 받는 사람 입장 )
     //   끝말 _REQUEST · _APPROVED · _REJECTED 는 화면 색( 종 · 내 알림 )이 따른다
     public const KINDS = [
+        // 업무 알림 ( 11-27 · BizNotifier ) — 그 화면 읽기 권한자에게
+        'SO_CREATED'             => '수주 등록',
+        'SO_CANCELED'            => '수주 취소',
+        'PO_CREATED'             => '자재 발주 등록',
+        'PO_CANCELED'            => '자재 발주 취소',
+        'WO_CREATED'             => '작업지시 등록',
+        'WO_UPDATED'             => '작업지시 수정',
+        'WO_CANCELED'            => '작업지시 취소',
+        'RECEIPT_CREATED'        => '자재 입고',
+        'SUBCON_RECEIVED'        => '외주 입고',
+        'PROD_DONE'              => '생산완료',
+        'SHIP_CREATED'           => '출하 등록',
         'SHIP_APPROVAL_REQUEST'  => '출하 결재 요청 받음',
         'SHIP_APPROVAL_APPROVED' => '내 출하 결재 승인됨',
         'SHIP_APPROVAL_REJECTED' => '내 출하 결재 반려됨',
+        'SHIP_DONE'              => '출하 처리',
+        'SHIP_CANCELED'          => '출하 취소',
     ];
 
     // 종류 설명 ( 알림관리 받기 설정 화면 ) — when : 언제 · to : 누구에게 · needs : 받으려면 있어야 하는 화면 권한 ( 없으면 켜도 안 온다 )
     public const KIND_INFO = [
+        'SO_CREATED'      => ['when' => '수주를 새로 등록했을 때', 'to' => '수주관리를 볼 수 있는 사람', 'needs' => ['Order/SalesOrderManage', 'can_read', '수주관리 읽기 권한']],
+        'SO_CANCELED'     => ['when' => '수주를 삭제 · 취소했을 때 ( 아래 단계가 없으면 삭제 · 있으면 취소 )', 'to' => '수주관리를 볼 수 있는 사람', 'needs' => ['Order/SalesOrderManage', 'can_read', '수주관리 읽기 권한']],
+        'PO_CREATED'      => ['when' => '자재 발주서를 새로 등록했을 때', 'to' => '발주관리를 볼 수 있는 사람', 'needs' => ['Purchase/PurchaseOrderManage', 'can_read', '발주관리 읽기 권한']],
+        'PO_CANCELED'     => ['when' => '자재 발주서를 삭제 · 취소했을 때 ( 입고가 없으면 삭제 · 있으면 취소 )', 'to' => '발주관리를 볼 수 있는 사람', 'needs' => ['Purchase/PurchaseOrderManage', 'can_read', '발주관리 읽기 권한']],
+        'WO_CREATED'      => ['when' => '작업지시서를 새로 등록했을 때', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
+        'WO_UPDATED'      => ['when' => '작업지시서를 수정했을 때 ( 누가 · 바뀐 항목 — 바뀐 것이 없으면 안 보냄 )', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
+        'RECEIPT_CREATED' => ['when' => '자재 입고를 등록했을 때 ( 발주 입고 · 수동 입고 )', 'to' => '입고관리를 볼 수 있는 사람', 'needs' => ['Purchase/ReceiptManage', 'can_read', '입고관리 읽기 권한']],
+        'SUBCON_RECEIVED' => ['when' => '외주 입고를 등록했을 때', 'to' => '외주 입고를 볼 수 있는 사람', 'needs' => ['Production/SubconReceipt', 'can_read', '외주 입고 읽기 권한']],
+        'WO_CANCELED'     => ['when' => '작업지시를 취소했을 때 ( 줄 취소 · 지시서 전체 취소 )', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
+        'PROD_DONE'       => ['when' => '작업지시 품목의 공정이 모두 끝나 제품이 입고됐을 때', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
+        'SHIP_CREATED'    => ['when' => '출하를 등록했을 때 ( 출하대기 )', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
         'SHIP_APPROVAL_REQUEST'  => ['when' => '누군가 출하 결재를 요청했을 때', 'to' => '승인할 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_delete', '출하관리 삭제( 승인 ) 권한']],
         'SHIP_APPROVAL_APPROVED' => ['when' => '내가 요청한 출하 결재가 승인됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Shipment/ShipmentManage', 'can_write', '출하관리 쓰기( 결재 요청 ) 권한']],
         'SHIP_APPROVAL_REJECTED' => ['when' => '내가 요청한 출하 결재가 반려됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Shipment/ShipmentManage', 'can_write', '출하관리 쓰기( 결재 요청 ) 권한']],
+        'SHIP_DONE'       => ['when' => '출하 처리를 했을 때', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
+        'SHIP_CANCELED'   => ['when' => '출하를 취소했을 때 ( 출하대기 취소 · 출하완료 취소 — 재고 되돌림 )', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
     ];
 
     private const KEEP_DAYS = 90;
@@ -74,9 +101,9 @@ class NotificationService {
         }
     }
 
-    /** @return int[] 그 화면에 $action 권한이 있는 사용 중 사용자 */
+    /** @return int[] 그 화면에 $action 권한이 있는 사용 중 사용자 ( 시스템 계정 제외 — 알림관리 목록과 같다 · 11-27 ) */
     public function usersWithPage(string $page, string $action): array {
-        return User::where('is_use', 'Y')->get()
+        return User::pickable()->get()
             ->filter(fn (User $u) => $this->perms->canPage($u, $page, $action))
             ->map(fn (User $u) => (int) $u->account_idx)->values()->all();
     }

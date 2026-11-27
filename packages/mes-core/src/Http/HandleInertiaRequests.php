@@ -36,7 +36,20 @@ class HandleInertiaRequests extends Middleware {
             'rmOutSeq'    => Auth::check() ? \MesCore\Support\OpSeq::rmLabel() : 'M',
             'devSourceTag' => Auth::check() && (int) Auth::user()->user_level === 0
                 && SystemConfig::get('Common', 'dev_source_tag', 'Y') !== 'N',
+            // 자사 정보 ( 11-27 · 자사정보관리 상호 · 로고 ) — 상단 제목 · 모니터링 머리 / 상호가 없으면 화면이 'MES'
+            'company'     => Auth::check() ? $this->company() : null,
         ]);
+    }
+
+    // 상호 · 로고 주소( 바뀌면 주소도 바뀌게 ?v=수정시각 — 로그인한 누구나 common.companyLogo ) · 못 읽으면 비운다
+    private function company(): array {
+        try {
+            $name = trim((string) app(\MesCore\Basic\Services\PolicyService::class)->get('company.name'));
+            $ver  = app(\MesCore\Config\Services\SiteConfigService::class)->imageVersion('logo');
+            return ['name' => $name !== '' ? $name : null, 'logo' => $ver ? route('common.companyLogo', ['v' => $ver], false) : null];
+        } catch (\Throwable $e) {
+            return ['name' => null, 'logo' => null];
+        }
     }
 
     private function getMenuPayload(): array {

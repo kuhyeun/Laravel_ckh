@@ -25,6 +25,12 @@ class SystemCodeSeeder extends Seeder {
                 'L'   => '리터',
             ],
         ],
+        // 재질
+        'MATERIAL' => [
+            'name'  => '재질',
+            'desc'  => '품목 재질 ( 품목관리 재질 )',
+            'codes' => [],
+        ],
         // 규격 : 코드는 품목 저장 때 자동으로 쌓인다 ( 코드키 = 규격 비교 값 — SpecCodeService )
         'SPEC' => [
             'name'  => '규격',
@@ -92,7 +98,7 @@ class SystemCodeSeeder extends Seeder {
         ],
         'DEFECT_TYPE' => [
             'name'  => '불량 유형',
-            'desc'  => '검사 불합격 유형 ( 입고 · 공정 · 출고검사 · 불량이력 집계 ) — 기타( ETC )면 상세 필수',
+            'desc'  => '검사 불합격 유형 ( 입고 · 공정 · 출하검사 · 불량이력 집계 ) — 기타( ETC )면 상세 필수',
             'codes' => [
                 'DIMENSION'  => '치수',
                 'APPEARANCE' => '외관',

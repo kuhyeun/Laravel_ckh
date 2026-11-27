@@ -24,6 +24,7 @@ export const useModalStore = defineStore('modal', {
         component: componentRef,
         props,
         size: options.size || 'md', // 기본 사이즈는 'md'
+        width: options.width || null, // 폭을 직접 ( px · 11-27 ) — 주면 size 의 폭 대신 ( 높이 · 나머지 규칙은 size 그대로 )
         // 옵션이 명시적으로 false가 아니면 모두 true로 처리
         closeOnEsc: options.closeOnEsc !== false,
         closeOnClickOutside: options.closeOnClickOutside !== false,

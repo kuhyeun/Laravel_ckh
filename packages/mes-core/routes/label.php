@@ -21,10 +21,10 @@ Route::prefix('label')->name('label.')->middleware([UserAuth::class])->group(fun
     Route::get('/history/sheets', [LabelController::class, 'sheets'])->name('history.sheets');
     Route::post('/history/scrap', [LabelController::class, 'scrap'])->name('history.scrap');
 
-    // 라벨 양식 ( 기준정보관리 > 라벨 양식 · Label/LabelTemplateManage · 11-18 )
+    // 라벨 양식 ( 기준정보관리 > 기타 설정 탭 · 11-18 · 11-27 권한 = Config/EtcSetting )
     Route::prefix('template')->name('template.')->group(function() {
-        Route::get('/list', [LabelTemplateController::class, 'list'])->middleware(MenuAuth::class . ':Label/LabelTemplateManage,can_read')->name('list');
-        Route::post('/save', [LabelTemplateController::class, 'save'])->middleware(MenuAuth::class . ':Label/LabelTemplateManage,can_write')->name('save');
-        Route::post('/delete', [LabelTemplateController::class, 'delete'])->middleware(MenuAuth::class . ':Label/LabelTemplateManage,can_delete')->name('del');
+        Route::get('/list', [LabelTemplateController::class, 'list'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_read')->name('list');
+        Route::post('/save', [LabelTemplateController::class, 'save'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_write')->name('save');
+        Route::post('/delete', [LabelTemplateController::class, 'delete'])->middleware(MenuAuth::class . ':Config/EtcSetting,can_delete')->name('del');
     });
 });

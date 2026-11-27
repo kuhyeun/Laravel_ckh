@@ -24,6 +24,7 @@
             <div class="flex items-center gap-2">
                 <BaseButton v-if="!ro && itemIdx" size="sm" variant="secondary" :disabled="busy" @click="reload">품목 BOM 에서 다시 불러오기</BaseButton>
                 <BaseButton v-if="!ro" size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
+                <BaseButton v-if="!ro" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
             </div>
         </div>
         <p v-if="errors[errorPrefix]" class="mb-2 text-xs text-red-500">{{ errors[errorPrefix][0] }}</p>
@@ -156,6 +157,8 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import SpecPicker from '@core/Components/Config/SpecPicker.vue';
 import { specKey, withSpec } from '@core/Utils/format';
@@ -322,6 +325,20 @@ async function onSpecCommit(row, spec) {
 
 function addLine() {
     lines.push({ bom_line_idx: null, source_bom_line_idx: null, child_item_idx: '', child_item_spec: '', _item_spec: '', qty: 1, _routing_rk: '', calc_code: '', ext_n01: '', remark: '', substitutes: [] });
+}
+// 자재 여러 개 ( 11-27 ) — 자재 칸과 같은 조건( 자재만 · 이 품목 · 이미 있는 자재 제외 ) · 빈 줄부터 채우고 모자라면 줄 추가 · 소요 1
+const modalStore = useModalStore();
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '자재 여러 개 추가',
+        remote: MATERIAL_ONLY, showType: true, multiple: true,
+        exclude: [props.itemIdx, ...lines.map(l => l.child_item_idx)].filter(x => x !== '' && x !== null && x !== undefined),
+        onPickMany: (items) => items.forEach(it => {
+            let l = lines.find(x => x.child_item_idx === '' || x.child_item_idx === null);
+            if (!l) { addLine(); l = lines[lines.length - 1]; }
+            applyItem(l, it);
+        }),
+    }, { size: 'xl' });
 }
 function addSub(l) {
     l.substitutes.push({ child_item_idx: '', child_item_spec: '', _item_spec: '', qty: l.qty || 1, calc_code: '', ext_n01: '', remark: '' });

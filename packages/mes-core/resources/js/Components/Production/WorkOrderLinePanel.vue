@@ -94,13 +94,13 @@
             <section>
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">수주 연결</span>
-                    <span class="text-xs text-gray-400">( 분할 · 병합 — 줄마다 이 품목 줄에 담는 수량 )</span>
+                    <span class="text-xs text-gray-400">( 분할 · 병합 — 수주 품목마다 이 품목에 담는 수량 )</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="structEditable" size="sm" variant="secondary" :disabled="!line.item_idx" @click="togglePicker">+ 수주 줄</BaseButton>
+                    <BaseButton v-if="structEditable" size="sm" variant="secondary" :disabled="!line.item_idx" @click="togglePicker">+ 수주 품목</BaseButton>
                 </div>
                 <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40">
                     <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                    <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 품목으로 담을 수 있는 확정 수주 줄이 없습니다.</p>
+                    <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 품목으로 담을 수 있는 확정 수주 품목이 없습니다.</p>
                     <table v-else class="w-full text-xs">
                         <tbody>
                             <tr v-for="l in pickable" :key="l.sales_order_line_idx" class="border-t border-blue-100">
@@ -253,7 +253,7 @@
                 </table>
             </div>
             <div class="flex items-start gap-2 mt-1">
-                <p class="flex-1 text-xs text-gray-400">저장할 때 사용 중 BOM 을 복사해 둡니다( 출고된 자재가 있으면 다시 복사하지 않습니다 ). 출고와 계산식 소요( 절단 · 물림 손실 )는 자재출고에서 품목 줄 단위로 합니다. 현재고가 모자라도 지시는 막지 않습니다.</p>
+                <p class="flex-1 text-xs text-gray-400">저장할 때 사용 중 BOM 을 복사해 둡니다( 출고된 자재가 있으면 다시 복사하지 않습니다 ). 출고와 계산식 소요( 절단 · 물림 손실 )는 자재출고에서 품목 단위로 합니다. 현재고가 모자라도 지시는 막지 않습니다.</p>
                 <BaseButton v-if="canIssue" size="sm" variant="secondary" @click="$emit('issue', line)">출고 →</BaseButton>
             </div>
         </div>
@@ -423,12 +423,12 @@ async function togglePicker() {
 async function addSource(l) {
     // 처음 담는 수주 줄 : 공정을 그 줄의 수주 공정으로 ( 대기 · 공정 구성을 바꿀 수 있을 때 )
     if (!props.line.sources.length && structEditable.value) {
-        const r = await showAlert('수주 줄 담기', '공정 · 자재 탭을 이 수주 줄의 공정 · 자재로 다시 채웁니다. 지금 공정 구성은 사라집니다.', 'question', 'confirm');
+        const r = await showAlert('수주 품목 담기', '공정 · 자재 탭을 이 수주 품목의 공정 · 자재로 다시 채웁니다. 지금 공정 구성은 사라집니다.', 'question', 'confirm');
         if (!r.isConfirmed) return;
         try {
             await applyOrderRouting(props.line, l.sales_order_line_idx);
         } catch (e) {
-            showAlert('수주 줄 담기', '수주 공정을 불러오지 못했습니다.', 'error');
+            showAlert('수주 품목 담기', '수주 공정을 불러오지 못했습니다.', 'error');
             return;
         }
     }

@@ -46,7 +46,8 @@ const kinds = ref([]);
 const kindOptions = computed(() => [{ value: '', label: '종류 전체' }, ...kinds.value]);
 
 // 종류 색 : 끝말로 ( 출하 결재 · 나중의 다른 결재 같이 )
-const KIND_COLOR = { _REQUEST: COLORS.amber700, _APPROVED: COLORS.green600, _REJECTED: COLORS.red600 };
+const KIND_COLOR = { _REQUEST: COLORS.amber700, _APPROVED: COLORS.green600, _REJECTED: COLORS.red600,
+    _CREATED: COLORS.blue700, _RECEIVED: COLORS.blue700, _UPDATED: '#6d28d9', _DONE: COLORS.green600, _CANCELED: COLORS.red600 };   // 업무 알림 ( 11-27 )
 const kindColor  = (kind) => Object.entries(KIND_COLOR).find(([end]) => kind?.endsWith(end))?.[1] ?? COLORS.gray800;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const columns = [

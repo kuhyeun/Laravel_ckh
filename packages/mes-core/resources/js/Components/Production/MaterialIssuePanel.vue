@@ -226,11 +226,11 @@
                     <span class="text-sm font-semibold text-gray-600">출고 이력 <span class="text-xs text-gray-400">{{ history.length }} 줄</span></span>
                 </div>
                 <div class="overflow-auto">
-                    <table class="w-full min-w-[1056px] table-fixed text-xs">
+                    <table class="w-full min-w-[1050px] table-fixed text-xs">
                         <colgroup>
                             <col class="w-8"><col class="w-32"><col class="w-48">
                             <col><col class="w-48"><col class="w-28">
-                            <col class="w-36"><col class="w-14"><col class="w-24">
+                            <col class="w-20"><col class="w-14"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
                             <tr>

@@ -8,7 +8,8 @@
                 @click.self="handleOverlayClick(modal)"
             >
                 <!-- 11-25 : 머리 · 본문 두 칸 — 머리는 끝까지 색칠( 연한 파랑 ) · 본문만 여백 p-3 · 본문만 스크롤( 제목 고정 ) -->
-                <div class="modal-inner w-full flex flex-col bg-white rounded-[8px] shadow-[0_5px_15px_rgba(0,0,0,0.5)] overflow-hidden" :class="`size-${modal.size}`">
+                <div class="modal-inner w-full flex flex-col bg-white rounded-[8px] shadow-[0_5px_15px_rgba(0,0,0,0.5)] overflow-hidden" :class="`size-${modal.size}`"
+                    :style="modal.width ? { maxWidth: `${modal.width}px` } : null">
                     <div class="modal-head shrink-0 flex items-center gap-2 px-4 py-2.5 bg-blue-50 border-b border-blue-100">
                         <div class="flex-1 min-w-0 truncate font-bold text-[17px] text-gray-800" :title="modal.props?.modalTitle">{{ modal.props?.modalTitle }}</div>
                         <!-- <button class="list_config mr-1">

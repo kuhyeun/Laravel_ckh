@@ -83,7 +83,7 @@ class SubconOrderService {
             foreach ($lines as $i => $l) {
                 if ($kind === 'ITEM' ? !empty($l['work_order_op_idx']) : empty($l['work_order_op_idx'])) {
                     throw ValidationException::withMessages(["lines.{$i}.work_order_op_idx" => [$kind === 'ITEM'
-                        ? '품목 외주 발주에는 작업지시 외주 공정을 넣을 수 없습니다.' : '작업지시 외주 발주에는 품목 줄을 넣을 수 없습니다.']]);
+                        ? '품목 외주 발주에는 작업지시 외주 공정을 넣을 수 없습니다.' : '작업지시 외주 발주에는 품목을 넣을 수 없습니다.']]);
                 }
             }
 

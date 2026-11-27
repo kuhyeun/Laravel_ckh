@@ -52,7 +52,7 @@
         <!-- 진행 중 수주 · 작업지시 -->
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 mt-2 shrink-0">
             <section class="border border-gray-200 rounded bg-white flex flex-col min-h-0">
-                <PanelHead title="진행 중 수주" :note="`출하가 남은 수주 줄 · 납기순 · ${countText(data.orders, data.orders_total)}`" />
+                <PanelHead title="진행 중 수주" :note="`출하가 남은 수주 품목 · 납기순 · ${countText(data.orders, data.orders_total)}`" />
                 <div class="overflow-auto max-h-72">
                     <table class="w-full text-xs">
                         <thead class="sticky top-0 bg-gray-50 text-gray-500">
@@ -143,7 +143,7 @@
                         </table>
                     </div>
                     <div class="overflow-auto max-h-64">
-                        <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-gray-500">오늘 할 공정 <span class="font-normal text-gray-400">( 공정 기간에 오늘이 들어가는 것 )</span></div>
+                        <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-gray-500">오늘 할 공정 <span class="font-normal text-gray-400">( 공정 기간에 오늘이 포함됨 )</span></div>
                         <table class="w-full text-xs">
                             <tbody>
                                 <tr v-for="p in data.todayOps" :key="p.id" class="border-t border-gray-100" :class="rowClass(links.opResult)" @click="go(links.opResult)">

@@ -153,6 +153,9 @@ return [
                                'remark' => '켜면 입고검사 때 검사기준서 항목마다 측정값을 넣고( 필수 ) 검사성적서로 인쇄합니다. 끄면 합격 · 불합격 수량만 넣습니다' ],
         'report.process'  => [ 'name' => '공정검사 성적서 관리', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
                                'remark' => '켜면 공정검사( 검사 완료 · 초 · 중 · 종 판정 ) 때 검사기준서 항목마다 측정값을 넣고( 필수 ) 검사성적서로 인쇄합니다. 끄면 판정 · 수량만 넣습니다' ],
+        'subcon_inspection' => [ 'name' => '외주 검사 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                                 'remark' => '켜면 외주 입고 후 품질검사( 외주관리 > 품질검사 )를 해야 입고가 완료됩니다. 불합격 수량은 실적에 들어가지 않습니다' ],
+        'shipping_inspection' => [ 'name' => '출하검사 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL', 'scopes' => 'TENANT,ITEM' ],
         'report.shipping' => [ 'name' => '출하검사 성적서 관리', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
                                'remark' => '켜면 출하검사 때 검사기준서 항목마다 측정값을 넣고( 필수 ) 검사성적서로 인쇄합니다. 끄면 합격 · 불합격 판정만 넣습니다' ],
         // 입고검사를 하는가 ( 11-13 — 무검사 · 샘플링 · 전수를 한다 / 안 한다 로 · 샘플링과 전수는 동작이 같았다 )
@@ -166,9 +169,6 @@ return [
                                    'depends_on' => [ 'quality.incoming_use', 'Y' ] ],
         'incoming_confirm_required' => [ 'name' => '입고 확인 필수', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL', 'visible' => false ],
         // 켜면 외주 입고는 검사대기 → 외주관리 > 품질검사에서 합격 · 불합격 → 합격분만 외주 공정 실적 / 끄면 입고 등록 = 바로 실적 ( 11-05 )
-        'subcon_inspection' => [ 'name' => '외주 검사 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
-                                 'remark' => '켜면 외주 입고 후 품질검사( 외주관리 > 품질검사 )를 해야 입고가 완료됩니다. 불합격 수량은 실적에 들어가지 않습니다' ],
-        'shipping_inspection' => [ 'name' => '출하검사 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL', 'scopes' => 'TENANT,ITEM' ],
     ],
 
     // ---- B-4. 생산 ----

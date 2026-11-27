@@ -82,6 +82,7 @@
                             <DateApplyInput v-model="bulkDue" button-text="적용" @apply="applyBulkDue" />
                             <BaseButton size="sm" variant="secondary" @click="openOrderMaterials">+ 수주 자재에서</BaseButton>
                             <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
+                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
                     <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
@@ -235,6 +236,7 @@ import PurchaseOrderPreview from '@core/Components/Purchase/PurchaseOrderPreview
 import { showAlert } from '@core/Utils/message';
 import { ORDER_STATUSES, EDITABLE_STATUSES, orderStatusLabel, orderStatusColor } from '@core/Components/Purchase/purchaseCodes';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import OrderMaterialPicker from '@core/Components/Purchase/OrderMaterialPicker.vue';
 import PurchaseCalcPanel from '@core/Components/Purchase/PurchaseCalcPanel.vue';
@@ -353,6 +355,32 @@ function addLine() {
     l.due_date = bulkDue.value || '';
     form.lines.push(l);
 }
+// ---- 품목 여러 개 ( 11-27 · 수주와 같은 창 ) — 품목 칸과 같은 조건( 조달 구분 = 구매 ) · 빈 줄부터 채우고 모자라면 줄을 더한다
+//   입고 예정일 일괄 값이 있으면 그 날짜 · 다 넣은 뒤 구매처 단가를 한 번에 ( 있는 것만 )
+function openItemsMulti() {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '품목 여러 개 추가',
+        remote: ITEM_REMOTE, showType: true, multiple: true,
+        onPickMany: (items) => {
+            const touched = [];
+            for (const it of items) {
+                let line = form.lines.find(x => (x.item_idx === '' || x.item_idx === null) && !x.locked && !x.sources.length);
+                if (!line) {
+                    addLine();
+                    line = form.lines[form.lines.length - 1];
+                }
+                Object.assign(line, {
+                    item_idx: it.item_idx, item_code: it.item_code, item_name: it.item_name, item_spec: it.spec,
+                    spec_unit: it.spec_unit, unit_price: Number(it.std_buy_price ?? 0),
+                });
+                touched.push(line);
+            }
+            applyPartnerPrices(touched);
+            if (items.length) showFlash(`품목 ${items.length}개를 더했습니다. 수량을 넣으세요.`);
+        },
+    }, { size: 'xl' });
+}
+
 // ---- 수주 자재에서 ----
 const modalStore = useModalStore();
 function openOrderMaterials() {

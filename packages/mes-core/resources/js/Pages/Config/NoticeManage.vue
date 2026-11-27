@@ -2,7 +2,9 @@
      - 공지 설정 : 흐름 시간( 한 바퀴 초 · 기본 45초 — 비우면 기본 ) + 미리보기( 오늘 게시될 공지가 실제처럼 흐른다 )
      - 공지 목록 : 순서( 끌어 옮기기 ) · 내용 · 게시 기간( 비우면 항상 ) · 사용( 끄면 숨김 ) — 모니터링에는 오늘 게시 · 사용인 것만 ◆ 로 이어 붙인다
      - [저장] 한 번에 목록 · 흐름 시간 모두 ( 목록에서 지운 공지는 저장할 때 삭제 — 삭제 권한 )
-     - 모니터링 화면은 5분마다 다시 불러온다 ( MonitorLayout ) -->
+     - 모니터링 화면은 5분마다 다시 불러온다 ( MonitorLayout )
+     - 긴급 공지 ( 11-27 ) : 내용 + 띄울 시간( 5 · 10 · 30 · 60분 · 직접 ) → [지금 띄우기] — 모니터링이 10초마다 확인해 처음 10초는 화면 가운데 크게 · 그 뒤 위쪽 띠 · 시간이 끝나면 사라짐
+       한 번에 하나 ( 새로 띄우면 앞의 것은 끝남 ) · [내리기] 로 일찍 끝냄 · 목록 [저장] 과는 따로 바로 반영 · 최근 5건 기록 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
@@ -15,6 +17,48 @@
         <p v-if="loading" class="py-10 text-center text-gray-400">불러오는 중…</p>
 
         <div v-else class="flex-1 min-h-0 overflow-y-auto space-y-4 pb-4">
+            <!-- 긴급 공지 ( 11-27 ) -->
+            <section class="border rounded" :class="urgent ? 'border-red-300' : 'border-gray-200'">
+                <div class="px-4 py-2 border-b flex items-center gap-2" :class="urgent ? 'bg-red-50 border-red-200' : 'bg-gray-50/70 border-gray-200'">
+                    <span class="text-sm font-semibold" :class="urgent ? 'text-red-700' : 'text-gray-700'">⚠ 긴급 공지</span>
+                    <!-- <span class="text-xs text-gray-400">모니터링 화면 가운데에 10초 동안 크게 → 끝날 때까지 위쪽 띠 · 모니터에는 10초 안에 뜹니다</span> -->
+                </div>
+                <div class="p-4 space-y-3">
+                    <!-- 띄우는 중 -->
+                    <div v-if="urgent" class="flex items-center gap-3 px-3 py-2 rounded bg-red-50 border border-red-200">
+                        <span class="relative flex h-2.5 w-2.5 shrink-0"><span class="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 animate-ping"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500"></span></span>
+                        <span class="text-xs font-semibold text-red-700 shrink-0">띄우는 중</span>
+                        <span class="flex-1 min-w-0 truncate text-sm font-semibold text-gray-800" :title="urgent.content">{{ urgent.content }}</span>
+                        <span class="text-xs text-gray-500 tabular-nums shrink-0">{{ urgent.start }} ~ {{ urgent.end }} · 남은 {{ urgentLeftText }}</span>
+                        <BaseButton v-if="canWrite" size="sm" variant="danger" :disabled="urgentBusy" @click="stopUrgent">내리기</BaseButton>
+                    </div>
+                    <template v-if="canWrite">
+                        <div class="flex items-center gap-3">
+                            <label for="urgent-text" class="w-20 shrink-0 text-sm text-gray-600 font-semibold">내용</label>
+                            <BaseInput id="urgent-text" v-model="urgentForm.content" class="flex-1" maxlength="200" placeholder="예: 2라인 정전 — 작업을 멈추고 대기하세요" @keydown.enter.prevent="sendUrgent" />
+                        </div>
+                        <p v-if="urgentErrors.content" class="err pl-[5.75rem]">{{ urgentErrors.content[0] }}</p>
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <span class="w-20 shrink-0 text-sm text-gray-600 font-semibold">띄울 시간</span>
+                            <span class="inline-flex rounded border border-gray-300 overflow-hidden text-sm">
+                                <button v-for="m in URGENT_MINUTES" :key="m" type="button" class="px-3 h-[30px]" :class="urgentForm.minutes === m && !urgentForm.custom ? 'bg-red-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                                    @click="urgentForm.minutes = m; urgentForm.custom = ''">{{ m >= 60 ? `${m / 60}시간` : `${m}분` }}</button>
+                            </span>
+                            <span class="text-sm text-gray-500">직접</span>
+                            <BaseInput v-model="urgentForm.custom" type="number" min="1" :max="URGENT_MAX" class="w-20" placeholder="분" />
+                            <span class="text-sm text-gray-500">분</span>
+                            <div class="flex-1"></div>
+                            <BaseButton variant="danger" :disabled="urgentBusy || !urgentForm.content.trim()" @click="sendUrgent">{{ urgent ? '바꿔서 띄우기' : '지금 띄우기' }}</BaseButton>
+                        </div>
+                        <p v-if="urgentErrors.minutes" class="err pl-[5.75rem]">{{ urgentErrors.minutes[0] }}</p>
+                    </template>
+                    <div v-if="urgentRecent.length" class="text-xs text-gray-500">
+                        <span class="font-semibold text-gray-600 mr-1">최근</span>
+                        <span v-for="(u, k) in urgentRecent" :key="k" class="mr-3">{{ u.start }} ~ {{ u.end }} · {{ u.content }}</span>
+                    </div>
+                </div>
+            </section>
+
             <!-- 공지 설정 -->
             <section class="border border-gray-200 rounded">
                 <div class="px-4 py-2 bg-gray-50/70 border-b border-gray-200">
@@ -67,9 +111,9 @@
                             </td>
                             <td class="px-2 py-1.5">
                                 <div class="flex items-center gap-1">
-                                    <BaseDatePicker v-model="r.start_date" clearable class="flex-1" placeholder="처음부터" :disabled="!canWrite" />
+                                    <BaseDatePicker v-model="r.start_date" mode="datetime" clearable class="flex-1" placeholder="처음부터" :disabled="!canWrite" />
                                     <span class="text-gray-400">~</span>
-                                    <BaseDatePicker v-model="r.end_date" clearable class="flex-1" placeholder="끝없이" :disabled="!canWrite" />
+                                    <BaseDatePicker v-model="r.end_date" mode="datetime" clearable class="flex-1" placeholder="끝없이" :disabled="!canWrite" />
                                 </div>
                                 <p v-if="errors[`notices.${i}.end_date`]" class="err">{{ errors[`notices.${i}.end_date`][0] }}</p>
                             </td>
@@ -94,7 +138,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
+import { showAlert } from '@core/Utils/message';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -131,10 +176,73 @@ function apply(data) {
     rows.value = (data.notices ?? []).map(toRow);
     noticeSec.value = data.notice_sec ?? '';
     original.value = snapshot();
+    applyUrgent(data);
+}
+
+// ---- 긴급 공지 ( 11-27 ) — 목록 [저장] 과 따로 바로 반영 ----
+const URGENT_MINUTES = [5, 10, 30, 60];
+const URGENT_MAX     = 1440;
+const urgent       = ref(null);     // 띄우는 중 { content, start, end, remain_sec, … }
+const urgentAt     = ref(0);
+const urgentRecent = ref([]);
+const urgentBusy   = ref(false);
+const urgentErrors = ref({});
+const urgentForm   = reactive({ content: '', minutes: 10, custom: '' });
+const nowMs = ref(Date.now());
+let nowTimer = null;
+onMounted(() => { nowTimer = setInterval(() => { nowMs.value = Date.now(); if (urgent.value && urgentLeft.value <= 0) urgent.value = null; }, 1000); });
+onBeforeUnmount(() => clearInterval(nowTimer));
+const urgentLeft = computed(() => urgent.value ? Math.max(0, urgent.value.remain_sec - (nowMs.value - urgentAt.value) / 1000) : 0);
+const urgentLeftText = computed(() => {
+    const s = Math.ceil(urgentLeft.value);
+    if (s >= 3600) return `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분`;
+    return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`;
+});
+function applyUrgent(data) {
+    urgent.value = data.urgent ?? null;
+    urgentAt.value = Date.now();
+    urgentRecent.value = data.urgent_recent ?? [];
+}
+async function sendUrgent() {
+    if (urgentBusy.value || !urgentForm.content.trim()) return;
+    const minutes = urgentForm.custom !== '' && urgentForm.custom !== null ? Number(urgentForm.custom) : urgentForm.minutes;
+    if (urgent.value) {
+        const r = await showAlert('긴급 공지', '지금 띄우는 긴급 공지를 내리고 새 공지로 바꿉니다.', 'question', 'confirm');
+        if (!r.isConfirmed) return;
+    }
+    urgentBusy.value = true;
+    urgentErrors.value = {};
+    try {
+        const { data } = await window.axios.post(route('config.notice.urgent'), { content: urgentForm.content, minutes });
+        applyUrgent(data);
+        urgentForm.content = ''; urgentForm.custom = '';
+        showFlash(`긴급 공지를 띄웠습니다. ( ${minutes}분 · 모니터에는 10초 안에 )`);
+    } catch (e) {
+        if (e.response?.status === 422) urgentErrors.value = e.response.data.errors ?? {};
+        showFlash(failMsg(e, '긴급 공지를 띄우지 못했습니다.'), true);
+    } finally {
+        urgentBusy.value = false;
+    }
+}
+async function stopUrgent() {
+    const r = await showAlert('긴급 공지', '띄우는 중인 긴급 공지를 내립니다.', 'warning', 'confirm');
+    if (!r.isConfirmed) return;
+    urgentBusy.value = true;
+    try {
+        const { data } = await window.axios.post(route('config.notice.urgentStop'));
+        applyUrgent(data);
+        showFlash('긴급 공지를 내렸습니다. ( 모니터에서는 10초 안에 사라집니다 )');
+    } catch (e) {
+        showFlash(failMsg(e, '긴급 공지를 내리지 못했습니다.'), true);
+    } finally {
+        urgentBusy.value = false;
+    }
 }
 
 // 오늘 상태 ( 모니터링에 보이는지 )
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// 지금 ( 칸 값과 같은 형식 2026-11-27T09:00 — 문자열 비교 · 게시 기간에 시간까지 · 11-27 )
+const p2 = (n) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 function stateOf(r) {
     if (r.is_use !== 'Y') return 'OFF';
     const t = today();

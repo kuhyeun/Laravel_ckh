@@ -174,7 +174,7 @@ onMounted(async () => {
         const { data: res } = await window.axios.get(route('order.progress.routingCompare', props.lineIdx));
         data.value = res;
     } catch (e) {
-        errorMsg.value = e.response?.status === 404 ? '수주 줄을 찾을 수 없습니다.' : '공정 비교를 불러오지 못했습니다.';
+        errorMsg.value = e.response?.status === 404 ? '수주 품목을 찾을 수 없습니다.' : '공정 비교를 불러오지 못했습니다.';
     } finally {
         loading.value = false;
     }

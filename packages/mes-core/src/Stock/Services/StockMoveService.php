@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use MesCore\Config\Models\Warehouse;
 use MesCore\Stock\Models\StockBalance;
-use MesCore\Stock\Models\StockLedger;
 use MesCore\Stock\Models\StockTxn;
 use MesCore\Stock\Models\StockTxnLine;
 
@@ -17,7 +16,7 @@ use MesCore\Stock\Models\StockTxnLine;
  *   한 줄 = 잔고 행( 품목 × LOT × 창고 ) 하나에서 일부 또는 전부를 다른 창고로. LOT 은 그대로
  *   원장 두 행 : 보내는 창고 − · 받는 창고 + ( 종류 MOVE )
  *   현재고보다 많이는 막는다 ( 없는 물건은 옮길 수 없다 — 음수 재고 정책과 무관, §20-3 )
- *   취소 : 두 행 역분개. 받은 창고에 그만큼 남아 있어야 한다
+ *   11-27 : 창고이동 메뉴( 이력 · 취소 )를 없앴다 — 취소 없음 ( 잘못 옮기면 다시 옮긴다 ) · 권한 = 재고관리 · 제품재고 쓰기 ( StockProcessController )
  */
 class StockMoveService {
     use \MesCore\Support\FormatsQty;   // str() · num() ( 코드 검사 C-1 )
@@ -85,28 +84,4 @@ class StockMoveService {
         return [$txn, array_values($warnings)];
     }
 
-    // 취소 — 받은 창고에 옮긴 수량이 그대로 남아 있어야 한다 ( 이미 쓰거나 또 옮겼으면 막음 )
-    public function cancel(StockTxn $txn): void {
-        DB::transaction(function () use ($txn) {
-            $txn  = StockTxn::whereKey($txn->stock_txn_idx)->lockForUpdate()->first();
-            $line = $txn->lines()->first();
-            if ($txn->txn_type !== self::TXN_TYPE || $txn->status === 'CANCELED' || !$line) {
-                throw ValidationException::withMessages(['txn' => ['취소할 수 있는 이동이 아닙니다.']]);
-            }
-
-            $have = $this->stock->balanceQty($line->item_idx, $line->lot_idx, $line->to_warehouse_idx);
-            if ($have < (float) $line->qty) {
-                throw ValidationException::withMessages(['txn' => [
-                    "받은 창고에서 이미 쓰거나 옮겨 되돌릴 수 없습니다. ( 이동 {$this->num((float) $line->qty)} · 받은 창고 현재고 {$this->num($have)} )",
-                ]]);
-            }
-
-            StockLedger::where('stock_txn_idx', $txn->stock_txn_idx)
-                ->whereNull('reverses_idx')->whereNull('reversed_by_idx')->get()
-                ->each(fn (StockLedger $l) => $this->stock->reverse($l, now()));
-
-            $line->fill(['line_status' => 'CANCELED'])->save();
-            $txn->fill(['status' => 'CANCELED'])->save();
-        });
-    }
 }

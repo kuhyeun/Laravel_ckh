@@ -16,7 +16,7 @@
         <template v-else-if="op">
             <!-- 대상 -->
             <div class="grid grid-cols-3 gap-x-4 gap-y-1.5 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/70">
-                <div><span class="text-xs text-gray-500">품목 줄</span><p>{{ op.wo_no }}</p></div>
+                <div><span class="text-xs text-gray-500">작업지시</span><p>{{ op.wo_no }}</p></div>
                 <div><span class="text-xs text-gray-500">공정</span><p>{{ op.op_name }} <span class="text-xs text-gray-400">( {{ op.kind }} )</span></p></div>
                 <div><span class="text-xs text-gray-500">LOT</span><p>{{ op.lot_no || '—' }}</p></div>
                 <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ op.item_code }} {{ op.item_name }}</p></div>
@@ -231,7 +231,7 @@
         <ModalFooter>
             <template #left>
                 <BaseButton v-if="canCancel && op && op.is_inspection && op.status === 'DONE' && op.wo_status !== 'DONE'" size="sm" variant="danger" :disabled="saving" @click="cancelInspection">완료 취소</BaseButton>
-                <span v-else-if="op && op.is_inspection && op.status === 'DONE' && op.wo_status === 'DONE'" class="text-xs text-gray-400">품목 줄이 완료됐습니다 — 되돌리려면 공정실적에서 줄 완료를 먼저 취소하세요</span>
+                <span v-else-if="op && op.is_inspection && op.status === 'DONE' && op.wo_status === 'DONE'" class="text-xs text-gray-400">작업지시가 완료됐습니다 — 되돌리려면 공정실적에서 줄 완료를 먼저 취소하세요</span>
                 <BaseButton v-else-if="op && op.is_inspection && canWrite && open && round?.prev_done && !finishing" size="sm" variant="secondary" :disabled="saving" title="남은 수량을 검사하지 않고 검사 공정을 끝냅니다 ( 남은 게 없으면 저장할 때 자동으로 완료됩니다 )" @click="openFinish">검사 완료</BaseButton>
             </template>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>

@@ -9,7 +9,7 @@ use MesCore\Quality\Models\Defect;
 use MesCore\Quality\Models\Inspection;
 
 /**
- * 불량 기록 ( 입고 · 공정 · 출고 검사 공통 ) — docs/screens/70-품질.md §1
+ * 불량 기록 ( 입고 · 공정 · 출하 검사 공통 ) — docs/screens/70-품질.md §1
  *   유형 = 코드관리 DEFECT_TYPE ( 필수 ) · 상세 = reason ( 유형이 기타면 필수 )
  *   검사 취소 = 지우지 않고 is_canceled ( 6004 불량이력에 취소분으로 남는다 )
  */

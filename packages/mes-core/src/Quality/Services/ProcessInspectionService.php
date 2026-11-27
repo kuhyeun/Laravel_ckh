@@ -43,7 +43,7 @@ class ProcessInspectionService {
 
     // 지금 검사 회차를 넣을 수 없는 이유 ( 11-23 — 앞 공정이 진행 중이어도 실적이 있으면 검사한다 )
     public function completeBlock(WorkOrder $wo, Collection $ops, WorkOrderOp $op, ?array $latest = null): ?string {
-        if (!in_array($wo->status, ['WAIT', 'RUN'], true)) return '대기 · 진행 중인 품목 줄만 검사합니다.';
+        if (!in_array($wo->status, ['WAIT', 'RUN'], true)) return '대기 · 진행 중인 작업지시만 검사합니다.';
         if ($op->status === 'DONE') return null;
         if ($why = $this->results->workBlock($ops, $op)) return $why;
         if ($this->results->inspectAvailable($wo, $ops, $op) <= self::EPS) {

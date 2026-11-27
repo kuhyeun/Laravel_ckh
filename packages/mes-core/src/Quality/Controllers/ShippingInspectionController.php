@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-// 출고검사 ( 6003 · QUA-03 ) — docs/screens/70-품질.md §2
-//   검사 창은 출하 창( 7001 · 7002 )에서도 연다 → 권한은 컨트롤러가 : 보기 = 출고검사 · 출하관리 · 출하이력 중 하나, 판정 · 취소 = 출고검사 쓰기
+// 출하검사 ( 6003 · QUA-03 ) — docs/screens/70-품질.md §2
+//   검사 창은 출하 창( 7001 · 7002 )에서도 연다 → 권한은 컨트롤러가 : 보기 = 출하검사 · 출하관리 · 출하이력 중 하나, 판정 · 취소 = 출하검사 쓰기
 class ShippingInspectionController extends Controller {
     use SearchesKeyword;
     use RespondsWithList;
@@ -196,7 +196,7 @@ class ShippingInspectionController extends Controller {
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
-            Log::error('출고검사 실패 : ' . $e->getMessage());
+            Log::error('출하검사 실패 : ' . $e->getMessage());
             return response()->json(['message' => 'Failed'], 500);
         }
         return response()->json(['message' => 'Success', 'result' => $inspection->result]);

@@ -122,7 +122,7 @@ class WorkOrderService {
         foreach ($sources as $i => $s) {
             $line = $soLines->get($s['sales_order_line_idx']);
             if (!$line || !$line->order) {
-                $errors["sources.{$i}.qty"] = ['수주 줄을 찾을 수 없습니다.'];
+                $errors["sources.{$i}.qty"] = ['수주 품목을 찾을 수 없습니다.'];
                 continue;
             }
             if ((int) $line->item_idx !== (int) $data['item_idx']) {
@@ -145,7 +145,7 @@ class WorkOrderService {
             $first = $keys[$sources[0]['sales_order_line_idx']] ?? '';
             foreach ($sources as $i => $s) {
                 if ($i > 0 && ($keys[$s['sales_order_line_idx']] ?? '') !== $first && $line = $soLines->get($s['sales_order_line_idx'])) {
-                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} 는 첫 수주 줄과 공정이 달라 같이 담을 수 없습니다. 따로 지시하세요."];   // E_WO_SOURCE_ROUTING
+                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} 는 첫 수주 품목과 공정이 달라 같이 담을 수 없습니다. 따로 지시하세요."];   // E_WO_SOURCE_ROUTING
                 }
             }
         }
@@ -155,7 +155,7 @@ class WorkOrderService {
             $first = $mkeys[$sources[0]['sales_order_line_idx']] ?? '';
             foreach ($sources as $i => $s) {
                 if ($i > 0 && !isset($errors["sources.{$i}.qty"]) && ($mkeys[$s['sales_order_line_idx']] ?? '') !== $first && $line = $soLines->get($s['sales_order_line_idx'])) {
-                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} 는 첫 수주 줄과 자재가 달라 같이 담을 수 없습니다. 따로 지시하세요."];   // E_WO_SOURCE_BOM
+                    $errors["sources.{$i}.qty"] = ["{$line->order->order_no} #{$line->line_no} 는 첫 수주 품목과 자재가 달라 같이 담을 수 없습니다. 따로 지시하세요."];   // E_WO_SOURCE_BOM
                 }
             }
         }
@@ -173,7 +173,7 @@ class WorkOrderService {
             } elseif ((int) $plan->item_idx !== (int) $data['item_idx']) {
                 $errors['production_plan_idx'] = ["{$plan->plan_no} 의 품목이 지시 품목과 다릅니다."];
             } elseif (!$sources || array_diff(array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources), $plan->sources()->pluck('sales_order_line_idx')->map(fn ($v) => (int) $v)->all())) {
-                $errors['production_plan_idx'] = ["{$plan->plan_no} 에서 만든 지시는 그 계획에 담긴 수주 줄만 담습니다."];
+                $errors['production_plan_idx'] = ["{$plan->plan_no} 에서 만든 지시는 그 계획에 담긴 수주 품목만 담습니다."];
             }
         }
         if ($planIdx && !isset($errors['production_plan_idx']) && ($plan ??= ProductionPlan::find($planIdx))) {
@@ -213,7 +213,7 @@ class WorkOrderService {
         }
 
         if (!$wo->exists && !$sheet) {
-            throw new \LogicException('새 품목 줄은 지시서가 있어야 합니다.');
+            throw new \LogicException('새 품목은 지시서가 있어야 합니다.');
         }
 
         // 이력 비교 기준 : 고치기 전 공정 ( 처음이면 불러온 라우팅 )

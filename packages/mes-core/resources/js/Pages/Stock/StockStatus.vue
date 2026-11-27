@@ -113,7 +113,7 @@
         <!-- 품목 LOT 탭 ( 고른 탭 하나만 그린다 — 거르기 · 페이지는 탭 상태에 남는다 ) -->
         <div v-if="itemTabs && curTab" class="flex-1 min-w-0 flex flex-col border border-t-0 border-gray-200 overflow-hidden">
             <StockItemLotTab ref="lotTab" :key="activeTab" :tab="curTab" :list-route="R.list" :columns="lotTabColumns"
-                :label-enabled="label.enabled" :is-product="isProduct" @open="openHistory" @open-all="openItemHistory" />
+                :label-enabled="label.enabled" :is-product="isProduct" :can-move="perms.can_move" @open="openHistory" @open-all="openItemHistory" @move="openMoveMany" />
         </div>
         </div>
     </div>
@@ -131,6 +131,7 @@ import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import LotHistory from '@core/Components/Stock/LotHistory.vue';
 import StockMoveForm from '@core/Components/Stock/StockMoveForm.vue';
+import StockMoveManyForm from '@core/Components/Stock/StockMoveManyForm.vue';
 import StockLotAdjustModal from '@core/Components/Stock/StockLotAdjustModal.vue';
 import StockIssueForm from '@core/Components/Stock/StockIssueForm.vue';
 import ReceiptForm from '@core/Components/Purchase/ReceiptForm.vue';
@@ -438,6 +439,22 @@ function openProcess(type, row, reloadHistory = null) {
             modalTitle: isMove ? `창고이동 [ ${row.lot_no || row.item_code} ]` : (props.scope === 'product' ? '제품 재고조정' : '재고조정'),
         },
         { size: isMove ? 'lg' : 'xl', closeOnClickOutside: false }
+    );
+}
+
+// 여러 LOT 창고이동 ( 11-27 · LOT 탭에서 체크한 행 ) — 행 key = 잔고 IDX
+function openMoveMany(checkedRows) {
+    modalStore.open(
+        StockMoveManyForm,
+        {
+            balanceIdxs: checkedRows.map(r => r.key),
+            onDone: (count, nos = [], warnings = []) => {
+                showFlash(`${count}건 이동했습니다.${nos.length ? ` ( ${nos[0]}${nos.length > 1 ? ` 외 ${nos.length - 1}` : ''} )` : ''}`, false, warnings);
+                reloadAll();
+            },
+            modalTitle: `창고이동 [ LOT ${checkedRows.length}건 ]`,
+        },
+        { size: 'lg', closeOnClickOutside: false }
     );
 }
 

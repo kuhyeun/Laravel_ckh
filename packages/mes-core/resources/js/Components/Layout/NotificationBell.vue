@@ -55,6 +55,12 @@ const KIND_CLASS = {
     _REQUEST:  'bg-amber-100 text-amber-800',
     _APPROVED: 'bg-green-100 text-green-800',
     _REJECTED: 'bg-red-100 text-red-700',
+    // 업무 알림 ( 11-27 ) : 등록 · 입고 = 파랑 · 수정 = 보라 · 완료 = 초록
+    _CREATED:  'bg-blue-100 text-blue-800',
+    _RECEIVED: 'bg-blue-100 text-blue-800',
+    _UPDATED:  'bg-violet-100 text-violet-800',
+    _DONE:     'bg-green-100 text-green-800',
+    _CANCELED: 'bg-red-100 text-red-700',
 };
 const kindClass = (kind) => Object.entries(KIND_CLASS).find(([end]) => kind?.endsWith(end))?.[1] ?? 'bg-gray-100 text-gray-600';
 
