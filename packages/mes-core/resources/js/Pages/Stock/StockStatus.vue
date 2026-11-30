@@ -351,8 +351,8 @@ function openHistory(row) {
     modalStore.open(
         LotHistory,
         {
-            itemIdx: row.item_idx, lotIdx: row.lot_idx, warehouseIdx: row.warehouse_idx,
-            title: `${row.item_code} ${row.item_name} · ${row.lot_no || 'LOT 없음'} · ${row.warehouse_name}`,
+            itemIdx: row.item_idx, lotIdx: row.lot_idx, warehouseIdx: row.warehouse_idx, warehouseName: row.warehouse_name,   // 기본 = LOT 전체 · [이 창고만] 이면 그 창고 ( 11-30 )
+            title: `${row.item_code} ${row.item_name} · ${row.lot_no || 'LOT 없음'}`,
             balanceIdx: row.key, canMove: perms.can_move, canAdjust: perms.can_adjust, canIssue: perms.can_issue, canReceipt: perms.can_receipt,
             canLabel: label.can_lot,
             onAction: (type, reloadHistory) => openProcess(type, row, reloadHistory),

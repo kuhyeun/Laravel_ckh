@@ -145,6 +145,7 @@ import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import { showAlert } from '@core/Utils/message';
 import { PROCESS_TYPES, INSPECTION_KINDS } from '@core/Components/Config/processCodes';
 
 const props = defineProps({
@@ -190,6 +191,24 @@ function applyProcess(p) {
         remark:          p.remark ?? '',
         equipments:      (p.equipments ?? []).map(e => ({ ...e, _rowKey: `e${++rowSeq}` })),
     });
+    loadedEquipIdxs = (p.equipments ?? []).map(e => Number(e.equipment_idx));
+}
+let loadedEquipIdxs = [];   // 불러온 설비 후보 — 저장 때 뺀 설비를 찾는다 ( 11-30 )
+
+// 후보에서 뺀 설비를 공정 줄( 품목 · 라우팅 · 수주 )에 지정해 두었으면 알리고 묻는다 ( 11-30 ) — 계속하면 그 지정에서 빠진다
+async function confirmRemovedEquip() {
+    if (!form.process_idx) return true;
+    const now = form.equipments.map(r => Number(r.equipment_idx));
+    const removed = loadedEquipIdxs.filter(x => !now.includes(x));
+    if (!removed.length) return true;
+    try {
+        const { data } = await window.axios.get(route('config.process.equipUsage'), { params: { process_idx: form.process_idx, equipment_idxs: removed } });
+        if (!data.lines) return true;
+        const r = await showAlert('설비 지정에서 빠집니다', `뺀 설비를 지정해 둔 공정 줄 ${data.lines}개( 품목 ${data.items}개 )에서도 그 설비가 빠지고, 남은 설비의 우선순위가 당겨집니다. 계속할까요?`, 'warning', 'confirm');
+        return r.isConfirmed;
+    } catch (e) {
+        return true;   // 확인을 못 해도 저장은 된다 ( 서버가 정리한다 )
+    }
 }
 
 // ---- 설비 선택지 ----
@@ -288,6 +307,7 @@ const iflOk    = computed(() => ['PRODUCTION', 'EQUIPMENT'].includes(form.proces
 const rowError = (i, field) => errors.value[`equipments.${i}.${field}`]?.[0] ?? '';
 
 async function save() {
+    if (!(await confirmRemovedEquip())) return;
     saving.value = true;
     errors.value = {};
     errorMsg.value = '';

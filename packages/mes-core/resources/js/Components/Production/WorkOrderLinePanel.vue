@@ -336,9 +336,13 @@ const procOf = (o) => props.ctx.processes.find(p => Number(p.process_idx) === Nu
 const page = usePage();
 const seqLabels = computed(() => opSeqLabels(props.line.ops.map(o => !!procOf(o)?.is_rm_out), page.props.rmOutSeq || 'M'));
 // 묶음의 설비 선택지 — 다른 줄에서 고른 설비는 뺀다 ( 같은 설비 두 번 X ) · 「· 기본」 표시는 뺐다 ( 11-25 — 첫 줄 「대표」로 충분 )
+// 설비 선택지 — 품목 공정 줄에 지정한 설비( eq_priority · 11-30 )를 우선순위 순으로 맨 위에 「1 · 2 · 3」 · 나머지 공정 후보는 그 아래
+const prioOf = (o, idx) => { const k = (o.eq_priority ?? []).findIndex(x => Number(x) === Number(idx)); return k < 0 ? null : k + 1; };
 const crewEquipOptions = (o, c) => [{ value: '', label: '( 미지정 )' }, ...(procOf(o)?.equipments ?? [])
     .filter(e => Number(e.equipment_idx) === Number(c.equipment_idx) || !o.crews.some(x => x !== c && Number(x.equipment_idx) === Number(e.equipment_idx)))
-    .map(e => ({ value: e.equipment_idx, label: e.equipment_name }))];
+    .map(e => ({ e, p: prioOf(o, e.equipment_idx) }))
+    .sort((a, b) => (a.p ?? 999) - (b.p ?? 999))
+    .map(({ e, p }) => ({ value: e.equipment_idx, label: p ? `${p}순위 · ${e.equipment_name}` : e.equipment_name }))];
 const crewErrorKeys = (i) => Object.keys(props.errors ?? {}).filter(k => k.startsWith(`ops.${i}.crews.`));
 const workerOptions = computed(() => (props.ctx.workers ?? []).map(u => ({ value: u.account_idx, label: u.user_name || u.user_id })));
 

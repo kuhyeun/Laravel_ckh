@@ -91,6 +91,7 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
             // 공정 화면의 설비 선택지 ( 설비관리 권한 없이도 조회 가능 )
             Route::get('/equipments', [ProcessController::class, 'equipmentOptions'])->name('equipments');
             Route::get('/partners', [ProcessController::class, 'partnerOptions'])->name('partners');   // 기본 외주처 선택지 ( 11-25 )
+            Route::get('/equipUsage', [ProcessController::class, 'equipUsage'])->name('equipUsage');   // 후보에서 빼려는 설비를 지정한 공정 줄 ( 11-30 )
         });
 
         Route::middleware($processWrite)->group(function() {

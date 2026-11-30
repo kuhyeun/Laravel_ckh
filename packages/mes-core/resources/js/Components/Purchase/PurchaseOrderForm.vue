@@ -236,6 +236,7 @@ import PurchaseOrderPreview from '@core/Components/Purchase/PurchaseOrderPreview
 import { showAlert } from '@core/Utils/message';
 import { ORDER_STATUSES, EDITABLE_STATUSES, orderStatusLabel, orderStatusColor } from '@core/Components/Purchase/purchaseCodes';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import { qtyErrors } from '@core/Utils/lineQty';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import OrderMaterialPicker from '@core/Components/Purchase/OrderMaterialPicker.vue';
@@ -521,6 +522,9 @@ onMounted(async () => {
 
 // ---- 저장 ----
 async function save() {
+    // 수량 0 · 빈칸은 보내지 않고 그 줄에 바로 ( 11-30 )
+    const qErr = qtyErrors(form.lines);
+    if (Object.keys(qErr).length) { errors.value = qErr; errorMsg.value = ''; return; }
     saving.value   = true;
     errors.value   = {};
     errorMsg.value = '';

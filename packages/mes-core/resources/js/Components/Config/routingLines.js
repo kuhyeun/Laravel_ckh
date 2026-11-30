@@ -9,6 +9,7 @@ export const toLinePayload = (l) => ({
     pre_approve_min: Number(l.pre_approve_min) || 0,
     pre_approved_by_design: l.pre_approved_by_design,
     remark: l.remark ?? null,
+    equipment_idxs: (l.equipment_idxs ?? []).map(Number),   // 설비 ( 우선순위 순 · 11-30 )
 });
 
 // 새 라우팅의 첫 줄 = 원자재출고 ( 시스템 공정 RM_OUT · 사용 중일 때만 — 지워도 된다 · 11-11 )
@@ -21,7 +22,7 @@ export const defaultLines = (processes) => {
         cycle_time_sec: 0,
         insp_first: 'N', insp_middle: 'N', insp_last: 'N',
         pre_approve_min: 0, pre_approved_by_design: 'N', pre_approved_at: null,
-        remark: '',
+        remark: '', equipment_idxs: [],
     }] : [];
 };
 

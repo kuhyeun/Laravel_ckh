@@ -88,10 +88,22 @@ Route::prefix('shipment')->name('shipment.')->middleware([UserAuth::class])->gro
         Route::get('/candidates', [ShipmentController::class, 'candidates'])->name('candidates');
     });
 
-    // 거래명세서 ( Shipment/InvoiceManage — 메뉴 출하관리 > 거래명세서 7003 ) — 조회 · 인쇄
-    Route::prefix('invoice')->name('invoice.')->middleware(MenuAuth::class . ':Shipment/InvoiceManage,can_read')->group(function() {
-        Route::get('/list', [InvoiceController::class, 'list'])->name('list');
-        Route::get('/formData', [InvoiceController::class, 'formData'])->name('formData');
-        Route::get('/sheets', [InvoiceController::class, 'sheets'])->name('sheets');
+    // 거래명세서 ( Shipment/InvoiceManage — 메뉴 출하관리 > 거래명세서 7003 ) — 11-30 : 저장 · 직접 발행 · 고치기
+    Route::prefix('invoice')->name('invoice.')->group(function() {
+        $read   = MenuAuth::class . ':Shipment/InvoiceManage,can_read';
+        $write  = MenuAuth::class . ':Shipment/InvoiceManage,can_write';
+        $delete = MenuAuth::class . ':Shipment/InvoiceManage,can_delete';
+        Route::middleware($read)->group(function() {
+            Route::get('/list', [InvoiceController::class, 'list'])->name('list');
+            Route::get('/formData', [InvoiceController::class, 'formData'])->name('formData');
+            Route::get('/show/{invoiceIdx}', [InvoiceController::class, 'show'])->whereNumber('invoiceIdx')->name('show');
+            Route::get('/soLines', [InvoiceController::class, 'soLines'])->name('soLines');   // [+ 수주 품목 가져오기]
+            Route::get('/sheets', [InvoiceController::class, 'sheets'])->name('sheets');
+        });
+        Route::middleware($write)->group(function() {
+            Route::post('/save', [InvoiceController::class, 'save'])->name('save');
+            Route::post('/reset', [InvoiceController::class, 'reset'])->name('reset');   // [출하 기준으로 되돌리기]
+        });
+        Route::post('/delete', [InvoiceController::class, 'delete'])->middleware($delete)->name('delete');   // 직접 발행만
     });
 });

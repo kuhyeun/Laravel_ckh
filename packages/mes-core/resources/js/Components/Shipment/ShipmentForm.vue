@@ -788,7 +788,7 @@ function openOrderSheet() {
     modalStore.open(DocPreview, { modalTitle: `출하지시서 [ ${form.shipment_no} ]`, docType: 'SHIPMENT_ORDER', routeName: 'shipment.manage.orderSheets', ids: [form.shipment_idx] }, { size: 'xl' });
 }
 function openInvoice() {
-    modalStore.open(InvoicePreview, { modalTitle: `거래명세서 [ ${form.shipment_no} ]`, ids: [form.shipment_idx] }, { size: 'xl' });
+    modalStore.open(InvoicePreview, { modalTitle: `거래명세서 [ ${form.shipment_no} ]`, shipmentIds: [form.shipment_idx] }, { size: 'xl' });   // 저장된 명세서 ( 11-30 — 고쳤으면 고친 내용 )
 }
 
 onMounted(async () => {

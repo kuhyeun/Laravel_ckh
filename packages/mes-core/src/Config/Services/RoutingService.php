@@ -16,7 +16,8 @@ use MesCore\Order\Models\SalesOrderLine;
 // 공정 라우팅 3단계 ( docs/라우팅-3단계-설계.md ) — 공정 줄 검증 · 동기화 · 복사 · 변경 이력을 한곳에
 //   라우팅 관리( ① 틀 ) · 품목( ② ) · 수주( ③ ) · 이관이 같이 쓴다
 //   줄 형태 : [{ routing_line_idx?, source_routing_line_idx?, process_idx, cycle_time_sec, insp_first, insp_middle, insp_last,
-//              pre_approve_min, pre_approved_by_design, remark? }] — 배열 순서가 곧 seq
+//              pre_approve_min, pre_approved_by_design, remark?, equipment_idxs? }] — 배열 순서가 곧 seq
+//   equipment_idxs ( 11-30 ) : 그 줄의 설비 — 배열 순서 = 우선순위( 1 · 2 · 3 ) · 그 공정의 설비 후보 안에서만 · 비우면 공정 기본 설비 ( routing_line_equipment )
 class RoutingService {
 
     // 이력에서 값 변경( UPDATE )으로 보는 칸 ( 작업지시는 공정 구성 + 표준시간 · 검사만 — 설비 · 작업자 · 기한은 남기지 않는다 )
@@ -42,6 +43,8 @@ class RoutingService {
             "{$prefix}.*.pre_approve_min"         => 'nullable|integer|min:0|max:20',
             "{$prefix}.*.pre_approved_by_design"  => 'required|in:Y,N',
             "{$prefix}.*.remark"                  => 'nullable|string|max:2000',
+            "{$prefix}.*.equipment_idxs"          => 'nullable|array|max:20',   // 설비 ( 우선순위 순 · 11-30 )
+            "{$prefix}.*.equipment_idxs.*"        => 'integer',
         ];
     }
 
@@ -63,6 +66,9 @@ class RoutingService {
         }
 
         $processes       = Process::whereIn('process_idx', collect($lines)->pluck('process_idx'))->get()->keyBy('process_idx');
+        // 설비 후보 ( 11-30 ) — 공정관리의 그 공정 설비
+        $candidates      = DB::table('process_equipment')->whereIn('process_idx', $processes->keys()->all() ?: [0])
+            ->get(['process_idx', 'equipment_idx'])->groupBy('process_idx')->map(fn ($g) => $g->pluck('equipment_idx')->map(fn ($x) => (int) $x)->all());
         $currentProcIdxs = $current?->exists
             ? RoutingLine::where('routing_idx', $current->routing_idx)->pluck('process_idx')->flip()
             : collect();
@@ -74,6 +80,14 @@ class RoutingService {
             // 새로 고르는 공정은 사용 중이어야 함 ( 기존 줄이 미사용으로 내려간 경우는 유지 허용 )
             if ($process && $process->is_use === 'N' && !$currentProcIdxs->has($line['process_idx'])) {
                 $errors["{$prefix}.{$i}.process_idx"] = ['사용 중인 공정을 선택하세요.'];
+            }
+
+            // 설비 ( 11-30 ) : 그 공정의 설비 후보만 · 같은 설비 두 번 X
+            $eqs = array_map('intval', $line['equipment_idxs'] ?? []);
+            if (count($eqs) !== count(array_unique($eqs))) {
+                $errors["{$prefix}.{$i}.equipment_idxs"] = ['같은 설비가 두 번 있습니다.'];
+            } elseif (array_diff($eqs, $candidates->get((int) $line['process_idx'], []))) {
+                $errors["{$prefix}.{$i}.equipment_idxs"] = ['그 공정의 설비가 아닙니다. 공정관리에서 공정에 설비를 먼저 등록하세요.'];
             }
 
             // 초 · 중 · 종 ( 11-18 ) : 생산 공정의 옵션 — 켜도 꺼도 된다. 검사 · 외주 · 시스템 공정 줄은 저장할 때 끈다 ( saveLines )
@@ -109,10 +123,13 @@ class RoutingService {
         $keep     = [];
 
         // 비교 기준 ( 이력 ) : 원본과 비교하면 원본 줄 IDX, 아니면 이 라우팅의 줄 IDX 가 같은 줄의 열쇠
-        $before = $base
-            ? $base->lines()->get()->map(fn ($l) => $this->snapshot($l, $l->routing_line_idx))->all()
-            : $existing->sortBy('seq')->map(fn ($l) => $this->snapshot($l, $l->routing_line_idx))->values()->all();
+        //   설비( 11-30 ) 는 이름 목록( 「CNC-01 › CNC-02」 )으로 비교 · 이력에 그대로
+        $beforeLines = $base ? $base->lines()->get() : $existing->sortBy('seq')->values();
+        $eqNames     = $this->lineEquipmentNames($beforeLines->pluck('routing_line_idx')->all());
+        $before = $beforeLines->map(fn ($l) => $this->withEquip($this->snapshot($l, $l->routing_line_idx), $eqNames[$l->routing_line_idx] ?? ''))->values()->all();
         $after = [];
+        $allEqNames = DB::table('equipment')->whereIn('equipment_idx', collect($lines)->pluck('equipment_idxs')->flatten()->filter()->unique()->all() ?: [0])
+            ->pluck('equipment_name', 'equipment_idx');
 
         // 초 · 중 · 종을 붙일 수 있는 공정 ( 생산 · 설비생산 — Process::isIfl · 11-18 )
         $iflProcs = Process::whereIn('process_idx', collect($lines)->pluck('process_idx')->filter()->unique())->get()->filter(fn (Process $p) => $p->isIfl())->pluck('process_idx')->flip();
@@ -153,7 +170,9 @@ class RoutingService {
 
             $line->save();
             $keep[]  = $line->routing_line_idx;
-            $after[] = $this->snapshot($line, $base ? $line->source_routing_line_idx : $line->routing_line_idx);
+            $eqs     = $this->syncLineEquipments($line->routing_line_idx, $row['equipment_idxs'] ?? []);   // 설비 ( 11-30 )
+            $after[] = $this->withEquip($this->snapshot($line, $base ? $line->source_routing_line_idx : $line->routing_line_idx),
+                implode(' › ', array_map(fn ($e) => $allEqNames[$e] ?? "#{$e}", $eqs)));
         }
 
         // 지워질 줄 ( 화면에서 뺀 줄 )
@@ -182,15 +201,51 @@ class RoutingService {
         RoutingLine::whereIn('routing_line_idx', $removedIdxs)->delete();
 
         if ($log) {
-            $this->logDiff($log[0], (int) $log[1], $routing->routing_idx, $before, $after);
+            $this->logDiff($log[0], (int) $log[1], $routing->routing_idx, $before, $after, [...self::TRACKED, 'equipments']);
         }
 
         return $warnings;
     }
 
+    // ---- 공정 줄 설비 ( 11-30 · routing_line_equipment ) ----
+
+    // 줄 설비를 이 순서( = 우선순위 1 · 2 · 3 )로 → 저장한 설비 IDX 목록
+    private function syncLineEquipments(int $lineIdx, array $equipmentIdxs): array {
+        $eqs = array_values(array_unique(array_map('intval', array_filter($equipmentIdxs))));
+        DB::table('routing_line_equipment')->where('routing_line_idx', $lineIdx)->delete();
+        if ($eqs) {
+            DB::table('routing_line_equipment')->insert(array_map(fn ($e, $k) => ['routing_line_idx' => $lineIdx, 'equipment_idx' => $e, 'priority' => $k + 1], $eqs, array_keys($eqs)));
+        }
+        return $eqs;
+    }
+
+    // 줄마다 설비 [ 줄 IDX => [ { equipment_idx, equipment_code, equipment_name, is_use, priority } … ] ] ( 우선순위 순 )
+    public function lineEquipments(array $lineIdxs): array {
+        if (!$lineIdxs) return [];
+        return DB::table('routing_line_equipment as le')->join('equipment as e', 'e.equipment_idx', '=', 'le.equipment_idx')
+            ->whereIn('le.routing_line_idx', $lineIdxs)->orderBy('le.routing_line_idx')->orderBy('le.priority')
+            ->get(['le.routing_line_idx', 'le.equipment_idx', 'le.priority', 'e.equipment_code', 'e.equipment_name', 'e.is_use'])
+            ->groupBy('routing_line_idx')
+            ->map(fn ($g) => $g->map(fn ($r) => ['equipment_idx' => (int) $r->equipment_idx, 'equipment_code' => $r->equipment_code,
+                'equipment_name' => $r->equipment_name, 'is_use' => $r->is_use, 'priority' => (int) $r->priority])->values()->all())
+            ->all();
+    }
+
+    // 이력 비교용 이름 목록 [ 줄 IDX => 'CNC-01 › CNC-02' ]
+    private function lineEquipmentNames(array $lineIdxs): array {
+        return array_map(fn ($list) => implode(' › ', array_column($list, 'equipment_name')), $this->lineEquipments($lineIdxs));
+    }
+
+    private function withEquip(array $snap, string $names): array {
+        $snap['values']['equipments'] = $names;
+        return $snap;
+    }
+
     // 화면 · 응답용 줄 ( BOM 참조 수 포함 — 줄을 지우기 전에 화면에서 알 수 있도록 )
     public function linesPayload(Routing $routing): array {
         $lines = $routing->lines()->with('process')->get();
+
+        $equips = $this->lineEquipments($lines->pluck('routing_line_idx')->all());   // 설비 ( 11-30 )
 
         $bomRefs = DB::table('bom_line')
             ->whereIn('routing_line_idx', $lines->pluck('routing_line_idx'))
@@ -217,6 +272,9 @@ class RoutingService {
             'pre_approved_at'         => $l->pre_approved_at?->format('Y-m-d H:i'),
             'bom_ref_count'           => (int) ($bomRefs[$l->routing_line_idx] ?? 0),
             'remark'                  => $l->remark,
+            // 설비 ( 11-30 ) — 우선순위 순 · 편집기는 equipment_idxs 를 고치고 보낸다
+            'equipments'              => $equips[$l->routing_line_idx] ?? [],
+            'equipment_idxs'          => array_column($equips[$l->routing_line_idx] ?? [], 'equipment_idx'),
         ])->values()->all();
     }
 
@@ -232,11 +290,20 @@ class RoutingService {
 
     // 공정 선택지 ( 사용 중 · 시스템 공정 먼저 ) — 라우팅 관리 · 품목 · 수주 편집기
     public function processOptions(): Collection {
+        // 설비 후보 ( 11-30 · 공정 줄 [설비 지정] ) — 공정관리 순서 · 기본 설비 표시
+        $equips = DB::table('process_equipment as pe')->join('equipment as e', 'e.equipment_idx', '=', 'pe.equipment_idx')
+            ->orderBy('pe.process_idx')->orderBy('pe.sort_order')
+            ->get(['pe.process_idx', 'pe.equipment_idx', 'pe.is_default', 'e.equipment_code', 'e.equipment_name', 'e.is_use'])
+            ->groupBy('process_idx');
         return Process::select('process_idx', 'process_code', 'process_name', 'process_type', 'class_code', 'is_system', 'system_key', 'insp_first', 'insp_middle', 'insp_last')
             ->where('is_use', 'Y')
             ->orderByRaw("CASE WHEN is_system = 'Y' THEN 0 ELSE 1 END")
             ->orderBy('process_code')
-            ->get();
+            ->get()
+            ->each(fn (Process $p) => $p->setAttribute('equipments', ($equips[$p->process_idx] ?? collect())->map(fn ($r) => [
+                'equipment_idx' => (int) $r->equipment_idx, 'equipment_code' => $r->equipment_code, 'equipment_name' => $r->equipment_name,
+                'is_default' => $r->is_default, 'is_use' => $r->is_use,
+            ])->values()->all()));
     }
 
     // ---- ② 품목 라우팅 ----
@@ -446,6 +513,14 @@ class RoutingService {
                 if ($l->{$k} != $b->{$k}) {
                     return true;
                 }
+            }
+        }
+        // 설비 ( 11-30 ) — 줄마다 설비 · 순서가 같은가
+        $mineEq = $this->lineEquipments($mine->pluck('routing_line_idx')->all());
+        $baseEq = $this->lineEquipments($base->pluck('routing_line_idx')->all());
+        foreach ($mine->values() as $i => $l) {
+            if (array_column($mineEq[$l->routing_line_idx] ?? [], 'equipment_idx') !== array_column($baseEq[$base->values()[$i]->routing_line_idx] ?? [], 'equipment_idx')) {
+                return true;
             }
         }
         return false;

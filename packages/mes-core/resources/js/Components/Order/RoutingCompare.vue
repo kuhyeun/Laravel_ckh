@@ -106,7 +106,7 @@ const props = defineProps({
 const ROW_CLASS    = { same: '', changed: 'bg-amber-50', added: 'bg-green-50', removed: 'bg-red-50' };
 const ACTION_LABEL = { CREATE: '처음', RELOAD: '다시 불러옴', ADD: '추가', REMOVE: '삭제', MOVE: '순서', UPDATE: '값 변경' };
 const ACTION_CLASS = { ADD: 'text-green-700', REMOVE: 'text-red-600', MOVE: 'text-blue-700', UPDATE: 'text-amber-700', CREATE: 'text-gray-600', RELOAD: 'text-gray-600' };
-const FIELD_LABEL  = { cycle_time_sec: '개당 시간', insp_first: '초물', insp_middle: '중물', insp_last: '종물', pre_approve_min: '선행 승인 수', pre_approved_by_design: '설계 승인' };
+const FIELD_LABEL  = { cycle_time_sec: '개당 시간', insp_first: '초물', insp_middle: '중물', insp_last: '종물', pre_approve_min: '선행 승인 수', pre_approved_by_design: '설계 승인', equipments: '설비' };   // 설비 = 우선순위 순 이름 ( 11-30 )
 const COMPARED     = ['cycle_time_sec', 'insp_first', 'insp_middle', 'insp_last'];
 
 const loading  = ref(true);

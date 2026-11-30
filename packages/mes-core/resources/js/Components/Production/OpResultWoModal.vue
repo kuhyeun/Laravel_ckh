@@ -110,18 +110,18 @@
                             <section v-if="kind === 'RUN'">
                                 <div class="mb-1 text-xs font-semibold text-gray-500">실적 이력 <span class="font-normal text-gray-400">{{ op.runs.length }}</span></div>
                                 <div class="border rounded overflow-auto">
-                                    <table class="w-full table-fixed text-xs" :class="runLot ? 'min-w-[712px]' : 'min-w-[572px]'">
-                                        <colgroup><col :class="timeEditing ? 'w-[15rem]' : 'w-48'"><col v-if="runLot"><col :class="runLot ? 'w-[20rem]' : ''"><col class="w-[10rem]"><col class="w-[8rem]"><col class="w-[8rem]"><col class="w-[6rem]"></colgroup>
+                                    <!-- 작업 시간 = 한 줄 「시작 ~ 종료 [수정]」 ( 11-30 · 날짜가 달라도 들어가게 w-72 ) · [수정] = 창에서 시작 · 종료 함께 -->
+                                    <table class="w-full table-fixed text-xs" :class="runLot ? 'min-w-[1060px]' : 'min-w-[760px]'">
+                                        <!-- 실적 LOT 이 있으면 남는 폭은 LOT( 연결 LOT 칩 ) · 설비는 9rem 고정 ( 11-30 ) -->
+                                        <colgroup><col class="w-72"><col v-if="runLot"><col :class="runLot ? 'w-[9rem]' : ''"><col class="w-[8rem]"><col class="w-[6rem]"><col class="w-[5rem]"><col class="w-[6rem]"></colgroup>
                                         <thead class="text-gray-500 bg-gray-50"><tr><th class="px-2 py-1.5 text-left">작업 시간</th><th v-if="runLot" class="px-2 py-1.5 text-left">실적 LOT</th><th class="px-2 py-1.5 text-left">설비</th><th class="px-2 py-1.5 text-left">작업자</th><th class="px-2 py-1.5 text-right">양품 수량</th><th class="px-2 py-1.5 text-right">불량</th><th></th></tr></thead>
                                         <tbody>
                                             <tr v-if="!op.runs.length"><td :colspan="runLot ? 7 : 6" class="px-3 py-4 text-center text-gray-400">실적이 없습니다. [실적 등록] 으로 넣으세요.</td></tr>
                                             <tr v-for="r in op.runs" :key="r.run_idx" class="border-t">
-                                                <td class="px-2 py-1.5 align-top whitespace-nowrap" :title="runTimeText(r.started_at, r.worked_at)">
-                                                    <template v-if="r.started_at">
-                                                        <p><InlineDateEdit picker-class="w-40" @editing="onTimeEditing" :value="r.started_at" mode="datetime" field="started_at" label="작업 시작" :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx, worked_at: r.worked_at }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" /></p>
-                                                        <p v-if="r.worked_at" class="text-gray-500">~ <InlineDateEdit picker-class="w-40" @editing="onTimeEditing" :value="r.worked_at" :display="r.started_at.slice(0, 10) === r.worked_at.slice(0, 10) ? r.worked_at.slice(11, 16) : r.worked_at.slice(0, 16)" mode="datetime" field="worked_at" label="작업 종료" :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx, started_at: r.started_at }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" /></p>
-                                                    </template>
-                                                    <p v-else><InlineDateEdit picker-class="w-40" @editing="onTimeEditing" :value="r.worked_at" mode="datetime" field="worked_at" label="작업 종료" :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx, started_at: '' }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" /></p>
+                                                <td class="px-2 py-1.5 align-top whitespace-nowrap" :title="runTimeText(r.started_at?.slice(0, 16), r.worked_at?.slice(0, 16))">
+                                                    <InlineDateEdit :display="runTimeText(r.started_at?.slice(0, 16), r.worked_at?.slice(0, 16))" label="작업 시간" :target="`${op.name} · 양품 ${fmtNum(r.qty)}`"
+                                                        :fields="[{ key: 'started_at', label: '작업 시작', mode: 'datetime', value: r.started_at ?? '', required: false }, { key: 'worked_at', label: '작업 종료', mode: 'datetime', value: r.worked_at ?? '' }]"
+                                                        :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" />
                                                 </td>
                                                 <td v-if="runLot" class="px-2 py-1.5 align-top">
                                                     <div class="flex items-center gap-1">
@@ -362,8 +362,7 @@ function openAddInput(r) {
 
 // ---- 실적 작업 시간 수정 ( 기존과 같음 ) ----
 const canEditRunDate = (r) => props.canWrite && !r.via_subcon;
-const timeEditing = ref(0);
-const onTimeEditing = (on) => { timeEditing.value = Math.max(0, timeEditing.value + (on ? 1 : -1)); };
+
 const runDateWarning = (r) => `작업 시간을 바꾸면 재공 이력${r.received ? '과 제품 입고 원장' : ''}의 일시도 함께 바뀝니다. 날짜별 조회 결과가 달라질 수 있습니다. ( 수량은 그대로 )`;
 
 // ---- 확인 뒤 처리 ----

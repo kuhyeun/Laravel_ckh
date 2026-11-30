@@ -3,7 +3,9 @@
      - 줄은 ⋮⋮ 를 잡아 드래그로 순서 변경 ( 순서를 바꿔도 줄 IDX 는 유지 → BOM 투입 지점 참조 안전 )
      - 초 · 중 · 종 ( 11-18 ) : 생산 · 설비생산 공정 줄의 옵션 — 공정관리의 기본값을 받아 오고 줄마다 켜고 끈다 ( 검사 공정은 일반 검사 하나뿐 )
        종물 전 선행 진행( 승인 )은 없앴다 — 초중종이 생산을 막지 않는다
-     - 오류 키 : `${errorPrefix}.${i}.process_idx` 등 ( 서버 RoutingService 와 같은 이름 ) -->
+     - 오류 키 : `${errorPrefix}.${i}.process_idx` 등 ( 서버 RoutingService 와 같은 이름 )
+     - 설비 ( 11-30 ) : 줄마다 설비 여러 개 + 우선순위( ① ② ③ ) — [설비 지정] → RoutingLineEquipModal · 후보 = 그 공정의 설비( 공정관리 )
+       비우면 「( 공정 기본 : ○○ )」 — 작업지시는 1순위 설비( 없으면 공정 기본 )로 시작 · 공정을 바꾸면 지정은 비운다 -->
 <template>
     <div>
         <div class="flex items-center justify-between mb-2">
@@ -19,13 +21,14 @@
         <p v-if="errors[errorPrefix]" class="mb-2 text-xs text-red-500">{{ errors[errorPrefix][0] }}</p>
 
         <div class="border rounded overflow-x-auto">
-            <table class="w-full min-w-[720px] table-fixed text-sm">
+            <table class="w-full min-w-[960px] table-fixed text-sm">
                 <colgroup>
                     <col class="w-8">
                     <col class="w-14">
                     <col>
                     <col class="w-32">
-                    <col class="w-80">
+                    <col class="w-72">
+                    <col class="w-72">
                     <col v-if="!readonly" class="w-10">
                 </colgroup>
                 <thead class="bg-gray-50 text-gray-500">
@@ -34,13 +37,14 @@
                         <th class="px-2 py-1.5 font-medium">순서</th>
                         <th class="px-2 py-1.5 font-medium">공정 <span class="text-red-400">*</span></th>
                         <th class="px-2 py-1.5 font-medium" title="공정 1개를 만드는 데 걸리는 시간 ( 분 · 소수 가능 — 1.5 = 1분 30초 )">개당 예상시간(분)</th>
+                        <th class="px-2 py-1.5 font-medium" title="이 공정에서 쓸 설비와 우선순위 ( 1 이 먼저 ) — 비우면 공정의 기본 설비">설비 ( 우선순위 )</th>
                         <th class="px-2 py-1.5 font-medium">초 · 중 · 종 검사</th>
                         <th v-if="!readonly" class="px-2 py-1.5"></th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-if="!lines.length">
-                        <td :colspan="readonly ? 5 : 6" class="px-2 py-6 text-center text-gray-400">{{ emptyText }}</td>
+                        <td :colspan="readonly ? 6 : 7" class="px-2 py-6 text-center text-gray-400">{{ emptyText }}</td>
                     </tr>
                     <tr
                         v-for="(l, i) in lines"
@@ -68,6 +72,26 @@
                             <!-- 분으로 넣고 초로 저장 ( 11-25 ) — 입력 중 글자( '1.' 등 )는 _cycle_min 에 두고 cycle_time_sec 만 계산해 넣는다 -->
                             <BaseInput :model-value="cycleMinOf(l)" type="number" min="0" step="0.01" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly || isSystemProcess(l)" @update:model-value="v => setCycleMin(l, v)" />
                             <p v-if="rowError(i, 'cycle_time_sec')" class="text-[11px] text-red-500">{{ rowError(i, 'cycle_time_sec') }}</p>
+                        </td>
+                        <!-- 설비 ( 우선순위 ) · 11-30 -->
+                        <td class="px-1.5 py-1">
+                            <div class="flex items-start gap-1.5 min-h-[30px]">
+                                <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1 py-1">
+                                    <template v-if="(l.equipment_idxs ?? []).length">
+                                        <span v-for="(eq, k) in equipList(l)" :key="eq.equipment_idx" class="inline-flex items-center gap-1 h-[22px] px-1.5 rounded text-xs"
+                                            :class="k === 0 ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-gray-50 text-gray-700 border border-gray-200'" :title="`${k + 1}순위`">
+                                            <b class="text-[11px]" :class="k === 0 ? 'text-blue-700' : 'text-gray-500'">{{ k + 1 }}</b>{{ eq.equipment_name }}
+                                        </span>
+                                    </template>
+                                    <span v-else-if="defaultEquipName(l)" class="text-xs text-gray-400">( 공정 기본 : {{ defaultEquipName(l) }} )</span>
+                                    <span v-else-if="!(processOf(l)?.equipments ?? []).length" class="text-xs text-gray-300">설비 없음</span>
+                                    <span v-else class="text-xs text-gray-400">( 미지정 )</span>
+                                </div>
+                                <button v-if="!readonly && (processOf(l)?.equipments ?? []).length" type="button"
+                                    class="shrink-0 h-[30px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
+                                    @click="openEquip(l)">설비 지정</button>
+                            </div>
+                            <p v-if="rowError(i, 'equipment_idxs')" class="text-[11px] text-red-500">{{ rowError(i, 'equipment_idxs') }}</p>
                         </td>
                         <td class="px-1.5 py-1">
                             <template v-if="iflOk(l)">
@@ -121,6 +145,27 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ProcessPicker from '@core/Components/Common/ProcessPicker.vue';
 import { showAlert } from '@core/Utils/message';
 import { secToMin, minToSec } from '@core/Components/Config/routingLines';
+import RoutingLineEquipModal from '@core/Components/Config/RoutingLineEquipModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
+
+// ---- 설비 ( 우선순위 · 11-30 ) ----
+const modalStore = useModalStore();
+// 줄의 지정 설비 → 이름 ( 공정 후보에서 · 없으면 서버가 준 목록에서 )
+const equipList = (l) => (l.equipment_idxs ?? []).map(idx =>
+    (processOf(l)?.equipments ?? []).find(e => Number(e.equipment_idx) === Number(idx))
+    ?? (l.equipments ?? []).find(e => Number(e.equipment_idx) === Number(idx))
+    ?? { equipment_idx: idx, equipment_name: `#${idx}` });
+const defaultEquipName = (l) => (processOf(l)?.equipments ?? []).find(e => e.is_default === 'Y')?.equipment_name ?? '';
+function openEquip(l) {
+    const p = processOf(l);
+    if (!p) return;
+    modalStore.open(RoutingLineEquipModal, {
+        modalTitle: `설비 지정 [ ${p.process_name} ]`,
+        process: p,
+        selected: l.equipment_idxs ?? [],
+        onApply: (idxs) => { l.equipment_idxs = idxs; },
+    }, { size: 'md' });
+}
 
 // 개당 시간 입력 ( 분 ) — 입력 중 글자가 있으면 그대로, 없으면 저장된 초를 분으로
 const cycleMinOf  = (l) => l._cycle_min ?? String(secToMin(l.cycle_time_sec));
@@ -173,7 +218,7 @@ function addLine() {
         cycle_time_sec: 0,
         insp_first: 'N', insp_middle: 'N', insp_last: 'N',
         pre_approve_min: 0, pre_approved_by_design: 'N', pre_approved_at: null,
-        remark: '',
+        remark: '', equipment_idxs: [],
     };
     props.lines.push(line);
     // 그 공정의 초 · 중 · 종 기본값을 받는다
@@ -182,6 +227,7 @@ function addLine() {
 
 // 공정이 바뀌면 초 · 중 · 종을 그 공정의 기본값( 공정관리 )으로 — 붙일 수 없는 공정( 검사 · 외주 · 시스템 )은 전부 끈다
 function onProcessChange(line, value) {
+    if (Number(line.process_idx) !== Number(value)) line.equipment_idxs = [];   // 공정마다 설비 후보가 다르다 ( 11-30 )
     line.process_idx = value;
     const p  = processOf(line);
     const ok = iflOk(line);

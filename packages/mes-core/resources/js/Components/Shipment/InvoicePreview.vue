@@ -42,7 +42,8 @@ import InvoiceSheet from '@core/Components/Shipment/InvoiceSheet.vue';
 import { failMsg } from '@core/Composables/useFlash';
 
 const props = defineProps({
-    ids: { type: Array, default: () => [] },   // 출하 idx ( 완료 건 )
+    ids:         { type: Array, default: () => [] },   // 거래명세서 idx ( 11-30 · 저장된 명세서 )
+    shipmentIds: { type: Array, default: () => [] },   // 출하 창 [거래명세서] — 그 출하에서 만든 명세서
 });
 defineEmits(['close']);
 
@@ -68,13 +69,14 @@ async function load() {
     loading.value = true;
     errorMsg.value = '';
     try {
-        if (!props.ids.length) throw new Error('none');
-        const { data } = await window.axios.get(route('shipment.invoice.sheets'), { params: { ids: props.ids, merge: merge.value ? 1 : undefined } });
+        if (!props.ids.length && !props.shipmentIds.length) throw new Error('none');
+        const params = props.shipmentIds.length ? { shipment_ids: props.shipmentIds } : { ids: props.ids };
+        const { data } = await window.axios.get(route('shipment.invoice.sheets'), { params: { ...params, merge: merge.value ? 1 : undefined } });
         docs.value = data.docs ?? [];
         images.value = data.images ?? {};
-        if (!docs.value.length) errorMsg.value = '출력할 출하 완료 건이 없습니다.';
+        if (!docs.value.length) errorMsg.value = props.shipmentIds.length ? '이 출하의 거래명세서가 없습니다. ( 출하 처리 때 만들어집니다 )' : '출력할 거래명세서가 없습니다.';
     } catch (e) {
-        errorMsg.value = e.message === 'none' ? '출력할 출하를 고르세요.' : failMsg(e);
+        errorMsg.value = e.message === 'none' ? '출력할 거래명세서를 고르세요.' : failMsg(e);
     } finally {
         loading.value = false;
     }

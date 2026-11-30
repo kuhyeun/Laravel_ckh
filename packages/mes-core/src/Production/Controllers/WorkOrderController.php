@@ -482,10 +482,15 @@ class WorkOrderController extends Controller {
     }
 
     private function opsFromRouting(int $routingIdx): array {
-        return RoutingLine::with(['process.equipments.equipment'])->where('routing_idx', $routingIdx)->orderBy('seq')->get()
-            ->map(function (RoutingLine $l) {
-                $default = $l->process?->equipments->firstWhere('is_default', 'Y');
+        $lines = RoutingLine::with(['process.equipments.equipment'])->where('routing_idx', $routingIdx)->orderBy('seq')->get();
+        $prio  = $this->routingSvc->lineEquipments($lines->pluck('routing_line_idx')->all());   // 공정 줄 설비 ( 우선순위 · 11-30 )
+        return $lines
+            ->map(function (RoutingLine $l) use ($prio) {
+                // 기본 설비 ( 11-30 ) : 공정 줄에 지정한 설비 중 사용 중인 1순위 → 없으면 공정의 기본 설비
+                $first   = collect($prio[$l->routing_line_idx] ?? [])->firstWhere('is_use', 'Y');
+                $default = $first ? (object) ['equipment_idx' => $first['equipment_idx']] : $l->process?->equipments->firstWhere('is_default', 'Y');
                 return [
+                    'eq_priority'      => array_column($prio[$l->routing_line_idx] ?? [], 'equipment_idx'),
                     'process_idx'      => $l->process_idx,
                     'routing_line_idx' => $l->routing_line_idx,
                     'source_routing_line_idx' => $l->source_routing_line_idx,   // 수주 공정이면 품목 공정 줄 ( BOM 투입 지점 미리보기 )
@@ -553,6 +558,7 @@ class WorkOrderController extends Controller {
 
     private function toForm(WorkOrder $w): array {
         $assigns = WorkOrderService::opAssignments($w->ops);   // 공정 「설비 - 작업자」 묶음 ( 11-25 )
+        $prio    = $this->routingSvc->lineEquipments($w->ops->pluck('routing_line_idx')->filter()->unique()->values()->all());   // 공정 줄 설비 우선순위 ( 11-30 )
         $stock = DB::table('stock_balance')->whereIn('item_idx', $w->materials->pluck('child_item_idx')->merge($w->materials->flatMap(fn ($m) => $m->substitutes->pluck('child_item_idx'))))
             ->groupBy('item_idx')->selectRaw('item_idx, SUM(qty) AS qty')->pluck('qty', 'item_idx');
         $held  = app(MaterialIssueService::class)->heldByItem($w->work_order_idx);
@@ -583,7 +589,8 @@ class WorkOrderController extends Controller {
             'due_date'       => $w->due_date?->toDateString(),
             'status'         => $w->status,
             'remark'         => $w->remark,
-            'ops'            => $w->ops->map(function (WorkOrderOp $o) use ($assigns) { $assign = $assigns[$o->work_order_op_idx] ?? ['equipments' => [], 'workers' => []]; return [
+            'ops'            => $w->ops->map(function (WorkOrderOp $o) use ($assigns, $prio) { $assign = $assigns[$o->work_order_op_idx] ?? ['equipments' => [], 'workers' => []]; return [
+                'eq_priority'       => array_column($prio[$o->routing_line_idx] ?? [], 'equipment_idx'),   // 공정 줄에 지정한 설비 ( 우선순위 순 · 11-30 )
                 'work_order_op_idx' => $o->work_order_op_idx,
                 'seq'               => $o->seq,
                 'process_idx'       => $o->process_idx,

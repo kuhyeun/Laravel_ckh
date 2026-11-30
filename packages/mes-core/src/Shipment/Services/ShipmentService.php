@@ -435,6 +435,7 @@ class ShipmentService {
 
             $s->fill(['status' => 'DONE', 'shipped_at' => $at, 'shipped_by' => Auth::id()])->save();
             $this->refreshOrders($s);
+            app(\MesCore\Shipment\Services\InvoiceService::class)->createFromShipment($s->fresh());   // 거래명세서 자동 ( 11-30 )
         });
 
         app(\MesCore\Support\BizNotifier::class)->shipmentDone($s->fresh());   // 알림 : 출하 처리 ( 11-27 )
@@ -519,6 +520,7 @@ class ShipmentService {
             }
             $s->fill(['status' => 'CANCELED', 'canceled_by' => Auth::id(), 'canceled_at' => now()])->save();
             $this->refreshOrders($s);
+            app(\MesCore\Shipment\Services\InvoiceService::class)->cancelForShipment((int) $s->shipment_idx);   // 그 거래명세서도 취소 ( 11-30 )
             app(\MesCore\Support\BizNotifier::class)->shipmentCanceled($s, $wasDone);   // 알림 : 출하 취소 ( 트랜잭션 뒤 · 11-27 )
 
             return 0;   // 폐기한 라벨 장수 — 출하 줄 라벨을 없애 늘 0 ( 11-25 · 현품표는 LOT 라벨이라 출하 취소와 상관없다 )

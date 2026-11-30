@@ -247,6 +247,34 @@ class ProcessController extends Controller {
         ProcessEquipment::where('process_idx', $process->process_idx)
             ->whereNotIn('process_equipment_idx', $keep ?: [0])
             ->delete();
+
+        // 후보에서 뺀 설비는 이 공정 줄( 라우팅 ① ② ③ )의 설비 지정에서도 뺀다 · 남은 설비의 우선순위를 1 부터 다시 ( 11-30 )
+        $kept  = array_map(fn ($r) => (int) $r['equipment_idx'], $rows);
+        $lines = DB::table('routing_line_equipment as le')->join('routing_line as rl', 'rl.routing_line_idx', '=', 'le.routing_line_idx')
+            ->where('rl.process_idx', $process->process_idx)->whereNotIn('le.equipment_idx', $kept ?: [0])
+            ->distinct()->pluck('le.routing_line_idx');
+        if ($lines->isNotEmpty()) {
+            DB::table('routing_line_equipment')->whereIn('routing_line_idx', $lines)->whereNotIn('equipment_idx', $kept ?: [0])->delete();
+            foreach ($lines as $lineIdx) {
+                foreach (DB::table('routing_line_equipment')->where('routing_line_idx', $lineIdx)->orderBy('priority')->pluck('line_equipment_idx') as $k => $id) {
+                    DB::table('routing_line_equipment')->where('line_equipment_idx', $id)->update(['priority' => $k + 1]);
+                }
+            }
+        }
+    }
+
+    // 후보에서 빼려는 설비를 지정해 둔 공정 줄 ( 저장 전 안내 · 11-30 ) — 품목 수 · 줄 수
+    public function equipUsage(Request $request) {
+        $v = $request->validate(['process_idx' => 'required|integer', 'equipment_idxs' => 'required|array|max:100', 'equipment_idxs.*' => 'integer']);
+        $rows = DB::table('routing_line_equipment as le')->join('routing_line as rl', 'rl.routing_line_idx', '=', 'le.routing_line_idx')
+            ->join('routing as r', 'r.routing_idx', '=', 'rl.routing_idx')
+            ->where('rl.process_idx', $v['process_idx'])->whereIn('le.equipment_idx', $v['equipment_idxs'])
+            ->get(['le.routing_line_idx', 'r.owner_type', 'r.item_idx', 'r.routing_idx']);
+        return response()->json([
+            'lines'     => $rows->pluck('routing_line_idx')->unique()->count(),
+            'items'     => $rows->where('owner_type', \MesCore\Config\Models\Routing::OWNER_ITEM)->pluck('item_idx')->unique()->count(),
+            'routings'  => $rows->pluck('routing_idx')->unique()->count(),
+        ]);
     }
 
     private function toPayload(Process $process): array {

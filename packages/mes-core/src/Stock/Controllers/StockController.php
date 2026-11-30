@@ -142,57 +142,89 @@ class StockController extends Controller {
     // LOT 입출고 이력 ( 원장 — 한 LOT 의 행만, 집계 없음 ). 발생 · 등록 시각 둘 다
     //   페이지로 나눠 최근 것부터 ( 11-12 — 전에는 최근 500 행만 잘라 보였다 )
     //   누계 = 그 행까지의 합 : 페이지 맨 위( 가장 최근 ) 행까지의 합에서 아래로 빼 내려간다
+    // 입출고 이력 ( LOT 이력 창 · 전체 이력 ) — 11-30 다시 씀
+    //   lot_idx 없으면 품목 전체 · warehouse_idx + warehouse_only=1 이면 그 창고만 ( 이동은 그 창고 쪽 −/+ 한 줄 )
+    //   창고로 거르지 않으면 창고이동 한 건( 보내는 창고 − · 받는 창고 + )을 한 줄로 : 「제1 창고 → 테스트 창고 · 이동 5」 · 증감 0 ( 품목 · LOT 전체 재고는 그대로 )
+    //   취소 : 기본은 취소된 원래 행과 그 되돌림 행을 둘 다 숨긴다( 합이 0 — 누계 그대로 ) · show_canceled=1 이면 전부( 원래 행은 줄을 긋는다 )
+    //   누계 = 그 행까지의 합 ( 오래된 것부터 더한다 ) · dir = desc( 최신 위 · 기본 ) / asc · 페이지 나누기는 위 처리 뒤에
     public function history(Request $request) {
         $v = $request->validate([
-            'item_idx'      => 'required|integer',
-            'lot_idx'       => 'nullable|integer',   // 없으면 그 품목의 모든 LOT ( 전체 이력 — 11-25 )
-            'warehouse_idx' => 'nullable|integer',
-            'page'          => 'nullable|integer|min:1',
-            'per_page'      => 'nullable|integer|min:10|max:' . self::HISTORY_PER_PAGE_MAX,
+            'item_idx'       => 'required|integer',
+            'lot_idx'        => 'nullable|integer',   // 없으면 그 품목의 모든 LOT ( 전체 이력 — 11-25 )
+            'warehouse_idx'  => 'nullable|integer',
+            'warehouse_only' => 'nullable|boolean',   // 그 창고만 ( 11-30 · 없으면 전체 이력은 창고 거르기 그대로 · LOT 이력은 LOT 전체 )
+            'show_canceled'  => 'nullable|boolean',   // 취소 내역 보기 ( 11-30 )
+            'page'           => 'nullable|integer|min:1',
+            'per_page'       => 'nullable|integer|min:10|max:' . self::HISTORY_PER_PAGE_MAX,
+            'dir'            => 'nullable|in:asc,desc',
         ]);
         $this->assertItemInScope($request, (int) $v['item_idx']);
+        $asc      = ($v['dir'] ?? 'desc') === 'asc';
+        $byWh     = !empty($v['warehouse_idx']) && (empty($v['lot_idx']) || $request->boolean('warehouse_only'));   // 전체 이력은 창고별 재고관리에서 연 창고 그대로
+        $canceled = $request->boolean('show_canceled');
 
-        $base = StockLedger::query()
+        $ledger = StockLedger::query()
             ->where('item_idx', $v['item_idx'])
             ->when(!empty($v['lot_idx']), fn ($q) => $q->where('lot_idx', $v['lot_idx']))
-            ->when(!empty($v['warehouse_idx']), fn ($q) => $q->where('warehouse_idx', $v['warehouse_idx']));
-        $total   = (clone $base)->count();
-        $perPage = (int) ($v['per_page'] ?? self::HISTORY_PER_PAGE);
-        $page    = min((int) ($v['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
-        $rows = (clone $base)->orderByDesc('occurred_at')->orderByDesc('stock_ledger_idx')
-            ->offset(($page - 1) * $perPage)->limit($perPage)->get();
-        $running = 0.0;
-        if ($top = $rows->first()) {
-            $running = (float) (clone $base)->where(fn ($q) => $q->where('occurred_at', '<', $top->occurred_at)
-                ->orWhere(fn ($w) => $w->where('occurred_at', $top->occurred_at)->where('stock_ledger_idx', '<=', $top->stock_ledger_idx)))->sum('qty_delta');
-        }
+            ->when($byWh, fn ($q) => $q->where('warehouse_idx', $v['warehouse_idx']))
+            ->when(!$canceled, fn ($q) => $q->whereNull('reversed_by_idx')->whereNull('reverses_idx'))
+            ->orderBy('occurred_at')->orderBy('stock_ledger_idx')
+            ->get();
 
-        $txns = StockTxn::whereIn('stock_txn_idx', $rows->pluck('stock_txn_idx')->unique())->pluck('txn_no', 'stock_txn_idx');
-        $whs  = Warehouse::whereIn('warehouse_idx', $rows->pluck('warehouse_idx')->unique())->pluck('warehouse_name', 'warehouse_idx');
-        // 전체 이력이면 줄마다 LOT 번호 ( 표시 번호 )
+        $txns = StockTxn::whereIn('stock_txn_idx', $ledger->pluck('stock_txn_idx')->unique())->pluck('txn_no', 'stock_txn_idx');
+        $whs  = Warehouse::whereIn('warehouse_idx', $ledger->pluck('warehouse_idx')->unique())->pluck('warehouse_name', 'warehouse_idx');
         $lots = empty($v['lot_idx'])
-            ? \MesCore\Stock\Models\Lot::whereIn('lot_idx', $rows->pluck('lot_idx')->filter()->unique())->get(['lot_idx', 'lot_no', 'lot_title'])->mapWithKeys(fn ($l) => [$l->lot_idx => $l->lot_no])
+            ? \MesCore\Stock\Models\Lot::whereIn('lot_idx', $ledger->pluck('lot_idx')->filter()->unique())->get(['lot_idx', 'lot_no', 'lot_title'])->mapWithKeys(fn ($l) => [$l->lot_idx => $l->lot_no])
             : collect();
 
-        $out = $rows->map(function (StockLedger $l) use (&$running, $txns, $whs, $lots) {
-            $after    = $running;
-            $running -= (float) $l->qty_delta;   // 다음( 더 오래된 ) 행의 누계
-            return [
+        // 창고로 거르지 않으면 이동 짝( 같은 전표 줄 · 같은 LOT · 취소 여부 같음 )을 한 줄로
+        $moveKey = fn (StockLedger $l) => $l->stock_txn_line_idx . ':' . $l->lot_idx . ':' . ($l->reverses_idx ? 'R' : 'N');
+        $pairs   = !$byWh ? $ledger->where('txn_type', \MesCore\Stock\Services\StockMoveService::TXN_TYPE)->whereNotNull('stock_txn_line_idx')->groupBy($moveKey)->filter(fn ($g) => $g->count() === 2) : collect();
+        $skip    = [];   // 짝의 둘째 행 ( 첫 행에 합친다 )
+
+        $running = 0.0;
+        $out = [];
+        foreach ($ledger as $l) {
+            if (isset($skip[$l->stock_ledger_idx])) continue;
+            $base = [
                 'stock_ledger_idx' => $l->stock_ledger_idx,
                 'occurred_at'      => $l->occurred_at?->format('Y-m-d H:i'),
                 'recorded_at'      => $l->recorded_at?->format('Y-m-d H:i'),
                 'txn_no'           => $txns[$l->stock_txn_idx] ?? '',
                 'txn_type'         => $l->txn_type,
                 'txn_type_label'   => (StockTxn::TYPES[$l->txn_type] ?? $l->txn_type) . ($l->reverses_idx ? ' 취소' : ''),
-                'warehouse_name'   => $whs[$l->warehouse_idx] ?? '',
                 'lot_no'           => $l->lot_idx ? ($lots[$l->lot_idx] ?? null) : null,
-                'qty_delta'        => (float) $l->qty_delta,
-                'running'          => $after,
                 'reversed'         => (bool) $l->reversed_by_idx,
             ];
-        });
+            $pair = $l->txn_type === \MesCore\Stock\Services\StockMoveService::TXN_TYPE && $l->stock_txn_line_idx ? $pairs->get($moveKey($l)) : null;
+            if ($pair) {
+                $from = $pair->first(fn ($x) => (float) $x->qty_delta < 0);
+                $to   = $pair->first(fn ($x) => (float) $x->qty_delta > 0);
+                foreach ($pair as $x) if ($x->stock_ledger_idx !== $l->stock_ledger_idx) $skip[$x->stock_ledger_idx] = true;
+                $out[] = $base + [
+                    'warehouse_name' => ($whs[$from?->warehouse_idx] ?? '?') . ' → ' . ($whs[$to?->warehouse_idx] ?? '?'),
+                    'qty_delta'      => 0.0,
+                    'move_qty'       => abs((float) ($to?->qty_delta ?? 0)),   // 이동 수량 ( 증감 칸에 「이동 N」 )
+                    'running'        => $running,
+                ];
+                continue;
+            }
+            $running += (float) $l->qty_delta;
+            $out[] = $base + [
+                'warehouse_name' => $whs[$l->warehouse_idx] ?? '',
+                'qty_delta'      => (float) $l->qty_delta,
+                'move_qty'       => null,
+                'running'        => $running,
+            ];
+        }
 
-        return response()->json(['rows' => $out, 'pagination' => ['page' => $page, 'per_page' => $perPage, 'total' => $total]]);
+        if (!$asc) $out = array_reverse($out);
+        $total   = count($out);
+        $perPage = (int) ($v['per_page'] ?? self::HISTORY_PER_PAGE);
+        $page    = min((int) ($v['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
+        $rows    = array_slice($out, ($page - 1) * $perPage, $perPage);
+
+        return response()->json(['rows' => $rows, 'pagination' => ['page' => $page, 'per_page' => $perPage, 'total' => $total]]);
     }
 
     // 창고 선택지 ( 입고 등록과 같은 트리 이름 ) + 재고현황 팝업에서 열 수 있는 처리 ( 각 처리 메뉴 쓰기 권한 )
