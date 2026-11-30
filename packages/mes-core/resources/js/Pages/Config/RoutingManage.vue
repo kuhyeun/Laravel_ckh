@@ -15,7 +15,10 @@
             <!-- 좌 : 라우팅 목록 -->
             <div class="flex-[1] min-w-0 flex flex-col border border-gray-200 overflow-hidden">
                 <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0">
-                    <BaseInput v-model="search.keyword" size="md" class="w-full" placeholder="코드 · 라우팅명" @keyup.enter="loadRoutings" />
+                    <div class="flex items-center gap-1.5">   <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+                        <BaseSelect v-model="search.search_field" :options="SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
+                        <BaseInput v-model="search.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadRoutings" />
+                    </div>
                     <label class="inline-flex items-center gap-1 mt-2 text-xs text-gray-500 cursor-pointer select-none">
                         <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="showInactive" @change="loadRoutings" />
                         미사용 포함
@@ -100,6 +103,7 @@ import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import RoutingLinesEditor from '@core/Components/Config/RoutingLinesEditor.vue';
 import { toLinePayload, totalCycleOf, defaultLines, fmtMin } from '@core/Components/Config/routingLines';
@@ -120,7 +124,8 @@ const canDelete = computed(() => myPerm.value.can_delete === true);
 
 const routings     = ref([]);
 const processes    = ref([]);   // 사용 중 공정 원본
-const search       = reactive({ keyword: '' });
+const search       = reactive({ search_field: '', keyword: '' });
+const SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'routing_code', label: '코드' }, { value: 'routing_name', label: '라우팅명' }];   // 검색 조건 ( 11-30 )
 const showInactive = ref(false);
 const loading      = ref(false);
 const saving       = ref(false);
@@ -152,7 +157,7 @@ async function loadProcesses() {
 
 async function loadRoutings() {
     try {
-        const params = { ...(search.keyword ? { keyword: search.keyword } : {}), ...(showInactive.value ? {} : { is_use: 'Y' }) };
+        const params = { ...(search.keyword ? { keyword: search.keyword, search_field: search.search_field || undefined } : {}), ...(showInactive.value ? {} : { is_use: 'Y' }) };
         const { data } = await window.axios.get(route('config.routing.list'), { params });
         routings.value = data.routings ?? [];
     } catch (e) {

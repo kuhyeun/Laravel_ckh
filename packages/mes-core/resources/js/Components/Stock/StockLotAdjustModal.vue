@@ -53,7 +53,7 @@
             <div class="flex items-center gap-2">
                 <span class="w-14 shrink-0 text-xs text-gray-500">작업</span>
                 <div class="inline-flex rounded border border-gray-300 overflow-hidden">
-                    <button v-for="m in MODES" :key="m.key" type="button" class="px-3 h-8 text-[13px] border-l first:border-l-0 border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                    <button v-for="m in MODES" :key="m.key" type="button" class="px-3 h-[30px] text-[13px] border-l first:border-l-0 border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         :class="mode === m.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
                         :disabled="m.lot && (!lotEnabled || !sel.lot_idx)" :title="m.lot && !sel.lot_idx ? 'LOT 이 없는 재고입니다' : ''" @click="setMode(m.key)">{{ m.label }}</button>
                 </div>

@@ -22,6 +22,7 @@ use Illuminate\Validation\ValidationException;
 //   덮어쓰기 저장 권한은 이 화면의 쓰기 권한 ( 정책-설정-설계 §7 — 마스터를 등록하는 사람이 정한다 )
 //   삭제는 미사용 처리( is_use = N, ADR 0019 )
 class PartnerController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     // 거래처 단위로 덮어쓸 수 있는 정책
     private const POLICY_KEYS = ['quality.incoming_inspection'];
@@ -48,10 +49,10 @@ class PartnerController extends Controller {
 
         $partners = Partner::query()
             ->withCount(['sites', 'contacts'])
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('partner_code', 'like', "%{$keyword}%")
-                                       ->orWhere('partner_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'partner_code' => fn ($q, $kw) => $q->where('partner_code', 'like', $kw),
+                'partner_name' => fn ($q, $kw) => $q->where('partner_name', 'like', $kw),
+            ]))
             ->when($validated['role'] ?? null, fn ($q, $role) => $q->where("is_{$role}", 'Y'))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('partner_code')

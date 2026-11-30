@@ -39,19 +39,19 @@
                 <!-- 머리 -->
                 <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                     <FormField label="발주번호">
-                        <p class="h-8 flex items-center text-gray-700">{{ form.order_no || '저장할 때 자동으로 매깁니다' }}</p>
+                        <p class="h-[30px] flex items-center text-gray-700">{{ form.order_no || '저장할 때 자동으로 매깁니다' }}</p>
                     </FormField>
                     <FormField label="발주일" required :error="errors.order_date">
                         <BaseDatePicker v-model="form.order_date" class="w-full" :disabled="readonly && !dateEditing" />
                     </FormField>
                     <FormField label="상태">
-                        <div v-if="editableStatus" class="h-8 flex items-center gap-4">
+                        <div v-if="editableStatus" class="h-[30px] flex items-center gap-4">
                             <label v-for="s in statusChoices" :key="s.value" class="inline-flex items-center gap-1.5" :class="readonly ? 'opacity-60' : 'cursor-pointer'">
                                 <input type="radio" class="accent-blue-600" :value="s.value" v-model="form.status" :disabled="readonly" />
                                 <span>{{ s.label }}</span>
                             </label>
                         </div>
-                        <div v-else class="h-8 flex items-center gap-2">
+                        <div v-else class="h-[30px] flex items-center gap-2">
                             <span class="px-2 py-0.5 rounded text-xs text-white" :style="{ background: orderStatusColor(form.status) }">{{ orderStatusLabel(form.status) }}</span>
                         </div>
                     </FormField>
@@ -122,7 +122,7 @@
                                     <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">품목을 추가하세요.</td>
                                 </tr>
                                 <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                                    <td class="px-2 text-center text-gray-400 py-1 leading-8">{{ i + 1 }}</td>
+                                    <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
                                         <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
                                         <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
@@ -155,22 +155,22 @@
                                         <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
                                         <p v-else-if="l.locked" class="text-[11px] text-gray-400">최소 {{ fmt(l.min_qty) }}</p>
                                     </td>
-                                    <td class="px-2 text-center text-gray-500 py-1 leading-8">{{ l.spec_unit }}</td>
+                                    <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                         <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
                                     </td>
-                                    <td class="px-2 text-right text-gray-700 py-1 leading-8">{{ fmt(lineAmount(l)) }}</td>
+                                    <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
                                         <p v-if="lineError(i, 'due_date')" class="text-[11px] text-red-500">{{ lineError(i, 'due_date') }}</p>
                                     </td>
-                                    <td v-if="isEdit" class="px-2 text-right text-gray-500 py-1 leading-8">{{ fmt(l.received_qty) }}<span v-if="l.failed_qty" class="block text-[11px] text-red-500" title="수입검사 불합격 — 다시 받지 않습니다 ( 받음 + 불합격 = 완료 )">불합격 {{ fmt(l.failed_qty) }}</span></td>
+                                    <td v-if="isEdit" class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmt(l.received_qty) }}<span v-if="l.failed_qty" class="block text-[11px] text-red-500" title="수입검사 불합격 — 다시 받지 않습니다 ( 받음 + 불합격 = 완료 )">불합격 {{ fmt(l.failed_qty) }}</span></td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.remark" size="md" class="w-full" :disabled="readonly" />
                                     </td>
-                                    <td v-if="!readonly" class="px-1 text-center py-1 leading-8">
-                                        <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
+                                    <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
+                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
                                     </td>
                                 </tr>
                             </tbody>

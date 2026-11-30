@@ -39,19 +39,19 @@
                 <!-- 머리 -->
                 <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                     <FormField label="수주번호">
-                        <p class="h-8 flex items-center text-gray-700">{{ form.order_no || '저장할 때 자동으로 매깁니다' }}</p>
+                        <p class="h-[30px] flex items-center text-gray-700">{{ form.order_no || '저장할 때 자동으로 매깁니다' }}</p>
                     </FormField>
                     <FormField label="수주일" required :error="errors.order_date">
                         <BaseDatePicker v-model="form.order_date" class="w-full" :disabled="readonly && !dateEditing" />
                     </FormField>
                     <FormField label="상태">
-                        <div v-if="editableStatus" class="h-8 flex items-center gap-4">
+                        <div v-if="editableStatus" class="h-[30px] flex items-center gap-4">
                             <label v-for="s in statusChoices" :key="s.value" class="inline-flex items-center gap-1.5" :class="readonly ? 'opacity-60' : 'cursor-pointer'">
                                 <input type="radio" class="accent-blue-600" :value="s.value" v-model="form.status" :disabled="readonly" />
                                 <span>{{ s.label }}</span>
                             </label>
                         </div>
-                        <div v-else class="h-8 flex items-center gap-2">
+                        <div v-else class="h-[30px] flex items-center gap-2">
                             <span class="px-2 py-0.5 rounded text-xs text-white" :style="{ background: orderStatusColor(form.status) }">{{ orderStatusLabel(form.status) }}</span>
                         </div>
                     </FormField>
@@ -71,7 +71,7 @@
                     </FormField>
                     <FormField label="비고" class="col-span-2">
                         <!-- 처음 높이 = 다른 칸( 32px · 한 줄 ) — 길게 쓰면 오른쪽 아래를 끌어 늘린다 ( 11-23 · 높이를 고정하면 끌어도 안 늘어나서 최소 높이만 ) -->
-                        <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-8 !py-1.5" :class="readonly ? 'resize-none': 'resize-y'" :disabled="readonly"></textarea>
+                        <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-[30px] !py-[5px] !leading-[18px]" style="height: 30px" :class="readonly ? 'resize-none': 'resize-y'" :disabled="readonly"></textarea>
                     </FormField>
                 </div>
 
@@ -108,7 +108,7 @@
                                 <col class="w-32">
                                 <col class="w-40">
                                 <col class="w-24">
-                                <col class="w-20">
+                                <col class="w-24">
                                 <!-- <col class="w-48"> -->
                                 <col v-if="isEdit" class="w-32">
                                 <col v-if="!readonly" class="w-10">
@@ -134,7 +134,7 @@
                                     <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">품목을 추가하세요.</td>
                                 </tr>
                                 <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                                    <td class="px-2 text-center text-gray-400 py-1 leading-8">{{ i + 1 }}</td>
+                                    <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
                                         <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" :disabled="readonly || l.locked" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
                                         <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
@@ -143,24 +143,24 @@
                                         <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :class="isUnderMin(l) ? '!border-red-400' : ''" :disabled="readonly" />
                                         <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
                                     </td>
-                                    <td class="px-2 text-center text-gray-500 py-1 leading-8">{{ l.spec_unit }}</td>
+                                    <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                         <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
                                     </td>
-                                    <td class="px-2 text-right text-gray-700 py-1 leading-8">{{ fmt(lineAmount(l)) }}</td>
+                                    <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
                                         <p v-if="lineError(i, 'due_date')" class="text-[11px] text-red-500">{{ lineError(i, 'due_date') }}</p>
                                     </td>
-                                    <td class="px-1.5 text-center py-1 leading-8">
+                                    <td class="px-1.5 text-center py-1 leading-[30px]">
                                         <button v-if="l.item_idx" type="button" class="text-blue-700 hover:underline" @click="openRouting(l, i)">공정 {{ l.routing_lines.length }}</button>
                                         <span v-else class="text-gray-300">—</span>
                                         <span v-if="l.routing_locked" class="shrink-0 whitespace-nowrap ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500" title="작업지시가 생성되어 공정을 바꿀 수 없습니다">잠김</span>
                                         <span v-else-if="l.routing_modified" class="ml-1 text-[10px] px-1 rounded bg-amber-50 text-amber-700" title="품목 공정과 다르게 고쳤습니다">수정됨</span>
                                         <p v-if="routingError(i)" class="text-[11px] text-red-500">공정을 확인하세요</p>
                                     </td>
-                                    <td class="px-1.5 text-center py-1 leading-8">
+                                    <td class="px-1.5 text-center py-1 leading-[30px]">
                                         <button v-if="l.item_idx" type="button" class="text-blue-700 hover:underline" @click="openMaterial(l, i)">자재 {{ l.material_lines.length }}</button>
                                         <span v-else class="text-gray-300">—</span>
                                         <span v-if="l.material_locked" class="shrink-0 whitespace-nowrap ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500" title="작업지시가 생성되어 자재를 바꿀 수 없습니다">잠김</span>
@@ -172,7 +172,7 @@
                                         <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
                                         <p v-if="lineError(i, 'remark')" class="text-[11px] text-red-500">{{ lineError(i, 'remark') }}</p>
                                     </td> -->
-                                    <td v-if="isEdit" class="px-1.5 text-center py-1 leading-8">
+                                    <td v-if="isEdit" class="px-1.5 text-center py-1 leading-[30px]">
                                         <!-- 11-25 : 담은 작업지시가 있으면 그 지시 번호( 누르면 그 지시서 ) · 남은 수량이 있으면 [+ 지시] / 없으면 [작업지시] 등록 -->
                                         <template v-if="l.work_orders?.length">
                                             <button v-for="w in l.work_orders" :key="w.work_order_idx" type="button" class="block w-full truncate text-blue-700 hover:underline"
@@ -182,8 +182,8 @@
                                         <button v-else-if="canDirect(l)" type="button" class="text-blue-700 hover:underline whitespace-nowrap" @click="openWorkOrder(l, i)">작업지시</button>
                                         <span v-else class="text-gray-300">—</span>
                                     </td>
-                                    <td v-if="!readonly" class="px-1 text-center py-1 leading-8">
-                                        <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '생산 · 출하가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
+                                    <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
+                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '생산 · 출하가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
                                     </td>
                                 </tr>
                             </tbody>

@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 //   W_LOT_NO_SHIP_RULE 은 목록 응답의 notices 로 알린다
 //   미구현 : W_SERIAL_SEQ_CAPACITY( 품목 1회 최대 생산 수량 필요 )
 class LotRuleController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const SEPARATORS = ['-', '_', '.', '/', ''];
 
@@ -38,7 +39,9 @@ class LotRuleController extends Controller {
         ]);
 
         $rules = LotRule::query()
-            ->when($validated['keyword'] ?? null, fn ($q, $keyword) => $q->where('lot_rule_name', 'like', "%{$keyword}%"))
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'lot_rule_name' => fn ($q, $kw) => $q->where('lot_rule_name', 'like', $kw),
+            ]))
             ->when($validated['rule_type'] ?? null, fn ($q, $t) => $q->where('rule_type', $t))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderByRaw("FIELD(rule_type, '" . implode("','", array_keys(LotRule::RULE_TYPES)) . "')")

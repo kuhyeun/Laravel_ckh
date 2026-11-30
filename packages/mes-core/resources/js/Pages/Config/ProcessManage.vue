@@ -15,14 +15,11 @@
 
         <!-- 검색바 -->
         <div class="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 border border-gray-200 bg-gray-50/70 shrink-0">
-            <BaseInput
-                v-model="search.keyword"
-                class="w-64"
-                placeholder="공정코드 · 공정명"
-                @keyup.enter="loadProcesses"
-            />
             <BaseSelect v-model="search.process_type" :options="typeFilterOptions" class="w-32" size="md" />
             <BaseSelect v-model="search.is_use" :options="USE_FILTER_OPTIONS" class="w-28" size="md" />
+            <!-- 검색 조건 · 검색어 ( 11-30 · 구매관리와 같은 순서 — 통합검색 = 전부 · 서버 SearchesKeyword ) -->
+            <BaseSelect v-model="search.search_field" :options="SEARCH_FIELD_OPTIONS" class="w-32" size="md" />
+            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadProcesses" />
             <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadProcesses">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="resetSearch">초기화</BaseButton>
         </div>
@@ -95,7 +92,8 @@ const USE_FILTER_OPTIONS = [
 ];
 const typeFilterOptions = [{ value: '', label: '구분 전체' }, ...PROCESS_TYPES];
 
-const blankSearch = () => ({ keyword: '', process_type: '', is_use: 'Y' });
+const blankSearch = () => ({ search_field: '', keyword: '', process_type: '', is_use: 'Y' });
+const SEARCH_FIELD_OPTIONS = [{ value: '', label: '통합검색' }, { value: 'process_code', label: '공정코드' }, { value: 'process_name', label: '공정명' }];   // 검색 조건 ( 11-30 )
 const search = reactive(blankSearch());
 
 // ---- 그리드 ----

@@ -13,7 +13,9 @@
             <span v-if="tab.item.warehouse_name" class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ tab.item.warehouse_name }}</span>
             <span class="text-xs text-gray-500">합계 <b class="text-blue-700">{{ qtyText(total, tab.item.spec_unit) }}</b> · {{ paging.total.toLocaleString() }} 줄</span>
             <div class="flex-1"></div>
-            <BaseInput v-model="tab.keyword" size="md" class="w-44" :placeholder="isProduct ? 'LOT 찾기' : 'LOT · 공급처 LOT · Heat No'" @keyup.enter="loadFirst" />
+            <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+            <BaseSelect v-model="tab.search_field" :options="searchFields" size="md" class="w-28" />
+            <BaseInput v-model="tab.keyword" size="md" class="w-44" placeholder="검색어를 입력하세요" @keyup.enter="loadFirst" />
             <label class="inline-flex items-center gap-1 text-xs cursor-pointer"><input type="checkbox" class="accent-blue-600" true-value="1" false-value="0" v-model="tab.with_zero" @change="loadFirst" /> 재고없음 포함</label>
             <label v-if="labelEnabled" class="inline-flex items-center gap-1 text-xs cursor-pointer"><input type="checkbox" class="accent-blue-600" true-value="1" false-value="0" v-model="tab.no_label" @change="loadFirst" /> 라벨 미발행</label>
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="loadFirst">조회</BaseButton>
@@ -38,6 +40,7 @@ import DataGrid from '@core/Components/Common/DataGrid.vue';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import { useToast } from '@core/Composables/useToast';
@@ -53,6 +56,10 @@ const props = defineProps({
 });
 const emit = defineEmits(['open', 'open-all', 'move']);
 const { showFlash } = useToast();
+// 검색 조건 ( 11-30 ) — 제품은 LOT 만 ( 공급처 LOT · Heat No 없음 )
+const searchFields = computed(() => [{ value: '', label: '통합검색' }, { value: 'lot_no', label: 'LOT' },
+    ...(props.isProduct ? [] : [{ value: 'external_lot_no', label: '공급처 LOT' }, { value: 'heat_no', label: 'Heat No' }])]);
+if (props.tab.search_field === undefined) props.tab.search_field = '';
 
 const grid    = ref(null);
 const rows    = ref([]);
@@ -66,7 +73,7 @@ function params(extra = {}) {
     const t = props.tab;
     const p = { group: 'lot', item_idx: t.item.item_idx, with_zero: t.with_zero, no_label: t.no_label, ...extra };
     if (t.item.warehouse_idx) p.exact_warehouse_idx = t.item.warehouse_idx;   // 창고별 재고관리 : 그 창고만
-    if (t.keyword) Object.assign(p, { keyword: t.keyword });   // 통합검색 ( LOT · 공급처 LOT · Heat No · 품번 … )
+    if (t.keyword) Object.assign(p, { keyword: t.keyword, ...(t.search_field ? { search_field: t.search_field } : {}) });   // 검색 조건 ( 11-30 ) · 통합검색 = LOT · 공급처 LOT · Heat No · 품번 …
     if (t.sort?.key) Object.assign(p, { sort: t.sort.key, dir: t.sort.dir });
     return p;
 }

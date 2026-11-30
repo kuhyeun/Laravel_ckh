@@ -19,7 +19,10 @@
             <!-- 좌 : 기준서 목록 -->
             <div class="flex-[1] min-w-0 flex flex-col border border-gray-200 overflow-hidden">
                 <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0">
-                    <BaseInput v-model="search.keyword" size="md" class="w-full" placeholder="기준서명" @keyup.enter="loadSpecs" />
+                    <div class="flex items-center gap-1.5">   <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+                        <BaseSelect v-model="search.search_field" :options="SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
+                        <BaseInput v-model="search.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadSpecs" />
+                    </div>
                     <div class="flex items-center gap-2 mt-2">
                         <label class="inline-flex items-center gap-1 text-xs text-gray-500 cursor-pointer select-none">
                             <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="showInactive" @change="loadSpecs" />
@@ -261,7 +264,8 @@ const NATURE_OPTIONS = [
 const specs        = ref([]);
 const items        = ref([]);   // 사용 중 품목
 const masters      = ref([]);   // 사용 중 검사항목 마스터
-const search       = reactive({ keyword: '' });
+const search       = reactive({ search_field: '', keyword: '' });
+const SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'inspection_spec_name', label: '기준서명' }];   // 검색 조건 ( 11-30 )
 const wasDefault   = ref(false);   // 열 때 어느 검사의 기본 기준서였나 — 삭제( 미사용 ) 버튼을 숨긴다
 const showInactive = ref(false);
 const loading      = ref(false);
@@ -357,7 +361,7 @@ async function loadOptions() {
 async function loadSpecs() {
     try {
         const params = {
-            ...(search.keyword ? { keyword: search.keyword } : {}),
+            ...(search.keyword ? { keyword: search.keyword, search_field: search.search_field || undefined } : {}),
             ...(showInactive.value ? {} : { is_use: 'Y' }),
         };
         const { data } = await window.axios.get(route('config.inspection_spec.list'), { params });

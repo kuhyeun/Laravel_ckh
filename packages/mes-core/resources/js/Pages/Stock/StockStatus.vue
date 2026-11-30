@@ -265,7 +265,7 @@ function openItemTab(row) {
     if (!tabs.value.some(t => t.key === key)) {
         tabs.value.push({ key, item: { item_idx: row.item_idx, item_code: row.item_code, item_name: row.item_name, item_spec: row.item_spec, spec_unit: row.spec_unit,
                 warehouse_idx: wh, warehouse_name: wh ? row.warehouse_name : null },
-            keyword: '', with_zero: '0', no_label: '0', page: 1, sort: null });
+            search_field: '', keyword: '', with_zero: '0', no_label: '0', page: 1, sort: null });
     }
     activeTab.value = key;
 }

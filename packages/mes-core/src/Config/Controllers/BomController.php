@@ -24,6 +24,7 @@ use Illuminate\Validation\ValidationException;
 //   투입 지점은 라우팅의 "줄"을 가리킨다 → 순서를 바꿔도 참조 유지
 //   자재 줄마다 대체 자재 N ( 자기 소요 · 계산식 ) — 줄 검증 · 동기화 · 복사 · 순환 검사는 BomService ( docs/대체자재-수주자재-설계.md )
 class BomController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'item_idx'                 => '품목',
@@ -50,10 +51,10 @@ class BomController extends Controller {
             ->forPicker(['routing_idx'])
             ->where('is_use', 'Y')
             ->where('item_type', 'PRODUCT')
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('item_code', 'like', "%{$keyword}%")
-                                       ->orWhere('item_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'item_code' => fn ($q, $kw) => $q->where('item_code', 'like', $kw),
+                'item_name' => fn ($q, $kw) => $q->where('item_name', 'like', $kw),
+            ]))
             ->orderBy('item_code')
             ->limit(300)
             ->get();

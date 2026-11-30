@@ -66,7 +66,7 @@
             <div class="col-span-2" data-field="defects" :class="err('defects')" :title="errors['defects'] || null">
                 <label class="lbl">불량</label>
                 <div class="flex items-center gap-2">
-                    <button type="button" class="h-8 px-3 inline-flex items-center gap-2 rounded border border-gray-300 bg-white hover:bg-gray-50 text-sm text-gray-700" @click="openDefects">
+                    <button type="button" class="h-[30px] px-3 inline-flex items-center gap-2 rounded border border-gray-300 bg-white hover:bg-gray-50 text-sm text-gray-700" @click="openDefects">
                         불량 입력
                         <span class="min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold"
                             :class="defectTotal > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600'">{{ fmtNum(defectTotal) }}</span>
@@ -82,7 +82,7 @@
             <!-- 투입 LOT ( 실적별 LOT · 수동 ) -->
             <div v-if="runLot && !line.lot_input_auto" class="col-span-2" data-field="inputs" :class="err('inputs')" :title="errors['inputs'] || null">
                 <label class="lbl">투입 LOT <span v-if="inputSummary.hasAny" class="text-red-500">*</span></label>
-                <button type="button" class="h-8 px-3 inline-flex items-center gap-2 rounded border border-gray-300 bg-white hover:bg-gray-50 text-sm text-gray-700" @click="openInputs">
+                <button type="button" class="h-[30px] px-3 inline-flex items-center gap-2 rounded border border-gray-300 bg-white hover:bg-gray-50 text-sm text-gray-700" @click="openInputs">
                     투입 LOT 선택
                     <span class="min-w-[1.25rem] h-5 px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold"
                         :class="!form.inputs.length ? 'bg-gray-200 text-gray-600' : inputSummary.missing ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'">{{ form.inputs.length }}</span>

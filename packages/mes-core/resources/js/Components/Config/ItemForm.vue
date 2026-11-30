@@ -71,7 +71,7 @@
                 <p v-if="errors.procure_type" class="text-xs text-red-500 mt-0.5">{{ errors.procure_type[0] }}</p>
             </div>
             <FormField v-if="!isSet" label="판매 여부" :error="errors.is_sale">
-                <div class="h-8 flex items-center">
+                <div class="h-[30px] flex items-center">
                     <BaseCheckbox variant="switch" v-model="form.is_sale" true-value="Y" false-value="N" :disabled="!canWrite">
                         {{ form.is_sale === 'Y' ? '판매함' : '판매 안 함' }}
                     </BaseCheckbox>
@@ -79,14 +79,14 @@
             </FormField>
 
             <FormField label="사용 여부">
-                <div class="h-8 flex items-center">
+                <div class="h-[30px] flex items-center">
                     <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite">
                         {{ form.is_use === 'Y' ? '사용' : '미사용' }}
                     </BaseCheckbox>
                 </div>
             </FormField>
             <FormField v-if="!isSet && (serialEnabled || form.serial_use === 'Y')" label="시리얼" hint="낱개마다 번호 — 중요 제품만" :error="errors.serial_use">
-                <div class="h-8 flex items-center">
+                <div class="h-[30px] flex items-center">
                     <BaseCheckbox variant="switch" v-model="form.serial_use" true-value="Y" false-value="N" :disabled="!canWrite">
                         {{ form.serial_use === 'Y' ? '사용' : '사용 안 함' }}
                     </BaseCheckbox>
@@ -134,7 +134,7 @@
                 <span v-for="s in includedSets" :key="s.item_idx" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700" :class="s.is_use !== 'Y' ? 'opacity-50 line-through' : ''" :title="s.item_name">{{ s.item_code }} {{ s.item_name }}</span>
             </div>
             <FormField label="비고" class="col-span-4">
-                <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-8 !py-[5px] !leading-5" style="height: 32px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
+                <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-[30px] !py-[5px] !leading-[18px]" style="height: 30px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
             </FormField>
         </div>
 
@@ -286,7 +286,7 @@
                         </tr>
                         <tr v-for="(p, i) in itemPartners" :key="p._rowKey" class="border-t align-top" :class="p.is_main === 'Y' ? 'bg-blue-50/40' : ''">
                             <td class="px-1.5 py-1 text-center">
-                                <label class="inline-flex items-center justify-center h-8 w-full" :class="canWrite ? 'cursor-pointer' : 'cursor-not-allowed'" title="주 거래처">
+                                <label class="inline-flex items-center justify-center h-[30px] w-full" :class="canWrite ? 'cursor-pointer' : 'cursor-not-allowed'" title="주 거래처">
                                     <input type="radio" name="item-main-partner" class="accent-blue-600" :checked="p.is_main === 'Y'" :disabled="!canWrite" @change="setMainPartner(i)" />
                                 </label>
                             </td>
@@ -310,8 +310,8 @@
                                 <BaseInput v-model="p.remark" maxlength="500" :disabled="!canWrite" />
                                 <p v-if="rowError(i, 'remark')" class="text-[11px] text-red-500">{{ rowError(i, 'remark') }}</p>
                             </td>
-                            <td v-if="canWrite" class="px-1.5 text-center py-1 leading-8">
-                                <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removePartner(i)">✕</button>
+                            <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                                <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removePartner(i)">✕</button>
                             </td>
                         </tr>
                     </tbody>
@@ -373,7 +373,7 @@
                 <div class="mb-2 text-xs font-semibold text-gray-500 border-b pb-1">
                     리드타임 <span class="font-normal text-gray-400">( 일 · 수량과 무관 )</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-8">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-[30px]">
                     <label class="inline-flex items-center gap-1.5" :class="!canWrite ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'">
                         <input type="radio" class="accent-blue-600" value="DEFAULT" v-model="leadTime.mode" :disabled="!canWrite" />
                         <span>기본값</span>
@@ -391,7 +391,7 @@
                     </div>
                     <div>
                         <span class="block text-xs text-gray-500 mb-0.5">계</span>
-                        <p class="h-8 flex items-center justify-end pr-1 font-semibold text-gray-700">{{ leadTotal }} 일</p>
+                        <p class="h-[30px] flex items-center justify-end pr-1 font-semibold text-gray-700">{{ leadTotal }} 일</p>
                     </div>
                 </div>
                 <p v-if="leadTime.mode === 'ITEM'" class="text-xs text-gray-400 mt-1">비운 칸은 해당 없음( 0일 )입니다. 칸별로 기본값을 따르지 않습니다.</p>
@@ -407,7 +407,7 @@
                 <p class="text-gray-700">
                     <b>{{ fmtMin(cycleTime) }}</b>
                     <span class="ml-1 text-xs text-gray-400">
-                        {{ routingLines.length ? '공정 탭의 공정 개당 시간 합계' : '공정이 없습니다' }} · 읽기 전용
+                        {{ routingLines.length ? '공정 탭의 공정 개당 예상시간 합계' : '공정이 없습니다' }} · 읽기 전용
                     </span>
                 </p>
             </section>

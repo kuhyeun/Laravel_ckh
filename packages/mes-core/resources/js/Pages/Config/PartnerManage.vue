@@ -22,14 +22,11 @@
 
         <!-- 검색바 -->
         <div class="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 border border-gray-200 bg-gray-50/70 shrink-0">
-            <BaseInput
-                v-model="search.keyword"
-                class="w-64"
-                placeholder="거래처코드 · 거래처명"
-                @keyup.enter="loadPartners"
-            />
             <BaseSelect v-model="search.role" :options="roleFilterOptions" class="w-32" size="md" />
             <BaseSelect v-model="search.is_use" :options="USE_FILTER_OPTIONS" class="w-28" size="md" />
+            <!-- 검색 조건 · 검색어 ( 11-30 · 구매관리와 같은 순서 — 통합검색 = 전부 · 서버 SearchesKeyword ) -->
+            <BaseSelect v-model="search.search_field" :options="SEARCH_FIELD_OPTIONS" class="w-32" size="md" />
+            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadPartners" />
             <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadPartners">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="resetSearch">초기화</BaseButton>
         </div>
@@ -106,7 +103,8 @@ const roleFilterOptions = [
     ...PARTNER_ROLES.map(r => ({ value: r.role, label: r.label })),
 ];
 
-const blankSearch = () => ({ keyword: '', role: '', is_use: 'Y' });
+const blankSearch = () => ({ search_field: '', keyword: '', role: '', is_use: 'Y' });
+const SEARCH_FIELD_OPTIONS = [{ value: '', label: '통합검색' }, { value: 'partner_code', label: '거래처코드' }, { value: 'partner_name', label: '거래처명' }];   // 검색 조건 ( 11-30 )
 const search = reactive(blankSearch());
 
 // ---- 그리드 ----

@@ -20,11 +20,12 @@ use MesCore\Http\Controller;
  *   delete   : 버전과 그 파일을 같이 지운다 ( 삭제 권한 )
  */
 class DrawingController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     public function __construct(private AttachmentService $attachments) {}
 
     public function items(Request $request) {
-        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'no_drawing' => 'nullable|in:Y,N']);
+        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30', 'no_drawing' => 'nullable|in:Y,N']);
 
         $latest = DB::table('drawing_version')->groupBy('item_idx')
             ->selectRaw('item_idx, MAX(drawing_version_idx) as latest_idx, COUNT(*) as version_count');
@@ -36,10 +37,11 @@ class DrawingController extends Controller {
             ->leftJoin('drawing_version as d', 'd.drawing_version_idx', '=', 'lv.latest_idx')
             ->leftJoinSub($files, 'fc', 'fc.item_idx', '=', 'i.item_idx')
             ->where('i.item_type', 'PRODUCT')->where('i.is_use', 'Y');
-        if (!empty($v['keyword'])) {
-            $kw = '%' . $v['keyword'] . '%';
-            $q->where(fn ($w) => $w->where('i.item_code', 'like', $kw)->orWhere('i.item_name', 'like', $kw)->orWhere('i.spec', 'like', $kw));
-        }
+        $this->applyKeyword($q, $v['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+            'item_code' => fn ($q, $kw) => $q->where('i.item_code', 'like', $kw),
+            'item_name' => fn ($q, $kw) => $q->where('i.item_name', 'like', $kw),
+            'spec'      => fn ($q, $kw) => $q->where('i.spec', 'like', $kw),
+        ]);
         if (($v['no_drawing'] ?? null) === 'Y') $q->whereNull('lv.latest_idx');
 
         $rows = $q->orderBy('i.item_code')->limit(3000)->get([

@@ -78,6 +78,9 @@ class WorkOrderController extends Controller {
         $hideCanceled = ($v['status'] ?? null) === 'ACTIVE';
 
         $query = WorkOrderSheet::query()
+            // 날짜 변경 횟수 ( 11-27 · work_order_date_log )
+            ->select('work_order_sheet.*')
+            ->selectSub(DB::table('work_order_date_log as dl')->whereColumn('dl.sheet_idx', 'work_order_sheet.sheet_idx')->selectRaw('COUNT(*)'), 'date_changes')
             ->with([
                 'manager:account_idx,user_id,user_name',
                 'lines' => fn ($q) => $q->with(['item:item_idx,item_code,item_name,spec,material,spec_unit', 'lot:lot_idx,lot_no,lot_title', 'sources.salesOrderLine.order:sales_order_idx,order_no'])
@@ -119,6 +122,7 @@ class WorkOrderController extends Controller {
                 'manager'     => $s->manager?->user_name ?: $s->manager?->user_id,
                 'status'      => $s->status,
                 'line_count'  => $lines->count(),
+                'date_changes' => (int) ($s->date_changes ?? 0),   // 날짜 변경 횟수 ( 11-27 · 생산 기한 칸에 「변경 N」 )
             ];
             // 줄이 하나면 그 줄 값을 지시서 행에 바로, 여럿이면 펼침
             if ($lines->count() === 1) {
@@ -430,8 +434,29 @@ class WorkOrderController extends Controller {
             'manager_idx' => $s->manager_idx,
             'status'      => $s->status,
             'remark'      => $s->remark,
+            'date_changes' => DB::table('work_order_date_log')->where('sheet_idx', $s->sheet_idx)->count(),   // 「변경 이력 N」 ( 11-27 )
             'lines'       => $s->lines->map(fn (WorkOrder $w) => $this->toForm($w))->values(),
         ];
+    }
+
+    // 날짜 변경 이력 ( 11-27 ) — 착수 예정일 · 생산 기한 · 최신순
+    public function dateLogs(int $sheetIdx) {
+        $rows = DB::table('work_order_date_log as g')->leftJoin('account_member as u', 'u.account_idx', '=', 'g.changed_by')
+            ->where('g.sheet_idx', $sheetIdx)->orderByDesc('g.changed_at')->orderByDesc('g.date_log_idx')
+            ->get(['g.field', 'g.before_date', 'g.after_date', 'g.via', 'g.changed_at', 'u.user_name', 'u.user_id']);
+        return response()->json(['rows' => $rows->map(function ($r) {
+            $days = ($r->before_date && $r->after_date) ? (int) \Carbon\Carbon::parse($r->before_date)->diffInDays(\Carbon\Carbon::parse($r->after_date), false) : null;
+            return [
+                'field'       => $r->field,
+                'field_label' => $r->field === 'START' ? '착수 예정일' : '생산 기한',
+                'before_date' => $r->before_date,
+                'after_date'  => $r->after_date,
+                'days'        => $days,
+                'via_label'   => $r->via === 'EDIT_DATE' ? '날짜만 고치기' : '지시서 저장',
+                'changed_at'  => substr((string) $r->changed_at, 0, 16),
+                'changed_by'  => $r->user_name ?: $r->user_id,
+            ];
+        })->values()]);
     }
 
     private function processRow(Process $p): array {

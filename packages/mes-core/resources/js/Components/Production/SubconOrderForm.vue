@@ -16,7 +16,7 @@
         <template v-else>
             <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                 <FormField label="발주번호">
-                    <p class="h-8 flex items-center gap-2 text-gray-700">
+                    <p class="h-[30px] flex items-center gap-2 text-gray-700">
                         {{ form.order_no || '저장할 때 자동으로 매깁니다' }}
                         <span v-if="isEdit" class="px-2 py-0.5 rounded text-xs text-white" :style="{ background: statusColor(form.status) }">{{ statusLabel(form.status) }}</span>
                     </p>
@@ -81,7 +81,7 @@
                                 <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">[+ 외주 공정] 으로 작업지시의 외주 공정을, [+ 품목] 으로 작업지시 없이 품목을 담으세요. ( 한 발주에 섞을 수 없습니다 )</td>
                             </tr>
                             <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                                <td class="px-2 text-center text-gray-400 py-1 leading-8">{{ i + 1 }}</td>
+                                <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                 <td v-if="l.kind === 'ITEM'" class="px-2 py-1">
                                     <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span>{{ l.item_code }}</p>
                                     <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ l.item_name }}{{ l.item_spec ? ` · ${l.item_spec}` : '' }}</p>
@@ -95,9 +95,9 @@
                                 <td v-if="l.kind === 'ITEM'" class="px-1.5 py-1">
                                     <BaseInput v-model="l.work_name" size="md" class="w-full" maxlength="100" placeholder="예: 도금" :disabled="readonly" />
                                 </td>
-                                <td v-else class="px-2 py-1 leading-8 font-medium truncate">{{ l.process_name }}</td>
-                                <td class="px-2 py-1 leading-8 text-right">{{ l.has_prev ? fmtNum(l.base_qty) : '—' }}</td>
-                                <td class="px-2 py-1 leading-8 text-right font-semibold" :class="l.available_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ l.kind === 'ITEM' ? '—' : fmtNum(l.available_qty) }}</td>
+                                <td v-else class="px-2 py-1 leading-[30px] font-medium truncate">{{ l.process_name }}</td>
+                                <td class="px-2 py-1 leading-[30px] text-right">{{ l.has_prev ? fmtNum(l.base_qty) : '—' }}</td>
+                                <td class="px-2 py-1 leading-[30px] text-right font-semibold" :class="l.available_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ l.kind === 'ITEM' ? '—' : fmtNum(l.available_qty) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                     <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
@@ -107,11 +107,11 @@
                                     <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                     <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
                                 </td>
-                                <td class="px-2 py-1 leading-8 text-right">{{ fmtNum(lineAmount(l)) }}</td>
+                                <td class="px-2 py-1 leading-[30px] text-right">{{ fmtNum(lineAmount(l)) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
                                 </td>
-                                <td class="px-2 py-1 leading-8 text-right">
+                                <td class="px-2 py-1 leading-[30px] text-right">
                                     <span :class="l.issued_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.issued_qty) }}</span>
                                     <span class="text-gray-300"> / </span>
                                     <span :class="l.received_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.received_qty) }}</span>

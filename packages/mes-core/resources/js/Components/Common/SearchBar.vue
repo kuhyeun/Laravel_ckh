@@ -20,7 +20,7 @@
             <span class="text-gray-400">~</span>
             <BaseDatePicker v-model="model.to" class="w-36" />
             <div class="flex items-center gap-0.5">
-                <button v-for="q in QUICK" :key="q.key" type="button" class="h-8 px-2.5 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" @click="quick(q.key)">{{ q.label }}</button>
+                <button v-for="q in QUICK" :key="q.key" type="button" class="h-[30px] px-2.5 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" @click="quick(q.key)">{{ q.label }}</button>
             </div>
             <span v-if="!stacked" class="w-px h-5 bg-gray-200 mx-1"></span>
             <!-- 줄 바꿈 : 줄 사이 = 이 칸 높이 8px 하나만 ( 세로 gap 을 끄고 — 켜 두면 빈 줄 위아래로 두 번 들어가 넓어진다 ) -->

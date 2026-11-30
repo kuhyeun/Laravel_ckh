@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 //   등록만 한다 ( 설비보전·유휴관리는 Phase 3 ). 삭제는 미사용 처리( is_use = N, ADR 0019 )
 //   물림 손실( setup_loss )은 여기가 아니라 공정관리의 공정 × 설비 에 있다
 class EquipmentController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'equipment_code' => '설비코드',
@@ -45,10 +46,10 @@ class EquipmentController extends Controller {
         ]);
 
         $equipments = Equipment::query()
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('equipment_code', 'like', "%{$keyword}%")
-                                       ->orWhere('equipment_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'equipment_code' => fn ($q, $kw) => $q->where('equipment_code', 'like', $kw),
+                'equipment_name' => fn ($q, $kw) => $q->where('equipment_name', 'like', $kw),
+            ]))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('equipment_code')
             ->get();

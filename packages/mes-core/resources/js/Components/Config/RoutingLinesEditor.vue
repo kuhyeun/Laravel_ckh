@@ -24,7 +24,7 @@
                     <col class="w-8">
                     <col class="w-14">
                     <col>
-                    <col class="w-28">
+                    <col class="w-32">
                     <col class="w-80">
                     <col v-if="!readonly" class="w-10">
                 </colgroup>
@@ -33,7 +33,7 @@
                         <th class="px-2 py-1.5"></th>
                         <th class="px-2 py-1.5 font-medium">순서</th>
                         <th class="px-2 py-1.5 font-medium">공정 <span class="text-red-400">*</span></th>
-                        <th class="px-2 py-1.5 font-medium" title="공정 1개를 만드는 데 걸리는 시간 ( 분 · 소수 가능 — 1.5 = 1분 30초 )">개당(분)</th>
+                        <th class="px-2 py-1.5 font-medium" title="공정 1개를 만드는 데 걸리는 시간 ( 분 · 소수 가능 — 1.5 = 1분 30초 )">개당 예상시간(분)</th>
                         <th class="px-2 py-1.5 font-medium">초 · 중 · 종 검사</th>
                         <th v-if="!readonly" class="px-2 py-1.5"></th>
                     </tr>
@@ -71,8 +71,8 @@
                         </td>
                         <td class="px-1.5 py-1">
                             <template v-if="iflOk(l)">
-                                <!-- 높이 = 옆 입력칸( h-8 ) — 행이 align-top 이라 이 칸만 세로 중앙 ( 11-19 ) -->
-                                <div class="flex items-center gap-5 h-8 text-sm">
+                                <!-- 높이 = 옆 입력칸( h-[30px] ) — 행이 align-top 이라 이 칸만 세로 중앙 ( 11-19 ) -->
+                                <div class="flex items-center gap-5 h-[30px] text-sm">
                                     <label v-for="k in INSP_KEYS" :key="k.key" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                                         <input type="checkbox" class="base-checkbox w-4 h-4" :checked="l[k.key] === 'Y'" :disabled="readonly" @change="e => setInsp(l, k.key, e.target.checked)" />
                                         {{ k.label }}
@@ -102,7 +102,7 @@
                                 </div>
                                 <p v-if="rowError(i, 'pre_approve')" class="text-[11px] text-red-500">{{ rowError(i, 'pre_approve') }}</p>
                             </template>
-                            <span v-else class="flex items-center h-8 text-xs text-gray-300">—</span>
+                            <span v-else class="flex items-center h-[30px] text-xs text-gray-300">—</span>
                         </td>
                         <td v-if="!readonly" class="px-1.5 py-1 text-center">
                             <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removeLine(i)">✕</button>

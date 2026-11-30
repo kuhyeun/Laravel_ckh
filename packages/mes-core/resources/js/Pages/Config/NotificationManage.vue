@@ -6,7 +6,9 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
-            <BaseInput v-model="keyword" class="w-64" placeholder="이름 · 아이디" />
+            <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 이름 · 아이디 ) -->
+            <BaseSelect v-model="searchField" :options="SEARCH_FIELDS" class="w-32" size="md" />
+            <BaseInput v-model="keyword" class="w-60" placeholder="검색어를 입력하세요" />
             <span class="text-xs text-gray-400">사용자 {{ shown.length.toLocaleString() }} 명{{ keyword ? ` / ${users.length.toLocaleString()} 명` : '' }}</span>
             <div class="flex-1"></div>
             <span v-if="changes.length" class="px-2 py-0.5 rounded bg-amber-50 text-xs text-amber-700">바꾼 칸 {{ changes.length }} — 아직 저장 전</span>
@@ -65,6 +67,7 @@ import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import { useToast } from '@core/Composables/useToast';
 
 defineOptions({ layout: AppLayout });
@@ -79,6 +82,8 @@ const users   = ref([]);
 const loading = ref(false);
 const busy    = ref(false);
 const keyword = ref('');
+const searchField = ref('');
+const SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'user_name', label: '이름' }, { value: 'user_id', label: '아이디' }];   // 검색 조건 ( 11-30 )
 
 // 받음 상태 : 불러온 값( saved )과 지금 값( state ) — 키 = 'account_idx|kind'
 const saved = reactive({});
@@ -90,7 +95,8 @@ const setOn   = (u, kind, on) => { state[keyOf(u, kind)] = on; };
 
 const shown = computed(() => {
     const kw = keyword.value.trim().toLowerCase();
-    return kw ? users.value.filter(u => `${u.user_name ?? ''} ${u.user_id ?? ''}`.toLowerCase().includes(kw)) : users.value;
+    const text = (u) => searchField.value ? String(u[searchField.value] ?? '') : `${u.user_name ?? ''} ${u.user_id ?? ''}`;
+    return kw ? users.value.filter(u => text(u).toLowerCase().includes(kw)) : users.value;
 });
 const allOn  = (kind) => shown.value.length > 0 && shown.value.every(u => isOn(u, kind));
 const someOn = (kind) => !allOn(kind) && shown.value.some(u => isOn(u, kind));

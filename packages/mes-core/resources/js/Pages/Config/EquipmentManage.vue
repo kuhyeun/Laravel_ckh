@@ -15,13 +15,10 @@
 
         <!-- 검색바 -->
         <div class="flex flex-wrap items-center gap-2 px-3 py-2 mb-3 border border-gray-200 bg-gray-50/70 shrink-0">
-            <BaseInput
-                v-model="search.keyword"
-                class="w-64"
-                placeholder="설비코드 · 설비명"
-                @keyup.enter="loadEquipments"
-            />
             <BaseSelect v-model="search.is_use" :options="USE_FILTER_OPTIONS" class="w-28" size="md" />
+            <!-- 검색 조건 · 검색어 ( 11-30 · 구매관리와 같은 순서 — 통합검색 = 전부 · 서버 SearchesKeyword ) -->
+            <BaseSelect v-model="search.search_field" :options="SEARCH_FIELD_OPTIONS" class="w-32" size="md" />
+            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadEquipments" />
             <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadEquipments">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="resetSearch">초기화</BaseButton>
         </div>
@@ -92,7 +89,8 @@ const USE_FILTER_OPTIONS = [
     { value: '',  label: '전체' },
 ];
 
-const blankSearch = () => ({ keyword: '', is_use: 'Y' });
+const blankSearch = () => ({ search_field: '', keyword: '', is_use: 'Y' });
+const SEARCH_FIELD_OPTIONS = [{ value: '', label: '통합검색' }, { value: 'equipment_code', label: '설비코드' }, { value: 'equipment_name', label: '설비명' }];   // 검색 조건 ( 11-30 )
 const search = reactive(blankSearch());
 
 // ---- 그리드 ----

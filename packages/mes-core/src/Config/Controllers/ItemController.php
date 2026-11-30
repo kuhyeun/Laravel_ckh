@@ -32,6 +32,7 @@ use Illuminate\Validation\ValidationException;
 //   공정 탭 : 라우팅 틀( ① )을 골라 공정을 고치면 저장 때 품목 전용 라우팅( ② ) — docs/라우팅-3단계-설계.md
 //     item.routing_idx = ② · 미사용 처리하면 ② 도 미사용
 class ItemController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     public function __construct(private RoutingService $routings, private BomService $boms, private SpecCodeService $specs) {}
 
@@ -64,12 +65,12 @@ class ItemController extends Controller {
         ]);
 
         $items = Item::query()
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('item_code', 'like', "%{$keyword}%")
-                                       ->orWhere('item_name', 'like', "%{$keyword}%")
-                                       ->orWhere('spec', 'like', "%{$keyword}%")
-                                       ->orWhere('material', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'item_code' => fn ($q, $kw) => $q->where('item_code', 'like', $kw),
+                'item_name' => fn ($q, $kw) => $q->where('item_name', 'like', $kw),
+                'spec' => fn ($q, $kw) => $q->where('spec', 'like', $kw),
+                'material' => fn ($q, $kw) => $q->where('material', 'like', $kw),
+            ]))
             ->when($validated['item_type'] ?? null, fn ($q, $type) => $q->where('item_type', $type))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('item_code')

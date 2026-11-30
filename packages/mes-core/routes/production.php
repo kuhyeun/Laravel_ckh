@@ -69,6 +69,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
         Route::middleware($read)->group(function() {
             Route::get('/list', [WorkOrderController::class, 'list'])->name('list');
             Route::get('/show/{sheetIdx}', [WorkOrderController::class, 'show'])->whereNumber('sheetIdx')->name('show');
+            Route::get('/dateLogs/{sheetIdx}', [WorkOrderController::class, 'dateLogs'])->whereNumber('sheetIdx')->name('dateLogs');   // 날짜 변경 이력 ( 11-27 )
             Route::get('/formData', [WorkOrderController::class, 'formData'])->name('formData');
             Route::get('/flowSheets', [WorkOrderController::class, 'flowSheets'])->name('flowSheets');   // 공정흐름표 ( 11-26 · 고른 작업지시서 )
             Route::get('/routingOps/{routingIdx}', [WorkOrderController::class, 'routingOps'])->whereNumber('routingIdx')->name('routingOps');

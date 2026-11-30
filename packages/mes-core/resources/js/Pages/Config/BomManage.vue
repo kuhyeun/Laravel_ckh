@@ -12,7 +12,10 @@
             <!-- 좌 : 품목 -->
             <div class="flex-[1] min-w-0 flex flex-col border border-gray-200 overflow-hidden">
                 <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0">
-                    <BaseInput v-model="itemKeyword" size="md" class="w-full" placeholder="품번 · 품명" @keyup.enter="loadItems" />
+                    <div class="flex items-center gap-1.5">   <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+                        <BaseSelect v-model="itemSearch.search_field" :options="ITEM_SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
+                        <BaseInput v-model="itemSearch.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadItems" />
+                    </div>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto py-1">
                     <p v-if="!items.length" class="px-3 py-4 text-sm text-gray-400">품목이 없습니다.</p>
@@ -153,8 +156,8 @@
                                         <td v-if="SHOW_CALC" class="px-1.5 py-1">
                                             <BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
                                         </td>
-                                        <td v-if="canWrite" class="px-1.5 text-center py-1 leading-8">
-                                            <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="form.lines.splice(i, 1)">✕</button>
+                                        <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="form.lines.splice(i, 1)">✕</button>
                                         </td>
                                     </tr>
                                     <!-- 대체 자재 : 소요는 대체 자재 기준 ( 출고 때 주 자재 대신 · 섞어서 낸다 — 자동 채움은 주 자재만 ) -->
@@ -176,7 +179,7 @@
                                                         <td :colspan="(canWrite ? 5 : 4) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다. 이 자재 대신 쓸 수 있는 자재를 넣으면 자재 출고 때 대신 · 섞어서 낼 수 있습니다.</td>
                                                     </tr>
                                                     <tr v-for="(sub, j) in l.substitutes" :key="sub._rowKey" class="align-top">
-                                                        <td class="text-gray-300 py-1 leading-8">└</td>
+                                                        <td class="text-gray-300 py-1 leading-[30px]">└</td>
                                                         <td class="pr-1.5 py-1">
                                                             <ItemPicker v-model="sub.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx, l.child_item_idx]" placeholder="대체 자재 선택"
                                                                 :can-create="canCreateItem" :disabled="!canWrite"
@@ -187,11 +190,11 @@
                                                             <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="!canWrite" />
                                                             <p v-if="subError(i, j, 'qty') || subError(i, j, 'yield_qty')" class="text-[11px] text-red-500">{{ subError(i, j, 'yield_qty') || subError(i, j, 'qty') }}</p>
                                                         </td>
-                                                        <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-8">투입 지점은 주 자재와 같음</td>
+                                                        <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 지점은 주 자재와 같음</td>
                                                         <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="!canWrite" /></td>
                                                         <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" /></td>
-                                                        <td v-if="canWrite" class="text-center py-1 leading-8">
-                                                            <button type="button" class="inline-flex items-center h-8 align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
+                                                        <td v-if="canWrite" class="text-center py-1 leading-[30px]">
+                                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
                                                         </td>
                                                     </tr>
                                                 </tbody>
@@ -299,7 +302,8 @@ const canWrite = computed(() => myPerm.value.can_write === true);
 
 const items        = ref([]);
 const canCreateItem = ref(false);   // 자재 고르기의 [+ 새 자재 등록] ( 품목관리 쓰기 권한 )
-const itemKeyword  = ref('');
+const itemSearch   = reactive({ search_field: '', keyword: '' });   // 품목 찾기 ( 11-30 · 검색 조건 )
+const ITEM_SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
 const selectedItem = ref(null);
 const versions     = ref([]);
 const routingLines = ref([]);
@@ -346,7 +350,7 @@ function addSubstitute(line) {
 // ---- 데이터 ----
 async function loadItems() {
     try {
-        const { data } = await window.axios.get(route('config.bom.items'), { params: itemKeyword.value ? { keyword: itemKeyword.value } : {} });
+        const { data } = await window.axios.get(route('config.bom.items'), { params: itemSearch.keyword ? { keyword: itemSearch.keyword, search_field: itemSearch.search_field || undefined } : {} });
         items.value = data.items ?? [];
         canCreateItem.value = data.can_create_item === true;
     } catch (e) {

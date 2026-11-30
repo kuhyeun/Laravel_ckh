@@ -36,7 +36,7 @@
                 <div class="col-span-2 flex items-start gap-10">
                     <div class="min-w-0">
                         <label class="block text-gray-500 font-medium mb-1">구분 <span class="text-red-400">*</span> <span class="text-xs text-gray-400">( 여러 개 선택 가능 )</span></label>
-                        <div class="flex items-center gap-5 h-8">
+                        <div class="flex items-center gap-5 h-[30px]">
                             <BaseCheckbox v-for="r in ROLES" :key="r.key" v-model="form[r.key]" true-value="Y" false-value="N" :disabled="!canWrite">
                                 {{ r.label }}
                             </BaseCheckbox>
@@ -44,7 +44,7 @@
                         <p v-if="errors.roles" class="text-xs text-red-500 mt-0.5">{{ errors.roles[0] }}</p>
                     </div>
                     <FormField label="사용 여부" class="shrink-0">
-                        <div class="flex items-center h-8">
+                        <div class="flex items-center h-[30px]">
                             <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite">
                                 {{ form.is_use === 'Y' ? '사용' : '미사용' }}
                             </BaseCheckbox>
@@ -111,7 +111,7 @@
                 </FormField>
                 <!-- 비고 : 처음엔 한 줄( 주소 칸과 같은 높이 · 11-25 — 창에 스크롤이 덜 생기게 ) · 길면 모서리를 끌어 늘린다 / ! : 공통 textarea.base-input 이 최소 2줄 높이를 정해 두어서 · 처음 높이는 인라인( 끌어 늘리면 브라우저가 이 값을 바꾼다 ) -->
                 <FormField label="비고" class="col-span-2">
-                    <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-8 !py-[5px] !leading-5" style="height: 32px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
+                    <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-[30px] !py-[5px] !leading-[18px]" style="height: 30px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
                 </FormField>
             </div>
 
@@ -170,8 +170,8 @@
                                     <BaseInput v-model="c.email" size="md" :disabled="!canWrite" />
                                     <p v-if="rowError('contacts', i, 'email')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'email') }}</p>
                                 </td>
-                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-8">
-                                    <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="form.contacts.splice(i, 1)">✕</button>
+                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="form.contacts.splice(i, 1)">✕</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -221,11 +221,11 @@
                                     <BaseInput v-model="s.tel" size="md" :disabled="!canWrite" />
                                     <p v-if="rowError('sites', i, 'tel')" class="text-[11px] text-red-500">{{ rowError('sites', i, 'tel') }}</p>
                                 </td>
-                                <td class="px-1.5 text-center text-xs text-gray-500 py-1 leading-8">
+                                <td class="px-1.5 text-center text-xs text-gray-500 py-1 leading-[30px]">
                                     {{ form.contacts.filter(c => c.site_key === s.key).length }} 명
                                 </td>
-                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-8">
-                                    <button type="button" class="inline-flex items-center h-8 align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeSite(i)">✕</button>
+                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeSite(i)">✕</button>
                                 </td>
                             </tr>
                         </tbody>

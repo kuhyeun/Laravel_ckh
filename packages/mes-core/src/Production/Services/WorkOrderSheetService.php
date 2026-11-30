@@ -45,6 +45,8 @@ class WorkOrderSheetService {
 
         $saved = DB::transaction(function () use ($data, $sheet, &$warnings) {
             $sheet = $sheet ?? new WorkOrderSheet();
+            // 날짜 변경 이력 ( 11-27 ) — 고치는 지시서만 · 바꾸기 전 값
+            $oldDates = $sheet->exists ? [$sheet->start_date?->toDateString(), $sheet->due_date?->toDateString()] : null;
             $sheet->fill([
                 'start_date'  => $data['start_date'],
                 'due_date'    => $data['due_date'],
@@ -55,6 +57,7 @@ class WorkOrderSheetService {
                 $sheet->sheet_no = $this->nextNo(now());
             }
             $sheet->save();
+            if ($oldDates) $this->logDates($sheet, $oldDates[0], $oldDates[1], 'SAVE');
 
             $existing = WorkOrder::where('sheet_idx', $sheet->sheet_idx)->get()->keyBy('work_order_idx');
             $errors   = [];
@@ -216,9 +219,12 @@ class WorkOrderSheetService {
             $start = array_key_exists('start_date', $input) ? DateEdit::date($input['start_date'], 'start_date', '착수 예정일')->toDateString() : $sheet->start_date?->toDateString();
             $due   = array_key_exists('due_date', $input) ? DateEdit::date($input['due_date'], 'due_date', '생산 기한')->toDateString() : $sheet->due_date?->toDateString();
 
+            $oldStart = $sheet->start_date?->toDateString();
+            $oldDue   = $sheet->due_date?->toDateString();
             $sheet->fill(['start_date' => $start, 'due_date' => $due]);
             if ($sheet->isDirty()) {
                 $sheet->save();
+                $this->logDates($sheet, $oldStart, $oldDue, 'EDIT_DATE');   // 날짜 변경 이력 ( 11-27 )
             }
             foreach ($lines as $wo) {
                 $wo->fill(['start_date' => $start, 'due_date' => $due]);
@@ -231,6 +237,18 @@ class WorkOrderSheetService {
         });
         $notifier->woSaved($sheet->fresh(), $before);
         return $warnings;
+    }
+
+    // 날짜 변경 이력 ( 11-27 · work_order_date_log ) — 착수 예정일 · 생산 기한 중 실제로 바뀐 것만 한 줄씩
+    private function logDates(WorkOrderSheet $sheet, ?string $oldStart, ?string $oldDue, string $via): void {
+        $now  = now();
+        $rows = [];
+        foreach (['START' => [$oldStart, $sheet->start_date?->toDateString()], 'DUE' => [$oldDue, $sheet->due_date?->toDateString()]] as $field => [$before, $after]) {
+            if ($before === $after) continue;
+            $rows[] = ['sheet_idx' => $sheet->sheet_idx, 'field' => $field, 'before_date' => $before, 'after_date' => $after,
+                       'via' => $via, 'changed_by' => \Illuminate\Support\Facades\Auth::id() ?? 0, 'changed_at' => $now];
+        }
+        if ($rows) DB::table('work_order_date_log')->insert($rows);
     }
 
     // 줄 상태로 지시서 상태를 다시 정한다 ( 생산 3단계에서 줄 상태가 바뀔 때도 부른다 )

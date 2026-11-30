@@ -10,7 +10,9 @@
             <div class="flex items-center gap-2 px-3 py-2 bg-gray-50/70 border-b border-gray-200 shrink-0">
                 <span class="text-sm font-semibold text-gray-600 shrink-0">제품 품목 <span class="text-xs font-normal text-gray-400">{{ rows.length.toLocaleString() }}</span></span>
                 <div class="flex-1"></div>
-                <BaseInput v-model="keyword" size="sm" class="w-48" placeholder="품번 · 품명 · 규격" @keyup.enter="load" />
+                <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+                <BaseSelect v-model="searchField" :options="SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
+                <BaseInput v-model="keyword" size="md" class="w-44" placeholder="검색어를 입력하세요" @keyup.enter="load" />
                 <label class="inline-flex items-center gap-1 text-xs text-gray-600 cursor-pointer whitespace-nowrap">
                     <input type="checkbox" class="accent-blue-600" true-value="Y" false-value="" v-model="noDrawing" @change="load" /> 도면 없음만
                 </label>
@@ -71,6 +73,7 @@ import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import DataGrid from '@core/Components/Common/DataGrid.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import DrawingVersionForm from '@core/Components/Document/DrawingVersionForm.vue';
@@ -105,12 +108,14 @@ const grid      = ref(null);
 const rows      = ref([]);
 const loading   = ref(false);
 const keyword   = ref('');
+const searchField = ref('');
+const SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'spec', label: '규격' }];   // 검색 조건 ( 11-30 )
 const noDrawing = ref('');
 
 async function load() {
     loading.value = true;
     try {
-        const { data } = await window.axios.get(route('document.drawing.items'), { params: { keyword: keyword.value || undefined, no_drawing: noDrawing.value || undefined, _t: Date.now() } });
+        const { data } = await window.axios.get(route('document.drawing.items'), { params: { keyword: keyword.value || undefined, search_field: (keyword.value && searchField.value) || undefined, no_drawing: noDrawing.value || undefined, _t: Date.now() } });
         rows.value = data.rows ?? [];
     } catch (e) {
         showFlash(failMsg(e), true);

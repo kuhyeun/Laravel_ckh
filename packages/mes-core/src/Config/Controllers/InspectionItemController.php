@@ -15,6 +15,7 @@ use Illuminate\Validation\Rule;
 //   정량 항목에 규격·상하한은 받지 않는다 ( 품목마다 다름 → 기준서에서 채움 )
 //   삭제는 미사용 처리( is_use = N, ADR 0019 )
 class InspectionItemController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'inspection_item_name' => '항목명',
@@ -35,10 +36,10 @@ class InspectionItemController extends Controller {
         ]);
 
         $inspectionItems = InspectionItem::query()
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('inspection_item_name', 'like', "%{$keyword}%")
-                                       ->orWhere('method', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'inspection_item_name' => fn ($q, $kw) => $q->where('inspection_item_name', 'like', $kw),
+                'method' => fn ($q, $kw) => $q->where('method', 'like', $kw),
+            ]))
             ->when($validated['is_quantitative'] ?? null, fn ($q, $v) => $q->where('is_quantitative', $v))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('inspection_item_name')

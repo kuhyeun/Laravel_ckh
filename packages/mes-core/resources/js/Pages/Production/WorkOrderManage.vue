@@ -45,7 +45,7 @@
                     :options="gridOptions"
                     :pagination="paging"
                     empty-text="조건에 맞는 작업지시가 없습니다."
-                    @row-click="row => openModal(row)"
+                    @row-click="onRowClick"
                     @select="sel => checkedRows = sel.filter(r => !r.is_line)"
                     @page="onPage"
                     @sort="onSort"
@@ -68,6 +68,7 @@ import SearchBar from '@core/Components/Common/SearchBar.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
+import WorkOrderDateLogModal from '@core/Components/Production/WorkOrderDateLogModal.vue';
 import ProductionPlanSheet from '@core/Components/Production/ProductionPlanSheet.vue';
 import WoFlowPreview from '@core/Components/Production/WoFlowPreview.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -126,8 +127,10 @@ const columns = [
     { header: '수량', name: 'target_qty', width: 100, align: 'right', className: 'cursor-pointer', formatter: ({ row }) => row.target_qty === undefined || row.target_qty === null ? '' : `${fmtNum(row.target_qty)} ${row.spec_unit ?? ''}` },
     { header: 'LOT', name: 'lot_no', width: 160, className: 'cursor-pointer', escapeHTML: true },
     { header: '착수 예정', name: 'start_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer', formatter: ditto(r => r.start_date ?? '') },
-    { header: '생산 기한', name: 'due_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer',
-      formatter: ditto(r => r.due_date && ['WAIT', 'RUN'].includes(r.status) && r.due_date < todayStr() ? `<span style="color:${COLORS.red600}">${r.due_date}</span>` : (r.due_date ?? '')) },
+    { header: '생산 기한', name: 'due_date', width: 140, align: 'center', sortable: true, className: 'cursor-pointer',
+      formatter: ditto(r => (r.due_date && ['WAIT', 'RUN'].includes(r.status) && r.due_date < todayStr() ? `<span style="color:${COLORS.red600}">${r.due_date}</span>` : (r.due_date ?? ''))
+          // 날짜를 바꾼 적이 있으면 「변경 N」 ( 11-27 · 누르면 날짜 변경 이력 )
+          + (r.date_changes > 0 ? ` <span style="color:${COLORS.amber700};font-size:11px;text-decoration:underline" title="착수 예정일 · 생산 기한 변경 이력">변경 ${r.date_changes}</span>` : '')) },
     { header: '담당', name: 'manager', width: 80, align: 'center', className: 'cursor-pointer', formatter: ditto(r => escapeHtml(r.manager)) },
     { header: '수주', name: 'order_summary', width: 140, className: 'cursor-pointer', escapeHTML: true },
     { header: '공정', name: 'ops_count', width: 60, align: 'center', className: 'cursor-pointer', formatter: ({ row }) => row.ops_count === undefined || row.ops_count === null ? '' : `${row.done_ops_count}/${row.ops_count}` },
@@ -179,6 +182,15 @@ function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPag
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 
 // 지시서 행 → 그 지시서 / 품목 줄 행 → 그 줄이 선택된 지시서
+// 생산 기한 칸의 「변경 N」 ( 머리 행 ) → 날짜 변경 이력 · 그 밖 → 작업지시 창 ( 11-27 )
+function onRowClick(row, col) {
+    if (col === 'due_date' && !row?.is_line && row?.date_changes > 0) {
+        modalStore.open(WorkOrderDateLogModal, { modalTitle: `날짜 변경 이력 [ ${row.sheet_no} ]`, sheetIdx: row.sheet_idx }, { size: 'lg' });
+        return;
+    }
+    openModal(row);
+}
+
 function openModal(row) {
     const sheetNo = row ? (row.is_line ? row.sheet_no.replace(/-\d+$/, '') : row.sheet_no) : '';
     modalStore.open(

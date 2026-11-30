@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 //   품목 행이 있으면 그 행만 쓰고 빈 칸은 0( 해당 없음 ), 없으면 기본값 → LeadTime::resolve()
 //   등록만 한다 ( 실적 재계산은 Phase 2 ). 삭제는 미사용 처리( is_use = N, ADR 0019 ), 기본값 행은 내릴 수 없음
 class LeadTimeController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'item_idx'      => '품목',
@@ -40,10 +41,10 @@ class LeadTimeController extends Controller {
         $rows = LeadTime::query()
             ->with('item:item_idx,item_code,item_name,spec,material,item_type,is_use')
             ->whereNotNull('item_idx')
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', "%{$keyword}%")
-                                                  ->orWhere('item_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'item_code' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
+                'item_name' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
+            ]))
             ->when($validated['item_type'] ?? null, fn ($q, $t) => $q->whereHas('item', fn ($i) => $i->where('item_type', $t)))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->get()

@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 //     ( "완료만 처리" 규칙은 작업지시·실적 기능 개발 시 is_system / system_key 로 적용 )
 //   삭제는 미사용 처리( is_use = N, ADR 0019 )
 class ProcessController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'process_code'               => '공정코드',
@@ -45,10 +46,10 @@ class ProcessController extends Controller {
         $processes = Process::query()
             ->withCount('equipments')
             ->with(['equipments' => fn ($q) => $q->where('is_default', 'Y')->with('equipment:equipment_idx,equipment_name'), 'defaultPartner:partner_idx,partner_name'])
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('process_code', 'like', "%{$keyword}%")
-                                       ->orWhere('process_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'process_code' => fn ($q, $kw) => $q->where('process_code', 'like', $kw),
+                'process_name' => fn ($q, $kw) => $q->where('process_name', 'like', $kw),
+            ]))
             ->when($validated['process_type'] ?? null, fn ($q, $type) => $q->where('process_type', $type))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             // 시스템 공정을 위로

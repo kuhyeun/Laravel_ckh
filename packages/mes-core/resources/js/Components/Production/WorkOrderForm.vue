@@ -10,7 +10,8 @@
      - 반제품 함께 지시 ( 기본 켬 · 11-10 ) : 완제품 줄을 담으면 BOM 의 하위 반제품( 만드는 것만 · 깊은 것부터 ) 재고 지시 줄을 그 위에 → 줄 번호 1 반제품 · 2 완제품
        반제품 재고가 충분하면 체크를 끄거나 그 줄만 ✕ · 수량은 완제품 1개당 × 완제품 수량 ( 손대지 않으면 따라간다 ) · 재고 부족 경고는 없다 ( 자재출고에서 막힌다 )
        저장하면 반제품 지시에 부모( 그 완제품 지시 — parent_work_order_idx )가 남는다 ( 이력 · 수주 수량과 무관 ) → 다시 열어도 '0N 완제품 용'
-     - 완료 지시서 : 아래 [수정]으로 착수 예정일 · 생산 기한 칸만 열어 [저장] ( 품목 줄에도 복사 · 11-25 ) -->
+     - 완료 지시서 : 아래 [수정]으로 착수 예정일 · 생산 기한 칸만 열어 [저장] ( 품목 줄에도 복사 · 11-25 )
+     - 날짜 변경 이력 ( 11-27 ) : 착수 예정일 · 생산 기한이 바뀐 적이 있으면 생산 기한 이름 옆 「변경 이력 N」 → WorkOrderDateLogModal -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
@@ -26,11 +27,11 @@
             <div class="grid grid-cols-6 gap-x-4 gap-y-3 shrink-0">
                 <div>
                     <label class="lbl">지시서 번호</label>
-                    <p class="h-8 flex items-center text-gray-700">{{ sheet.sheet_no || '저장할 때 매깁니다' }}</p>
+                    <p class="h-[30px] flex items-center text-gray-700">{{ sheet.sheet_no || '저장할 때 매깁니다' }}</p>
                 </div>
                 <div>
                     <label class="lbl">상태</label>
-                    <div class="h-8 flex items-center gap-2">
+                    <div class="h-[30px] flex items-center gap-2">
                         <span class="font-semibold" :style="{ color: woStatusColor(sheet.status) }">{{ woStatusLabel(sheet.status) }}</span>
                     </div>
                 </div>
@@ -40,7 +41,10 @@
                     <p v-if="errors.start_date" class="err">{{ errors.start_date[0] }}</p>
                 </div>
                 <div>
-                    <label class="lbl">생산 기한 <span class="text-red-500">*</span></label>
+                    <label class="lbl">생산 기한 <span class="text-red-500">*</span>
+                        <button v-if="sheet.sheet_idx && sheet.date_changes > 0" type="button" class="ml-1 text-[11px] font-normal text-amber-700 hover:underline"
+                            title="착수 예정일 · 생산 기한을 바꾼 기록" @click="openDateLogs">변경 이력 {{ sheet.date_changes }}</button>
+                    </label>
                     <BaseDatePicker v-model="sheet.due_date" class="w-full" :disabled="!sheetEditable && !dateEditing" />
                     <p v-if="errors.due_date" class="err">{{ errors.due_date[0] }}</p>
                     <p v-else-if="sheet.due_date && sheet.start_date && sheet.due_date < sheet.start_date" class="text-[11px] text-amber-600">착수 예정일보다 앞입니다</p>
@@ -158,6 +162,7 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import WorkOrderDateLogModal from '@core/Components/Production/WorkOrderDateLogModal.vue';
 import WorkOrderLinePanel from '@core/Components/Production/WorkOrderLinePanel.vue';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
@@ -179,7 +184,7 @@ const emit = defineEmits(['close']);
 
 const isEdit = computed(() => !!props.order?.sheet_idx);
 
-const sheet = reactive({ sheet_idx: props.order?.sheet_idx ?? null, sheet_no: '', status: 'WAIT', start_date: '', due_date: '', manager_idx: '', remark: '' });
+const sheet = reactive({ sheet_idx: props.order?.sheet_idx ?? null, sheet_no: '', status: 'WAIT', start_date: '', due_date: '', manager_idx: '', remark: '', date_changes: 0 });
 const lines    = ref([]);
 const selected = ref(0);
 const current  = computed(() => lines.value[selected.value] ?? null);
@@ -429,9 +434,14 @@ async function saveDateEdit() {
 function fillSheet(s) {
     Object.assign(sheet, {
         sheet_idx: s.sheet_idx, sheet_no: s.sheet_no, status: s.status, start_date: s.start_date, due_date: s.due_date,
-        manager_idx: s.manager_idx ?? '', remark: s.remark ?? '',
+        manager_idx: s.manager_idx ?? '', remark: s.remark ?? '', date_changes: s.date_changes ?? 0,
     });
     lines.value = s.lines.map(lineFromServer);
+}
+
+// 날짜 변경 이력 ( 11-27 )
+function openDateLogs() {
+    modalStore.open(WorkOrderDateLogModal, { modalTitle: `날짜 변경 이력 [ ${sheet.sheet_no} ]`, sheetIdx: sheet.sheet_idx }, { size: 'lg' });
 }
 
 async function reload() {

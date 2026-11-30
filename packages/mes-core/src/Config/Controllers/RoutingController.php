@@ -19,6 +19,7 @@ use Illuminate\Validation\Rule;
 //   ① 공용 틀만 다룬다 — 품목 ② · 수주 ③ 전용 라우팅은 목록에 없고 IDX 로도 열 수 없다 ( docs/라우팅-3단계-설계.md )
 //   줄 검증 · 동기화 · 화면용 줄은 RoutingService ( 품목 · 수주가 같이 쓴다 )
 class RoutingController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     public function __construct(private RoutingService $routings) {}
 
@@ -40,10 +41,10 @@ class RoutingController extends Controller {
         $routings = Routing::templates()
             ->withCount('lines')
             ->withSum('lines', 'cycle_time_sec')
-            ->when($validated['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($w) => $w->where('routing_code', 'like', "%{$keyword}%")
-                                       ->orWhere('routing_name', 'like', "%{$keyword}%"));
-            })
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'routing_code' => fn ($q, $kw) => $q->where('routing_code', 'like', $kw),
+                'routing_name' => fn ($q, $kw) => $q->where('routing_name', 'like', $kw),
+            ]))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderByRaw("is_default = 'Y' DESC")   // enum( 'Y','N' ) 은 orderByDesc 가 N 을 앞에 둔다
             ->orderBy('routing_code')

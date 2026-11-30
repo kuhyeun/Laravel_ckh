@@ -20,7 +20,10 @@
             <!-- 좌 : 규칙 목록 -->
             <div class="flex-[1] min-w-0 flex flex-col border border-gray-200 overflow-hidden">
                 <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0">
-                    <BaseInput v-model="search.keyword" size="md" class="w-full" placeholder="규칙명" @keyup.enter="loadRules" />
+                    <div class="flex items-center gap-1.5">   <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
+                        <BaseSelect v-model="search.search_field" :options="SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
+                        <BaseInput v-model="search.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadRules" />
+                    </div>
                     <div class="flex items-center gap-2 mt-2">
                         <BaseSelect v-model="search.rule_type" :options="TYPE_FILTER_OPTIONS" size="md" class="w-28" @update:model-value="onTypeFilter" />
                         <label class="inline-flex items-center gap-1 text-xs text-gray-500 cursor-pointer select-none">
@@ -73,7 +76,7 @@
                         </div>
                         <div class="col-span-3">
                             <label class="block text-gray-500 font-medium mb-1">기준 <span class="text-red-400">*</span></label>
-                            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-8">
+                            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-[30px]">
                                 <label v-for="t in TYPE_OPTIONS" :key="t.value" class="inline-flex items-center gap-1.5" :class="!canWrite ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'">
                                     <input type="radio" class="accent-blue-600" :value="t.value" v-model="form.rule_type" :disabled="!canWrite" />
                                     <span>{{ t.label }}</span>
@@ -151,25 +154,25 @@
                                     <td class="px-1.5 py-1">
                                         <!-- 요소별 설정 -->
                                         <BaseInput v-if="el.type === 'TEXT'" v-model="el.value" size="md" class="w-40 uppercase" placeholder="예: L" :disabled="!canWrite" />
-                                        <div v-else-if="el.type === 'DATE'" class="flex items-center gap-3 h-8 text-xs">
+                                        <div v-else-if="el.type === 'DATE'" class="flex items-center gap-3 h-[30px] text-xs">
                                             <label v-for="u in DATE_UNITS" :key="u.value" class="inline-flex items-center gap-1 cursor-pointer">
                                                 <input type="radio" class="accent-blue-600" :value="u.value" v-model="el.unit" :disabled="!canWrite" />
                                                 {{ u.label }} <span class="text-gray-400">{{ u.value }}</span>
                                             </label>
                                         </div>
-                                        <div v-else-if="el.type === 'SEQ'" class="flex items-center gap-1.5 h-8 text-xs">
+                                        <div v-else-if="el.type === 'SEQ'" class="flex items-center gap-1.5 h-[30px] text-xs">
                                             <BaseInput v-model="el.digits" type="number" min="1" :empty-value="3" size="md" class="w-16 text-right" :disabled="!canWrite" />
                                             <span>자리</span>
                                             <span class="text-gray-400">· {{ seqResetText }}</span>
                                         </div>
-                                        <div v-else-if="el.type === 'PARTNER'" class="flex items-center gap-3 h-8 text-xs">
+                                        <div v-else-if="el.type === 'PARTNER'" class="flex items-center gap-3 h-[30px] text-xs">
                                             <label v-for="m in PARTNER_MODES" :key="m.value" class="inline-flex items-center gap-1 cursor-pointer">
                                                 <input type="radio" class="accent-blue-600" :value="m.value" v-model="el.mode" :disabled="!canWrite" />
                                                 {{ m.label }}
                                             </label>
                                             <span class="text-gray-400">{{ partnerMeaning }}</span>
                                         </div>
-                                        <span v-else class="inline-flex items-center h-8 text-xs text-gray-400">{{ ELEMENT_HINT[el.type] }}</span>
+                                        <span v-else class="inline-flex items-center h-[30px] text-xs text-gray-400">{{ ELEMENT_HINT[el.type] }}</span>
 
                                         <p v-if="elementError(i)" class="text-[11px] text-red-500">{{ elementError(i) }}</p>
                                     </td>
@@ -278,7 +281,8 @@ const SEPARATOR_OPTIONS = [
 // ---- 상태 ----
 const rules        = ref([]);
 const notices      = ref([]);   // 설정 조합 경고 ( 서버 계산 )
-const search       = reactive({ keyword: '', rule_type: '' });
+const search       = reactive({ search_field: '', keyword: '', rule_type: '' });
+const SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'lot_rule_name', label: '규칙명' }];   // 검색 조건 ( 11-30 )
 const showInactive = ref(false);
 const saving       = ref(false);
 const errors       = ref({});
@@ -413,7 +417,7 @@ const liveWarnings = computed(() => {
 async function loadRules() {
     try {
         const params = {
-            ...(search.keyword ? { keyword: search.keyword } : {}),
+            ...(search.keyword ? { keyword: search.keyword, search_field: search.search_field || undefined } : {}),
             ...(search.rule_type ? { rule_type: search.rule_type } : {}),
             ...(showInactive.value ? {} : { is_use: 'Y' }),
         };

@@ -25,6 +25,7 @@ use Illuminate\Validation\ValidationException;
 //   줄 IDX 는 유지한다 ( 검사 결과가 줄을 참조할 예정 )
 //   삭제는 미사용 처리( is_use = N, ADR 0019 )
 class InspectionSpecController extends Controller {
+    use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
 
     private const ATTRIBUTES = [
         'inspection_spec_name'           => '기준서명',
@@ -53,7 +54,9 @@ class InspectionSpecController extends Controller {
 
         $specs = InspectionSpec::query()
             ->withCount('lines')
-            ->when($validated['keyword'] ?? null, fn ($q, $keyword) => $q->where('inspection_spec_name', 'like', "%{$keyword}%"))
+            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+                'inspection_spec_name' => fn ($q, $kw) => $q->where('inspection_spec_name', 'like', $kw),
+            ]))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderByRaw("( default_incoming = 'Y' or default_process = 'Y' or default_shipping = 'Y' ) desc")->orderBy('inspection_spec_name')
             ->get()
