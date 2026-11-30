@@ -83,7 +83,7 @@ class IncomingInspectionService {
             $line = StockTxnLine::whereKey($line->stock_txn_line_idx)->lockForUpdate()->first();
             $inspection = $this->activeInspection($line);
             if ($line->line_status !== 'DONE' || !$inspection) {
-                throw ValidationException::withMessages(['line' => ['검사완료된 줄이 아닙니다. 목록을 새로고침하세요.']]);
+                throw ValidationException::withMessages(['line' => ['검사완료된 품목이 아닙니다. 목록을 새로고침하세요.']]);
             }
 
             $this->receipts->unconfirm($line);

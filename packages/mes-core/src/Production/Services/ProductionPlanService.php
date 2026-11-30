@@ -60,7 +60,7 @@ class ProductionPlanService {
             }
             $label = "{$line->order->order_no} #{$line->line_no}";
             if (!in_array((int) $line->sales_order_line_idx, $oldIdxs, true) && ($line->order->status !== 'CONFIRMED' || $line->line_status !== 'OPEN')) {
-                $errors["sources.{$i}.qty"] = ["{$label} : 확정 수주의 진행 중 줄만 계획할 수 있습니다."];
+                $errors["sources.{$i}.qty"] = ["{$label} : 확정 수주의 진행 중 품목만 계획할 수 있습니다."];
                 continue;
             }
             $itemIdx ??= (int) $line->item_idx;

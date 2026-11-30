@@ -389,7 +389,7 @@ function openReceipt(row, reloadHistory = null) {
         {
             preset: row ? { item_idx: row.item_idx, warehouse_idx: row.warehouse_idx } : null,
             onSaved: (rc, warnings = []) => {
-                const base = rc.status === 'WAIT' ? `${rc.txn_no} 입고 등록 — 검사대기 줄이 있습니다.` : `${rc.txn_no} 입고되었습니다.`;
+                const base = rc.status === 'WAIT' ? `${rc.txn_no} 입고 등록 — 검사대기 품목이 있습니다.` : `${rc.txn_no} 입고되었습니다.`;
                 showNotice(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
                 reloadAll();
                 reloadHistory?.();

@@ -82,7 +82,7 @@
                         <span class="text-xs text-gray-400">( {{ form.lines.length }} )</span>
                         <!-- 생산 · 출하가 붙은 줄을 그 양보다 적게 줄이면 저장을 막는다 -->
                         <span v-if="underMin.length" class="text-xs font-medium text-red-500">
-                            ⚠ 이미 생산 · 출하된 수량보다 적게 줄일 수 없습니다 ( {{ underMin.map(u => `${u.no}번 줄 ${fmt(u.min)} 이상`).join(' · ') }} )
+                            ⚠ 이미 생산 · 출하된 수량보다 적게 줄일 수 없습니다 ( {{ underMin.map(u => `${u.no}번 품목 ${fmt(u.min)} 이상`).join(' · ') }} )
                         </span>
                         <div class="flex-1"></div>
                         <template v-if="!readonly">
@@ -91,7 +91,7 @@
                             <DateApplyInput v-model="bulkDue" button-text="적용" @apply="applyBulkDue" />
                             <BaseButton v-if="canCreateItem" size="sm" variant="secondary" @click="openNewItem">+ 새 품목 등록</BaseButton>
                             <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
                     <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
@@ -183,7 +183,7 @@
                                         <span v-else class="text-gray-300">—</span>
                                     </td>
                                     <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
-                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '생산 · 출하가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
+                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '생산 · 출하가 시작된 품목은 지울 수 없습니다' : '품목 삭제'" @click="removeLine(i)">✕</button>
                                     </td>
                                 </tr>
                             </tbody>
@@ -196,7 +196,7 @@
                             </tfoot>
                         </table>
                     </div>
-                    <p class="text-xs text-gray-400 mt-1">금액은 수량 × 단가( 원 단위 반올림 )로 저장할 때 다시 계산합니다. 같은 품목을 납품일을 나눠 두 줄로 넣어도 됩니다.</p>
+                    <p class="text-xs text-gray-400 mt-1">금액은 수량 × 단가( 원 단위 반올림 )로 저장할 때 다시 계산합니다. 같은 품목을 납품일을 나눠 두 번 넣어도 됩니다.</p>
                 </section>
             </div>
 

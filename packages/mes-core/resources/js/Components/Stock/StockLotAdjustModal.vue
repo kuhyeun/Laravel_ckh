@@ -5,6 +5,7 @@
        - LOT 분리         : 같은 품목의 새 LOT 으로 떼어 냄
        - 다른 LOT 에 합치기 : 같은 품목의 기존 LOT 으로 옮김
        LOT 전환 세 가지 = adjustLotChange ( StockLotChangeService ) · 새 LOT 번호는 비우면 그 품목 규칙으로 자동
+       11-30 : LOT 전환 세 가지는 관리자( user_level 0 · 1 )만 보인다 — 일반 계정은 수량 조정만 ( 서버도 막음 )
      사유 필수( ADJUST_REASON · 기타면 상세 ) · 취소는 재고조정 이력에서
      재고관리 · 제품재고 LOT 창의 [재고조정] ( 11-25 ) : item · balanceIdx 를 넘기면 그 품목 · LOT 을 고른 채로 연다 -->
 <template>
@@ -18,7 +19,7 @@
         <!-- 2 LOT 재고 -->
         <div v-if="itemIdx" class="border border-gray-200 rounded">
             <div class="flex items-center gap-2 px-2.5 py-1.5 bg-gray-50 border-b border-gray-200">
-                <span class="text-xs font-semibold text-gray-600">LOT 재고 <span class="font-normal text-gray-400">· {{ shownBalances.length }} 줄 · 하나를 고르세요</span></span>
+                <span class="text-xs font-semibold text-gray-600">LOT 재고 <span class="font-normal text-gray-400">· {{ shownBalances.length }}건 · 하나를 고르세요</span></span>
                 <div class="flex-1"></div>
                 <BaseInput v-model="filter" size="sm" class="w-52" :placeholder="isProduct ? 'LOT 찾기' : 'LOT · 공급처 LOT · Heat No'" />
             </div>
@@ -53,7 +54,7 @@
             <div class="flex items-center gap-2">
                 <span class="w-14 shrink-0 text-xs text-gray-500">작업</span>
                 <div class="inline-flex rounded border border-gray-300 overflow-hidden">
-                    <button v-for="m in MODES" :key="m.key" type="button" class="px-3 h-[30px] text-[13px] border-l first:border-l-0 border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                    <button v-for="m in visibleModes" :key="m.key" type="button" class="px-3 h-[30px] text-[13px] border-l first:border-l-0 border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         :class="mode === m.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
                         :disabled="m.lot && (!lotEnabled || !sel.lot_idx)" :title="m.lot && !sel.lot_idx ? 'LOT 이 없는 재고입니다' : ''" @click="setMode(m.key)">{{ m.label }}</button>
                 </div>
@@ -120,6 +121,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -148,6 +150,10 @@ const MODES = [
     { key: 'SPLIT',    label: 'LOT 분리',         lot: true,  hint: '같은 품목의 새 LOT 으로 떼어 냅니다. 공급처 · 공급처 LOT · Heat No · 입고일을 그대로 물려받습니다.' },
     { key: 'MERGE',    label: '다른 LOT 에 합치기', lot: true, hint: '같은 품목의 기존 LOT 으로 수량을 옮깁니다. ( 그 LOT 의 다른 창고로도 )' },
 ];
+
+// LOT 전환은 관리자( 0 · 1 )만 ( 11-30 · 서버 StockProcessController::lotChange 와 같은 기준 )
+const isAdmin      = Number(usePage().props.auth?.user?.user_level ?? 99) <= 1;
+const visibleModes = isAdmin ? MODES : MODES.filter(m => !m.lot);
 
 const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['after_qty', 'qty', 'to_qty', 'to_item_idx', 'to_lot_idx', 'to_warehouse_idx', 'lot_title', 'reason_code', 'occurred_at', 'remark']);
 const itemIdx    = ref('');

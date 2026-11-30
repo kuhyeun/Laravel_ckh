@@ -33,7 +33,7 @@
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">수주 품목 <span class="text-red-500">*</span></span>
                     <span class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 수량 <b class="text-gray-700">{{ fmtNum(totalQty) }}</b> {{ unit }}</span>
-                    <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 줄은 바꿀 수 없고 수량만 )</span>
+                    <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 수주 품목은 바꿀 수 없고 수량만 )</span>
                     <div class="flex-1"></div>
                     <BaseButton v-if="!readonly && canChangeLines" size="sm" variant="secondary" @click="togglePicker">{{ picking ? '접기' : '+ 수주 품목 담기' }}</BaseButton>
                 </div>

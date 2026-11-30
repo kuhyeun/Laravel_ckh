@@ -28,7 +28,7 @@
         <div v-show="tab === 'basic'" class="pt-4 space-y-4">
             <div class="grid grid-cols-4 gap-x-4 gap-y-3">
                 <div>
-                    <label class="lbl">줄 번호</label>
+                    <label class="lbl">품목 순번</label>
                     <p class="h-[30px] flex items-center text-gray-700">{{ line.wo_no || '저장할 때 매깁니다' }}</p>
                 </div>
                 <div>

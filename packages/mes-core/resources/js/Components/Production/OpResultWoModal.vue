@@ -24,7 +24,7 @@
                 <BaseButton size="sm" variant="secondary" @click="openFlowSheet">공정흐름표</BaseButton>
                 <template v-if="canWrite && line.complete_all?.can">
                     <WarehouseSelect v-if="line.complete_all.needs_warehouse" v-model="allWarehouse" :options="ctx.warehouses ?? []" class="w-40" placeholder="입고 창고" />
-                    <BaseButton size="sm" variant="primary" :disabled="busy" title="실적이 지시 수량을 채운 줄의 남은 공정을 순서대로 한 번에 완료합니다" @click="completeAll">모든 공정 완료 ( {{ line.complete_all.open }} )</BaseButton>
+                    <BaseButton size="sm" variant="primary" :disabled="busy" title="실적이 지시 수량을 채운 작업지시의 남은 공정을 순서대로 한 번에 완료합니다" @click="completeAll">모든 공정 완료 ( {{ line.complete_all.open }} )</BaseButton>
                 </template>
                 <BaseButton v-if="canDelete && line.status === 'DONE'" size="sm" variant="danger" :disabled="busy" @click="cancelLineDone">완료 취소 ( 제품 입고 되돌림 )</BaseButton>
             </div>
@@ -106,24 +106,44 @@
                             <p v-if="kind === 'INSP'" class="text-xs text-gray-500">판정 · 합격 수량 · 불량은 [검사] 창에서 넣습니다. 합격 수량이 다음 공정의 기준이 됩니다.</p>
                             <p v-if="kind === 'ETC'" class="text-xs text-gray-500">수량을 받지 않는 공정입니다. 끝나면 [완료] 를 누르세요.</p>
 
-                            <!-- 생산 : 실적 이력 -->
+                            <!-- 생산 : 실적 이력 ( 11-30 개편 ) — 오래된 것부터 · # 순번 · 작업 시간 한 줄 [수정] · 소요 · 양품( + 불량 · 입고 ) · 누적 진행 막대 · 실적 LOT · 설비 · 작업자 -->
                             <section v-if="kind === 'RUN'">
-                                <div class="mb-1 text-xs font-semibold text-gray-500">실적 이력 <span class="font-normal text-gray-400">{{ op.runs.length }}</span></div>
+                                <div class="mb-1 flex items-baseline gap-2 text-xs font-semibold text-gray-500">
+                                    실적 이력 <span class="font-normal text-gray-400">{{ op.runs.length }}건</span>
+                                    <span v-if="op.runs.length" class="font-normal">· 양품 합 <b class="text-blue-700">{{ fmtNum(runSum.qty) }}</b><template v-if="runSum.defect > 0"> · 불량 <b class="text-red-600">{{ fmtNum(runSum.defect) }}</b></template></span>
+                                </div>
                                 <div class="border rounded overflow-auto">
-                                    <!-- 작업 시간 = 한 줄 「시작 ~ 종료 [수정]」 ( 11-30 · 날짜가 달라도 들어가게 w-72 ) · [수정] = 창에서 시작 · 종료 함께 -->
-                                    <table class="w-full table-fixed text-xs" :class="runLot ? 'min-w-[1060px]' : 'min-w-[760px]'">
-                                        <!-- 실적 LOT 이 있으면 남는 폭은 LOT( 연결 LOT 칩 ) · 설비는 9rem 고정 ( 11-30 ) -->
-                                        <colgroup><col class="w-72"><col v-if="runLot"><col :class="runLot ? 'w-[9rem]' : ''"><col class="w-[8rem]"><col class="w-[6rem]"><col class="w-[5rem]"><col class="w-[6rem]"></colgroup>
-                                        <thead class="text-gray-500 bg-gray-50"><tr><th class="px-2 py-1.5 text-left">작업 시간</th><th v-if="runLot" class="px-2 py-1.5 text-left">실적 LOT</th><th class="px-2 py-1.5 text-left">설비</th><th class="px-2 py-1.5 text-left">작업자</th><th class="px-2 py-1.5 text-right">양품 수량</th><th class="px-2 py-1.5 text-right">불량</th><th></th></tr></thead>
+                                    <table class="run-tbl w-full table-fixed text-xs" :class="runLot ? 'min-w-[1100px]' : 'min-w-[860px]'">
+                                        <!-- # · 작업 시간( 한 줄 ) · 소요 · 양품 · 누적 진행 · [실적 LOT = 남는 폭] · 설비 · 작업자( LOT 없으면 남는 폭 ) · 비고 / 취소 -->
+                                        <colgroup><col class="w-10"><col class="w-64"><col class="w-20"><col class="w-20"><col class="w-48"><col v-if="runLot"><col :class="runLot ? 'w-40' : ''"><col class="w-24"></colgroup>
+                                        <thead class="text-gray-500 bg-gray-50"><tr>
+                                            <th class="text-center">#</th><th class="text-left">작업 시간</th><th class="text-right">소요</th><th class="text-right">양품</th><th class="text-left">누적 진행</th>
+                                            <th v-if="runLot" class="text-left">실적 LOT</th><th class="text-left">설비 · 작업자</th><th></th>
+                                        </tr></thead>
                                         <tbody>
-                                            <tr v-if="!op.runs.length"><td :colspan="runLot ? 7 : 6" class="px-3 py-4 text-center text-gray-400">실적이 없습니다. [실적 등록] 으로 넣으세요.</td></tr>
-                                            <tr v-for="r in op.runs" :key="r.run_idx" class="border-t">
-                                                <td class="px-2 py-1.5 align-top whitespace-nowrap" :title="runTimeText(r.started_at?.slice(0, 16), r.worked_at?.slice(0, 16))">
-                                                    <InlineDateEdit :display="runTimeText(r.started_at?.slice(0, 16), r.worked_at?.slice(0, 16))" label="작업 시간" :target="`${op.name} · 양품 ${fmtNum(r.qty)}`"
+                                            <tr v-if="!op.runs.length"><td :colspan="runLot ? 8 : 7" class="py-4 text-center text-gray-400">실적이 없습니다. [실적 등록] 으로 넣으세요.</td></tr>
+                                            <tr v-for="r in runRows" :key="r.run_idx" class="border-t align-top even:bg-gray-50/70">
+                                                <td class="text-center text-gray-400 tabular-nums">{{ r.no }}</td>
+                                                <td class="whitespace-nowrap" :title="runTimeText(r.started_at, r.worked_at)">
+                                                    <InlineDateEdit :display="runTimeText(r.started_at, r.worked_at)" label="작업 시간" :target="`${op.name} · ${r.no}번째 실적 · 양품 ${fmtNum(r.qty)}`"
                                                         :fields="[{ key: 'started_at', label: '작업 시작', mode: 'datetime', value: r.started_at ?? '', required: false }, { key: 'worked_at', label: '작업 종료', mode: 'datetime', value: r.worked_at ?? '' }]"
                                                         :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" />
                                                 </td>
-                                                <td v-if="runLot" class="px-2 py-1.5 align-top">
+                                                <td class="text-right whitespace-nowrap tabular-nums text-gray-500" title="작업 시작 ~ 종료">{{ r.dur || '—' }}</td>
+                                                <td class="text-right whitespace-nowrap">
+                                                    <span class="qty font-semibold text-blue-700 tabular-nums">+{{ fmtNum(r.qty) }}</span>
+                                                    <span v-if="r.defect_qty > 0" class="ml-1 text-red-600" title="이 실적에 넣은 불량 ( 양품에 들어가지 않음 )">불량 {{ fmtNum(r.defect_qty) }}</span>
+                                                    <span v-if="r.received" class="ml-1 px-1 rounded bg-blue-50 text-blue-700" title="이 실적 수량만큼 제품 입고">입고</span>
+                                                </td>
+                                                <td class="whitespace-nowrap" :title="r.pct === null ? '누적 양품' : `누적 양품 ${fmtNum(r.acc)} / 기준 ${fmtNum(op.base_qty)}`">
+                                                    <div class="flex items-center gap-2">
+                                                        <div v-if="r.pct !== null" class="w-24 h-3 shrink-0 rounded-full bg-gray-200 overflow-hidden">
+                                                            <div class="h-full rounded-full" :class="r.pct >= 100 ? 'bg-green-500' : 'bg-blue-500'" :style="{ width: `${r.pct}%` }"></div>
+                                                        </div>
+                                                        <span class="tabular-nums text-gray-600"><b class="text-gray-800">{{ fmtNum(r.acc) }}</b><template v-if="r.pct !== null"> / {{ fmtNum(op.base_qty) }}</template></span>
+                                                    </div>
+                                                </td>
+                                                <td v-if="runLot">
                                                     <div class="flex items-center gap-1">
                                                         <span class="truncate font-medium text-gray-700" :title="r.lot_no ?? ''">{{ r.lot_no ?? '—' }}</span>
                                                         <button v-if="canWrite && r.lot_no" type="button" class="shrink-0 text-[11px] text-blue-600 hover:underline" :disabled="busy" @click="openAddInput(r)">+ 연결</button>
@@ -136,14 +156,11 @@
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td class="px-2 py-1.5 truncate align-top" :title="r.equipment_name ?? ''">{{ r.equipment_name ?? '—' }}</td>
-                                                <td class="px-2 py-1.5 align-top">
-                                                    <p class="truncate" :title="r.operator">{{ r.operator }}</p>
+                                                <td class="whitespace-nowrap">
+                                                    <p class="truncate" :title="`${r.equipment_name ?? '설비 없음'} · ${r.operator}`"><span :class="r.equipment_name ? '' : 'text-gray-400'">{{ r.equipment_name ?? '—' }}</span> · {{ r.operator }}</p>
                                                     <p v-if="r.is_proxy" class="truncate text-[11px] text-gray-400">입력 : {{ r.creator }}</p>
                                                 </td>
-                                                <td class="px-2 py-1.5 text-right font-semibold whitespace-nowrap align-top">{{ fmtNum(r.qty) }}<span v-if="r.received" class="ml-1 px-1 rounded bg-blue-50 text-blue-700 font-normal">입고</span></td>
-                                                <td class="px-2 py-1.5 text-right whitespace-nowrap align-top" :class="r.defect_qty > 0 ? 'text-red-600 font-semibold' : 'text-gray-300'">{{ r.defect_qty > 0 ? fmtNum(r.defect_qty) : '—' }}</td>
-                                                <td class="px-2 py-1 text-right whitespace-nowrap align-top">
+                                                <td class="text-right whitespace-nowrap">
                                                     <button v-if="r.remark" type="button" class="text-gray-500 hover:text-blue-600" :title="r.remark" @click="showAlert('비고', r.remark, 'info')">비고</button>
                                                     <button v-if="canDelete && op.status !== 'DONE'" type="button" class="ml-2 text-gray-400 hover:text-red-500" :disabled="busy" @click="cancelRun(r)">취소</button>
                                                 </td>
@@ -201,6 +218,7 @@ import MaterialIssuePanel from '@core/Components/Production/MaterialIssuePanel.v
 import RunInputPickModal from '@core/Components/Production/RunInputPickModal.vue';
 import ProcessInspectionForm from '@core/Components/Quality/ProcessInspectionForm.vue';
 import OpRunFormModal from '@core/Components/Production/OpRunFormModal.vue';
+import OpRunSimpleModal from '@core/Components/Production/OpRunSimpleModal.vue';
 import SubconOpModal from '@core/Components/Production/SubconOpModal.vue';
 import { subconState, loadSubconIssues } from '@core/Components/Production/subconOpState';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
@@ -249,6 +267,24 @@ const kind    = computed(() => op.value ? kindOf(op.value) : '');
 const runLot  = computed(() => line.value?.lot_mode === 'RUN');
 const leftQty = computed(() => Math.max(0, Number(op.value?.base_qty ?? 0) - Number(op.value?.qty ?? 0)));
 const canRun  = computed(() => !!op.value && props.canWrite && op.value.is_qty && !op.value.is_subcon && op.value.status !== 'DONE' && line.value?.status !== 'DONE' && !op.value.block);
+// ---- 실적 이력 줄 ( 11-30 ) — op.runs 는 작업 종료 순( 오래된 것부터 ) · 순번 · 누적 양품 · 기준 대비 % · 소요 시간 ----
+const runRows = computed(() => {
+    const base = op.value?.base_qty === null || op.value?.base_qty === undefined ? null : Number(op.value.base_qty);
+    let acc = 0;
+    return (op.value?.runs ?? []).map((r, i) => {
+        acc += Number(r.qty) || 0;
+        return { ...r, no: i + 1, acc, pct: base > 0 ? Math.min(100, acc / base * 100) : null, dur: durText(r.started_at, r.worked_at) };
+    });
+});
+const runSum = computed(() => (op.value?.runs ?? []).reduce((s, r) => ({ qty: s.qty + (Number(r.qty) || 0), defect: s.defect + (Number(r.defect_qty) || 0) }), { qty: 0, defect: 0 }));
+function durText(from, to) {
+    if (!from || !to) return '';
+    const m = Math.round((new Date(to.replace(' ', 'T')) - new Date(from.replace(' ', 'T'))) / 60000);
+    if (!(m >= 0)) return '';
+    const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    return d ? `${d}일 ${h}시간` : h ? (mm ? `${h}시간 ${mm}분` : `${h}시간`) : `${mm}분`;
+}
+
 const canComplete = computed(() => !!op.value && props.canWrite && op.value.status !== 'DONE' && line.value?.status !== 'DONE' && !(op.value.is_inspection && line.value?.quality_on));
 
 async function loadDetail() {
@@ -296,12 +332,14 @@ const failMsg = (e) => {
     const s = e.response?.status;
     return s === 422 ? Object.values(e.response.data.errors ?? {}).flat().join('\n') : s === 403 ? '권한이 없습니다.' : '처리하지 못했습니다.';
 };
+// 실적 등록 — 시스템 설정 production.op_run_simple( 11-30 ) : 켜면 단순 화면( 키오스크 · 제목 = 품목 - 공정 ) / 끄면 지금 화면
 function openRunForm() {
-    modalStore.open(OpRunFormModal, {
-        modalTitle: `실적 등록 [ ${line.value.wo_no} · ${op.value.name} ]`,
+    const simple = !!props.ctx.run_simple;
+    modalStore.open(simple ? OpRunSimpleModal : OpRunFormModal, {
+        modalTitle: simple ? `${line.value.item_label} - ${op.value.name}` : `실적 등록 [ ${line.value.wo_no} · ${op.value.name} ]`,
         line: line.value, op: op.value, ctx: props.ctx,
         onDone: (text, warnings) => { showFlash(okMsg(text, warnings)); refresh(); },
-    }, { size: 'md', closeOnClickOutside: false });
+    }, { size: simple ? 'lg' : 'md', closeOnClickOutside: false });
 }
 function openFlowSheet() {
     modalStore.open(WoFlowPreview, { modalTitle: `공정흐름표 [ ${line.value.wo_no} ]`, routeName: 'production.opResult.flowSheets', ids: [props.woIdx] }, { size: 'xl' });
@@ -400,7 +438,7 @@ async function confirmComplete(o) {
         o.is_qty ? `실적 ${fmtNum(o.qty)} / 기준 ${fmtNum(o.base_qty)} 으로 완료합니다.` : `${o.name} 을 완료합니다.`,
         o.is_rm_out ? '덜 나간 자재가 있으면 한 번 더 묻습니다.' : '',
         short ? `<b style="color:#b45309">${fmtNum(num(o.base_qty) - num(o.qty))} 미달</b> — 사유를 고르세요.` : '',
-        wh ? '마지막 공정이라 남은 수량을 제품 입고하고 줄을 완료합니다.' : o.is_last_open ? '마지막 공정이라 공정실적등록을 완료합니다.' : '',
+        wh ? '마지막 공정이라 남은 수량을 제품 입고하고 작업지시를 완료합니다.' : o.is_last_open ? '마지막 공정이라 공정실적등록을 완료합니다.' : '',
     ].filter(Boolean);
     const field = (label, html) => `<label style="display:block;text-align:left;font-size:13px;color:#6b7280;margin:12px 0 4px">${label} <span style="color:#ef4444">*</span></label>${html}`;
     const html = `<div style="font-size:14px;line-height:1.6">${notes.map(t => `<div>${t}</div>`).join('')}</div>`
@@ -451,7 +489,7 @@ async function completeAll() {
     if (st.needs_warehouse && allWarehouse.value === '') allWarehouse.value = defaultWarehouse();
     if (st.needs_warehouse && allWarehouse.value === '') { showFlash('제품을 넣을 창고를 고르세요.', true); return; }
     const r = await showAlert('모든 공정 완료', `${line.value.wo_no} 의 남은 공정 ${left.length}개를 순서대로 완료합니다.\n${left.map(o => o.name).join(' → ')}`
-        + (st.needs_warehouse ? '\n\n남은 수량을 제품 입고하고 줄을 완료합니다.' : ''), 'question', 'confirm');
+        + (st.needs_warehouse ? '\n\n남은 수량을 제품 입고하고 작업지시를 완료합니다.' : ''), 'question', 'confirm');
     if (!r.isConfirmed) return;
     busy.value = true;
     try {
@@ -476,4 +514,7 @@ onMounted(loadDetail);
 .card   { padding: 8px 12px; border: 1px solid theme('colors.gray.200'); border-radius: 6px; background: theme('colors.white'); }
 .card-l { font-size: 11px; color: theme('colors.gray.500'); }
 .card-v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.run-tbl th, .run-tbl td { padding: 6px 8px; }
+.run-tbl .qty { font-size: 13px; }
+
 </style>

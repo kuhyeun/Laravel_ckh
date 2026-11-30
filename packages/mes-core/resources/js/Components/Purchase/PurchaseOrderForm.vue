@@ -82,7 +82,7 @@
                             <DateApplyInput v-model="bulkDue" button-text="적용" @apply="applyBulkDue" />
                             <BaseButton size="sm" variant="secondary" @click="openOrderMaterials">+ 수주 자재에서</BaseButton>
                             <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                            <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
                     <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
@@ -132,7 +132,7 @@
                                             <!-- 11-25 : 누르면 그 수주 ( 위에 겹쳐 열림 ) -->
                                             <button v-if="l.sources[0].sales_order_idx" type="button" class="min-w-0 line-clamp-2 break-words text-left hover:underline" :title="`${l.sources[0].label} — 눌러서 수주 열기`" @click="openSourceOrder(l.sources[0])">{{ l.sources[0].label }}</button>
                                             <span v-else class="min-w-0 line-clamp-2 break-words" :title="l.sources[0].label">{{ l.sources[0].label }}</span>
-                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="수주 연결 끊기 ( 일반 줄로 )" @click="unlinkSource(l, 0)">✕</button>
+                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="수주 연결 끊기 ( 일반 품목으로 )" @click="unlinkSource(l, 0)">✕</button>
                                         </p>
                                         <div v-else-if="l.sources.length > 1" class="mt-0.5 text-[11px] leading-4 text-blue-700">
                                             <button type="button" class="inline-flex items-center gap-1 hover:underline" @click="l._open = !l._open">
@@ -170,7 +170,7 @@
                                         <BaseInput v-model="l.remark" size="md" class="w-full" :disabled="readonly" />
                                     </td>
                                     <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
-                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 줄은 지울 수 없습니다' : '줄 삭제'" @click="removeLine(i)">✕</button>
+                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 품목은 지울 수 없습니다' : '품목 삭제'" @click="removeLine(i)">✕</button>
                                     </td>
                                 </tr>
                             </tbody>
@@ -183,7 +183,7 @@
                             </tfoot>
                         </table>
                     </div>
-                    <p class="text-xs text-gray-400 mt-1">금액은 수량 × 단가( 원 단위 반올림 )로 저장할 때 다시 계산합니다. 같은 품목을 입고 예정일을 나눠 두 줄로 넣어도 됩니다.</p>
+                    <p class="text-xs text-gray-400 mt-1">금액은 수량 × 단가( 원 단위 반올림 )로 저장할 때 다시 계산합니다. 같은 품목을 입고 예정일을 나눠 두 번 넣어도 됩니다.</p>
                 </section>
             </div>
 

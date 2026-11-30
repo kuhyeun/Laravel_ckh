@@ -70,7 +70,7 @@ const MATERIAL_COLUMNS = [
     qty('stock_qty', '현재고'),
     { header: '투입 지시', name: 'wo_count', width: 80, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ value }) => value ? `${value}건` : '' },
     // 수입검사 불합격 ( 재고에 안 잡힌 수량 — 11-10 )
-    { header: '입고 불량', name: 'defect_qty', width: 80, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ value }) => value ? `<span style="color:${COLORS.red600}">${fmtNum(value)}</span>` : '' },
+    { header: '입고 불량', name: 'defect_qty', width: 100, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ row, value }) => value ? `<span style="color:${COLORS.red600}">${fmtQty(value, row.spec_unit)}</span>` : '' },   // 단위 ( 11-30 )
     LOG_COLUMN,
 ];
 // 역추적 목록 = 생산 LOT( 제품 ) + 출하 LOT( 완료 출하에 나간 LOT — 출하 줄마다 ) · 구분 열로 가른다 ( 11-12 )
@@ -89,7 +89,7 @@ const PRODUCT_COLUMNS = [
     qty('made_qty', '생산량 · 출하량', 130),
     qty('stock_qty', '현재고'),
     { header: '출하 합계', name: 'shipped_qty', width: 100, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ row, value }) => row.kind === 'SHIP' ? '' : fmtQty(value, row.spec_unit) },
-    { header: '공정 불량', name: 'defect_qty', width: 80, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ value }) => value ? `<span style="color:${COLORS.red600}">${fmtNum(value)}</span>` : '' },
+    { header: '공정 불량', name: 'defect_qty', width: 100, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ row, value }) => value ? `<span style="color:${COLORS.red600}">${fmtQty(value, row.spec_unit)}</span>` : '' },   // 단위 ( 11-30 )
     LOG_COLUMN,
 ];
 const columns = computed(() => dir.value === 'forward' ? MATERIAL_COLUMNS : PRODUCT_COLUMNS);

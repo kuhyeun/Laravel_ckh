@@ -50,7 +50,7 @@
                     <div class="flex-1"></div>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'ITEM'" :title="kind === 'ITEM' ? '품목 외주 발주에는 작업지시 외주 공정을 넣을 수 없습니다' : '작업지시의 외주 공정을 담습니다'" @click="openPick">+ 외주 공정</BaseButton>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '작업지시 없이 품목으로 외주를 냅니다'" @click="openItemPick">+ 품목</BaseButton>
-                    <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '품목 목록에서 체크해 한 번에 여러 줄'" @click="openItemPick(true)">+ 품목 여러 개</BaseButton>
+                    <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '품목 목록에서 체크해 한 번에 여러 개'" @click="openItemPick(true)">+ 품목 여러 개</BaseButton>
                 </div>
                 <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
                 <div class="border rounded overflow-x-auto">
@@ -121,7 +121,7 @@
                                 </td>
                                 <td v-if="!readonly" class="px-1 py-1 text-center">
                                     <button type="button" class="mt-2 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.issued_qty > 0"
-                                        :title="l.issued_qty > 0 ? '출고가 있어 지울 수 없습니다' : '줄 지우기'" @click="removeLine(i)">✕</button>
+                                        :title="l.issued_qty > 0 ? '출고가 있어 지울 수 없습니다' : '품목 지우기'" @click="removeLine(i)">✕</button>
                                 </td>
                             </tr>
                         </tbody>

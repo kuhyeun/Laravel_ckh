@@ -144,8 +144,8 @@ class MaterialIssueService {
         $cands  = $lots->get($m->child_item_idx) ?? collect();
         $vars   = [
             'ORDER_QTY' => [(float) $wo->target_qty, '작업지시'],
-            'BOM_QTY'   => [(float) $m->qty_per, '자재 줄'],
-            'YIELD'     => [$yield > 0 ? $yield : null, '자재 줄 — 자재 1개로 만드는 수'],
+            'BOM_QTY'   => [(float) $m->qty_per, 'BOM 자재'],
+            'YIELD'     => [$yield > 0 ? $yield : null, 'BOM 자재 — 자재 1개로 만드는 수'],
             'SPEC2'     => [null, 'Phase 2'],
             'PACK'      => [$item->pack_qty !== null ? (float) $item->pack_qty : null, '품목 포장 수량'],
             'STOCK'     => [(float) $cands->sum('qty'), '현재고 합계'],
@@ -277,7 +277,7 @@ class MaterialIssueService {
         DB::transaction(function () use ($wo, $materialIdx) {
             $m = WorkOrderMaterial::where('work_order_idx', $wo->work_order_idx)->whereKey($materialIdx)->lockForUpdate()->first();
             if (!$m || !$m->isExtra()) {
-                throw ValidationException::withMessages(['work_order_material_idx' => ['BOM 외 자재 줄이 아닙니다. 새로고침하세요.']]);
+                throw ValidationException::withMessages(['work_order_material_idx' => ['BOM 외 자재가 아닙니다. 새로고침하세요.']]);
             }
             if ((float) $m->issued_qty > self::EPS) {
                 throw ValidationException::withMessages(['work_order_material_idx' => ['출고한 자재입니다. 출고를 먼저 취소하세요.']]);
@@ -386,7 +386,7 @@ class MaterialIssueService {
                 $bal = StockBalance::with(['lot', 'warehouse'])->whereKey($l['b'])->lockForUpdate()->first();
                 $err = "lines.{$l['i']}.qty";
                 if (!$m) {
-                    throw ValidationException::withMessages([$err => ['이 작업지시의 자재 줄이 아닙니다. 새로고침하세요.']]);
+                    throw ValidationException::withMessages([$err => ['이 작업지시의 자재가 아닙니다. 새로고침하세요.']]);
                 }
                 if (!$bal || (int) $bal->item_idx !== (int) $m->child_item_idx) {
                     throw ValidationException::withMessages([$err => ['재고를 찾을 수 없습니다. 새로고침하세요.']]);
@@ -455,7 +455,7 @@ class MaterialIssueService {
                 ->whereHas('txn', fn ($q) => $q->where('txn_type', self::TXN_TYPE))
                 ->lockForUpdate()->get();
             if (!$lines->count()) {
-                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 출고 줄이 없습니다.']]);
+                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 출고 건이 없습니다.']]);
             }
 
             foreach ($lines as $line) {
@@ -722,7 +722,7 @@ class MaterialIssueService {
                 ->whereHas('txn', fn ($q) => $q->where('txn_type', self::RETURN_TYPE))
                 ->lockForUpdate()->get();
             if (!$lines->count()) {
-                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 반납 줄이 없습니다.']]);
+                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 반납 건이 없습니다.']]);
             }
             foreach ($lines as $line) {
                 $have = $this->stock->balanceQty($line->item_idx, (int) $line->lot_idx, $line->warehouse_idx);
@@ -855,7 +855,7 @@ class MaterialIssueService {
                 ->whereHas('txn', fn ($q) => $q->where('txn_type', self::LEFTOVER_TYPE))
                 ->lockForUpdate()->get();
             if (!$lines->count()) {
-                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 잔재 입고 줄이 없습니다.']]);
+                throw ValidationException::withMessages(['lines' => ['취소할 수 있는 잔재 입고 건이 없습니다.']]);
             }
             foreach ($lines as $line) {
                 $have = $this->stock->balanceQty($line->item_idx, (int) $line->lot_idx, $line->warehouse_idx);
@@ -1084,7 +1084,7 @@ class MaterialIssueService {
 
     /** 커스텀 변수 — config('mes.calc_vars'). 앞에서부터 값이 있는 첫 칸 */
     private function customVars(WorkOrderMaterial $m, WorkOrder $wo): array {
-        $label = ['line' => '자재 줄', 'material' => '자재 품목', 'product' => '제품 품목'];
+        $label = ['line' => 'BOM 자재', 'material' => '자재 품목', 'product' => '제품 품목'];
         $out   = [];
         foreach (config('mes.calc_vars', []) as $name => $sources) {
             if (isset(CalcDef::SYSTEM_VARS[$name])) {

@@ -11,7 +11,7 @@
             <span class="text-sm font-semibold text-gray-700">{{ tab.item.item_code }} {{ tab.item.item_name }}</span>
             <span v-if="tab.item.item_spec" class="text-xs text-gray-500">{{ tab.item.item_spec }}</span>
             <span v-if="tab.item.warehouse_name" class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ tab.item.warehouse_name }}</span>
-            <span class="text-xs text-gray-500">합계 <b class="text-blue-700">{{ qtyText(total, tab.item.spec_unit) }}</b> · {{ paging.total.toLocaleString() }} 줄</span>
+            <span class="text-xs text-gray-500">합계 <b class="text-blue-700">{{ qtyText(total, tab.item.spec_unit) }}</b> · {{ paging.total.toLocaleString() }}건</span>
             <div class="flex-1"></div>
             <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
             <BaseSelect v-model="tab.search_field" :options="searchFields" size="md" class="w-28" />

@@ -97,11 +97,11 @@
                         <div class="flex items-center justify-between mb-2">
                             <div>
                                 <span class="text-sm font-semibold text-gray-600">자재</span>
-                                <span v-if="SHOW_OP" class="ml-1 text-xs text-gray-400">투입 지점을 비우면 언제나 소요됩니다. 같은 자재를 투입 지점만 다르게 두 줄 넣을 수 있습니다.</span>
+                                <span v-if="SHOW_OP" class="ml-1 text-xs text-gray-400">투입 지점을 비우면 언제나 소요됩니다. 같은 자재를 투입 지점만 다르게 두 번 넣을 수 있습니다.</span>
                             </div>
                             <div v-if="canWrite" class="flex items-center gap-2">
                                 <BaseButton size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
-                                <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
+                                <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
                             </div>
                         </div>
 
@@ -119,7 +119,7 @@
                                 <thead class="bg-gray-50 text-gray-500">
                                     <tr>
                                         <th class="px-2 py-1.5 font-medium">자재 <span class="text-red-400">*</span></th>
-                                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 줄마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
+                                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
                                         <th v-if="SHOW_OP" class="px-2 py-1.5 font-medium">투입 지점</th>
                                         <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">계산식</th>
                                         <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">절단(CUT)</th>
@@ -157,7 +157,7 @@
                                             <BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
                                         </td>
                                         <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
-                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="form.lines.splice(i, 1)">✕</button>
+                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="자재 삭제" @click="form.lines.splice(i, 1)">✕</button>
                                         </td>
                                     </tr>
                                     <!-- 대체 자재 : 소요는 대체 자재 기준 ( 출고 때 주 자재 대신 · 섞어서 낸다 — 자동 채움은 주 자재만 ) -->

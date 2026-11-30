@@ -46,4 +46,17 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
         Route::get('/detail/{lineIdx}', [SalesProgressController::class, 'detail'])->whereNumber('lineIdx')->name('detail');
         Route::get('/routingCompare/{lineIdx}', [SalesProgressController::class, 'routingCompare'])->whereNumber('lineIdx')->name('routingCompare');
     });
+
+    // 수주이력관리 ( Order/SalesHistory · 2003 · 11-30 ) — 조회만 ( 변경 이력 · 흐름 )
+    Route::prefix('history')->name('history.')->middleware(MenuAuth::class . ':Order/SalesHistory,can_read')->group(function() {
+        Route::get('/list', [\MesCore\Order\Controllers\SalesHistoryController::class, 'historyList'])->name('list');
+        Route::get('/formData', [\MesCore\Order\Controllers\SalesHistoryController::class, 'formData'])->name('formData');
+        Route::get('/detail/{orderIdx}', [\MesCore\Order\Controllers\SalesHistoryController::class, 'historyDetail'])->whereNumber('orderIdx')->name('detail');
+    });
+
+    // 수주 금액관리 ( Order/SalesAmount · 2004 · 11-30 ) — 조회만 ( 수주 · 출하 · 명세서 금액 · 차이 )
+    Route::prefix('amount')->name('amount.')->middleware(MenuAuth::class . ':Order/SalesAmount,can_read')->group(function() {
+        Route::get('/list', [\MesCore\Order\Controllers\SalesAmountController::class, 'amountList'])->name('list');
+        Route::get('/formData', [\MesCore\Order\Controllers\SalesAmountController::class, 'formData'])->name('formData');
+    });
 });

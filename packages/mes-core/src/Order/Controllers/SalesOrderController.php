@@ -50,7 +50,7 @@ class SalesOrderController extends Controller {
     private const SORTABLE = ['order_no', 'order_date', 'partner_name', 'next_due_date', 'total_amount'];
 
     // 품목 · 규격 · 재질 열 정렬 = 목록에 보이는 대표 품목( 첫 줄 )의 값 ( 11-25 )
-    private function sortable(): array {
+    protected function sortable(): array {   // 수주 금액관리( SalesAmountController )도 쓴다
         return self::SORTABLE + [
             'item_summary'  => $this->firstLineItem('item_code'),
             'item_spec'     => $this->firstLineItem('spec'),
@@ -254,7 +254,7 @@ class SalesOrderController extends Controller {
 
     // ---- 목록 ----
 
-    private function applyFilters(Builder $query, array $v): void {
+    protected function applyFilters(Builder $query, array $v): void {   // 수주 금액관리도 쓴다
         $from = $v['from'] ?? null;
         $to   = $v['to'] ?? null;
         if ($from || $to) {

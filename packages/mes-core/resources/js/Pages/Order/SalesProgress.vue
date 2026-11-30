@@ -121,7 +121,8 @@ const opCell = (r) => {
         ? tint(STATUS_COLOR.active, `${name} 진행`, true) + count
         : tint(STATUS_COLOR.idle, `${name} 대기`) + count;
 };
-const qtyOf = (done, total, color) => `${tint(color, fmtNum(done))} ${muted(`/ ${fmtNum(total)}`)}`;
+// 진척 「한 수량 / 전체 단위」 ( 11-30 · 단위를 붙임 — 다른 목록과 같이 )
+const qtyOf = (done, total, color, unit = '') => `${tint(color, fmtNum(done))} ${muted(`/ ${fmtNum(total)}${unit ? ' ' + escapeHtml(unit) : ''}`)}`;
 
 const columns = [
     { header: '수주번호', name: 'order_no', width: 180, sortable: true, className: 'cursor-pointer', lockHide: true,
@@ -151,14 +152,14 @@ const columns = [
       formatter: onLineOrWo(matOut, r => matOut({ ...r, wo_count: 1 })) },
     { header: '공정', name: 'op_current', width: 150, className: 'cursor-pointer',
       formatter: onLineOrWo(opCell, opCell) },
-    { header: '생산', name: 'produced_qty', width: 100, align: 'right', className: 'cursor-pointer',
-      formatter: onLineOrWo(r => qtyOf(r.produced_qty, r.qty, r.produced_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700),
-          r => qtyOf(r.wo_made, r.wo_qty, r.wo_made + 0.000001 >= r.wo_qty ? STATUS_COLOR.done : COLORS.gray700)) },
+    { header: '생산', name: 'produced_qty', width: 120, align: 'right', className: 'cursor-pointer',
+      formatter: onLineOrWo(r => qtyOf(r.produced_qty, r.qty, r.produced_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit),
+          r => qtyOf(r.wo_made, r.wo_qty, r.wo_made + 0.000001 >= r.wo_qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
     { header: '출하검사', name: 'ship_insp', width: 110, align: 'center', className: 'cursor-pointer',
       formatter: onLine(r => r.ship_insp === 'NONE' ? '' : tint(inspectColor(r.ship_insp), inspectLabel(r.ship_insp), true) + (r.ship_insp_at ? muted(` ${r.ship_insp_at.slice(5)}`) : '')) },
-    { header: '출하', name: 'shipped_qty', width: 140, align: 'right', className: 'cursor-pointer',
+    { header: '출하', name: 'shipped_qty', width: 160, align: 'right', className: 'cursor-pointer',
       formatter: onLine(r => (r.pending_ship_qty > 0 ? tint(STATUS_COLOR.attention, `대기 ${fmtNum(r.pending_ship_qty)} · `) : '')
-          + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700)) },
+          + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
     { header: '출하일', name: 'shipped_at', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: onLine(r => r.shipped_at ?? '') },
     // 머리( 줄 여럿 ) : 가장 늦은 줄의 단계 · 지시한 줄과 안 한 줄이 섞이면 「일부 미지시」 · 뒤 숫자 = 완료한 품목 / 전체 품목 ( 11-27 )

@@ -99,7 +99,7 @@
                 <div class="flex items-baseline gap-2 mb-1">
                     <span class="text-gray-500 font-medium">주 자재</span>
                     <span v-if="bomLocked" class="text-xs text-amber-600">BOM 자재가 {{ bomLineCount }}건이라 여기서는 수정할 수 없습니다. BOM관리에서 다루세요.</span>
-                    <span v-else class="text-xs text-gray-400">저장하면 BOM {{ mainMaterial.bom_line_idx ? '자재 줄이 수정' : 'V1 이 자동 생성' }}됩니다. 비우면 줄이 삭제됩니다.</span>
+                    <span v-else class="text-xs text-gray-400">저장하면 BOM {{ mainMaterial.bom_line_idx ? '자재가 수정' : 'V1 이 자동 생성' }}됩니다. 비우면 자재가 삭제됩니다.</span>
                 </div>
                 <div class="grid grid-cols-4 gap-x-4 gap-y-2">
                     <div class="col-span-2">

@@ -1,5 +1,5 @@
 <!-- 클레임 등록 / 수정 창 ( 7004 ) — 모달 본체
-     - 새로 : ① 출하 완료 건 고르기( 검색 ) → ② 그 출하의 품목 줄마다 클레임 수량 · 유형 · 내용 ( 수량을 넣은 줄만 저장 )
+     - 새로 : ① 출하 완료 건 고르기( 검색 ) → ② 그 출하의 품목 줄마다 클레임 수량 · 유형 · 내용 ( 수량을 넣은 품목만 저장 )
      - 수정 : 출하는 바꿀 수 없다 · 줄 수량 · 내용 · 접수일 · 비고
      - 수량 : 출하 수량 − 다른 클레임 합 까지 ( 서버가 최종 판단 )
      - 출하 없이 등록 ( 11-12 ) : ① 에서 [출하 없이 등록] → 고객사( 선택 ) · 품목 줄을 직접 넣는다 ( 품목 · 수량 · 유형 · 내용 — 출하 수량과 견주지 않음 )
@@ -73,7 +73,7 @@
                     <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
                     <div class="flex-1"></div>
                     <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addDirectLine">+ 품목</BaseButton>
-                    <BaseButton v-if="canWrite" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                    <BaseButton v-if="canWrite" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                 </div>
                 <div class="overflow-auto border border-gray-200 rounded">
                     <table class="w-full min-w-[960px] table-fixed text-sm">
@@ -96,14 +96,14 @@
                                 </td>
                                 <td class="px-1 py-1"><BaseSelect v-model="l.claim_type_code" :options="typeOptions" size="md" class="w-full" :disabled="!canWrite" /></td>
                                 <td class="px-1 py-1"><BaseInput v-model="l.content" size="md" class="w-full" maxlength="500" :disabled="!canWrite" /></td>
-                                <td v-if="canWrite" class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="lines.splice(i, 1)">✕</button></td>
+                                <td v-if="canWrite" class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </template>
             <template v-else>
-            <div class="mt-4 mb-1.5 text-xs font-semibold text-gray-500">품목 <span class="font-normal text-gray-400">( 클레임 수량을 넣은 줄만 저장 )</span></div>
+            <div class="mt-4 mb-1.5 text-xs font-semibold text-gray-500">품목 <span class="font-normal text-gray-400">( 클레임 수량을 넣은 품목만 저장 )</span></div>
             <div class="overflow-auto border border-gray-200 rounded">
                 <table class="w-full min-w-[1060px] table-fixed text-sm">
                     <colgroup><col><col class="w-28"><col class="w-28"><col class="w-32"><col class="w-40"><col class="w-72"></colgroup>

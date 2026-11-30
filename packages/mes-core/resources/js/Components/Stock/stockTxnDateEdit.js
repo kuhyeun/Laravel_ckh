@@ -15,7 +15,7 @@ export function stockTxnDateWarning({ row, rows = [], note = '' }) {
     const others = otherLines(row, rows);
     return [
         STOCK_TXN_DATE_WARNING,
-        others ? `같은 전표( ${row.txn_no} )의 다른 ${others}줄도 함께 바뀝니다.` : '',
+        others ? `같은 전표( ${row.txn_no} )의 다른 ${others}건도 함께 바뀝니다.` : '',
         note,
         '( 전표 번호는 그대로 )',
     ].filter(Boolean).join('\n');
@@ -24,7 +24,7 @@ export function stockTxnDateWarning({ row, rows = [], note = '' }) {
 export function openStockTxnDateEdit({ title = '일시 수정', label = '일시', row, rows = [], url, payload = {}, note = '', onDone = null }) {
     const others = otherLines(row, rows);
     const what   = [row.item_code, row.lot_no].filter(Boolean).join(' ');
-    const target = [row.txn_no, what].filter(Boolean).join(' · ') + (others ? ` 외 ${others}줄` : '');
+    const target = [row.txn_no, what].filter(Boolean).join(' · ') + (others ? ` 외 ${others}건` : '');
 
     useModalStore().open(DateEditDialog, {
         modalTitle: title,

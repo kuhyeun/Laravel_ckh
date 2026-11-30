@@ -38,6 +38,22 @@ class ItemImport implements ImportHandler {
         return ['item_name', 'item_type', 'item_kind', 'spec_unit'];
     }
 
+    // 화면과 같게 ( 11-30 ) : 대분류 세트 = 소분류 칸 없이 세트 · 시리얼 안 씀 ( ItemForm onTypeChange )
+    public function prepare(array $data, ?Model $existing): array {
+        if (($data['item_type'] ?? null) === Item::TYPE_SET) {
+            $data['item_kind']  = 'SET';
+            $data['serial_use'] = 'N';
+        }
+        return $data;
+    }
+
+    // 품번을 비운 행 = 신규 — 화면 등록과 같이 자동 ( 자재 MT · 반제품 SM · 세트 ST · 제품 PD + 일련번호 · 11-30 )
+    //   대분류가 틀리면 매기지 않는다 ( 대분류 오류만 보이게 )
+    public function autoKey(array $data, array $reserved): ?string {
+        $type = $data['item_type'] ?? null;
+        return isset(Item::KINDS_BY_TYPE[$type]) ? \MesCore\Config\Services\CodeGenerator::item($type, $data['item_kind'] ?? null, $reserved) : null;
+    }
+
     // 행 열쇠 : 자재 = 품번 + 규격 · 제품 = 품번
     public function rowKey(array $converted): string {
         $code = (string) ($converted['item_code'] ?? '');

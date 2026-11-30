@@ -83,7 +83,7 @@ export async function downloadTemplate(layout, refLists = {}) {
     const guide = wb.addWorksheet('작성 안내');
     guide.columns = [{ width: 16 }, { width: 8 }, { width: 46 }, { width: 22 }];
     const rules = [
-        `· ${FIRST_ROW}행부터 한 줄에 하나씩 입력합니다. 빈 줄은 건너뜁니다. 한 번에 ${MAX_ROWS}행까지.`,
+        `· ${FIRST_ROW}행부터 한 행에 하나씩 입력합니다. 빈 행은 건너뜁니다. 한 번에 ${MAX_ROWS}행까지.`,
         '· 열 순서는 바꿔도 됩니다. 머리글 이름으로 찾습니다. 필요 없는 열( * 없는 것 )은 지워도 됩니다.',
         "· 올릴 때 '신규만' 또는 '신규 + 수정'을 고릅니다. 이미 있는 데이터는 '신규 + 수정'에서만 바뀝니다.",
         '· 수정할 때 빈 칸은 기존 값을 그대로 둡니다. ( 지우려는 용도로 쓸 수 없습니다 )',

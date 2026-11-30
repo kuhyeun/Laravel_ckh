@@ -4,7 +4,7 @@
      - 그 줄로 작업지시가 생기면 잠김 ( 읽기 전용 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <p v-if="locked" class="mb-3 px-3 py-2 rounded bg-amber-50 text-xs text-amber-700">작업지시가 생성된 줄이라 공정을 바꿀 수 없습니다.</p>
+        <p v-if="locked" class="mb-3 px-3 py-2 rounded bg-amber-50 text-xs text-amber-700">작업지시가 생성된 품목이라 공정을 바꿀 수 없습니다.</p>
         <p v-else-if="!readonly" class="mb-3 text-xs text-gray-400">
             품목 공정을 이 수주에 맞게 고칩니다. 품목관리의 품목 공정은 바뀌지 않습니다. 수주를 저장해야 반영됩니다.
         </p>

@@ -109,8 +109,9 @@ class OpResultService {
 
             // 투입 LOT ( RUN 방식 — 실적LOT-설계 §5 ) : 실적을 만들기 전에 검사 · 외주 입고로 들어오는 실적은 5단계
             //   LOT 투입 방식( 정책 op_lot_input_mode · 11-12 ) : 자동이면 화면이 보낸 것을 쓰지 않고 선입선출로 고른다
+            //   auto_inputs ( 11-30 · 실적 등록 단순 화면 ) : 정책이 수동이어도 이 실적은 자동
             [$inputs, $inputWarnings] = ($wo->isRunLot() && !$viaSubcon)
-                ? $this->inputs->normalize($wo, $ops, $op, $this->lotInputAuto() ? $this->inputs->auto($wo, $ops, $op, $qty, (float) $op->qty) : ($data['inputs'] ?? []), true)
+                ? $this->inputs->normalize($wo, $ops, $op, ($this->lotInputAuto() || !empty($data['auto_inputs'])) ? $this->inputs->auto($wo, $ops, $op, $qty, (float) $op->qty) : ($data['inputs'] ?? []), true)
                 : [[], []];
             $warnings = array_merge($warnings, $inputWarnings);
 

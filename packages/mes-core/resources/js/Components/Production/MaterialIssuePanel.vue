@@ -27,7 +27,7 @@
                     class="px-3 py-1.5 -mb-px border-b-2 text-sm transition-colors"
                     :class="mode === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
                     @click="mode = t.key">{{ t.label }}</button>
-                <span v-if="!isOpen" class="ml-2 text-xs text-gray-400">{{ order.status === 'DONE' ? '완료' : '취소' }}된 줄은 출고할 수 없고 남은 자재를 반납만 합니다</span>
+                <span v-if="!isOpen" class="ml-2 text-xs text-gray-400">{{ order.status === 'DONE' ? '완료' : '취소' }}된 작업지시는 출고할 수 없고 남은 자재를 반납만 합니다</span>
             </div>
             <MaterialReturnPanel v-if="mode === 'return'" class="flex-1" :wo-idx="woIdx" :can-write="canWrite" :can-cancel="canCancel" :routes="routes"
                 @changed="onReturnChanged" @flash="(t, e) => emit('flash', t, e)" />
@@ -63,7 +63,7 @@
 
                 <!-- BOM 자재 : 이름 · 필요 수량 ( 보기만 ) -->
                 <div>
-                    <p class="mb-1 text-xs font-semibold text-gray-600">이 지시의 자재 <span class="font-normal text-gray-400">{{ materials.length }} 줄</span></p>
+                    <p class="mb-1 text-xs font-semibold text-gray-600">이 지시의 자재 <span class="font-normal text-gray-400">{{ materials.length }}개</span></p>
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[720px] table-fixed text-xs border">
                             <colgroup><col><col class="w-24"><col class="w-24"><col class="w-24"><col class="w-28"><col class="w-8"></colgroup>
@@ -82,7 +82,7 @@
                                     <td class="px-2 py-1.5 text-right text-gray-500">{{ fmtNum(m.issued_qty) }}</td>
                                     <td class="px-2 py-1.5 text-right" :class="m.need_qty > 0 ? 'text-blue-700 font-semibold' : 'text-green-600'">{{ m.is_extra ? '—' : fmtNum(m.need_qty) }}</td>
                                     <td class="px-2 py-1.5 text-right font-semibold" :class="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? 'text-amber-600' : ''" :title="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? '남은 소요보다 많습니다' : ''">{{ filled(m) > 1e-9 ? fmtNum(filled(m)) : '' }}</td>
-                                    <td class="text-center"><button v-if="m.is_extra && m.removable && canIssue" type="button" class="px-1 text-gray-400 hover:text-red-500" title="이 자재 줄 지우기 ( 출고한 적이 없는 줄만 )" @click="removeExtra(m)">✕</button></td>
+                                    <td class="text-center"><button v-if="m.is_extra && m.removable && canIssue" type="button" class="px-1 text-gray-400 hover:text-red-500" title="이 자재 지우기 ( 출고한 적이 없는 자재만 )" @click="removeExtra(m)">✕</button></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -91,7 +91,7 @@
 
                 <!-- 스캔한 LOT : 수량은 손으로 고칠 수 있다 -->
                 <div>
-                    <p class="mb-1 text-xs font-semibold text-gray-600">스캔한 LOT <span class="font-normal text-gray-400">{{ scannedRows.length }} 줄</span></p>
+                    <p class="mb-1 text-xs font-semibold text-gray-600">스캔한 LOT <span class="font-normal text-gray-400">{{ scannedRows.length }}건</span></p>
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[720px] table-fixed text-xs border">
                             <colgroup><col><col class="w-56"><col class="w-28"><col class="w-24"><col class="w-32"><col class="w-8"></colgroup>
@@ -132,7 +132,7 @@
                         <span v-if="m.is_extra" class="text-xs text-gray-500">
                             소요 없음 · 출고 <b class="text-gray-800">{{ fmtNum(m.issued_qty) }}</b> · 보유 {{ fmtNum(m.held_qty) }} {{ unitOf(m) }}
                         </span>
-                        <button v-if="m.is_extra && m.removable && canIssue" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 자재 줄 지우기 ( 출고한 적이 없는 줄만 )" @click.stop="removeExtra(m)">✕</button>
+                        <button v-if="m.is_extra && m.removable && canIssue" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 자재 지우기 ( 출고한 적이 없는 자재만 )" @click.stop="removeExtra(m)">✕</button>
                         <span v-if="!m.is_extra" class="text-xs text-gray-500">
                             계산 <b class="text-gray-800">{{ m.calc_qty === null ? '—' : fmtNum(m.calc_qty) }}</b>
                             · 출고 {{ fmtNum(m.issued_qty) }}<span v-if="m.substitute_issued_equiv > 1e-9" class="text-gray-400" title="대체 자재 출고를 주 자재 기준으로 바꾼 몫"> ( 대체 환산 {{ fmtNum(m.substitute_issued_equiv) }} 포함 )</span>
@@ -206,7 +206,7 @@
                     <span class="text-xs text-gray-500 shrink-0">BOM 에 없는 자재</span>
                     <ItemPicker v-model="extra.item_idx" :remote="EXTRA_REMOTE" :exclude="materialItemIdxs" class="w-72" placeholder="자재 선택" :disabled="extra.busy" @select="it => extra.item = it" />
                     <BaseInput v-model="extra.reason" size="md" class="w-56" placeholder="사유 ( 선택 )" maxlength="200" :disabled="extra.busy" @keyup.enter="addExtra" />
-                    <span class="flex-1 min-w-0 text-xs text-gray-400 truncate">자재를 고르고 [추가] 하면 아래에 'BOM 외' 줄이 생깁니다 · 수량을 넣고 [출고]</span>
+                    <span class="flex-1 min-w-0 text-xs text-gray-400 truncate">자재를 고르고 [추가] 하면 아래에 'BOM 외' 자재가 생깁니다 · 수량을 넣고 [출고]</span>
                     <BaseButton size="sm" variant="secondary" class="shrink-0" :disabled="extra.busy || !extra.item_idx" @click="addExtra">{{ extra.busy ? '추가 중…' : '추가' }}</BaseButton>
                 </div>
             </div>
@@ -223,7 +223,7 @@
             <!-- 출고 이력 -->
             <div class="shrink-0 border-t border-gray-200 max-h-72 flex flex-col">
                 <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70">
-                    <span class="text-sm font-semibold text-gray-600">출고 이력 <span class="text-xs text-gray-400">{{ history.length }} 줄</span></span>
+                    <span class="text-sm font-semibold text-gray-600">출고 이력 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
                 </div>
                 <div class="overflow-auto">
                     <table class="w-full min-w-[1050px] table-fixed text-xs">
@@ -622,15 +622,15 @@ async function save() {
 async function cancelChecked() {
     const target = history.value.filter(r => checked.value.includes(r.stock_txn_line_idx));
     if (!target.length) return;
-    const names = target.slice(0, 3).map(r => `${r.item_code} ${r.lot_no ?? ''}`).join(', ') + (target.length > 3 ? ` 외 ${target.length - 3}줄` : '');
-    const r = await showAlert('출고 취소', `${target.length}줄( ${names} )의 출고를 취소합니다.\n자재는 출고한 창고로 돌아갑니다.`, 'warning', 'confirm');
+    const names = target.slice(0, 3).map(r => `${r.item_code} ${r.lot_no ?? ''}`).join(', ') + (target.length > 3 ? ` 외 ${target.length - 3}건` : '');
+    const r = await showAlert('출고 취소', `${target.length}건( ${names} )의 출고를 취소합니다.\n자재는 출고한 창고로 돌아갑니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true;
     try {
         const { data } = await window.axios.post(route(props.routes.cancel), {
             work_order_idx: props.woIdx, stock_txn_line_idxs: target.map(x => x.stock_txn_line_idx),
         });
-        emit('flash', `${data.canceled}줄의 출고를 취소했습니다.`, false);
+        emit('flash', `${data.canceled}건의 출고를 취소했습니다.`, false);
         await loadPlan();
         emit('changed');
     } catch (e) {

@@ -10,35 +10,38 @@ use Illuminate\Support\Facades\DB;
  *   · 품목   : 자재 MT · 반제품 SM · 그 밖의 제품 PD
  *   · 거래처 : 고객사 CU · ( 고객사가 아니면 ) 구매처 SU · 외주처 SC · 모두 아니면 PT
  *   번호 = 같은 머리글자의 "머리글자-숫자" 코드 중 가장 큰 숫자 + 1 ( 손으로 넣은 MT-02 가 있으면 MT-0003 부터 ) · 이미 있는 코드는 건너뛴다
- *   직접 넣은 코드는 그대로 쓴다 · 수정 화면 · 엑셀 일괄 등록( 코드가 열쇠 )은 지금처럼 코드 필수
+ *   직접 넣은 코드는 그대로 쓴다 · 수정 화면은 지금처럼 코드 필수
+ *   엑셀 일괄 등록 ( 11-30 ) : 신규 행의 코드를 비우면 여기서 매긴다 — $reserved = 같은 파일에서 이미 쓴 코드( 손으로 넣은 것 · 앞 행에 매긴 것 )
+ *     → 아직 DB 에 없어도 겹치지 않게 그 번호도 세고 건너뛴다
  */
 class CodeGenerator {
 
     private const DIGITS = 4;
 
-    public static function item(?string $type, ?string $kind): string {
+    public static function item(?string $type, ?string $kind, array $reserved = []): string {
         $prefix = $type === 'MATERIAL' ? 'MT' : ($type === 'SET' ? 'ST' : ($kind === 'SEMI' ? 'SM' : 'PD'));   // 세트 ST ( 11-27 )
-        return self::next('item', 'item_code', $prefix);
+        return self::next('item', 'item_code', $prefix, $reserved);
     }
 
     /** @param array{is_customer?:?string, is_supplier?:?string, is_subcon?:?string} $roles Y / N */
-    public static function partner(array $roles): string {
+    public static function partner(array $roles, array $reserved = []): string {
         $prefix = ($roles['is_customer'] ?? 'N') === 'Y' ? 'CU'
             : (($roles['is_supplier'] ?? 'N') === 'Y' ? 'SU'
             : (($roles['is_subcon'] ?? 'N') === 'Y' ? 'SC' : 'PT'));
-        return self::next('partner', 'partner_code', $prefix);
+        return self::next('partner', 'partner_code', $prefix, $reserved);
     }
 
-    private static function next(string $table, string $column, string $prefix): string {
-        $max = 0;
-        foreach (DB::table($table)->where($column, 'like', "{$prefix}-%")->pluck($column) as $code) {
+    private static function next(string $table, string $column, string $prefix, array $reserved = []): string {
+        $max   = 0;
+        $taken = array_flip(array_map('strval', $reserved));
+        foreach (DB::table($table)->where($column, 'like', "{$prefix}-%")->pluck($column)->concat($reserved) as $code) {
             if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', (string) $code, $m)) {
                 $max = max($max, (int) $m[1]);
             }
         }
         do {
             $code = sprintf('%s-%0' . self::DIGITS . 'd', $prefix, ++$max);
-        } while (DB::table($table)->where($column, $code)->exists());
+        } while (isset($taken[$code]) || DB::table($table)->where($column, $code)->exists());
         return $code;
     }
 }

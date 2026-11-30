@@ -50,7 +50,7 @@
                     <template v-if="canWrite">
                         <BaseButton size="sm" variant="secondary" :disabled="!form.partner_idx" :title="form.partner_idx ? '' : '고객사를 먼저 고르세요'" @click="openSoLines">+ 수주 품목 가져오기</BaseButton>
                         <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                        <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                        <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                     </template>
                 </div>
                 <p v-if="errors.lines" class="mb-1 text-xs text-red-500">{{ errors.lines[0] }}</p>
@@ -81,7 +81,7 @@
                                 <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[0]) }}</td>
                                 <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[1]) }}</td>
                                 <td class="px-1.5 py-1"><BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="!canWrite" /></td>
-                                <td v-if="canWrite" class="px-1 py-1 text-center"><button type="button" class="inline-flex items-center h-[30px] px-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="lines.splice(i, 1)">✕</button></td>
+                                <td v-if="canWrite" class="px-1 py-1 text-center"><button type="button" class="inline-flex items-center h-[30px] px-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
                             </tr>
                         </tbody>
                         <tfoot v-if="lines.length" class="bg-gray-50/70 border-t border-gray-200">
@@ -150,7 +150,7 @@ const form = reactive({ invoice_idx: null, invoice_no: '', source: 'MANUAL', shi
                         receiver_address: '', receiver_tel: '', remark: '', status: 'ACTIVE' });
 const lines = ref([]);
 let k = 0;
-const toLine = (l) => ({ _k: ++k, item_idx: l.item_idx ?? null, item_code: l.item_code ?? '', item_name: l.item_name ?? '', item_spec: l.item_spec ?? '',
+const toLine = (l) => ({ _k: ++k, item_idx: l.item_idx ?? null, sales_order_line_idx: l.sales_order_line_idx ?? null, item_code: l.item_code ?? '', item_name: l.item_name ?? '', item_spec: l.item_spec ?? '',
                          unit: l.unit ?? '', qty: l.qty === undefined || l.qty === null ? '' : String(l.qty), unit_price: l.unit_price === undefined || l.unit_price === null ? '' : String(l.unit_price), remark: l.remark ?? '' });
 
 // ---- 금액 ( 서버 InvoiceService::amounts 와 같은 규칙 ) ----
@@ -209,7 +209,7 @@ function openSoLines() {
             let added = 0;
             for (const r of rows) {
                 if (usedItems().includes(Number(r.item_idx))) continue;   // 이미 있는 품목 ( 같은 품목은 한 줄만 )
-                lines.value.push(toLine({ item_idx: r.item_idx, item_code: r.item_code, item_name: r.item_name, item_spec: r.item_spec, unit: r.unit,
+                lines.value.push(toLine({ item_idx: r.item_idx, sales_order_line_idx: r.sales_order_line_idx, item_code: r.item_code, item_name: r.item_name, item_spec: r.item_spec, unit: r.unit,
                     qty: r.remaining > 0 ? r.remaining : r.qty, unit_price: r.unit_price, remark: r.customer_po_no || '' }));
                 added++;
             }
@@ -228,7 +228,7 @@ async function save() {
         const { data } = await window.axios.post(route('shipment.invoice.save'), {
             invoice_idx: form.invoice_idx, partner_idx: form.partner_idx === '' ? null : Number(form.partner_idx), trade_date: form.trade_date, vat: form.vat,
             receiver_address: form.receiver_address || null, receiver_tel: form.receiver_tel || null, remark: form.remark || null,
-            lines: lines.value.map(l => ({ item_idx: l.item_idx === '' ? null : Number(l.item_idx),
+            lines: lines.value.map(l => ({ item_idx: l.item_idx === '' ? null : Number(l.item_idx), sales_order_line_idx: l.sales_order_line_idx || null,
                 qty: l.qty === '' ? null : l.qty, unit_price: l.unit_price === '' ? 0 : l.unit_price, remark: l.remark || null })),
         });
         const isNew = !form.invoice_idx;

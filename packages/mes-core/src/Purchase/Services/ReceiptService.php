@@ -100,7 +100,7 @@ class ReceiptService {
             if (!empty($row['purchase_order_line_idx'])) {
                 $pol = $poLines->get($row['purchase_order_line_idx']);
                 if (!$pol || !$pol->order) {
-                    $errors["lines.{$i}.purchase_order_line_idx"] = ['발주 줄을 찾을 수 없습니다. 다시 불러오세요.'];
+                    $errors["lines.{$i}.purchase_order_line_idx"] = ['발주 품목을 찾을 수 없습니다. 다시 불러오세요.'];
                     continue;
                 }
                 if ((int) $pol->order->partner_idx !== (int) $data['partner_idx']) {
@@ -108,9 +108,9 @@ class ReceiptService {
                 } elseif ($pol->order->status !== 'CONFIRMED') {
                     $errors["lines.{$i}.purchase_order_line_idx"] = ['확정 상태의 발주만 입고할 수 있습니다. ( ' . PurchaseOrder::STATUSES[$pol->order->status] . ' )'];
                 } elseif ((int) $pol->item_idx !== (int) $row['item_idx']) {
-                    $errors["lines.{$i}.item_idx"] = ['발주 줄의 품목과 다릅니다.'];
+                    $errors["lines.{$i}.item_idx"] = ['발주 품목과 다릅니다.'];
                 } elseif ($pol->line_status === 'CANCELED') {
-                    $errors["lines.{$i}.purchase_order_line_idx"] = ['취소된 발주 줄입니다.'];
+                    $errors["lines.{$i}.purchase_order_line_idx"] = ['취소된 발주 품목입니다.'];
                 } else {
                     $idx    = $pol->purchase_order_line_idx;
                     $remain = $this->remainingQty($pol) - ($taken[$idx] ?? 0);
@@ -242,7 +242,7 @@ class ReceiptService {
         //   원장 + · 발주 입고 수량은 남은 채 줄만 취소가 됐다 ) — 부르는 쪽이 트랜잭션을 연다 ( ReceiptController::cancel )
         $line = StockTxnLine::whereKey($line->stock_txn_line_idx)->lockForUpdate()->first();
         if (!$line || $line->line_status === 'CANCELED') {
-            throw ValidationException::withMessages(['line' => ['이미 취소된 줄입니다.']]);
+            throw ValidationException::withMessages(['line' => ['이미 취소된 품목입니다.']]);
         }
 
         if ($line->line_status === 'DONE') {

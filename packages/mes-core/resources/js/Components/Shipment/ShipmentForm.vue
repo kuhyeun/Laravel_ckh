@@ -71,7 +71,7 @@
 
             <!-- 줄 -->
             <div class="flex items-center gap-2 mt-4 mb-1.5 shrink-0">
-                <span class="text-xs font-semibold text-gray-500">출하 줄</span>
+                <span class="text-xs font-semibold text-gray-500">출하 품목</span>
                 <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
                 <p v-if="errors.lines" class="text-xs text-red-500">{{ errors.lines[0] }}</p>
                 <div class="flex-1"></div>
@@ -79,7 +79,7 @@
                     <BaseButton variant="secondary" :disabled="!form.partner_idx" @click="togglePicker">+ 수주 품목</BaseButton>
                     <!-- 11-27 : 고르면 바로 줄 추가 ( [추가] 단추 없앰 — 고른 뒤 칸은 다시 비워 다음 품목을 바로 고른다 ) -->
                     <ItemPicker v-model="addItemIdx" :remote="SALE_REMOTE" show-type class="w-56" placeholder="+ 품목 ( 수주 없이 )" @select="it => it && addItemLine(it)" />
-                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄 ( 수주 없이 )" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개 ( 수주 없이 )" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                 </template>
             </div>
 
@@ -134,7 +134,7 @@
             </div>
 
             <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2">
-                <p v-if="!lines.length" class="py-6 text-center text-xs text-gray-400">[+ 수주 품목] 또는 [+ 품목] 으로 줄을 넣으세요.</p>
+                <p v-if="!lines.length" class="py-6 text-center text-xs text-gray-400">[+ 수주 품목] 또는 [+ 품목] 으로 품목을 넣으세요.</p>
                 <div v-for="(l, i) in lines" :key="l._key" class="border border-gray-200 rounded">
                     <!-- 줄 머리 -->
                     <div class="flex items-center gap-3 px-2 py-1.5 bg-gray-50">
@@ -155,7 +155,7 @@
                         <span class="text-xs text-gray-500 w-8">{{ l.spec_unit }}</span>
                         <label class="text-xs text-gray-500" title="거래명세서 단가 — 기본 = 수주 단가 · 품목 기준가">단가</label>
                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-24 text-right" :disabled="!editable" />
-                        <button v-if="editable" type="button" class="text-gray-400 hover:text-red-500" title="줄 빼기" @click="lines.splice(i, 1)">✕</button>
+                        <button v-if="editable" type="button" class="text-gray-400 hover:text-red-500" title="품목 빼기" @click="lines.splice(i, 1)">✕</button>
                     </div>
                     <p v-if="lineErr(i)" class="px-3 py-1 text-xs text-red-500">{{ lineErr(i) }}</p>
                     <p v-if="pending && l.qty !== '' && Number(l.qty) > available(l) + 1e-9" class="px-3 py-1 text-xs text-amber-600">⚠ 가용 재고( {{ fmtNum(available(l)) }} )보다 많습니다.</p>
@@ -482,7 +482,7 @@ async function run(fn, done) {
             errors.value = e.response.data.errors ?? {};
             const shown = /^(partner_idx|plan_date|manager_name|site_idx|ship_address|lines|lines\.\d+\..+)$/;
             const other = Object.entries(errors.value).filter(([k]) => !shown.test(k)).flatMap(([, v]) => v);
-            errorMsg.value = other.join('\n') || (Object.keys(errors.value).some(k => k.startsWith('lines.')) ? '줄의 빨간 글을 확인하세요.' : '');
+            errorMsg.value = other.join('\n') || (Object.keys(errors.value).some(k => k.startsWith('lines.')) ? '품목의 빨간 글을 확인하세요.' : '');
             if (errors.value.status?.length) showFlash(errors.value.status.join('\n'), true);   // 상태로 막힌 이유( 예 : 취소된 수주 )는 알림으로도
         } else {
             errorMsg.value = failMsg(e);
@@ -671,7 +671,7 @@ async function addLot(lotIdx, no, all) {
             if (info.item.is_sale === 'N') { say(`${lotNo} : ${info.item.item_code} 은( 는 ) 판매 품목이 아닙니다. ( 품목관리 판매 여부 )`, true); return false; }
             await addItemLine(info.item);
             line = lines.value[lines.value.length - 1];
-            if (info.had_orders) say(`${lotNo} : 수주를 모두 출하해 「수주 없이」 줄로 담았습니다.`);
+            if (info.had_orders) say(`${lotNo} : 수주를 모두 출하해 「수주 없이」 품목으로 담았습니다.`);
         }
     }
     if (!hitsIn(line).length) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 다른 출하대기에 잡혀 있거나 재고 0 )`, true); return false; }

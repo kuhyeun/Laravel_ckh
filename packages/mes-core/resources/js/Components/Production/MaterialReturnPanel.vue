@@ -105,7 +105,7 @@
                             </td>
                             <td class="px-1.5 py-1"><BaseInput v-model="r.qty" type="number" min="0" size="md" class="w-full text-right" /></td>
                             <td class="px-1.5 py-1"><WarehouseSelect v-model="r.warehouse_idx" :options="warehouses" size="md" class="w-full" /></td>
-                            <td class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="leftRows.splice(i, 1)">✕</button></td>
+                            <td class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="잔재 삭제" @click="leftRows.splice(i, 1)">✕</button></td>
                         </tr>
                     </tbody>
                 </table>
@@ -115,7 +115,7 @@
 
                 <div v-if="leftovers.length">
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="text-xs font-semibold text-gray-500">잔재 입고 이력 <span class="font-normal text-gray-400">{{ leftovers.length }} 줄</span></span>
+                        <span class="text-xs font-semibold text-gray-500">잔재 입고 이력 <span class="font-normal text-gray-400">{{ leftovers.length }}건</span></span>
                     </div>
                     <table class="w-full min-w-[1072px] table-fixed text-xs">
                         <colgroup><col class="w-8"><col class="w-32"><col class="w-48"><col><col class="w-56"><col class="w-56"><col class="w-28"><col class="w-24"><col class="w-14"><col class="w-24"></colgroup>
@@ -155,7 +155,7 @@
         <!-- 반납 이력 -->
         <div class="shrink-0 border-t border-gray-200 max-h-72 flex flex-col">
             <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70">
-                <span class="text-sm font-semibold text-gray-600">반납 이력 <span class="text-xs text-gray-400">{{ history.length }} 줄</span></span>
+                <span class="text-sm font-semibold text-gray-600">반납 이력 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
             </div>
             <div class="overflow-auto">
                 <table class="w-full min-w-[1024px] table-fixed text-xs">
@@ -280,7 +280,7 @@ async function saveLeft() {
     if (loading.value || loadedWo.value !== props.woIdx) return;
     leftError.value = '';
     const bad = leftRows.value.findIndex(r => !sourceOf(r) || !r.item_idx || !(num(r.qty) > 0) || r.warehouse_idx === '');
-    if (bad >= 0) { leftError.value = `${bad + 1}번째 줄 : 원 자재 · 잔재 품목 · 수량 · 창고를 모두 넣으세요.`; return; }
+    if (bad >= 0) { leftError.value = `${bad + 1}번째 잔재 : 원 자재 · 잔재 품목 · 수량 · 창고를 모두 넣으세요.`; return; }
     saving.value = true;
     try {
         const { data } = await window.axios.post(route(props.routes.leftoverSave), {
@@ -290,7 +290,7 @@ async function saveLeft() {
                 item_idx: Number(r.item_idx), qty: String(r.qty), warehouse_idx: Number(r.warehouse_idx),
             })),
         });
-        const base = `${data.txn_no} 잔재 ${leftRows.value.length}줄을 입고했습니다.`;
+        const base = `${data.txn_no} 잔재 ${leftRows.value.length}건을 입고했습니다.`;
         emit('flash', data.warnings?.length ? `${base} ⚠ ${data.warnings.join(' / ')}` : base, false);
         leftRows.value = [];
         await load();
@@ -304,14 +304,14 @@ async function saveLeft() {
 async function cancelLeft() {
     const target = leftovers.value.filter(x => leftChecked.value.includes(x.stock_txn_line_idx));
     if (!target.length) return;
-    const r = await showAlert('잔재 입고 취소', `${target.length}줄( ${target.slice(0, 3).map(x => x.lot_no || x.item_code).join(', ')}${target.length > 3 ? ' …' : ''} )의 잔재 입고를 취소합니다.\n창고 재고에서 빠집니다.`, 'warning', 'confirm');
+    const r = await showAlert('잔재 입고 취소', `${target.length}건( ${target.slice(0, 3).map(x => x.lot_no || x.item_code).join(', ')}${target.length > 3 ? ' …' : ''} )의 잔재 입고를 취소합니다.\n창고 재고에서 빠집니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true;
     try {
         const { data } = await window.axios.post(route(props.routes.leftoverCancel), {
             work_order_idx: props.woIdx, stock_txn_line_idxs: target.map(x => x.stock_txn_line_idx),
         });
-        emit('flash', `${data.canceled}줄의 잔재 입고를 취소했습니다.`, false);
+        emit('flash', `${data.canceled}건의 잔재 입고를 취소했습니다.`, false);
         await load();
         emit('changed');
     } catch (e) {
@@ -390,15 +390,15 @@ async function save() {
 async function cancelChecked() {
     const target = history.value.filter(x => checked.value.includes(x.stock_txn_line_idx));
     if (!target.length) return;
-    const names = target.slice(0, 3).map(x => `${x.item_code} ${x.lot_no ?? ''}`).join(', ') + (target.length > 3 ? ` 외 ${target.length - 3}줄` : '');
-    const r = await showAlert('반납 취소', `${target.length}줄( ${names} )의 반납을 취소합니다.\n창고 재고에서 빠지고 이 지시가 다시 들고 있는 것으로 돌아갑니다.`, 'warning', 'confirm');
+    const names = target.slice(0, 3).map(x => `${x.item_code} ${x.lot_no ?? ''}`).join(', ') + (target.length > 3 ? ` 외 ${target.length - 3}건` : '');
+    const r = await showAlert('반납 취소', `${target.length}건( ${names} )의 반납을 취소합니다.\n창고 재고에서 빠지고 이 지시가 다시 들고 있는 것으로 돌아갑니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true;
     try {
         const { data } = await window.axios.post(route(props.routes.returnCancel), {
             work_order_idx: props.woIdx, stock_txn_line_idxs: target.map(x => x.stock_txn_line_idx),
         });
-        emit('flash', `${data.canceled}줄의 반납을 취소했습니다.`, false);
+        emit('flash', `${data.canceled}건의 반납을 취소했습니다.`, false);
         await load();
         emit('changed');
     } catch (e) {

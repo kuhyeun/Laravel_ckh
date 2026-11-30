@@ -78,8 +78,8 @@
                         <td class="px-2 py-1 truncate" :title="sourceText(p)">{{ p.partner_summary }}</td>
                         <td class="px-2 py-1 truncate" :title="`${p.item_code} ${p.item_name}`">{{ p.item_name }} <span class="text-gray-400">[{{ p.item_code }}]</span></td>
                         <td class="px-2 py-1 text-right">{{ fmtNum(p.qty) }} <span class="text-gray-400">{{ p.spec_unit }}</span></td>
-                        <td class="px-2 py-1 text-right">{{ fmtNum(p.directed_qty) }}</td>
-                        <td class="px-2 py-1 text-right font-semibold" :class="p.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(p.remain_qty) }}</td>
+                        <td class="px-2 py-1 text-right">{{ fmtNum(p.directed_qty) }} <span class="text-gray-400">{{ p.spec_unit }}</span></td>
+                        <td class="px-2 py-1 text-right font-semibold" :class="p.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(p.remain_qty) }} <span class="text-gray-400 font-normal">{{ p.spec_unit }}</span></td>
                         <td class="px-2 py-1 text-center font-semibold" :style="{ color: planStatusColor(p.display_status) }">{{ planStatusLabel(p.display_status) }}</td>
                     </tr>
                 </tbody>

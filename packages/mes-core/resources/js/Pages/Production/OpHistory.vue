@@ -2,7 +2,8 @@
      - 조회만 ( 입력 · 취소는 공정실적관리 ) — 이력 행 클릭 → 그 품목 줄의 실적 상세 모달( OpHistoryDetail — 공정별 · 실적 전체 · 자재 · 입고 )
      - 검색 : 기간( 작업 일시 · 등록 일시 · 착수 예정 ) + 검색어( 줄 번호 · 품번 · 품명 · LOT ) + 공정 · 작업자 · 설비 + 취소 포함
      - 탭 : 실적 이력( 서버 페이징 · 엑셀 ) / 집계( 품목 · 공정 · 작업자 · 설비 · 일자 — 행 클릭 → 그 값으로 이력 )
-            / 일정( 11-23 · 작업지시서별 품목 줄 간트 — 지시서별( 왼쪽 목록에서 하나 ) · 전체( 위아래로 쌓기 ) · 공정까지 보기 · 줄 클릭 → 실적 상세 ) -->
+            / 일정( 11-23 · 작업지시서별 품목 줄 간트 — 지시서별( 왼쪽 목록에서 하나 ) · 전체( 위아래로 쌓기 ) · 공정까지 보기 · 줄 클릭 → 실적 상세 )
+              11-30 : [카드 | 간트] — 기본 카드( ScheduleCards : 생산 · 지시 · 남은 수량 · 기한 D-day · 수량 / 기간 막대 · 공정 ) · 간트는 전과 같다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
@@ -64,11 +65,16 @@
                     <button v-for="m in VIEW_MODES" :key="m.value" type="button" class="px-2.5 py-1 transition-colors"
                         :class="viewMode === m.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="viewMode = m.value">{{ m.label }}</button>
                 </div>
-                <BaseCheckbox v-model="showOps" variant="checkbox">공정까지 보기</BaseCheckbox>
-                <span class="text-[11px] text-gray-400">기간 = 지시서 일정이 겹치는 것( 비면 오늘 ±30 일 ) · 줄을 누르면 실적 상세 · 막대에 마우스를 올리면 자세히</span>
+                <!-- 카드 | 간트 ( 11-30 ) -->
+                <div class="inline-flex rounded border border-gray-300 overflow-hidden text-xs">
+                    <button v-for="m in DISPLAY_MODES" :key="m.value" type="button" class="px-2.5 py-1 transition-colors"
+                        :class="display === m.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="display = m.value">{{ m.label }}</button>
+                </div>
+                <BaseCheckbox v-if="display === 'gantt'" v-model="showOps" variant="checkbox">공정까지 보기</BaseCheckbox>
+                <span class="text-[11px] text-gray-400">기간 = 지시서 일정이 겹치는 것( 비면 오늘 ±30 일 ) · {{ display === 'gantt' ? '줄을 누르면 실적 상세 · 막대에 마우스를 올리면 자세히' : '카드를 누르면 실적 상세 · 생산 = 생산 입고 수량' }}</span>
             </div>
             <!-- 범례 ( 11-27 · 표 바로 위 — 계획 · 실제를 위아래 두 막대로 ) -->
-            <div class="flex items-center flex-wrap gap-x-5 gap-y-1 px-3 py-1.5 border-t border-gray-200 bg-white shrink-0 text-xs text-gray-600">
+            <div v-if="display === 'gantt'" class="flex items-center flex-wrap gap-x-5 gap-y-1 px-3 py-1.5 border-t border-gray-200 bg-white shrink-0 text-xs text-gray-600">
                 <span class="inline-flex items-center gap-1.5"><span class="w-7 h-3 rounded-sm border border-slate-400 bg-slate-100"></span><b class="font-semibold">계획</b> 착수 ~ 기한 <span class="text-gray-400">( 공정은 작업지시의 공정 기간 · 시작이 없으면 앞 공정 기한부터 )</span></span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-7 h-2 rounded-sm bg-blue-500"></span><b class="font-semibold">실제</b> 진행 중 <span class="text-gray-400">( 첫 실적 ~ 오늘 )</span></span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-7 h-2 rounded-sm bg-green-500"></span>완료</span>
@@ -87,14 +93,15 @@
                         </div>
                         <div class="mt-0.5 flex items-center gap-2 text-gray-500">
                             <span>{{ s.start_date }} ~ {{ s.due_date ?? '' }}</span>
-                            <span class="ml-auto">줄 {{ s.lines.length }} · {{ sheetPct(s) }}%</span>
+                            <span class="ml-auto">품목 {{ s.lines.length }} · {{ sheetPct(s) }}%</span>
                         </div>
                     </button>
                     <p v-if="!schedule.sheets.length && !loading" class="py-6 text-center text-xs text-gray-400">조건에 맞는 작업지시서가 없습니다.</p>
                 </div>
                 <!-- 간트 -->
-                <div class="flex-1 min-w-0 overflow-auto">
-                    <ScheduleGantt v-if="ganttSheets.length" :sheets="ganttSheets" :from="ganttRange.from" :to="ganttRange.to" :show-ops="showOps" @open="openLine" />
+                <div class="flex-1 min-w-0 overflow-auto" :class="display === 'card' ? 'bg-gray-50/60 border-t border-gray-200' : ''">
+                    <ScheduleCards v-if="display === 'card' && ganttSheets.length" :sheets="ganttSheets" @open="openLine" />
+                    <ScheduleGantt v-else-if="ganttSheets.length" :sheets="ganttSheets" :from="ganttRange.from" :to="ganttRange.to" :show-ops="showOps" @open="openLine" />
                     <p v-else-if="!loading" class="py-10 text-center text-xs text-gray-400">{{ schedule.sheets.length ? '왼쪽에서 작업지시서를 고르세요.' : '조건에 맞는 작업지시서가 없습니다.' }}</p>
                 </div>
                 <div v-if="loading" class="absolute inset-0 flex items-center justify-center bg-white/60 text-xs text-gray-500">불러오는 중…</div>
@@ -104,7 +111,7 @@
         <!-- 집계 -->
         <div v-show="tab === 'summary'" class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center gap-3 px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">집계 · <span class="text-xs text-gray-400">{{ summaryRows.length.toLocaleString() }} 줄</span></span>
+                <span class="text-sm font-semibold text-gray-600">집계 · <span class="text-xs text-gray-400">{{ summaryRows.length.toLocaleString() }}건</span></span>
                 <BaseSelect v-model="group" :options="GROUPS" size="md" class="w-28" @update:modelValue="loadSummary" />
                 <span class="text-xs text-gray-400">취소된 실적은 빼고 셉니다 · 행을 누르면 그 값으로 이력을 봅니다</span>
                 <div class="flex-1"></div>
@@ -140,6 +147,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import OpHistoryDetail from '@core/Components/Production/OpHistoryDetail.vue';
 import ScheduleGantt from '@core/Components/Production/ScheduleGantt.vue';
+import ScheduleCards from '@core/Components/Production/ScheduleCards.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
@@ -157,7 +165,9 @@ const DATE_BASES = [
     { value: 'created', label: '등록 일시' },
     { value: 'start',   label: '착수 예정' },
 ];
-const TABS = [{ key: 'list', label: '실적 이력' }, { key: 'summary', label: '집계' }, { key: 'schedule', label: '일정' }];
+const TABS = [{ key: 'list', label: '실적 이력' },
+            //   { key: 'summary', label: '집계' },
+              { key: 'schedule', label: '일정' }];
 const GROUPS = [
     { value: 'item',      label: '품목별' },
     { value: 'process',   label: '공정별' },
@@ -168,7 +178,7 @@ const GROUPS = [
 
 // 검색 조건 ( 서버 OpHistoryController applyKeyword 의 키 — 통합검색은 SearchBar 가 붙인다 )
 const SEARCH_FIELDS = [
-    { value: 'wo_no',     label: '줄 번호' },
+    { value: 'wo_no',     label: '작업지시 번호' },
     { value: 'item_code', label: '품번' },
     { value: 'item_name', label: '품명' },
     { value: 'lot_no',    label: 'LOT' },
@@ -241,7 +251,7 @@ function onSort({ key, dir }) { sort.key = key; sort.dir = dir; paging.page = 1;
 
 // 엑셀 : 지금 조건 전체
 const exportColumns = [
-    { header: '작업 일시', name: 'worked_at' }, { header: '줄 번호', name: 'wo_no' }, { header: '품번', name: 'item_code' }, { header: '품명', name: 'item_name' }, { header: '규격', name: 'item_spec' }, { header: '재질', name: 'item_material' },
+    { header: '작업 일시', name: 'worked_at' }, { header: '작업지시 번호', name: 'wo_no' }, { header: '품번', name: 'item_code' }, { header: '품명', name: 'item_name' }, { header: '규격', name: 'item_spec' }, { header: '재질', name: 'item_material' },
     { header: 'LOT', name: 'lot_no' }, { header: '공정', name: 'op_label' }, { header: '설비', name: 'equipment_name' }, { header: '작업자', name: 'operator_name' },
     { header: '수량', name: 'qty' }, { header: '단위', name: 'spec_unit' }, { header: '입고', name: 'received_text' }, { header: '비고', name: 'remark' },
     { header: '입력자', name: 'creator_name' }, { header: '등록 일시', name: 'created_at' }, { header: '착수 예정', name: 'start_date' }, { header: '취소', name: 'canceled_text' },
@@ -315,7 +325,7 @@ function drillDown(row) {
     if (group.value === 'process')   search.process_idx = Number(row.key);
     if (group.value === 'operator')  search.operator_idx = Number(row.key);
     if (group.value === 'equipment') {
-        if (row.key === '0') { showFlash('설비 미지정 실적은 이력에서 설비 칸이 빈 줄입니다.'); }
+        if (row.key === '0') { showFlash('설비 미지정 실적은 이력에서 설비 칸이 빈 실적입니다.'); }
         else search.equipment_idx = Number(row.key);
     }
     if (group.value === 'day')       { search.from = row.key; search.to = row.key; }
@@ -325,6 +335,8 @@ function drillDown(row) {
 // ---- 일정 ( 간트 · 11-23 ) ----
 const VIEW_MODES = [{ value: 'sheet', label: '지시서별' }, { value: 'all', label: '전체' }];
 const viewMode      = ref('sheet');
+const DISPLAY_MODES = [{ value: 'card', label: '카드' }, { value: 'gantt', label: '간트' }];
+const display       = ref('card');   // 11-30 : 기본 카드
 const showOps       = ref(true);    // 공정까지 보기 — 기본 켬 ( 11-27 )
 const schedule      = reactive({ sheets: [], total: 0, from: '', to: '' });   // from · to = 조회한 기간 ( 서버가 돌려준 값 — 비우면 오늘 ±30 일 )
 const selectedSheet = ref(null);

@@ -20,6 +20,8 @@ use Illuminate\Validation\ValidationException;
  *     - 신규만( create ) : 이미 있는 키는 오류 / 신규+수정( upsert ) : 있으면 수정
  *     - 수정할 때 빈 칸은 바꾸지 않는다 ( 실수로 지워지지 않게 ) — 신규는 빈 칸 = 기본값
  *     - 필수 = 양식 JSON 의 required + 핸들러의 serverRequired ( JSON 으로 필수를 풀 수는 없다 )
+ *     - 키 자동 ( 11-30 ) : 처리기에 autoKey( data, reserved ) 가 있으면 키 칸은 필수가 아니다 — 비운 행은 신규로 보고 코드를 매긴다
+ *       ( 화면 등록과 같은 CodeGenerator · reserved = 파일 안에서 이미 쓴 코드 ) · 결과 목록의 키 = 「코드 ( 자동 )」
  *     - 파일 안에서 같은 키가 두 번 나오면 오류
  *     - 반영은 전부 성공일 때만, 한 트랜잭션 ( 하나라도 오류면 아무것도 저장하지 않는다 )
  */
@@ -42,9 +44,11 @@ class ExcelImportService {
         if (!$handler) {
             return $layout;
         }
-        $must = array_merge($handler->serverRequired(), [$handler->keyField()]);
+        $auto = method_exists($handler, 'autoKey');   // 키 자동 ( 11-30 ) — 키 칸은 필수가 아니다
+        $must = array_merge($handler->serverRequired(), $auto ? [] : [$handler->keyField()]);
         $layout['columns'] = array_map(
-            fn ($c) => in_array($c['field'] ?? null, $must, true) ? ['required' => true] + $c : $c,
+            fn ($c) => in_array($c['field'] ?? null, $must, true) ? ['required' => true] + $c
+                : ($auto && ($c['field'] ?? null) === $handler->keyField() ? ['required' => false] + $c : $c),
             $layout['columns'] ?? []
         );
         return $layout;
@@ -79,6 +83,11 @@ class ExcelImportService {
         $keyField   = $handler->keyField();
         $seen       = [];   // 키 → 처음 나온 행 번호
         $results    = [];
+        // 키 자동 ( 11-30 ) : 파일에 손으로 넣은 코드를 먼저 모아 두고, 매긴 코드도 더해 간다 ( 같은 파일 안에서 겹치지 않게 )
+        $autoKey    = method_exists($handler, 'autoKey');
+        $reserved   = $autoKey
+            ? array_values(array_filter(array_map(fn ($r) => $this->text($r['values'][$keyField] ?? null), $rows), fn ($v) => $v !== ''))
+            : [];
 
         foreach ($rows as $r) {
             $rowNo    = (int) ($r['row'] ?? 0);
@@ -109,17 +118,28 @@ class ExcelImportService {
             }
 
             // 2) 키 · 파일 안 중복 · 모드
+            // 키 자동 ( 11-30 ) : 키를 비운 행 = 신규 — 화면 등록과 같이 코드를 매긴다
+            $generated = false;
+            if ($autoKey && !isset($converted[$keyField]) && !in_array($keyField, $failed, true)) {
+                $code = $handler->autoKey(array_merge($handler->baseData(null), $converted), $reserved);
+                if ($code !== null && $code !== '') {
+                    $converted[$keyField] = $code;
+                    $reserved[] = $code;
+                    $generated  = true;
+                }
+            }
             // 행 열쇠 : 기본 = 키 필드 / 처리기가 rowKey 를 두면 그것 ( 예: 자재 = 품번 + 규격 ) · 메시지에는 keyLabel
             $key      = isset($converted[$keyField]) ? (string) $converted[$keyField] : '';
             if ($key !== '' && method_exists($handler, 'rowKey')) {
                 $key = $handler->rowKey($converted);
             }
-            $label    = method_exists($handler, 'keyLabel') ? $handler->keyLabel($key) : $key;
+            $label    = (method_exists($handler, 'keyLabel') ? $handler->keyLabel($key) : $key) . ($generated ? ' ( 자동 )' : '');
             $existing = $key !== '' ? $handler->find($key) : null;
             $action   = $existing ? 'update' : 'create';
 
             if ($key === '') {
-                $messages[] = ($attributes[$keyField] ?? $keyField) . ' 은(는) 필수입니다.';
+                // 키 자동이면 못 매긴 까닭( 예: 대분류 없음 · 오류 )이 필수 · 변환 검사에서 따로 나온다 — 필수 문구는 붙이지 않는다
+                if (!$autoKey) $messages[] = ($attributes[$keyField] ?? $keyField) . ' 은(는) 필수입니다.';
             } elseif (isset($seen[$key])) {
                 $messages[] = "파일 안에서 중복됩니다. ( {$seen[$key]}행과 같은 " . ($attributes[$keyField] ?? $keyField) . ' )';
             } else {
@@ -131,6 +151,10 @@ class ExcelImportService {
 
             // 3) 시작 데이터 + 엑셀 값 ( 수정은 빈 칸 유지, 신규는 빈 칸 = 기본값 )
             $data = array_merge($handler->baseData($existing), $converted);
+            // 화면과 같이 값에 따라 채우는 칸 ( 처리기에 prepare 가 있으면 · 예: 대분류 세트 → 소분류 세트 · 11-30 ) — 필수 검사 전에
+            if (method_exists($handler, 'prepare')) {
+                $data = $handler->prepare($data, $existing);
+            }
 
             // 4) 필수 ( 양식 required + 서버 필수 )
             foreach ($columns as $field => $col) {

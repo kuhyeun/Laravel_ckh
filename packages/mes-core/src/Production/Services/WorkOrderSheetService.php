@@ -108,7 +108,7 @@ class WorkOrderSheetService {
                     ? $savedBy[(int) $line['parent_line']]->work_order_idx
                     : ($line['parent_work_order_idx'] ?? null);
                 if ($parentIdx !== null && (!$sheetLines->has((int) $parentIdx) || (int) $parentIdx === (int) $child->work_order_idx)) {
-                    $errors["lines.{$n}.item_idx"] = ['반제품 줄의 완제품 줄을 찾을 수 없습니다. 다시 열어 주세요.'];
+                    $errors["lines.{$n}.item_idx"] = ['반제품의 완제품을 찾을 수 없습니다. 다시 열어 주세요.'];
                     continue;
                 }
                 if ((int) $child->parent_work_order_idx !== (int) $parentIdx) {
@@ -183,7 +183,7 @@ class WorkOrderSheetService {
         $busy = $open->filter(fn (WorkOrder $w) => $w->status !== 'WAIT');
         if ($busy->isNotEmpty()) {
             throw ValidationException::withMessages(['status' => [
-                "{$sheet->sheet_no} 에 " . WorkOrder::STATUSES[$busy->first()->status] . " 상태인 품목( {$busy->first()->wo_no} )이 있어 지시서 전체를 취소할 수 없습니다. 대기 상태인 줄만 [줄 취소] 하세요.",
+                "{$sheet->sheet_no} 에 " . WorkOrder::STATUSES[$busy->first()->status] . " 상태인 품목( {$busy->first()->wo_no} )이 있어 지시서 전체를 취소할 수 없습니다. 대기 상태인 품목만 [품목 취소] 하세요.",
             ]]);
         }
         if ($open->isEmpty()) {

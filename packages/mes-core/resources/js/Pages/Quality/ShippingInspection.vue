@@ -33,7 +33,7 @@
                     :data="rows"
                     :columns="columns"
                     :pagination="paging"
-                    empty-text="조건에 맞는 출하 줄이 없습니다."
+                    empty-text="조건에 맞는 출하 품목이 없습니다."
                     @row-click="openForm"
                     @page="onPage"
                     @sort="onSort"
@@ -84,7 +84,7 @@ const search   = reactive({ date_basis: 'plan_date', from: '', to: '', keyword: 
 const partners = ref([]);
 
 const columns = [
-    { header: '출하 줄', name: 'line_label', width: 190, className: 'cursor-pointer', lockHide: true },
+    { header: '출하 품목', name: 'line_label', width: 190, className: 'cursor-pointer', lockHide: true },
     { header: '출하 예정', name: 'plan_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer' },
     { header: '고객사', name: 'partner_name', width: 140, className: 'cursor-pointer', escapeHTML: true },
     { header: '품목', name: 'item_code', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true,

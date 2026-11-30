@@ -38,6 +38,56 @@ class EquipmentController extends Controller {
         return (int) (Auth::user()?->user_level ?? 99) <= 1;
     }
 
+    // ---- 설비 위치 지정 ( 11-30 · 배치도 한 장 — equipment_layout ) ----
+    public const LAYOUT_W = 1600;   // 기준 좌표 ( 화면은 비율로 줄여 그린다 )
+    public const LAYOUT_H = 900;
+
+    // 배치도 : 사용 중 설비 전체 + 놓인 박스 ( 미사용 설비의 박스는 기록만 남기고 보내지 않는다 )
+    public function layout() {
+        $equipments = Equipment::where('is_use', 'Y')->orderBy('equipment_name')->get(['equipment_idx', 'equipment_code', 'equipment_name']);
+        $useIds     = $equipments->pluck('equipment_idx')->flip();
+        $boxes      = \Illuminate\Support\Facades\DB::table('equipment_layout')->orderBy('sort_order')->orderBy('equipment_layout_idx')->get()
+            ->filter(fn ($b) => $b->kind === 'ZONE' || isset($useIds[$b->equipment_idx]))
+            ->map(fn ($b) => ['kind' => $b->kind, 'equipment_idx' => $b->equipment_idx, 'label' => $b->label, 'x' => (int) $b->x, 'y' => (int) $b->y, 'w' => (int) $b->w, 'h' => (int) $b->h])
+            ->values();
+        return response()->json(['width' => self::LAYOUT_W, 'height' => self::LAYOUT_H, 'equipments' => $equipments, 'boxes' => $boxes]);
+    }
+
+    // 저장 : 화면의 박스 그대로 통째로 바꿔 쓴다 ( 한 트랜잭션 ) — 미사용 설비의 박스는 남겨 둔다 ( 다시 사용하면 원래 자리 )
+    public function saveLayout(Request $request) {
+        $v = $request->validate([
+            'boxes'                 => 'present|array|max:1000',
+            'boxes.*.kind'          => 'required|in:EQUIP,ZONE',
+            'boxes.*.equipment_idx' => 'required_if:boxes.*.kind,EQUIP|nullable|integer|distinct|exists:equipment,equipment_idx',
+            'boxes.*.label'         => 'nullable|string|max:60',
+            'boxes.*.x'             => 'required|integer|min:0|max:' . self::LAYOUT_W,
+            'boxes.*.y'             => 'required|integer|min:0|max:' . self::LAYOUT_H,
+            'boxes.*.w'             => 'required|integer|min:20|max:' . self::LAYOUT_W,
+            'boxes.*.h'             => 'required|integer|min:20|max:' . self::LAYOUT_H,
+        ], [], ['boxes.*.equipment_idx' => '설비', 'boxes.*.label' => '구역 글자']);
+
+        $DB  = \Illuminate\Support\Facades\DB::class;
+        $now = now();
+        $me  = (int) Auth::id();
+        $DB::transaction(function () use ($v, $DB, $now, $me) {
+            $unused = Equipment::where('is_use', 'N')->pluck('equipment_idx');
+            $DB::table('equipment_layout')->where(fn ($q) => $q->where('kind', 'ZONE')->orWhereNotIn('equipment_idx', $unused))->delete();
+            $keep = $DB::table('equipment_layout')->pluck('equipment_idx')->flip();   // 남겨 둔 미사용 설비
+            $rows = [];
+            foreach (array_values($v['boxes']) as $i => $b) {
+                $isEq = $b['kind'] === 'EQUIP';
+                if ($isEq && isset($keep[$b['equipment_idx']])) continue;
+                $rows[] = [
+                    'kind' => $b['kind'], 'equipment_idx' => $isEq ? $b['equipment_idx'] : null, 'label' => $isEq ? null : (trim((string) ($b['label'] ?? '')) ?: null),
+                    'x' => $b['x'], 'y' => $b['y'], 'w' => $b['w'], 'h' => $b['h'], 'sort_order' => $i,
+                    'create_account_idx' => $me, 'create_datetime' => $now,
+                ];
+            }
+            foreach (array_chunk($rows, 200) as $chunk) $DB::table('equipment_layout')->insert($chunk);
+        });
+        return response()->json(['message' => 'Success']);
+    }
+
     // 목록 : 검색어( 코드·명 ) + 사용 여부. 이 설비를 쓰는 공정 수 포함
     public function list(Request $request) {
         $validated = $request->validate([

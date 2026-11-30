@@ -194,6 +194,9 @@ return [
         // 생산계획표 ( 11-19 ) — 작업지시관리의 [생산계획표] 단추 ( 설비별 · 날짜별 계획을 A4 가로로 보고 인쇄 )
         'plan_sheet'           => [ 'name' => '생산계획표 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
                                     'remark' => '켜면 작업지시관리에 [생산계획표] 단추가 생깁니다. 설비별 · 날짜별 작업 계획( 도번 · 수량 · 작업자 )을 A4 가로로 보고 인쇄합니다' ],
+        // 실적 등록 단순 화면 ( 11-30 ) — 켜면 공정 실적 창의 [실적 등록] 이 큰 글씨 · 숫자 패드 화면( OpRunSimpleModal ) · 끄면 지금 화면( OpRunFormModal )
+        'op_run_simple'        => [ 'name' => '실적 등록 단순 화면', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                                    'remark' => '켜면 실적 등록 창이 현장용 단순 화면이 됩니다 ( 큰 글씨 · 숫자 패드 · 큰 단추 ). 비고와 투입 LOT 선택은 숨기고, 투입 LOT 는 저장할 때 먼저 들어온 LOT 부터 자동으로 연결합니다' ],
         'scan_qty_presets'     => [ 'name' => '수량 바코드 값', 'value' => '5,10,50,100,150,200', 'category' => 'RULE', 'type' => 'STRING', 'visible' => false ],
         'equipment_manual_qty' => [ 'name' => '설비 실적 수동 입력 허용', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL', 'editable_by' => 'SYSTEM_ADMIN', 'visible' => false ],
     ],

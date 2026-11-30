@@ -9,7 +9,7 @@
 
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">외주 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 줄 · 출고 − · 입고 +( 합격분 )</span></span>
+                <span class="text-sm font-semibold text-gray-600">외주 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }}건 · 출고 − · 입고 +( 합격분 )</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="grid" />
                     <ExcelExportButton :rows="exportRows" :columns="columns" :grid="grid" filename="외주이력" />
@@ -59,7 +59,7 @@ const columns = [
     { header: '외주 공정', name: 'process_name', width: 100, className: 'cursor-pointer', escapeHTML: true },
     { header: '수량', name: 'move_qty', width: 100, align: 'right', className: 'cursor-pointer',
       formatter: ({ row, value }) => `<span style="color:${value < 0 ? COLORS.red600 : COLORS.blue700}">${value > 0 ? '+' : ''}${fmtQty(value, row.spec_unit)}</span>` },
-    { header: '불합격', name: 'fail_qty', width: 80, align: 'right', className: 'cursor-pointer', formatter: ({ value }) => value ? fmtNum(value) : '0' },
+    { header: '불합격', name: 'fail_qty', width: 80, align: 'right', className: 'cursor-pointer', formatter: ({ row, value }) => value ? fmtQty(value, row.spec_unit) : '0' },   // 단위 ( 11-30 )
     { header: '외주 금액', name: 'amount', width: 100, align: 'right', className: 'cursor-pointer', formatter: ({ row, value }) => row.kind === 'ISSUE' ? fmtNum(value, 0) : '0' },
 ];
 

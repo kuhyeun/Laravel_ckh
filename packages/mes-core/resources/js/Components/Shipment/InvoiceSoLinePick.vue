@@ -43,7 +43,7 @@
                 </table>
             </div>
         </div>
-        <p class="mt-2 text-[11px] text-gray-400">가져온 줄의 수량은 남은 수량( 없으면 수주 수량 )으로 들어오고, 명세서에서 고칠 수 있습니다. 수주와의 연결은 남기지 않습니다.</p>
+        <p class="mt-2 text-[11px] text-gray-400">가져온 품목의 수량은 남은 수량( 없으면 수주 수량 )으로 들어오고, 명세서에서 고칠 수 있습니다. 수주와의 연결은 남기지 않습니다.</p>
 
         <ModalFooter>
             <BaseButton size="sm" variant="secondary" @click="emit('close')">취소</BaseButton>

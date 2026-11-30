@@ -1,7 +1,7 @@
 <!-- 날짜 · 일시 선택 ( 2026-10-29 채택 — 모든 날짜 · 일시 입력 ) — @vuepic/vue-datepicker 11.0.3 을 감싼다
      - 라이브러리는 이 파일 안에서만 쓴다 ( 바꾸거나 지울 때 이 파일만 고치면 된다 — vite.config.js alias 2줄 · package.json )
      - 값은 브라우저 기본 입력과 같은 문자열 : date = "2026-10-29" / datetime = "2026-10-29T15:00" ( 서버 · 화면 로직을 바꾸지 않고 갈아 끼우게 )
-     - mode : date | datetime · size : sm | md ( BaseInput 과 같은 높이 ) · 일요일 빨강 · 토요일 파랑 · 테마 색은 시스템 파랑
+     - mode : date | datetime · size : sm | md ( BaseInput 과 같은 높이 ) | lg ( 11-30 · 현장용 큰 칸 52px + 큰 달력 — 실적 등록 단순 화면 ) · 일요일 빨강 · 토요일 파랑 · 테마 색은 시스템 파랑
      - range ( 11-27 · date 만 ) : 시작 ~ 끝을 한 번에 — 값 = [ 시작, 끝 ] ( 날짜 하나만 고르면 [ 그날, 그날 ] · 지우면 [ '', '' ] ) · 칸에는 「시작 ~ 끝」 -->
 <template>
     <div class="base-dp" :class="[`base-dp--${size}`, range ? 'base-dp--r' : mode === 'datetime' ? 'base-dp--dt' : 'base-dp--d']">
@@ -21,6 +21,7 @@
             :day-names="DAY_NAMES"
             :month-change-on-scroll="false"
             :teleport="true"
+            :ui="size === 'lg' ? { menu: 'dp-lg' } : {}"
             locale="ko"
             select-text="선택"
             cancel-text="취소"
@@ -48,7 +49,7 @@ import '@vuepic/vue-datepicker/dist/main.css';
 const props = defineProps({
     modelValue:  { type: [String, Array, null], default: '' },   // 빈 값 '' · null 모두 받음 ( 지우면 '' ) · range 면 [ 시작, 끝 ]
     mode:        { type: String, default: 'date' },   // date | datetime
-    size:        { type: String, default: 'md' },     // sm | md
+    size:        { type: String, default: 'md' },     // sm | md | lg ( 큰 칸 · 큰 달력 )
     disabled:    { type: Boolean, default: false },
     clearable:   { type: Boolean, default: false },
     placeholder: { type: String, default: '' },
@@ -125,6 +126,24 @@ const curTime = computed(() => {
 /* 입력칸 : BaseInput 과 같은 높이 · 테두리 · 포커스 */
 .base-dp .dp__input { height: 30px;   /* 11-27 : 32 → 30 ( 입력칸 · 버튼과 같게 ) */ color: theme('colors.gray.700'); }
 .base-dp--sm .dp__input { height: 28px; font-size: 13px; }
+/* lg ( 11-30 · 현장용 ) — 칸 52px · 글자 18px / 달력 메뉴( body 로 옮겨 그려짐 )는 .dp-lg 로 크게 */
+.base-dp--lg .dp__input { height: 52px; font-size: 18px; border-radius: 10px; padding-inline-start: 50px; }
+.base-dp--lg .dp__input_icon { inset-inline-start: 8px; }
+.base-dp--lg .dp__input_icon svg, .base-dp--lg svg.dp__input_icon { width: 22px; height: 22px; }
+.dp-lg { font-size: 18px; --dp-font-size: 18px; --dp-cell-size: 52px; --dp-cell-padding: 8px; --dp-button-height: 44px; --dp-action-button-height: 44px; --dp-action-buttons-padding: 10px 20px; --dp-time-font-size: 2.2rem; --dp-menu-min-width: 420px; --dp-common-padding: 12px; }
+.dp-lg .dp__month_year_select { height: 44px; font-size: 18px; }
+.dp-lg .dp__calendar_header_item { height: 40px; font-size: 16px; }
+.dp-lg .dp__action_button { font-size: 16px; }
+.dp-lg .dp__inc_dec_button { width: 40px; height: 40px; }
+.dp-lg .dp__inc_dec_button svg { width: 32px; height: 32px; }
+.dp-lg .dp__time_col_reg_inline { padding: 0 18px; }
+.dp-lg .dp__time_display_inline { min-width: 72px; padding: 10px 14px; font-size: 26px; font-weight: 600; }
+.dp-lg .dp__inc_dec_button_inline { height: 28px; justify-content: center; }
+.dp-lg .dp__inc_dec_button_inline svg { width: 28px; height: 28px; }
+.dp-lg .dp__overlay_cell, .dp-lg .dp__overlay_cell_active { padding: 14px 0; font-size: 20px; }
+.dp-lg .dp__action_row { padding: 12px 16px; }
+.dp-lg .dp__selection_preview { font-size: 16px; }
+.dp-lg .dp__action_button { height: 48px; padding: 0 24px; font-size: 18px; font-weight: 600; border-radius: 8px; }
 .base-dp .dp__input_focus { box-shadow: 0 0 0 2px theme('colors.gray.500 / 12%'); }
 .base-dp .dp__input_icon { color: theme('colors.gray.400'); }
 .base-dp .dp__input:hover + .dp__input_icon,

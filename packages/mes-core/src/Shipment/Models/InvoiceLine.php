@@ -11,5 +11,5 @@ class InvoiceLine extends Model {
     protected $primaryKey = 'invoice_line_idx';
     public $timestamps    = false;
 
-    protected $fillable = ['invoice_idx', 'line_no', 'item_idx', 'item_code', 'item_name', 'item_spec', 'unit', 'qty', 'unit_price', 'supply', 'tax', 'remark'];
+    protected $fillable = ['invoice_idx', 'line_no', 'item_idx', 'sales_order_line_idx', 'item_code', 'item_name', 'item_spec', 'unit', 'qty', 'unit_price', 'supply', 'tax', 'remark'];
 }

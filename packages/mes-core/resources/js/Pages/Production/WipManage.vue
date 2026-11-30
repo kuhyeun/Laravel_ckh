@@ -19,7 +19,7 @@
         <!-- 재공 이력 -->
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">재공 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 줄 · 실적 1건 = 생산( + ) · 앞 공정 투입( − )</span></span>
+                <span class="text-sm font-semibold text-gray-600">재공 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }}건 · 실적 1건 = 생산( + ) · 앞 공정 투입( − )</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="historyGrid" />
                     <ExcelExportButton :rows="exportHistory" :columns="historyColumns" :grid="historyGrid" filename="재공이력" />

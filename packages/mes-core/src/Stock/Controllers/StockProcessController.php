@@ -154,7 +154,11 @@ class StockProcessController extends Controller {
     }
 
     // LOT 전환 ( 11-25 ) — 다른 품목 새 LOT · LOT 분리 · 합치기 ( StockLotChangeService )
+    //   11-30 : 관리자( user_level 0 · 1 )만 — 일반 계정은 수량 조정만 ( 화면도 탭을 숨긴다 )
     public function lotChange(Request $request) {
+        if ((int) ($request->user()?->user_level ?? 99) > 1) {
+            return response()->json(['message' => 'LOT 전환은 관리자만 할 수 있습니다.'], 403);
+        }
         $data = $request->validate([
             'stock_balance_idx' => 'required|integer',
             'mode'              => 'required|in:' . implode(',', array_keys(StockLotChangeService::MODES)),

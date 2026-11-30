@@ -366,7 +366,7 @@ class ProcessInspectionController extends Controller {
             throw ValidationException::withMessages(['op' => ['검사 공정이 아닙니다.']]);
         }
         if (WorkOrder::whereKey($op->work_order_idx)->value('status') === 'DONE') {
-            throw ValidationException::withMessages(['op' => ['작업지시가 완료됐습니다. 공정실적에서 줄 완료를 먼저 취소하세요.']]);
+            throw ValidationException::withMessages(['op' => ['작업지시가 완료됐습니다. 공정실적에서 작업지시 완료를 먼저 취소하세요.']]);
         }
         $this->results->cancelComplete($op);
         return response()->json(['message' => 'Success']);

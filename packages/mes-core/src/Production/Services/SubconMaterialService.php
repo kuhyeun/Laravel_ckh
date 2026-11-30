@@ -253,7 +253,7 @@ class SubconMaterialService {
         $mine = StockTxnLine::whereIn('stock_txn_line_idx', $lineIdxs)
             ->whereHas('txn', fn ($q) => $q->where('txn_type', MaterialIssueService::TXN_TYPE)->where($col, $refIdx))->pluck('stock_txn_line_idx')->all();
         if (!$mine) {
-            throw ValidationException::withMessages(['lines' => ['이 외주 건의 출고 줄이 아닙니다. 새로고침하세요.']]);
+            throw ValidationException::withMessages(['lines' => ['이 외주 건의 출고 건이 아닙니다. 새로고침하세요.']]);
         }
         $gone = StockTxnLine::whereIn('stock_txn_line_idx', $mine)->where('lot_idx', '>', 0)->pluck('lot_idx')->unique()->all();
         $n = $this->issues->cancel($wo, $mine);

@@ -78,7 +78,7 @@ class SubconOrderService {
                 throw ValidationException::withMessages(['order_kind' => ['저장된 발주의 구분은 바꿀 수 없습니다.']]);
             }
             if (!$lines) {
-                throw ValidationException::withMessages(['lines' => [$kind === 'ITEM' ? '외주 품목을 한 줄 이상 넣으세요.' : '외주 공정을 한 줄 이상 넣으세요.']]);
+                throw ValidationException::withMessages(['lines' => [$kind === 'ITEM' ? '외주 품목을 하나 이상 넣으세요.' : '외주 공정을 하나 이상 넣으세요.']]);
             }
             foreach ($lines as $i => $l) {
                 if ($kind === 'ITEM' ? !empty($l['work_order_op_idx']) : empty($l['work_order_op_idx'])) {
@@ -97,7 +97,7 @@ class SubconOrderService {
             $keep = collect($lines)->pluck('subcon_order_line_idx')->filter()->map(fn ($x) => (int) $x)->all();
             foreach ($issuedLines as $l) {
                 if (!in_array((int) $l->subcon_order_line_idx, $keep, true)) {
-                    throw ValidationException::withMessages(['lines' => ["{$l->line_no}번 줄은 출고가 있어 지울 수 없습니다. 출고를 먼저 취소하세요."]]);
+                    throw ValidationException::withMessages(['lines' => ["{$l->line_no}번 품목은 출고가 있어 지울 수 없습니다. 출고를 먼저 취소하세요."]]);
                 }
             }
 
@@ -115,10 +115,10 @@ class SubconOrderService {
                 }
                 $was = !empty($l['subcon_order_line_idx']) ? $existing->get((int) $l['subcon_order_line_idx']) : null;
                 if (!empty($l['subcon_order_line_idx']) && !$was) {
-                    throw ValidationException::withMessages(["lines.{$i}.work_order_op_idx" => ['이 발주의 줄이 아닙니다. 새로고침하세요.']]);
+                    throw ValidationException::withMessages(["lines.{$i}.work_order_op_idx" => ['이 발주의 품목이 아닙니다. 새로고침하세요.']]);
                 }
                 if ($was && (int) $was->work_order_op_idx !== (int) $op->work_order_op_idx && ($progress[$was->subcon_order_line_idx]['issued'] ?? 0) > self::EPS) {
-                    throw ValidationException::withMessages(["lines.{$i}.work_order_op_idx" => ['출고가 있는 줄은 공정을 바꿀 수 없습니다.']]);
+                    throw ValidationException::withMessages(["lines.{$i}.work_order_op_idx" => ['출고가 있는 품목은 공정을 바꿀 수 없습니다.']]);
                 }
                 $wo = WorkOrder::find($op->work_order_idx);
                 if (!$was && (!in_array($wo?->status, ['WAIT', 'RUN'], true) || $op->status === 'DONE')) {
@@ -191,11 +191,11 @@ class SubconOrderService {
     private function itemLine(array $l, int $i, Collection $existing, array $progress, array &$warnings): array {
         $was = !empty($l['subcon_order_line_idx']) ? $existing->get((int) $l['subcon_order_line_idx']) : null;
         if (!empty($l['subcon_order_line_idx']) && !$was) {
-            throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['이 발주의 줄이 아닙니다. 새로고침하세요.']]);
+            throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['이 발주의 품목이 아닙니다. 새로고침하세요.']]);
         }
         $issued = $was ? ($progress[$was->subcon_order_line_idx]['issued'] ?? 0) : 0;
         if ($was && $issued > self::EPS && (int) $was->item_idx !== (int) ($l['item_idx'] ?? 0)) {
-            throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['출고가 있는 줄은 품목을 바꿀 수 없습니다.']]);
+            throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['출고가 있는 품목은 다른 품목으로 바꿀 수 없습니다.']]);
         }
         $item = \MesCore\Config\Models\Item::whereKey((int) ($l['item_idx'] ?? 0))->first();
         if (!$item || (!$was && $item->is_use !== 'Y')) {

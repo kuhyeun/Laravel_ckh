@@ -1,4 +1,4 @@
-<!-- 입고 상세 ( PUR-03 ) — 수정 없음. 줄마다 상태 · [검사]( 같은 검사완료 창 — C안 ) · 선택 줄 취소
+<!-- 입고 상세 ( PUR-03 ) — 수정 없음. 줄마다 상태 · [검사]( 같은 검사완료 창 — C안 ) · 선택 품목 취소
      - 검사대기 줄 취소 : 그냥 취소 ( 재고에 없음 ) / 입고완료 줄 취소 : 역분개 + 발주 입고 수량 되돌림
        그 LOT 이 이미 출고 · 이동됐으면 서버가 막는다 ( 하나라도 막히면 전부 되돌림 )
      - LOT 번호는 취소해도 남는다 ( 번호 재사용 없음 )
@@ -89,13 +89,13 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-xs text-gray-400 mt-1">입고는 고치지 않습니다( 입고일시만 [수정] ). 잘못 넣었으면 줄을 취소하고 다시 입고하세요. 이미 출고 · 이동된 LOT 은 취소할 수 없습니다.</p>
+            <p class="text-xs text-gray-400 mt-1">입고는 고치지 않습니다( 입고일시만 [수정] ). 잘못 넣었으면 품목을 취소하고 다시 입고하세요. 이미 출고 · 이동된 LOT 은 취소할 수 없습니다.</p>
         </template>
 
         <ModalFooter>
             <template #left>
                 <BaseButton v-if="canWrite && rc" size="sm" variant="danger" :disabled="!checked.length || saving" @click="cancelChecked">
-                    선택 줄 취소{{ checked.length ? ` ( ${checked.length} )` : '' }}
+                    선택 품목 취소{{ checked.length ? ` ( ${checked.length} )` : '' }}
                 </BaseButton>
                 <BaseButton v-if="label.can_lot && rc" size="sm" variant="secondary" :disabled="!checkedLots.length" @click="openLabel">
                     라벨 발행{{ checkedLots.length ? ` ( ${checkedLots.length} )` : '' }}
@@ -181,7 +181,7 @@ function onDateSaved() { load(); props.onChange?.(); }
 
 async function cancelChecked() {
     const labelNote = label.enabled ? '\n발행된 라벨은 함께 폐기됩니다.' : '';
-    const r = await showAlert('입고 줄 취소', `선택한 ${checked.value.length}줄을 취소합니다.\n입고완료된 줄은 재고에서 빠지고 발주 입고 수량도 되돌아갑니다.${labelNote}\n되돌릴 수 없습니다.`, 'warning', 'confirm');
+    const r = await showAlert('입고 품목 취소', `선택한 품목 ${checked.value.length}개를 취소합니다.\n입고완료된 품목은 재고에서 빠지고 발주 입고 수량도 되돌아갑니다.${labelNote}\n되돌릴 수 없습니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true; errorMsg.value = '';
     try {

@@ -76,7 +76,10 @@ const grid = ref(null);
 const partners = ref([]);
 
 const cell = (o) => ({ className: 'cursor-pointer', ...o });
-const num  = (name, header, width = 90) => cell({ header, name, width, align: 'right', formatter: ({ value }) => fmtNum(value) });
+// 수량 : 줄이 여럿인 발주는 비움 ( 11-30 · 수주 · 구매 목록과 같이 — 품목마다 단위가 달라 합이 의미 없다 ) · 하나면 「수량 단위」
+const num  = (name, header, width = 90) => cell({ header, name, width, align: 'right',
+    formatter: ({ row, value }) => row.line_count > 1 ? '' : `${fmtNum(value)}${row.spec_unit ? ' ' + escapeHtml(row.spec_unit) : ''}` });
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const columns = [
     cell({ header: '발주번호', name: 'order_no', width: 140, sortable: true }),
     cell({ header: '발주일', name: 'order_date', width: 100, align: 'center', sortable: true }),

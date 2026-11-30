@@ -19,7 +19,7 @@
 
         <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">출하 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건 ( 줄 × LOT )</span></span>
+                <span class="text-sm font-semibold text-gray-600">출하 이력 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건 ( 품목 × LOT )</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="mainGrid" />
                     <ExcelExportButton layout="shipment.history" :rows="exportRows" :columns="exportColumns" filename="출하이력" />

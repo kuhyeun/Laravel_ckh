@@ -104,6 +104,7 @@ class InvoiceController extends Controller {
             'lines.*.qty'        => 'required|numeric|min:-999999999999|max:999999999999',
             'lines.*.unit_price' => 'nullable|numeric|min:0|max:999999999999',
             'lines.*.remark'     => 'nullable|string|max:200',
+            'lines.*.sales_order_line_idx' => 'nullable|integer',   // 수주에서 가져온 줄 ( 11-30 )
         ], ['lines.required' => '품목을 하나 이상 넣으세요.'], [
             'partner_idx' => '고객사', 'trade_date' => '거래일자', 'vat' => '과세', 'lines.*.item_idx' => '품목', 'lines.*.qty' => '수량', 'lines.*.unit_price' => '단가',
         ]);
@@ -196,7 +197,7 @@ class InvoiceController extends Controller {
             'tax'              => (float) $i->tax,
             'total'            => (float) $i->total,
             'lines'            => $i->lines->map(fn ($l) => [
-                'item_idx' => $l->item_idx, 'item_code' => $l->item_code, 'item_name' => $l->item_name, 'item_spec' => $l->item_spec, 'unit' => $l->unit,
+                'item_idx' => $l->item_idx, 'sales_order_line_idx' => $l->sales_order_line_idx, 'item_code' => $l->item_code, 'item_name' => $l->item_name, 'item_spec' => $l->item_spec, 'unit' => $l->unit,
                 'qty' => (float) $l->qty, 'unit_price' => (float) $l->unit_price, 'supply' => (float) $l->supply, 'tax' => (float) $l->tax, 'remark' => $l->remark,
             ])->values(),
         ];

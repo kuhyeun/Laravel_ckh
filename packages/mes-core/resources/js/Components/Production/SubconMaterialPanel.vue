@@ -23,7 +23,7 @@
                             <th class="px-2 py-1.5 text-left whitespace-nowrap">외주 건 · 외주처</th>
                             <th class="px-2 py-1.5 text-left">작업지시 · 공정</th>
                             <th class="px-2 py-1.5 text-right whitespace-nowrap">수량</th>
-                            <th class="px-2 py-1.5 text-center whitespace-nowrap" title="이 외주 건으로 낸 자재 줄">자재</th>
+                            <th class="px-2 py-1.5 text-center whitespace-nowrap" title="이 외주 건으로 낸 자재">자재</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -40,7 +40,7 @@
                                 <p class="text-[11px] text-gray-500 truncate max-w-[14rem]" :title="itemLabel(c)">{{ itemLabel(c) }}</p>
                             </td>
                             <td class="px-2 py-1.5 text-right whitespace-nowrap">{{ fmtQty(c.qty, c.spec_unit) }}</td>
-                            <td class="px-2 py-1.5 text-center whitespace-nowrap" :class="c.sent_count ? 'text-green-700 font-semibold' : 'text-gray-400'">{{ c.sent_count ? `${c.sent_count} 줄` : '—' }}</td>
+                            <td class="px-2 py-1.5 text-center whitespace-nowrap" :class="c.sent_count ? 'text-green-700 font-semibold' : 'text-gray-400'">{{ c.sent_count ? `${c.sent_count}건` : '—' }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -78,7 +78,7 @@
                                 지시 출고 {{ fmtNum(m.issued_qty) }} · 이 건 <b class="text-gray-800">{{ fmtNum(m.sent_qty) }}</b> {{ m.spec_unit }}
                             </span>
                             <button v-if="canWrite && m.removable" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" :disabled="add.busy"
-                                :title="m.pending ? '빼기 ( 아직 출고 전 )' : '이 추가 자재 줄 지우기 ( 출고한 적 없음 )'" @click="removeMaterial(m)">✕</button>
+                                :title="m.pending ? '빼기 ( 아직 출고 전 )' : '이 추가 자재 지우기 ( 출고한 적 없음 )'" @click="removeMaterial(m)">✕</button>
                         </div>
                         <div class="overflow-x-auto px-2 py-1.5">
                             <table class="w-full min-w-[640px] table-fixed text-xs">
@@ -113,7 +113,7 @@
                 </div>
 
                 <div v-if="canWrite" class="shrink-0 flex items-center justify-end gap-2 px-3 py-2 border-t border-gray-200 bg-gray-50/70">
-                    <span class="mr-auto text-xs text-gray-500">{{ fillLines.length ? `이번 출고 ${fillLines.length} 줄` : '출고할 수량을 넣으세요' }}</span>
+                    <span class="mr-auto text-xs text-gray-500">{{ fillLines.length ? `이번 출고 ${fillLines.length}개` : '출고할 수량을 넣으세요' }}</span>
                     <label class="text-xs text-gray-500">출고일시</label>
                     <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
                     <BaseInput v-model="form.remark" size="md" class="w-40" placeholder="비고" maxlength="200" />
@@ -122,7 +122,7 @@
 
                 <div class="shrink-0 border-t border-gray-200 max-h-64 flex flex-col">
                     <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70">
-                        <span class="text-sm font-semibold text-gray-600">이 외주 건의 자재 출고 <span class="text-xs text-gray-400">{{ history.length }} 줄</span></span>
+                        <span class="text-sm font-semibold text-gray-600">이 외주 건의 자재 출고 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
                     </div>
                     <div class="overflow-auto">
                         <table class="w-full min-w-[820px] table-fixed text-xs">
@@ -306,12 +306,12 @@ async function save() {
 }
 
 async function cancelChecked() {
-    const r = await showAlert('출고 취소', `고른 ${checked.value.length} 줄의 자재 출고를 취소합니다.\n이미 사용처리된 자재는 되돌릴 수 없습니다.`, 'warning', 'confirm');
+    const r = await showAlert('출고 취소', `고른 ${checked.value.length}건의 자재 출고를 취소합니다.\n이미 사용처리된 자재는 되돌릴 수 없습니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true; errorText.value = '';
     try {
         const { data } = await window.axios.post(route('production.materialIssue.subconCancel'), { kind: cur.value.kind, ref_idx: cur.value.ref_idx, stock_txn_line_idxs: checked.value });
-        showFlash(`${data.canceled} 줄 출고를 취소했습니다.`);
+        showFlash(`${data.canceled}건 출고를 취소했습니다.`);
         await loadPlan(true);
         if (!props.fixedCase) loadCases();
         emit('changed');

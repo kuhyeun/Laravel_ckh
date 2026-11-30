@@ -245,6 +245,7 @@ class OpResultController extends Controller {
                 ->get(['system_code_key', 'system_code_name']),
             'me'        => User::pickableMe(),
             'now'       => now()->format('Y-m-d\TH:i'),
+            'run_simple' => app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_run_simple'),   // 실적 등록 단순 화면 ( 11-30 )
             // 외주 공정 줄의 [외주 출고 →] · [외주 입고 →] — 그 화면 권한이 있을 때만 주소 ( 11-10 )
             'subcon_issue_url'   => $this->pageUrl('Production/SubconIssue'),
             'subcon_receipt_url' => $this->pageUrl('Production/SubconReceipt'),
@@ -268,6 +269,7 @@ class OpResultController extends Controller {
             'worked_at'         => 'required|date',   // 종료
             'remark'            => 'nullable|string|max:200',
             'warehouse_idx'     => 'nullable|integer',
+            'auto_inputs'       => 'nullable|boolean',   // 투입 LOT 를 선입선출로 자동 ( 단순 화면 · 11-30 — 정책이 수동이어도 )
             // 투입 LOT ( 공정 LOT 추적 지시 — 실적LOT-설계 §5 ) : [ input_type MATERIAL · RUN, lot_idx, qty ]
             'inputs'              => 'nullable|array|max:100',
             'inputs.*.input_type' => 'required|in:MATERIAL,RUN',

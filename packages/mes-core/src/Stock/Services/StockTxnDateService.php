@@ -14,8 +14,8 @@ use MesCore\Support\DateEdit;
  *
  *   한 전표의 줄은 모두 같은 일시를 쓴다 → 전표 하나를 통째로 옮긴다
  *   같이 옮기는 것 : stock_txn.occurred_at · 그 전표의 원장 행 중 옛 일시와 같은 행( 처음 올린 행 + 같은 시각 역분개 ) · 줄 done_at( 옛 일시와 같은 줄 )
- *   그대로 두는 것 : recorded_at( 서버 — 불변 ) · 전표 번호( 옛 날짜가 남는다 ) · 검사 완료 · 줄 취소로 나중에 올린 원장 행
- *   막는 것 : 취소된 전표 · 미래 · 소급 차단( StockService::checkBackdate ) · 뒤따른 기록( 검사 완료 · 줄 취소 )보다 늦게
+ *   그대로 두는 것 : recorded_at( 서버 — 불변 ) · 전표 번호( 옛 날짜가 남는다 ) · 검사 완료 · 품목 취소로 나중에 올린 원장 행
+ *   막는 것 : 취소된 전표 · 미래 · 소급 차단( StockService::checkBackdate ) · 뒤따른 기록( 검사 완료 · 품목 취소 )보다 늦게
  *             $lotIdxs( 이 전표가 만든 LOT ) 를 다른 전표가 이미 쓴 시각보다 늦게 ( 입고 전에 출고된 꼴이 된다 )
  *             이 전표가 쓴 LOT 이 들어온 시각( in_at )보다 앞으로 — 늦추기 · 앞당기기 쪽으로만 본다 ( 이미 어긋난 옛 자료는 바로잡을 수 있게 )
  *   부르는 쪽이 트랜잭션을 연다 — 전표 행을 잠근 뒤 $extra( 옛 일시, 새 일시, 전표 ) 로 업무별 칸( LOT in_at 등 )을 더 옮긴다
@@ -50,13 +50,13 @@ class StockTxnDateService {
         }
         $oldStr = $old->format('Y-m-d H:i:s');
 
-        // 원장 : 옛 일시의 행은 옮기고, 그 뒤에 따로 올린 행( 검사 완료 · 줄 취소 )보다 늦출 수는 없다
+        // 원장 : 옛 일시의 행은 옮기고, 그 뒤에 따로 올린 행( 검사 완료 · 품목 취소 )보다 늦출 수는 없다
         $ledger = DB::table('stock_ledger')->where('stock_txn_idx', $txn->stock_txn_idx)->lockForUpdate()->get(['stock_ledger_idx', 'occurred_at']);
         $later  = $ledger->filter(fn ($r) => $r->occurred_at !== $oldStr)->min('occurred_at');
         $later  = $at->gt($old) ? $later : null;   // 막는 것은 늦출 때만 ( 이미 어긋난 옛 자료라도 바로잡는 쪽은 된다 — 아래도 같다 )
         if ($later && $at->gt(Carbon::parse($later))) {
             throw ValidationException::withMessages([$field => [
-                '이 전표에 뒤따른 기록( 검사 완료 · 줄 취소 ' . substr($later, 0, 16) . ' )보다 늦출 수 없습니다.',
+                '이 전표에 뒤따른 기록( 검사 완료 · 품목 취소 ' . substr($later, 0, 16) . ' )보다 늦출 수 없습니다.',
             ]]);
         }
 

@@ -78,7 +78,7 @@ const STATUS_OPTIONS = [
 ];
 // 검색 조건 ( 서버 ProcessInspectionController applyKeyword 의 키 — 통합검색은 SearchBar 가 붙인다 )
 const SEARCH_FIELDS = [
-    { value: 'wo_no',     label: '줄 번호' },
+    { value: 'wo_no',     label: '작업지시 번호' },
     { value: 'item_code', label: '품번' },
     { value: 'item_name', label: '품명' },
     { value: 'lot_no',    label: 'LOT' },

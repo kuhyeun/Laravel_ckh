@@ -263,7 +263,7 @@ class ShipmentController extends Controller {
             'lines.*.picks.*.warehouse_idx' => 'required|integer',
             'lines.*.picks.*.qty'           => 'required|numeric|min:0',
         ], ['lines.*.qty.gt' => '출하 수량은 0보다 커야 합니다.'], [
-            'partner_idx' => '고객사', 'manager_name' => '출하 담당자', 'site_idx' => '출고지', 'ship_address' => '주소', 'plan_date' => '출하 예정일', 'lines' => '출하 줄', 'lines.*.item_idx' => '품목', 'lines.*.qty' => '출하 수량', 'lines.*.unit_price' => '단가',
+            'partner_idx' => '고객사', 'manager_name' => '출하 담당자', 'site_idx' => '출고지', 'ship_address' => '주소', 'plan_date' => '출하 예정일', 'lines' => '출하 품목', 'lines.*.item_idx' => '품목', 'lines.*.qty' => '출하 수량', 'lines.*.unit_price' => '단가',
         ]);
         [$saved, $warnings] = $this->shipments->save($data, $s);
         return response()->json(['message' => 'Success', 'warnings' => $warnings, 'shipment' => ['shipment_idx' => $saved->shipment_idx, 'shipment_no' => $saved->shipment_no]]);

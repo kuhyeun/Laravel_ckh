@@ -61,7 +61,7 @@ class SalesOrderService {
             $old  = !empty($row['sales_order_line_idx']) ? $existing->get($row['sales_order_line_idx']) : null;
             $item = $items->get($row['item_idx']);
             if (!empty($row['sales_order_line_idx']) && !$old) {
-                $errors["lines.{$i}.item_idx"] = ['이 수주의 줄이 아닙니다. 다시 열어 주세요.'];
+                $errors["lines.{$i}.item_idx"] = ['이 수주의 품목이 아닙니다. 다시 열어 주세요.'];
                 continue;
             }
             if ($old) {
@@ -83,7 +83,7 @@ class SalesOrderService {
             // 아래 단계가 붙은 줄
             if ($old && $old->hasDownstream()) {
                 if (!$sameItem) {
-                    $errors["lines.{$i}.item_idx"] = ['생산 · 출하가 시작된 줄은 품목을 바꿀 수 없습니다.'];
+                    $errors["lines.{$i}.item_idx"] = ['생산 · 출하가 시작된 품목은 다른 품목으로 바꿀 수 없습니다.'];
                 } elseif ((float) $row['qty'] < $old->minQty()) {
                     $errors["lines.{$i}.qty"] = ['생산 · 출하( 출하대기 포함 )된 수량( ' . $this->num($old->minQty()) . ' )보다 줄일 수 없습니다.'];
                 }
@@ -107,7 +107,7 @@ class SalesOrderService {
             // 공정 : 작업지시가 생긴 줄은 잠김 · 검사 · 선행 승인 규칙은 라우팅과 같다 ( 공정 없음은 허용 — 작업지시에서 넣는다 )
             if (isset($row['routing_lines'])) {
                 if ($old && $old->directedQty() > 0) {
-                    $errors["lines.{$i}.routing_lines"] = ['작업지시가 생성된 줄의 공정은 바꿀 수 없습니다.'];
+                    $errors["lines.{$i}.routing_lines"] = ['작업지시가 생성된 품목의 공정은 바꿀 수 없습니다.'];
                 } else {
                     try {
                         $own = $old ? $this->routings->orderLineRouting($old->sales_order_line_idx) : null;
@@ -123,7 +123,7 @@ class SalesOrderService {
             // 자재 : 공정과 같은 잠금 · 자기 자신 · 순환 · 대체 자재 규칙
             if (isset($row['material_lines'])) {
                 if ($old && $old->directedQty() > 0) {
-                    $errors["lines.{$i}.material_lines"] = ['작업지시가 생성된 줄의 자재는 바꿀 수 없습니다.'];
+                    $errors["lines.{$i}.material_lines"] = ['작업지시가 생성된 품목의 자재는 바꿀 수 없습니다.'];
                 } else {
                     try {
                         $this->boms->assertLines((int) $row['item_idx'], array_values($row['material_lines']), "lines.{$i}.material_lines");
@@ -138,9 +138,9 @@ class SalesOrderService {
         // 지워지는 기존 줄 중 아래 단계가 붙은 것
         foreach ($existing as $idx => $old) {
             if (!in_array($idx, $keep, true) && $old->hasDownstream()) {
-                $errors['lines'] = ["생산 · 출하가 시작된 줄( {$old->item?->item_code} )은 지울 수 없습니다. 수량을 줄이세요."];
+                $errors['lines'] = ["생산 · 출하가 시작된 품목( {$old->item?->item_code} )은 지울 수 없습니다. 수량을 줄이세요."];
             } elseif (!in_array($idx, $keep, true) && $old->hasReference()) {
-                $errors['lines'] = ["작업지시 · 출하 · 발주 기록( 취소 포함 )이 있는 줄( {$old->item?->item_code} )은 지울 수 없습니다."];
+                $errors['lines'] = ["작업지시 · 출하 · 발주 기록( 취소 포함 )이 있는 품목( {$old->item?->item_code} )은 지울 수 없습니다."];
             }
         }
 
@@ -148,7 +148,11 @@ class SalesOrderService {
             throw ValidationException::withMessages($errors);
         }
 
-        DB::transaction(function () use ($order, $data, $lines, $existing) {
+        // 변경 이력 ( 11-30 · 수주이력관리 ) — 바뀌기 전 모습
+        $history = app(SalesOrderHistory::class);
+        $before  = $order->exists ? $history->snapshot($order) : null;
+
+        DB::transaction(function () use ($order, $data, $lines, $existing, $history, $before) {
             $order->fill([
                 'order_date'     => $data['order_date'],
                 'partner_idx'    => $data['partner_idx'],
@@ -208,6 +212,8 @@ class SalesOrderService {
 
             $order->total_amount = (string) $total;
             $order->save();
+
+            $history->record($order->sales_order_idx, $before ? 'UPDATE' : 'CREATE', $before, $history->snapshot($order));
         });
 
         if ($isNew) {
@@ -236,7 +242,7 @@ class SalesOrderService {
 
         if ($routingLines !== null) {
             if ($locked) {
-                $errors['routing_lines'] = ['작업지시가 생성된 줄의 공정은 바꿀 수 없습니다.'];
+                $errors['routing_lines'] = ['작업지시가 생성된 품목의 공정은 바꿀 수 없습니다.'];
             } else {
                 try {
                     $own = $this->routings->orderLineRouting($line->sales_order_line_idx);
@@ -250,7 +256,7 @@ class SalesOrderService {
         }
         if ($materialLines !== null) {
             if ($locked) {
-                $errors['material_lines'] = ['작업지시가 생성된 줄의 자재는 바꿀 수 없습니다.'];
+                $errors['material_lines'] = ['작업지시가 생성된 품목의 자재는 바꿀 수 없습니다.'];
             } else {
                 try {
                     $this->boms->assertLines((int) $line->item_idx, array_values($materialLines), 'material_lines');
@@ -313,17 +319,29 @@ class SalesOrderService {
      * @return string 'deleted' | 'canceled'
      */
     public function delete(SalesOrder $order): string {
+        $history = app(SalesOrderHistory::class);
+        $before  = $history->snapshot($order);
         // 알림 : 수주 취소 ( 삭제 · 취소 — 11-27 )
-        return app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'SO', fn () => $this->deleteOrCancel($order, 'sales_order'));   // Support/OrderHeaderActions
+        $result = app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'SO', fn () => $this->deleteOrCancel($order, 'sales_order'));   // Support/OrderHeaderActions
+        // 변경 이력 ( 11-30 ) — 지우면 기록만 남는다
+        $history->record($order->sales_order_idx, $result === 'deleted' ? 'DELETE' : 'CANCEL', $before, $result === 'deleted' ? null : $history->snapshot($order));
+        return $result;
     }
 
     // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )
     public function changeStatus(SalesOrder $order, string $to): void {
+        $history = app(SalesOrderHistory::class);
+        $before  = $history->snapshot($order);
         $this->changeHeaderStatus($order, $to);   // Support/OrderHeaderActions
+        $history->record($order->sales_order_idx, 'STATUS', $before, $history->snapshot($order));   // 변경 이력 ( 11-30 )
     }
 
     // 날짜만 고치기 ( 완료 수주의 [수정] · 11-25 ) — 수주일 + 줄 납품일. 상태 · 수주번호는 그대로
     public function editDates(SalesOrder $order, array $input): array {
-        return $this->editHeaderDates($order, $input, ['order' => '수주일', 'due' => '납품일', 'noun' => '수주']);   // Support/OrderHeaderActions
+        $history = app(SalesOrderHistory::class);
+        $before  = $history->snapshot($order);
+        $result  = $this->editHeaderDates($order, $input, ['order' => '수주일', 'due' => '납품일', 'noun' => '수주']);   // Support/OrderHeaderActions
+        $history->record($order->sales_order_idx, 'DATES', $before, $history->snapshot($order));   // 변경 이력 ( 11-30 )
+        return $result;
     }
 }

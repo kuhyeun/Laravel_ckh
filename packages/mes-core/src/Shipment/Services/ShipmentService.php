@@ -193,7 +193,7 @@ class ShipmentService {
             foreach (array_values($data['lines']) as $n => $l) {
                 $line = !empty($l['shipment_line_idx']) ? $existing->get($l['shipment_line_idx']) : null;
                 if (!empty($l['shipment_line_idx']) && !$line) {
-                    $errors["lines.{$n}.item_idx"] = ['이 출하의 줄이 아닙니다. 새로고침하세요.'];
+                    $errors["lines.{$n}.item_idx"] = ['이 출하의 품목이 아닙니다. 새로고침하세요.'];
                     continue;
                 }
                 $item = Item::find($l['item_idx']);
@@ -218,7 +218,7 @@ class ShipmentService {
                         continue;
                     }
                     if ($so->order->status !== 'CONFIRMED' || $so->line_status === 'CANCELED') {
-                        $errors["lines.{$n}.item_idx"] = ["{$so->order->order_no} 는 확정 수주가 아니거나 취소된 줄입니다."];
+                        $errors["lines.{$n}.item_idx"] = ["{$so->order->order_no} 는 확정 수주가 아니거나 취소된 품목입니다."];
                         continue;
                     }
                     if ((int) $so->item_idx !== (int) $item->item_idx) {
@@ -286,7 +286,7 @@ class ShipmentService {
                 throw ValidationException::withMessages($errors);
             }
             if (!$keep) {
-                throw ValidationException::withMessages(['lines' => ['출하할 줄을 넣으세요.']]);
+                throw ValidationException::withMessages(['lines' => ['출하할 품목을 넣으세요.']]);
             }
             // 뺀 줄 ( 11-25 : 출하 줄 라벨을 없애 라벨 확인도 뺐다 )
             ShipmentLine::where('shipment_idx', $s->shipment_idx)->whereNotIn('shipment_line_idx', $keep)->get()->each->delete();

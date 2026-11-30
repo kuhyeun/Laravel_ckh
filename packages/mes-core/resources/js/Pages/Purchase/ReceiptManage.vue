@@ -101,6 +101,7 @@ const toGridRows = (list) => mergeSingleLine(list, { prefer: 'line' });   // Uti
 const num  = (v) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 6 });
 const failText = (v) => v === null || v === undefined ? '-' : (v > 0 ? `<span style="color:${COLORS.red600}">${num(v)}</span>` : '0');
 const blank = () => '';
+const withUnit = (text, r) => text === '' || text === '-' ? text : `${text} ${escapeHtml(r.spec_unit ?? '')}`.trimEnd();   // 줄 수량 + 단위 ( 11-30 )
 // 줄 행에서 머리 값을 그대로 물려받는 열 ( 화면 〃 · 엑셀 실제 값 — 스타일 가이드 §5 트리 )
 const HEAD_FIELDS = ['occurred_at', 'recorded_at', 'partner_name'];
 
@@ -121,16 +122,18 @@ const columns = [
           return `<span style="color:${receiptStatusColor(s)};font-weight:${row.is_line ? 400 : 600}">${t}</span>`;
         } },
     // 발주 · 불량 · 입고 — 입고 = 재고에 잡힌 수량( 합격분 · 무검사면 전부 ). 검사대기는 입고 칸에 회색으로 ( 아직 재고 아님 )
-    { header: '발주 수량', name: 'po_qty_total', width: 90, align: 'right', className: 'cursor-pointer',
-      formatter: pick(r => r.po_qty_total === null ? '-' : num(r.po_qty_total), r => r.po_qty === null ? `<span style="color:${COLORS.gray400}">( 직접 )</span>` : num(r.po_qty)) },
-    { header: '불량 수량', name: 'fail_total', width: 90, align: 'right', className: 'cursor-pointer',
-    formatter: pick(r => failText(r.fail_total), r => r.line_status === 'DONE' ? failText(r.fail_qty) : '') },
-    { header: '입고 수량', name: 'pass_total', width: 90, align: 'right', className: 'cursor-pointer',
+    //   품목이 여럿인 입고( 부모 행 )는 세 칸 모두 비움 ( 11-30 · 수주 · 구매 목록과 같이 — 품목마다 단위가 달라 합이 의미 없다 )
+    //   줄 수량에는 단위 ( 11-30 · 수주 · 구매 목록과 같이 「10 EA」 )
+    { header: '발주 수량', name: 'po_qty_total', width: 100, align: 'right', className: 'cursor-pointer',
+      formatter: pick(() => '', r => r.po_qty === null ? `<span style="color:${COLORS.gray400}">( 직접 )</span>` : withUnit(num(r.po_qty), r)) },
+    { header: '불량 수량', name: 'fail_total', width: 100, align: 'right', className: 'cursor-pointer',
+    formatter: pick(() => '', r => r.line_status === 'DONE' ? withUnit(failText(r.fail_qty), r) : '') },
+    { header: '입고 수량', name: 'pass_total', width: 120, align: 'right', className: 'cursor-pointer',
     formatter: pick(
-          r => r.pass_total === null ? '-' : `${num(r.pass_total)}${r.wait_total > 0 ? ` <span style="color:${COLORS.gray400}">· 대기 ${num(r.wait_total)}</span>` : ''}`,
-          r => r.line_status === 'WAIT' ? `<span style="color:${COLORS.gray400}">검사대기 ${num(r.qty)}</span>`
+          () => '',
+          r => r.line_status === 'WAIT' ? `<span style="color:${COLORS.gray400}">검사대기 ${withUnit(num(r.qty), r)}</span>`
               : r.line_status === 'CANCELED' ? `<span style="color:${COLORS.gray400}">-</span>`
-              : num(r.pass_qty)) },   // 단위 없이
+              : withUnit(num(r.pass_qty), r)) },
     { header: '검사', name: 'insp_mode', width: 70, align: 'center', className: 'cursor-pointer', formatter: pick(blank, r => inspModeLabel(r.insp_mode)) },
     { header: '등록', name: 'recorded_at', width: 125, align: 'center', sortable: true, className: 'cursor-pointer',
         formatter: ditto(r => `<span style="color:${COLORS.gray400}">${r.recorded_at}</span>`) },
@@ -176,7 +179,7 @@ function openForm() {
         ReceiptForm,
         {
             onSaved: (rc, warnings = []) => {
-                const base = rc.status === 'WAIT' ? `${rc.txn_no} 입고 등록 — 검사대기 줄이 있습니다.` : `${rc.txn_no} 입고되었습니다.`;
+                const base = rc.status === 'WAIT' ? `${rc.txn_no} 입고 등록 — 검사대기 품목이 있습니다.` : `${rc.txn_no} 입고되었습니다.`;
                 showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
                 loadFirstPage();
             },

@@ -30,10 +30,10 @@ class ActivityLogger {
 
     // 요청 이름 끝 → [ 활동 종류, 화면에 보이는 이름 ]
     private const ACTIONS = [
-        'save' => ['SAVE', '저장'], 'saveMany' => ['SAVE', '저장'], 'saveTree' => ['SAVE', 'BOM 트리 저장'], 'saveLineSetup' => ['SAVE', '줄 설정 저장'],
+        'save' => ['SAVE', '저장'], 'saveMany' => ['SAVE', '저장'], 'saveTree' => ['SAVE', 'BOM 트리 저장'], 'saveLineSetup' => ['SAVE', '품목 공정 · 자재 저장'],
         'del' => ['DELETE', '삭제'], 'delete' => ['DELETE', '삭제'], 'many' => ['DELETE', '여러 건 삭제'],
-        'cancel' => ['CANCEL', '취소'], 'cancelLine' => ['CANCEL', '줄 취소'], 'cancelRun' => ['CANCEL', '실적 취소'], 'cancelComplete' => ['CANCEL', '완료 취소'],
-        'cancelLineDone' => ['CANCEL', '줄 완료 취소'], 'cancelInput' => ['CANCEL', '투입 연결 해제'], 'cancelStage' => ['CANCEL', '단계 판정 취소'],
+        'cancel' => ['CANCEL', '취소'], 'cancelLine' => ['CANCEL', '품목 취소'], 'cancelRun' => ['CANCEL', '실적 취소'], 'cancelComplete' => ['CANCEL', '완료 취소'],
+        'cancelLineDone' => ['CANCEL', '작업지시 완료 취소'], 'cancelInput' => ['CANCEL', '투입 연결 해제'], 'cancelStage' => ['CANCEL', '단계 판정 취소'],
         'issueCancel' => ['CANCEL', '출고 취소'], 'returnCancel' => ['CANCEL', '반납 취소'], 'leftoverCancel' => ['CANCEL', '잔재 입고 취소'],
         'complete' => ['ACTION', '완료'], 'completeAll' => ['ACTION', '모든 공정 완료'], 'approve' => ['ACTION', '승인'], 'reject' => ['ACTION', '반려'],
         'requestApproval' => ['ACTION', '결재 요청'], 'activate' => ['ACTION', '활성 전환'], 'copyVersion' => ['ACTION', '버전 추가'],

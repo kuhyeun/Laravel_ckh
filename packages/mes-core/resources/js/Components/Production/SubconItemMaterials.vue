@@ -44,14 +44,14 @@
                             </div>
                         </td>
                         <td class="text-center">
-                            <button type="button" class="text-gray-400 hover:text-red-500" title="줄 빼기" @click="remove(i)">✕</button>
+                            <button type="button" class="text-gray-400 hover:text-red-500" title="빼기" @click="remove(i)">✕</button>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
         <p v-if="error" class="mt-1 text-xs text-red-500">{{ error }}</p>
-        <p v-else-if="sendCount" class="mt-1 text-[11px] text-gray-500">보낼 자재 {{ sendCount }} 줄 — 수량을 넣지 않은 줄은 출고하지 않습니다.</p>
+        <p v-else-if="sendCount" class="mt-1 text-[11px] text-gray-500">보낼 자재 {{ sendCount }}개 — 수량을 넣지 않은 자재는 출고하지 않습니다.</p>
     </div>
 </template>
 

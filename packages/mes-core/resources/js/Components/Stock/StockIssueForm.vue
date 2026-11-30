@@ -116,7 +116,7 @@ const isProduct = props.scope === 'product';
 
 // 제품은 기타출고만 ( 출하는 출하관리 · 관련 작업지시 = 이 제품을 만든 지시 )
 const MODES = [
-    { key: 'wo',   label: '작업지시 출고', desc: '지시 자재 줄로 출고 — 이 LOT 을 먼저 채웁니다' },
+    { key: 'wo',   label: '작업지시 출고', desc: '지시 자재로 출고 — 이 LOT 을 먼저 채웁니다' },
     { key: 'subcon', label: '외주',      desc: '외주 건( 외주 발주 · 외주 출고 )으로 — LOT 이 그 외주 건에 연결됩니다' },
     { key: 'misc', label: '기타출고',     desc: isProduct ? '출하가 아닌 출고( 샘플 · 폐기 등 ) — 사유를 남깁니다' : '지시 소요와 상관없이 빼고 사유를 남깁니다' },
 ].filter(t => !isProduct || t.key === 'misc');

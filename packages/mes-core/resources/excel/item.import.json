@@ -6,12 +6,13 @@
     "title": "품목 일괄 등록 양식",
     "sheet": "품목",
     "columns": [
-        { "field": "item_code",        "header": "품번",        "type": "text", "required": true, "width": 16, "note": "이미 있으면 '신규 + 수정'에서만 수정됩니다", "example": "PN-A" },
+        { "field": "item_code",        "header": "품번",        "type": "text", "width": 16, "note": "비우면 자동 ( 자재 MT · 반제품 SM · 제품 PD + 번호 ). 이미 있으면 '신규 + 수정'에서만 수정됩니다", "example": "PN-A" },
         { "field": "item_name",        "header": "품명",        "type": "text", "required": true, "width": 24, "example": "환봉 가공품 A" },
         { "field": "item_type",        "header": "대분류",      "type": "enum", "required": true, "width": 10, "example": "제품",
-          "options": [ { "value": "MATERIAL", "label": "자재" }, { "value": "PRODUCT", "label": "제품" } ] },
+          "note": "자재 · 제품 · 세트",
+          "options": [ { "value": "MATERIAL", "label": "자재" }, { "value": "PRODUCT", "label": "제품" }, { "value": "SET", "label": "세트" } ] },
         { "field": "item_kind",        "header": "소분류",      "type": "enum", "required": true, "width": 10, "example": "완제품",
-          "note": "자재 → 원자재 · 부자재 · 외주가공품 / 제품 → 완제품 · 반제품 · 세트",
+          "note": "자재 → 원자재 · 부자재 · 외주가공품 / 제품 → 완제품 · 반제품 / 세트는 비워 두세요 ( 자동 세트 )",
           "options": [
               { "value": "RAW", "label": "원자재" }, { "value": "SUB", "label": "부자재" }, { "value": "OUTSOURCED", "label": "외주가공품" },
               { "value": "FINISHED", "label": "완제품" }, { "value": "SEMI", "label": "반제품" }, { "value": "SET", "label": "세트" } ] },

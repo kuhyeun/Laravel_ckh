@@ -2,7 +2,8 @@
      - 검색 : 설비코드·설비명 + 사용 여부 ( 기본 사용중 )
      - 행 클릭 → 수정 모달( EquipmentForm ) / [+ 등록] → 빈 모달
      - [엑셀] : 양식 equipment.list ( 없으면 그리드 열 그대로 )
-     - 체크박스 선택 → [삭제] = 미사용 처리( 소프트 삭제, ADR 0019 ). 물리 삭제 없음 -->
+     - 체크박스 선택 → [삭제] = 미사용 처리( 소프트 삭제, ADR 0019 ). 물리 삭제 없음
+     - [설비 위치 지정] ( 11-30 ) : 배치도 편집 창( EquipmentLayoutModal ) — 쓰기 권한이면 편집 · 읽기면 보기만 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 헤더 -->
@@ -11,6 +12,7 @@
             <BaseButton v-if="canDelete" size="sm" variant="danger" :disabled="checkedCount === 0 || deleting" @click="deleteChecked">
                 삭제
             </BaseButton>
+            <BaseButton size="sm" variant="secondary" @click="openLayout">설비 위치 지정</BaseButton>
         </div>
 
         <!-- 검색바 -->
@@ -65,6 +67,7 @@ import { useDelayedBusy } from '@core/Composables/useDelayedBusy';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import EquipmentForm from '@core/Components/Config/EquipmentForm.vue';
+import EquipmentLayoutModal from '@core/Components/Config/EquipmentLayoutModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { COLORS } from '@core/Utils/colors';
@@ -81,6 +84,11 @@ const menuCode  = page.props.menuCode;
 const myPerm    = computed(() => page.props.permissions?.[menuCode] ?? {});
 const canWrite  = computed(() => myPerm.value.can_write  === true);
 const canDelete = computed(() => myPerm.value.can_delete === true);
+
+// 설비 위치 지정 ( 11-30 )
+function openLayout() {
+    modalStore.open(EquipmentLayoutModal, { modalTitle: '설비 위치 지정', canWrite: canWrite.value }, { size: 'full', closeOnClickOutside: false });
+}
 
 // ---- 검색 ----
 const USE_FILTER_OPTIONS = [

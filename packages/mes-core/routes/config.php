@@ -176,10 +176,12 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
 
         Route::middleware($equipmentRead)->group(function() {
             Route::get('/list', [EquipmentController::class, 'list'])->name('list');
+            Route::get('/layout', [EquipmentController::class, 'layout'])->name('layout');   // 설비 위치 지정 ( 11-30 )
         });
 
         Route::middleware($equipmentWrite)->group(function() {
             Route::post('/save', [EquipmentController::class, 'save'])->name('save');
+            Route::post('/layout', [EquipmentController::class, 'saveLayout'])->name('layout.save');
         });
 
         Route::middleware($equipmentDelete)->group(function() {

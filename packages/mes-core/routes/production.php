@@ -34,6 +34,10 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
     // 긴급 공지 ( 11-27 · 모니터링이 10초마다 — 지금 띄우는 것 하나 )
     Route::get('/monitor/urgent', [\MesCore\Config\Controllers\NoticeController::class, 'urgentNow'])->name('monitor.urgent');
 
+    // 위치별 상태정보 ( 모니터링 12006 · 11-30 ) — 배치도 + 오늘 설비별 실적 · 지금 작업
+    Route::middleware(MenuAuth::class . ':Monitor/LocationStatus,can_read')
+        ->get('/monitor/location', [\MesCore\Production\Controllers\MonitorLocationController::class, 'show'])->name('monitor.location');
+
     // 생산일정 ( Production/ProductionSchedule ) — 조회 전용 간트
     Route::middleware(MenuAuth::class . ':Production/ProductionSchedule,can_read')
         ->get('/schedule/list', [ProductionScheduleController::class, 'list'])->name('schedule.list');

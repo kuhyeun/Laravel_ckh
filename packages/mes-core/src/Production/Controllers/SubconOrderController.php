@@ -76,7 +76,7 @@ class SubconOrderController extends Controller {
             $lines = DB::table('subcon_order_line as l')->leftJoin('work_order as w', 'w.work_order_idx', '=', 'l.work_order_idx')
                 ->join('item as i', 'i.item_idx', '=', DB::raw('COALESCE(l.item_idx, w.item_idx)'))   // 품목 외주 줄 = 줄 품목 ( 11-26 )
                 ->whereIn('l.subcon_order_idx', $rows->pluck('subcon_order_idx'))->orderBy('l.line_no')
-                ->get(['l.*', 'w.wo_no', 'i.item_name'])->groupBy('subcon_order_idx');
+                ->get(['l.*', 'w.wo_no', 'i.item_name', 'i.spec_unit'])->groupBy('subcon_order_idx');
             $prog = collect($this->orders->lineProgress($lines->flatten()->pluck('subcon_order_line_idx')->all()));
         };
         // 내용( 첫 줄 "지시번호 품명 외 N" ) 정렬 = 첫 줄 지시번호 ( 11-25 )
@@ -95,6 +95,7 @@ class SubconOrderController extends Controller {
                 'order_kind' => $o->order_kind, 'kind_label' => SubconOrderService::KINDS[$o->order_kind] ?? $o->order_kind,
                 'summary' => $first ? trim(($first->wo_no ?? '') . ' ' . $first->item_name . ($first->work_name ? " ( {$first->work_name} )" : '')) . ($mine->count() > 1 ? ' 외 ' . ($mine->count() - 1) : '') : '',
                 'line_count' => $mine->count(), 'qty' => $qty, 'issued_qty' => $iss, 'received_qty' => $rcv,
+                'spec_unit' => $first?->spec_unit,   // 줄이 하나일 때 수량 단위 ( 11-30 · 여럿이면 화면이 수량을 비운다 )
                 'amount' => round((float) $mine->sum('amount'), 2),
                 'status' => $this->orders->statusOf($o->status, $qty, $iss, $rcv),
                 'remark' => $o->remark,
@@ -136,7 +137,7 @@ class SubconOrderController extends Controller {
             'lines.*.remark'                => 'nullable|string|max:200',
         ], ['lines.*.qty.gt' => '발주 수량은 0보다 커야 합니다.'], [
             'partner_idx' => '외주처', 'order_date' => '발주일', 'due_date' => '납기', 'manager_idx' => '담당',
-            'lines.*.qty' => '발주 수량', 'lines.*.unit_price' => '단가', 'lines.*.due_date' => '줄 납기', 'lines.*.work_name' => '작업 내용',
+            'lines.*.qty' => '발주 수량', 'lines.*.unit_price' => '단가', 'lines.*.due_date' => '품목 납기', 'lines.*.work_name' => '작업 내용',
         ]);
         [$order, $warnings] = $this->orders->save($d);
         return response()->json(['message' => 'Success', 'subcon_order_idx' => (int) $order->subcon_order_idx, 'order_no' => $order->order_no, 'warnings' => $warnings]);

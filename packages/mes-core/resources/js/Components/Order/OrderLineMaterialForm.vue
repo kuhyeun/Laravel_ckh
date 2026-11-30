@@ -11,7 +11,7 @@
      - [적용] 은 수주 창에만 담는다 → 수주 [등록 / 수정] 때 저장 · 변경 이력 / 그 줄로 작업지시가 생기면 잠김 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <p v-if="locked" class="mb-3 px-3 py-2 rounded bg-amber-50 text-xs text-amber-700">작업지시가 생성된 줄이라 자재를 바꿀 수 없습니다.</p>
+        <p v-if="locked" class="mb-3 px-3 py-2 rounded bg-amber-50 text-xs text-amber-700">작업지시가 생성된 품목이라 자재를 바꿀 수 없습니다.</p>
         <p v-else-if="!ro" class="mb-3 text-xs text-gray-400">
             품목 BOM 을 이 수주에 맞게 고칩니다. 수주를 저장해야 반영됩니다.
             품목 BOM 에 없는 자재를 넣으면 품목 BOM 에도 등록됩니다 ( 소요 변경 · 지운 자재는 품목 BOM 에 반영하지 않음 ).
@@ -24,7 +24,7 @@
             <div class="flex items-center gap-2">
                 <BaseButton v-if="!ro && itemIdx" size="sm" variant="secondary" :disabled="busy" @click="reload">품목 BOM 에서 다시 불러오기</BaseButton>
                 <BaseButton v-if="!ro" size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
-                <BaseButton v-if="!ro" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
+                <BaseButton v-if="!ro" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
             </div>
         </div>
         <p v-if="errors[errorPrefix]" class="mb-2 text-xs text-red-500">{{ errors[errorPrefix][0] }}</p>
@@ -44,7 +44,7 @@
                     <tr>
                         <th class="px-2 py-1.5 font-medium text-left">자재 <span class="text-red-400">*</span></th>
                         <th class="px-2 py-1.5 font-medium text-left">규격</th>
-                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 줄마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
+                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
                         <th v-if="SHOW_OP" class="px-2 py-1.5 font-medium">투입 공정</th>
                         <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">계산식</th>
                         <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">절단(CUT)</th>
@@ -250,7 +250,7 @@ onMounted(loadItemBom);
 function bomNote(l) {
     if (!itemBomLoaded.value || !l.child_item_idx || itemBomIds.value.has(Number(l.child_item_idx))) return null;
     const rows = itemBomLines.value;
-    if (!rows.length) return { text: '품목 BOM 이 없어 수주를 저장하면 품목 BOM 자재 줄로 등록됩니다.' };
+    if (!rows.length) return { text: '품목 BOM 이 없어 수주를 저장하면 품목 BOM 자재로 등록됩니다.' };
     const src = l.source_bom_line_idx ? rows.find(x => Number(x.idx) === Number(l.source_bom_line_idx)) : null;
     if (src) return { text: `품목 BOM 에 ${src.label} 의 대체 자재로 추가됩니다.` };
     if (rows.length === 1) return { text: `품목 BOM 에 주 자재 ${rows[0].label} 의 대체 자재로 추가됩니다.` };
@@ -258,7 +258,7 @@ function bomNote(l) {
 }
 const bomTargetOptions = computed(() => [
     ...itemBomLines.value.map(x => ({ value: String(x.idx), label: `${x.label} 의 대체 자재` })),
-    { value: 'NEW_LINE', label: '새 자재 줄로 추가 ( BOM 구성 변경 · 승인 풀림 )' },
+    { value: 'NEW_LINE', label: '새 자재로 추가 ( BOM 구성 변경 · 승인 풀림 )' },
 ]);
 
 // 규격 칸 고르기 목록 : 품번 → 그 품번으로 등록된 자재의 규격들 ( 목록을 열 때 한 번 불러온다 )

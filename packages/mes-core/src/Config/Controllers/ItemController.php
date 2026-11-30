@@ -643,7 +643,7 @@ class ItemController extends Controller {
         if (!$mainMaterial) {
             if ($bom && $lineCount === 1) {
                 $bom->lines()->delete();
-                return ['주 자재를 비워 BOM 자재 줄이 삭제되었습니다.'];
+                return ['주 자재를 비워 BOM 자재가 삭제되었습니다.'];
             }
             return [];
         }

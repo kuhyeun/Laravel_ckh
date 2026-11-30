@@ -49,7 +49,7 @@ class SubconItemService {
     public function issue(array $d, object $orderLine, string $issueNo): array {
         $item = Item::find($orderLine->item_idx);
         if (!$item) {
-            throw ValidationException::withMessages(['subcon_order_line_idx' => ['발주 줄의 품목을 찾을 수 없습니다.']]);
+            throw ValidationException::withMessages(['subcon_order_line_idx' => ['발주 품목을 찾을 수 없습니다.']]);
         }
         $qty = (float) $d['qty'];
         $at  = Carbon::parse($d['issued_at']);

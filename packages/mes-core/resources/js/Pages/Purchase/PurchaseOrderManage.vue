@@ -141,8 +141,9 @@ const columns = [
       formatter: pick(r => r.item_summary, r => itemLabel(r)) },
     { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    // 수량 : 품목이 여럿인 발주( 부모 행 )는 비움 ( 11-30 · 수주관리 · 수주금액관리와 같이 ) · 줄 · 한 줄 발주는 그 줄 수량 + 단위
     { header: '수량', name: 'total_qty', width: 100, align: 'right', className: 'cursor-pointer',
-      formatter: pick(r => r.total_qty === null ? '-' : num(r.total_qty), r => `${num(r.qty)} ${r.spec_unit ?? ''}`) },
+      formatter: pick(() => '', r => `${num(r.qty)} ${r.spec_unit ?? ''}`) },
     { header: '금액', name: 'total_amount', width: 120, align: 'right', sortable: true, className: 'cursor-pointer',
       formatter: pick(r => num(r.total_amount), r => num(r.amount)) },
     { header: '입고 예정일', name: 'next_due_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer',
@@ -153,8 +154,9 @@ const columns = [
           if (!d) return '';
           return open && d < todayStr() ? `<span style="color:${COLORS.red600}">${d}</span>` : d;
       } },
-    { header: '입고', name: 'done_count', width: 80, align: 'center', className: 'cursor-pointer',
-      formatter: pick(r => `${r.done_count} / ${r.line_count}`, r => num(r.received_qty) + (r.failed_qty ? ` <span style="color:${COLORS.red600}">( 불합격 ${num(r.failed_qty)} )</span>` : '')) },
+    // 입고 : 부모 = 완료 줄 / 전체 줄 · 줄 = 입고 수량 + 단위 ( 11-30 ) · 불합격도 단위
+    { header: '입고', name: 'done_count', width: 110, align: 'center', className: 'cursor-pointer',
+      formatter: pick(r => `${r.done_count} / ${r.line_count}`, r => `${num(r.received_qty)} ${r.spec_unit ?? ''}`.trimEnd() + (r.failed_qty ? ` <span style="color:${COLORS.red600}">( 불합격 ${num(r.failed_qty)} ${r.spec_unit ?? ''} )</span>` : '')) },
     { header: '상태', name: 'status', width: 80, align: 'center', className: 'cursor-pointer',
       formatter: ({ row }) => row.is_line
           ? `<span style="color:${COLORS.gray500}">${lineStatusLabel(row.line_status)}</span>`

@@ -72,12 +72,12 @@
                 <div class="flex-1"></div>
                 <template v-if="sheetEditable">
                     <label class="inline-flex items-center gap-1 mr-1 text-xs text-gray-600 cursor-pointer select-none"
-                        title="완제품 줄을 담을 때 BOM 의 하위 반제품 지시 줄( 재고 지시 )을 그 위에 함께 넣습니다. 반제품 재고가 충분하면 끄거나 그 줄만 ✕ 로 빼세요.">
+                        title="완제품을 담을 때 BOM 의 하위 반제품 지시( 재고 지시 )을 그 위에 함께 넣습니다. 반제품 재고가 충분하면 끄거나 그 품목만 ✕ 로 빼세요.">
                         <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="withSemi" />
                         반제품 함께 지시
                     </label>
                     <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 줄" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                     <BaseButton size="sm" variant="secondary" @click="togglePicker">+ 수주 품목</BaseButton>
                 </template>
             </div>
@@ -94,7 +94,7 @@
                             <td class="px-2 py-1">{{ l.partner_name }}</td>
                             <td class="px-2 py-1">납품 {{ l.due_date }}</td>
                             <td class="px-2 py-1 text-right">남은 {{ fmt(l.remaining) }}</td>
-                            <td class="px-2 py-1 text-gray-500">{{ mergeTarget(l) ? `→ ${lineLabel(mergeTarget(l))} 에 병합` : emptyLine() ? `→ ${lineLabel(emptyLine())}빈 줄에 채움` : '→ 새 줄' }}</td>
+                            <td class="px-2 py-1 text-gray-500">{{ mergeTarget(l) ? `→ ${lineLabel(mergeTarget(l))} 에 병합` : emptyLine() ? `→ ${lineLabel(emptyLine())}빈 품목에 채움` : '→ 새 품목' }}</td>
                             <td class="px-2 py-1 text-right"><button type="button" class="text-blue-700 hover:underline" @click="pickSource(l)">담기</button></td>
                         </tr>
                     </tbody>
@@ -113,7 +113,7 @@
                             <span class="shrink-0 text-xs text-gray-400 leading-5">{{ String(i + 1).padStart(2, '0') }}</span>
                             <span class="flex-1 min-w-0 font-medium leading-5 line-clamp-2 break-words" :class="l.status === 'CANCELED' ? 'line-through text-gray-400' : ''" :title="itemLabel(l)">{{ itemLabel(l) || '( 품목 선택 )' }}</span>
                             <span v-if="lineHasError(i)" class="text-red-500">•</span>
-                            <button v-if="!l.work_order_idx && sheetEditable" type="button" class="text-gray-400 hover:text-red-500" title="저장 안 한 줄 지우기" @click.stop="removeLine(i)">✕</button>
+                            <button v-if="!l.work_order_idx && sheetEditable" type="button" class="text-gray-400 hover:text-red-500" title="저장 안 한 품목 지우기" @click.stop="removeLine(i)">✕</button>
                         </div>
                         <div v-if="l._semiOf || l.parent_work_order_idx || l.item_kind === 'SEMI'" class="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
                             <span class="shrink-0 whitespace-nowrap px-1 rounded bg-violet-50 text-violet-600">반제품</span>
@@ -126,7 +126,7 @@
                             <span class="ml-auto shrink-0 whitespace-nowrap font-semibold" :style="{ color: woStatusColor(l.status) }">{{ woStatusLabel(l.status) }}</span>
                         </div>
                     </button>
-                    <p v-if="!lines.length" class="px-3 py-4 text-center text-xs text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 줄을 넣으세요.</p>
+                    <p v-if="!lines.length" class="px-3 py-4 text-center text-xs text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 품목을 넣으세요.</p>
                 </div>
 
                 <!-- 선택한 줄 -->
@@ -251,7 +251,7 @@ function openItemsMulti() {
         },
     }, { size: 'xl' });
 }
-// 저장 안 한 줄 지우기 — 완제품 줄이면 함께 넣은 ( 저장 안 한 ) 반제품 줄도
+// 저장 안 한 품목 지우기 — 완제품 줄이면 함께 넣은 ( 저장 안 한 ) 반제품 줄도
 function removeLine(i) {
     const gone = lines.value[i];
     lines.value = lines.value.filter(x => x !== gone && !(x._semiOf === gone._key && !x.work_order_idx));

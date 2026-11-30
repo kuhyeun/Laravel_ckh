@@ -32,6 +32,11 @@ class PartnerImport implements ImportHandler {
         return Partner::where('partner_code', $key)->first();
     }
 
+    // 거래처코드를 비운 행 = 신규 — 화면 등록과 같이 자동 ( 고객사 CU · 구매처 SU · 외주처 SC · PT + 일련번호 · 11-30 )
+    public function autoKey(array $data, array $reserved): ?string {
+        return \MesCore\Config\Services\CodeGenerator::partner(array_intersect_key($data, array_flip(Partner::ROLE_COLUMNS)), $reserved);
+    }
+
     // 신규 기본값 : 화면 등록과 같게 ( 고객사만 켜짐 )
     public function baseData(?Model $existing): array {
         if ($existing) {

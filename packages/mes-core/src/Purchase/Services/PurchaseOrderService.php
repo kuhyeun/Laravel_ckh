@@ -85,7 +85,7 @@ class PurchaseOrderService {
             $old  = !empty($row['purchase_order_line_idx']) ? $existing->get($row['purchase_order_line_idx']) : null;
             $item = $items->get($row['item_idx']);
             if (!empty($row['purchase_order_line_idx']) && !$old) {
-                $errors["lines.{$i}.item_idx"] = ['이 발주의 줄이 아닙니다. 다시 열어 주세요.'];
+                $errors["lines.{$i}.item_idx"] = ['이 발주의 품목이 아닙니다. 다시 열어 주세요.'];
                 continue;
             }
             if ($old) {
@@ -101,7 +101,7 @@ class PurchaseOrderService {
 
             if ($old && $old->hasDownstream()) {
                 if (!$sameItem) {
-                    $errors["lines.{$i}.item_idx"] = ['입고가 시작된 줄은 품목을 바꿀 수 없습니다.'];
+                    $errors["lines.{$i}.item_idx"] = ['입고가 시작된 품목은 다른 품목으로 바꿀 수 없습니다.'];
                 } elseif ((float) $row['qty'] < $old->minQty()) {
                     $errors["lines.{$i}.qty"] = ['입고된 수량( ' . $this->num($old->minQty()) . ' )보다 줄일 수 없습니다.'];
                 }
@@ -119,7 +119,7 @@ class PurchaseOrderService {
                 } elseif (!$d) {
                     $errors["lines.{$i}.item_idx"] = ['이 수주 품목의 자재가 아닙니다. 수주 자재에서 다시 담으세요.'];
                 } elseif (isset($seenPair[$key])) {
-                    $errors["lines.{$i}.item_idx"] = ["같은 수주 품목 · 자재( {$d['order_no']} #{$d['line_no']} )가 두 번 들어 있습니다. 한 줄로 합치세요."];
+                    $errors["lines.{$i}.item_idx"] = ["같은 수주 품목 · 자재( {$d['order_no']} #{$d['line_no']} )가 두 번 들어 있습니다. 하나로 합치세요."];
                 } elseif (!$kept && ($d['order_status'] ?? 'CONFIRMED') !== 'CONFIRMED') {
                     $errors["lines.{$i}.item_idx"] = ['확정 상태 수주의 자재만 담을 수 있습니다.'];
                 } elseif (count($row['_sources']) === 1 && (float) $row['qty'] > $d['remain_qty'] + 1e-9) {
@@ -151,9 +151,9 @@ class PurchaseOrderService {
 
         foreach ($existing as $idx => $old) {
             if (!in_array($idx, $keep, true) && $old->hasDownstream()) {
-                $errors['lines'] = ["입고가 시작된 줄( {$old->item?->item_code} )은 지울 수 없습니다. 수량을 줄이세요."];
+                $errors['lines'] = ["입고가 시작된 품목( {$old->item?->item_code} )은 지울 수 없습니다. 수량을 줄이세요."];
             } elseif (!in_array($idx, $keep, true) && $old->hasReference()) {
-                $errors['lines'] = ["입고 기록( 검사대기 · 취소 포함 )이 있는 줄( {$old->item?->item_code} )은 지울 수 없습니다."];
+                $errors['lines'] = ["입고 기록( 검사대기 · 취소 포함 )이 있는 품목( {$old->item?->item_code} )은 지울 수 없습니다."];
             }
         }
 

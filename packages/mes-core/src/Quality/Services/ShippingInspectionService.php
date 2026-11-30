@@ -54,7 +54,7 @@ class ShippingInspectionService {
                 throw ValidationException::withMessages(['line' => [$why]]);
             }
             if (in_array($line->inspect_status, ['PASS', 'FAIL'], true)) {
-                throw ValidationException::withMessages(['line' => ['이미 검사한 줄입니다. 목록을 새로고침하세요.']]);
+                throw ValidationException::withMessages(['line' => ['이미 검사한 품목입니다. 목록을 새로고침하세요.']]);
             }
 
             $inspection = Inspection::create([
@@ -95,7 +95,7 @@ class ShippingInspectionService {
         DB::transaction(function () use ($line) {
             $line = ShipmentLine::with('shipment')->whereKey($line->shipment_line_idx)->lockForUpdate()->first();
             if ($line->shipment->status !== 'WAIT' || !in_array($line->inspect_status, ['PASS', 'FAIL'], true)) {
-                throw ValidationException::withMessages(['line' => ['출하 전 검사완료 줄만 취소할 수 있습니다.']]);
+                throw ValidationException::withMessages(['line' => ['출하 전 검사완료 품목만 취소할 수 있습니다.']]);
             }
             if ($inspection = $this->activeInspection($line)) {
                 $this->defects->cancel($inspection);

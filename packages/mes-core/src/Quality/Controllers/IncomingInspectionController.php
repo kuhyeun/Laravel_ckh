@@ -206,7 +206,7 @@ class IncomingInspectionController extends Controller {
     private function findLine(int $lineIdx): StockTxnLine {
         $line = StockTxnLine::with(['txn.partner', 'item', 'lot', 'warehouse'])->find($lineIdx);
         if (!$line || $line->txn?->txn_type !== ReceiptService::TXN_TYPE || $line->insp_mode === 'NONE') {
-            abort(404, '검사할 입고 줄을 찾을 수 없습니다.');
+            abort(404, '검사할 입고 품목을 찾을 수 없습니다.');
         }
         return $line;
     }

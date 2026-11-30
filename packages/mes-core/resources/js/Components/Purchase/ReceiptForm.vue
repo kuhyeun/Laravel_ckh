@@ -32,7 +32,7 @@
                     </label>
                 </FormField>
                 <FormField v-else-if="lot.enabled && lot.source === 'EXTERNAL'" label="LOT 번호">
-                    <p class="h-[30px] flex items-center text-xs text-gray-500">공급처 LOT 을 그대로 씁니다 ( 줄마다 입력 )</p>
+                    <p class="h-[30px] flex items-center text-xs text-gray-500">공급처 LOT 을 그대로 씁니다 ( 품목마다 입력 )</p>
                 </FormField>
             </div>
 
@@ -153,13 +153,13 @@
                                 </td>
                                 <td class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
                                 <td class="px-1 py-1 text-center">
-                                    <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removeLine(i)">✕</button>
+                                    <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="removeLine(i)">✕</button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">무검사 품목은 저장하면 바로 재고에 잡힙니다. 검사 품목은 검사대기로 남고, 검사완료한 합격분만 재고에 잡힙니다. 저장하면 줄마다 LOT 번호가 매겨집니다.</p>
+                <p class="text-xs text-gray-400 mt-1">무검사 품목은 저장하면 바로 재고에 잡힙니다. 검사 품목은 검사대기로 남고, 검사완료한 합격분만 재고에 잡힙니다. 저장하면 품목마다 LOT 번호가 매겨집니다.</p>
             </section>
 
             <FormField label="비고" class="mt-3">

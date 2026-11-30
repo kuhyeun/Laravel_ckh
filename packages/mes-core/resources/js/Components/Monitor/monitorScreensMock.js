@@ -92,9 +92,10 @@ export const productionInfoMock = () => {
 // ---- 설비별 상태현황 ----
 //   상태 : RUN 가동 · IDLE 대기 · STOP 정지 ( 점검은 뺐다 · 11-27 ) — 띠는 06:00 부터 지금까지 구간
 const STOP_REASONS = ['자재 대기', '금형 교체', '설비 이상', '작업자 부재', '품질 확인'];
-export const equipmentStatusMock = () => {
+//   names : 설비 이름 목록 ( 없으면 예시 설비 · 11-30 위치별 상태정보는 실제 설비 이름을 넘긴다 )
+export const equipmentStatusMock = (names = EQUIPS.map(e => e[0])) => {
     const now = nowMin();
-    return EQUIPS.map(([name], i) => {
+    return names.map((name, i) => {
         const segs = [];
         let t = 360;   // 06:00
         let k = 0;

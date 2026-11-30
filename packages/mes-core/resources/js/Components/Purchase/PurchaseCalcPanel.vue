@@ -33,7 +33,7 @@
                 <BaseCheckbox v-model="subtract" label="이미 생산한 수량 빼기" />
             </div>
             <div class="h-[30px] flex items-center">
-                <BaseCheckbox v-model="overdue" :label="basis === 'PLAN' ? '시작일 지난 계획도' : '납기 지난 줄도'" />
+                <BaseCheckbox v-model="overdue" :label="basis === 'PLAN' ? '시작일 지난 계획도' : '납기 지난 품목도'" />
             </div>
             <BaseButton variant="primary" :disabled="loading" @click="run">{{ loading ? '계산 중…' : '계산' }}</BaseButton>
         </div>

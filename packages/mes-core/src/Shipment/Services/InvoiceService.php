@@ -58,6 +58,7 @@ class InvoiceService {
             $so = $l->salesOrderLine;
             return [
                 'item_idx'   => (int) $l->item_idx,
+                'sales_order_line_idx' => $l->sales_order_line_idx,   // 수주 금액관리 ( 11-30 )
                 'item_code'  => $l->item?->item_code,
                 'item_name'  => $l->item?->item_name ?? '',
                 'item_spec'  => $l->item?->spec,
@@ -72,6 +73,8 @@ class InvoiceService {
             ->groupBy(fn ($l) => $l['item_idx'] . '|' . number_format($l['unit_price'], 4, '.', ''))
             ->map(fn ($g) => array_merge($g->first(), [
                 'qty'    => round((float) $g->sum('qty'), 6),
+                // 합친 줄이 한 수주 줄에서만 왔으면 그 줄 ( 여럿이면 비움 — 수주 금액관리가 수량 비율로 나눈다 )
+                'sales_order_line_idx' => ($so = $g->pluck('sales_order_line_idx')->unique()->values())->count() === 1 ? $so->first() : null,
                 'remark' => $g->pluck('remark')->map(fn ($r) => trim((string) $r))->filter()->unique()->implode(' / '),
             ]))
             ->sort(fn ($a, $b) => [(string) $a['item_code'], $a['_i']] <=> [(string) $b['item_code'], $b['_i']])
@@ -122,16 +125,21 @@ class InvoiceService {
         }
         // 줄마다 품목을 꼭 고른다 ( 11-30 · 품목 없는 줄 X ) — 품번 · 품명 · 규격 · 단위는 그 품목 값을 저장
         $items = Item::whereIn('item_idx', collect($v['lines'])->pluck('item_idx')->filter()->all() ?: [0])->get()->keyBy('item_idx');
+        // 수주 줄 연결 ( 11-30 ) — 같은 품목 · 같은 고객사의 수주 줄일 때만 ( 품목을 바꾸면 연결이 풀린다 )
+        $soLines = \MesCore\Order\Models\SalesOrderLine::with('order:sales_order_idx,partner_idx')
+            ->whereIn('sales_order_line_idx', collect($v['lines'])->pluck('sales_order_line_idx')->filter()->all() ?: [0])->get()->keyBy('sales_order_line_idx');
         $errors = [];
         $lines  = [];
         $seen   = [];   // 같은 품목은 한 줄만 ( 11-30 ) — 품목 IDX => 줄 번호
         foreach (array_values($v['lines']) as $i => $l) {
             $it = !empty($l['item_idx']) ? $items->get($l['item_idx']) : null;
             if (!$it) { $errors["lines.{$i}.item_idx"] = ['품목을 고르세요.']; continue; }
-            if (isset($seen[$it->item_idx])) { $errors["lines.{$i}.item_idx"] = ["같은 품목이 {$seen[$it->item_idx]}번째 줄에 있습니다. 한 줄로 합치세요."]; continue; }
+            if (isset($seen[$it->item_idx])) { $errors["lines.{$i}.item_idx"] = ["같은 품목이 {$seen[$it->item_idx]}번째에 있습니다. 하나로 합치세요."]; continue; }
             $seen[$it->item_idx] = $i + 1;
+            $so = !empty($l['sales_order_line_idx']) ? $soLines->get($l['sales_order_line_idx']) : null;
             $lines[] = [
                 'item_idx'   => $it->item_idx,
+                'sales_order_line_idx' => $so && (int) $so->item_idx === (int) $it->item_idx && (int) $so->order?->partner_idx === (int) $v['partner_idx'] ? $so->sales_order_line_idx : null,
                 'item_code'  => $it->item_code,
                 'item_name'  => $it->item_name,
                 'item_spec'  => $it->spec,
@@ -172,7 +180,7 @@ class InvoiceService {
             [$supply, $tax] = $this->amounts((float) $l['qty'], (float) $l['unit_price'], $v['vat']);
             $sum['supply'] += $supply; $sum['tax'] += $tax;
             $rows[] = [
-                'line_no' => $i + 1, 'item_idx' => $l['item_idx'] ?: null, 'item_code' => $l['item_code'] ? mb_substr($l['item_code'], 0, 50) : null,
+                'line_no' => $i + 1, 'item_idx' => $l['item_idx'] ?: null, 'sales_order_line_idx' => $l['sales_order_line_idx'] ?? null, 'item_code' => $l['item_code'] ? mb_substr($l['item_code'], 0, 50) : null,
                 'item_name' => mb_substr($l['item_name'], 0, 200), 'item_spec' => $l['item_spec'] ? mb_substr($l['item_spec'], 0, 100) : null,
                 'unit' => $l['unit'] ? mb_substr($l['unit'], 0, 20) : null, 'qty' => $l['qty'], 'unit_price' => $l['unit_price'],
                 'supply' => $supply, 'tax' => $tax, 'remark' => isset($l['remark']) && $l['remark'] !== '' ? mb_substr($l['remark'], 0, 200) : null,

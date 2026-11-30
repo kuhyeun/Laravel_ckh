@@ -231,7 +231,7 @@
         <ModalFooter>
             <template #left>
                 <BaseButton v-if="canCancel && op && op.is_inspection && op.status === 'DONE' && op.wo_status !== 'DONE'" size="sm" variant="danger" :disabled="saving" @click="cancelInspection">완료 취소</BaseButton>
-                <span v-else-if="op && op.is_inspection && op.status === 'DONE' && op.wo_status === 'DONE'" class="text-xs text-gray-400">작업지시가 완료됐습니다 — 되돌리려면 공정실적에서 줄 완료를 먼저 취소하세요</span>
+                <span v-else-if="op && op.is_inspection && op.status === 'DONE' && op.wo_status === 'DONE'" class="text-xs text-gray-400">작업지시가 완료됐습니다 — 되돌리려면 공정실적에서 작업지시 완료를 먼저 취소하세요</span>
                 <BaseButton v-else-if="op && op.is_inspection && canWrite && open && round?.prev_done && !finishing" size="sm" variant="secondary" :disabled="saving" title="남은 수량을 검사하지 않고 검사 공정을 끝냅니다 ( 남은 게 없으면 저장할 때 자동으로 완료됩니다 )" @click="openFinish">검사 완료</BaseButton>
             </template>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -411,7 +411,7 @@ async function complete() {
     }), '검사 회차를 저장하지 못했습니다.');
     if (!res) return;
     const no = activeRounds.value.length + 1;
-    props.onDone?.(res.data.line_status === 'DONE' ? `${op.value.wo_no} ${no}회차 검사 — 줄을 완료했습니다.` : `${op.value.op_name} ${no}회차 검사( ${fmtNum(roundQty.value)} )를 저장했습니다.`, res.data.warnings ?? []);
+    props.onDone?.(res.data.line_status === 'DONE' ? `${op.value.wo_no} ${no}회차 검사 — 작업지시를 완료했습니다.` : `${op.value.op_name} ${no}회차 검사( ${fmtNum(roundQty.value)} )를 저장했습니다.`, res.data.warnings ?? []);
     await load();   // 창은 열어 둔다 — 다음 회차 · 이력 확인
 }
 
@@ -426,7 +426,7 @@ async function finish() {
         warehouse_idx: round.value?.finish_needs_warehouse && finishForm.warehouse_idx ? Number(finishForm.warehouse_idx) : null,
     }), '검사 공정을 완료하지 못했습니다.');
     if (!res) return;
-    props.onDone?.(res.data.line_status === 'DONE' ? `${op.value.wo_no} 검사 완료 — 줄을 완료했습니다.` : `${op.value.op_name} 검사를 완료했습니다.`, res.data.warnings ?? []);
+    props.onDone?.(res.data.line_status === 'DONE' ? `${op.value.wo_no} 검사 완료 — 작업지시를 완료했습니다.` : `${op.value.op_name} 검사를 완료했습니다.`, res.data.warnings ?? []);
     await load();
 }
 

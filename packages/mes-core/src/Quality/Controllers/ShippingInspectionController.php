@@ -228,7 +228,7 @@ class ShippingInspectionController extends Controller {
     private function findLine(int $lineIdx): ShipmentLine {
         $line = ShipmentLine::with(['shipment.partner', 'item', 'picks.lot', 'picks.warehouse', 'salesOrderLine.order'])->find($lineIdx);
         if (!$line || $line->shipment?->status === 'CANCELED') {
-            abort(404, '검사할 출하 줄을 찾을 수 없습니다.');
+            abort(404, '검사할 출하 품목을 찾을 수 없습니다.');
         }
         return $line;
     }

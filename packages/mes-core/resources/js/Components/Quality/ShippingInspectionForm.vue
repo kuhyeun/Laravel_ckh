@@ -1,7 +1,7 @@
 <!-- 출하검사 창 ( 6003 · QUA-03 ) — 출하검사 · 출하 창( 7001 · 7002 ) 두 곳에서 연다. docs/screens/70-품질.md §2
      - 검사대기 : [합격] / [불합격] 판정. 불합격이면 불량 수량( 기본 = 출하 수량 ) · 유형 · 상세 → 불량 기록 ( 재고는 그대로 )
      - 판정 뒤 : 결과 + [검사 취소] ( 출하 전만 ). 불합격 줄은 출하 창에서 수량 · LOT 을 고쳐 저장하면 다시 검사대기
-     - 검사자 기본값 = 로그인 사용자 · 첨부( 성적서 )는 출하 줄에 붙는다
+     - 검사자 기본값 = 로그인 사용자 · 첨부( 성적서 )는 출하 품목에 붙는다
      - 판정 · 취소 권한은 서버가 출하검사 쓰기로 본다 ( can_write 를 서버가 같이 준다 )
      - [성적서] 탭 ( 11-23 · 설정 '출하검사 성적서 관리' 가 켜졌을 때 ) : 기준서 항목마다 측정값( 필수 ) → 판정과 같이 저장 · 판정 뒤 보기 · [인쇄]
      - 판정 뒤 [수정] ( 11-25 ) : 검사일시만 고친다 ( 판정 · 수량 · 검사자는 그대로 · 출하한 뒤에도 — 기록 일시라 재고와 무관 ) -->
@@ -82,14 +82,14 @@
                 <InspectionReportSheet v-else :saved="inspection?.measures ?? []" :saved-spec-name="inspection?.spec_name ?? ''" :inspection-idx="inspection?.mode === 'SHEET' ? inspection.inspection_idx : null" />
             </div>
 
-            <!-- 첨부 ( 성적서 — 출하 줄 ) -->
+            <!-- 첨부 ( 성적서 — 출하 품목 ) -->
             <div v-show="tab === 'files'" class="mt-3">
-                <p class="mb-1.5 text-xs text-gray-500">성적서 — 출하 줄에 붙습니다</p>
+                <p class="mb-1.5 text-xs text-gray-500">성적서 — 출하 품목에 붙습니다</p>
                 <AttachFiles ref-type="shipment_line" :ref-id="line.shipment_line_idx" category="CERT" :readonly="!canWrite || line.shipment_status !== 'WAIT'" @change="n => fileCount = n" />
             </div>
         </template>
 
-        <p v-else class="py-8 text-center text-red-500">{{ errorMsg || '출하 줄을 찾을 수 없습니다.' }}</p>
+        <p v-else class="py-8 text-center text-red-500">{{ errorMsg || '출하 품목을 찾을 수 없습니다.' }}</p>
 
         <!-- 액션 -->
         <ModalFooter>
@@ -228,7 +228,7 @@ async function cancelInspection() {
     }
 }
 
-// 검사일시 수정 ( 11-25 ) — 결과 칸에서 그 자리에서 ( InlineDateEdit ) · 출하 줄의 검사일시 · 불량 발생일시도 같이 ( 서버 )
+// 검사일시 수정 ( 11-25 ) — 결과 칸에서 그 자리에서 ( InlineDateEdit ) · 출하 품목의 검사일시 · 불량 발생일시도 같이 ( 서버 )
 //   저장되면 다시 불러온다 ( 알림은 InlineDateEdit 가 띄운다 )
 
 function handleError(e, fallback) {

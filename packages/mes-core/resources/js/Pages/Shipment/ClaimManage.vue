@@ -13,7 +13,7 @@
 
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">클레임 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 줄 · 클레임 수량 합 {{ fmtNum(totalQty) }}</span></span>
+                <span class="text-sm font-semibold text-gray-600">클레임 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }}건 · 클레임 수량 합 {{ fmtNum(totalQty) }}</span></span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="grid" />
                     <ExcelExportButton :rows="exportRows" :columns="columns" :grid="grid" filename="클레임" />
