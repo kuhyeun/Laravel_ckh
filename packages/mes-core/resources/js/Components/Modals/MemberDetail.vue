@@ -145,7 +145,7 @@ async function save() {
 }
 
 async function remove() {
-    const result = await showAlert('사용자 삭제', '이 사용자를 삭제하시겠습니까?', 'warning', 'confirm');
+    const result = await showAlert('사용자 삭제', '이 사용자를 삭제합니다.\n권한 · 알림 설정 · 그리드 설정이 지워지고 목록 · 로그인 · 작업자 고르기에서 빠집니다.\n과거 기록에는 「이름 (삭제)」로 빨갛게 남고, 같은 아이디로 다시 만들 수 있습니다.\n( 잠깐 막기만 하려면 「사용」을 끄세요 )', 'warning', 'confirm');
     if (!result.isConfirmed) return;
     errorMsg.value = '';
     try {

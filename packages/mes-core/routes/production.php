@@ -107,6 +107,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             Route::get('/formData', [OpResultController::class, 'formData'])->name('formData');
             Route::get('/flowSheets', [OpResultController::class, 'flowSheets'])->name('flowSheets');   // 공정흐름표 ( 11-26 · 작업지시 창 )
             Route::get('/inputCandidates', [OpResultController::class, 'inputCandidates'])->name('inputCandidates');
+            Route::get('/run/idles/{runIdx}', [OpResultController::class, 'idles'])->whereNumber('runIdx')->name('run.idles');   // 유휴 ( 12-01 )
             // 원자재출고 공정의 [출고] — 자재출고와 같은 처리를 공정실적 권한으로
             Route::get('/issuePlan/{woIdx}', [MaterialIssueController::class, 'plan'])->whereNumber('woIdx')->name('issuePlan');
             Route::get('/issueHistory/{woIdx}', [MaterialIssueController::class, 'history'])->whereNumber('woIdx')->name('issueHistory');
@@ -114,6 +115,11 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
         });
         Route::middleware($write)->group(function() {
             Route::post('/addRun', [OpResultController::class, 'addRun'])->name('addRun');
+            // 작업 시작 / 종료 · 유휴 ( 12-01 )
+            Route::post('/session/start', [OpResultController::class, 'sessionStart'])->name('session.start');
+            Route::post('/session/cancel', [OpResultController::class, 'sessionCancel'])->name('session.cancel');
+            Route::post('/run/idleAdd', [OpResultController::class, 'idleAdd'])->name('run.idleAdd');
+            Route::post('/run/idleDelete', [OpResultController::class, 'idleDelete'])->name('run.idleDelete');
             Route::post('/run/editDate', [OpResultController::class, 'editRunDate'])->name('run.editDate');   // 실적 작업 시간만 수정 ( 11-25 )
             // 투입 LOT ( 공정 LOT 추적 — 실적LOT-설계 §5 ) : 나중에 더하기 · 해제
             Route::post('/addInputs', [OpResultController::class, 'addInputs'])->name('addInputs');

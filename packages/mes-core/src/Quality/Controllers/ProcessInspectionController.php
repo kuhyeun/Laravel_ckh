@@ -181,6 +181,7 @@ class ProcessInspectionController extends Controller {
         $prevOp   = $ops->filter(fn (WorkOrderOp $o) => $o->seq < $op->seq && ($o->isQtyOp() || $o->isInspectionOp()))->last();
 
         return response()->json([
+            'defect_equipment' => app(\MesCore\Quality\Services\DefectEquipment::class)->candidates($op->work_order_op_idx),   // 불량 설비 고르기 ( 12-01 )
             'op' => [
                 'work_order_op_idx' => $op->work_order_op_idx,
                 'work_order_idx'    => $wo->work_order_idx,
@@ -290,6 +291,7 @@ class ProcessInspectionController extends Controller {
             'remark'           => 'nullable|string|max:2000',
             'warehouse_idx'    => 'nullable|integer',
             'inspection_spec_idx' => 'nullable|integer|exists:inspection_spec,inspection_spec_idx',
+            'equipment_idx'    => 'nullable|integer|exists:equipment,equipment_idx',   // 불량이 난 설비 ( 12-01 · 설비별 불량분석 )
             ...InspectionReportService::rules(),   // 성적서 측정값 ( 11-23 )
             // 실적별 LOT 지시 : 회차의 LOT 별 검사 · 불합격 ( 11-23 )
             'lots'             => 'nullable|array|max:200',
@@ -317,6 +319,7 @@ class ProcessInspectionController extends Controller {
             'inspected_at'     => 'required|date_format:Y-m-d\TH:i',
             'remark'           => 'nullable|string|max:2000',
             'inspection_spec_idx' => 'nullable|integer|exists:inspection_spec,inspection_spec_idx',
+            'equipment_idx'    => 'nullable|integer|exists:equipment,equipment_idx',   // 불량이 난 설비 ( 12-01 · 설비별 불량분석 )
             ...InspectionReportService::rules(),   // 성적서 측정값 ( 11-23 )
         ], [], $this->labels());
         $this->inspections->recordStage($this->findOp($opIdx), $data['stage'], $data);
@@ -380,7 +383,7 @@ class ProcessInspectionController extends Controller {
     }
 
     private function labels(): array {
-        return ['pass_qty' => '합격', 'fail_qty' => '불량 수량', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시'];
+        return ['equipment_idx' => '설비', 'pass_qty' => '합격', 'fail_qty' => '불량 수량', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시'];
     }
 
     private function findOp(int $opIdx): WorkOrderOp {

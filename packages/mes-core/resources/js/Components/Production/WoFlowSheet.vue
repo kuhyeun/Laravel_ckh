@@ -27,16 +27,19 @@
 
             <!-- 공정 표 -->
             <div ref="bodyEl" class="wf-body">
+                <!-- 작업 시작 / 종료 ( 12-01 · doc.start_stop ) : 시작 코드 | 공정 | 작업 수량 | 작업 기간 | 종료 코드
+                     — 시작 칸 = 생산 공정은 시작 코드( OP-{idx}-S ) · 그 밖 공정은 공정 코드( OP-{idx} ) / 종료 칸 = 생산 공정만 ( OP-{idx}-E ) -->
                 <table class="wf-ops">
-                    <colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 26mm"><col style="width: 34mm"></colgroup>
-                    <thead ref="theadEl"><tr><th>공정 {{ code === 'BARCODE' ? '코드' : 'QR' }}</th><th>공정</th><th>작업 수량</th><th>작업 기간</th></tr></thead>
+                    <colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 26mm"><col style="width: 34mm"><col v-if="doc.start_stop" style="width: var(--wf-label-w)"></colgroup>
+                    <thead ref="theadEl"><tr>
+                        <th>{{ doc.start_stop ? '시작' : '공정' }} {{ code === 'BARCODE' ? '코드' : 'QR' }}</th><th>공정</th><th>작업 수량</th><th>작업 기간</th>
+                        <th v-if="doc.start_stop">종료 {{ code === 'BARCODE' ? '코드' : 'QR' }}</th>
+                    </tr></thead>
                     <tbody>
                         <tr v-for="l in page.lines" :key="l.op_code" ref="rowEls">
                             <td class="code">
-                                <template v-if="code === 'BARCODE'">
-                                    <div class="wf-bar small"><Barcode :value="l.op_code" height="100%" /></div>
-                                </template>
-                                <div v-else class="wf-qr small"><QrCode :value="l.op_code" /></div>
+                                <div v-if="code === 'BARCODE'" class="wf-bar small"><Barcode :value="l.start_code || l.op_code" height="100%" /></div>
+                                <div v-else class="wf-qr small"><QrCode :value="l.start_code || l.op_code" /></div>
                             </td>
                             <td class="op">
                                 <!-- 순서 공정 - 설비 ( 작업자 ) · 여럿이면 줄바꿈 -->
@@ -60,13 +63,19 @@
                             </td>
                             <td></td>
                             <td></td>
+                            <td v-if="doc.start_stop" class="code">
+                                <template v-if="l.end_code">
+                                    <div v-if="code === 'BARCODE'" class="wf-bar small"><Barcode :value="l.end_code" height="100%" /></div>
+                                    <div v-else class="wf-qr small"><QrCode :value="l.end_code" /></div>
+                                </template>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
                 <!-- 남는 자리 : 칸선만 이어 그린다 ( 줄 높이는 그대로 — 표에 빈 줄을 넣으면 위 줄들이 같이 늘어난다 ) -->
                 <div v-if="!measure" class="wf-fill">
-                    <table class="wf-ops"><colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 26mm"><col style="width: 34mm"></colgroup>
-                        <tr><td></td><td></td><td></td><td></td></tr>
+                    <table class="wf-ops"><colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 26mm"><col style="width: 34mm"><col v-if="doc.start_stop" style="width: var(--wf-label-w)"></colgroup>
+                        <tr><td></td><td></td><td></td><td></td><td v-if="doc.start_stop"></td></tr>
                     </table>
                 </div>
             </div>
@@ -165,8 +174,7 @@ th { background: #f3f4f6; font-weight: 700; text-align: center; white-space: now
 .wf-ops th:last-child, .wf-ops td:last-child { border-right: 0; }
 .wf-ops thead th { border-top: 0; }
 .wf-ops tbody tr:not(.fill) { height: 22mm; }
-.wf-ops td.code { text-align: center; padding: 1.5mm 1mm; }
-.wf-ops td.op { padding: 2mm 2.5mm; vertical-align: top; }
+.wf-ops td.code { text-align: center; padding: 1.5mm 1mm; }.wf-ops td.op { padding: 2mm 2.5mm; vertical-align: top; }
 .op-line { display: flex; align-items: flex-start; gap: 1.5mm; font-size: 11pt; }
 .op-line .nm { flex: none; font-weight: 800; }
 .op-line .dash { flex: none; }

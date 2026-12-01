@@ -37,6 +37,8 @@ class NotificationService {
         'SHIP_APPROVAL_REJECTED' => '내 출하 결재 반려됨',
         'SHIP_DONE'              => '출하 처리',
         'SHIP_CANCELED'          => '출하 취소',
+        'TOOL_REQUEST_CREATED'   => '공구 구매요청 받음',     // 11-30 · 공구 관리
+        'TOOL_REQUEST_REJECTED'  => '내 공구 구매요청 반려됨',
     ];
 
     // 종류 설명 ( 알림관리 받기 설정 화면 ) — when : 언제 · to : 누구에게 · needs : 받으려면 있어야 하는 화면 권한 ( 없으면 켜도 안 온다 )
@@ -57,6 +59,8 @@ class NotificationService {
         'SHIP_APPROVAL_REJECTED' => ['when' => '내가 요청한 출하 결재가 반려됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Shipment/ShipmentManage', 'can_write', '출하관리 쓰기( 결재 요청 ) 권한']],
         'SHIP_DONE'       => ['when' => '출하 처리를 했을 때', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
         'SHIP_CANCELED'   => ['when' => '출하를 취소했을 때 ( 출하대기 취소 · 출하완료 취소 — 재고 되돌림 )', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
+        'TOOL_REQUEST_CREATED'  => ['when' => '공구 관리에서 구매요청을 올렸을 때', 'to' => '구매관리에서 발주할 수 있는 사람', 'needs' => ['Purchase/PurchaseOrderManage', 'can_write', '구매관리 쓰기 권한']],
+        'TOOL_REQUEST_REJECTED' => ['when' => '내가 올린 공구 구매요청이 반려됐을 때', 'to' => '요청한 사람', 'needs' => ['Equip/ToolManage', 'can_read', '공구 관리 읽기 권한']],
     ];
 
     private const KEEP_DAYS = 90;

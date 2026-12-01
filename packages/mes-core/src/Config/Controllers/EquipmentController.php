@@ -153,20 +153,8 @@ class EquipmentController extends Controller {
             'remark'         => 'nullable|string|max:2000',
         ], ['sub_manager_idx.different' => '설비담당자( 부 )는 ( 정 )과 다른 사람이어야 합니다.'], self::ATTRIBUTES);
 
-        // 점검 기준날짜 : 점검 기준에 맞는 값만 ( 미지정이면 비운다 )
-        $base = trim((string) ($validated['check_base'] ?? ''));
-        $bad  = match ($validated['check_cycle']) {
-            'WEEKLY'  => !array_key_exists($base, Equipment::WEEKDAYS),
-            'MONTHLY' => !ctype_digit($base) || (int) $base < 1 || (int) $base > 31,
-            'YEARLY'  => !preg_match('/^\d{4}-\d{2}-\d{2}$/', $base) || !checkdate((int) substr($base, 5, 2), (int) substr($base, 8, 2), (int) substr($base, 0, 4)),
-            default   => false,
-        };
-        if ($bad) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['check_base' => [match ($validated['check_cycle']) {
-                'WEEKLY' => '점검 요일을 고르세요.', 'MONTHLY' => '점검 날( 1 ~ 31일 )을 고르세요.', default => '점검 기준날짜를 고르세요.',
-            }]]);
-        }
-        $validated['check_base'] = $validated['check_cycle'] === 'NONE' ? null : (string) ($validated['check_cycle'] === 'MONTHLY' ? (int) $base : $base);
+        // 점검 기준날짜 : 점검 기준에 맞는 값만 ( 미지정이면 비운다 · Support/CheckSchedule )
+        $validated['check_base'] = \MesCore\Support\CheckSchedule::normalizeBase($validated['check_cycle'], $validated['check_base'] ?? null);
 
         // PLC 코드 : 관리자가 아니면 받지 않는다 ( 기존 값 그대로 )
         if (!$this->isAdmin()) {

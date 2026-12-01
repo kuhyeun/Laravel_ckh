@@ -43,6 +43,32 @@ class SystemCodeSeeder extends Seeder {
             'desc'  => '설비의 라인 구분 ( 설비관리 — 나중에 라인별로 묶어 보기 위한 값 )',
             'codes' => [],
         ],
+        // 공구 분류 ( 11-30 ) — 공구 관리의 분류 고르기
+        'TOOL_GROUP' => [
+            'name'  => '공구 분류',
+            'desc'  => '공구 관리의 분류 ( 절삭공구 · 지그 · 측정구 … )',
+            'codes' => [
+                'CUTTING' => '절삭공구',
+                'JIG'     => '지그',
+                'GAUGE'   => '측정구',
+                'MOLD'    => '금형',
+                'HAND'    => '수공구',
+                'ETC'     => '기타',
+            ],
+        ],
+        // 유휴 사유 ( 12-01 ) — 공정 실적의 유휴 시간 ( 소요 시간에서 뺀다 )
+        'IDLE_REASON' => [
+            'name'  => '유휴 사유',
+            'desc'  => '공정 실적의 유휴 시간 사유 ( 소요 시간에서 뺀다 )',
+            'codes' => [
+                'MATERIAL'   => '자재 대기',
+                'BREAKDOWN'  => '설비 고장',
+                'CHANGEOVER' => '금형 · 공구 교체',
+                'QUALITY'    => '품질 확인',
+                'BREAK'      => '휴식',
+                'ETC'        => '기타',
+            ],
+        ],
         'PARTNER_CONTACT_TYPE' => [
             'name'  => '거래처 담당자 구분',
             'desc'  => '거래처 담당자의 역할 ( 소속 출고지와는 별도 축 )',
@@ -81,9 +107,10 @@ class SystemCodeSeeder extends Seeder {
             'desc'  => '첨부파일 구분 ( attachment.category_code )',
             'codes' => [
                 'DRAWING' => '도면',
-                'CERT'    => '성적서',
-                'MILL'    => '밀시트',
+                'CERT'    => '성적서',   // 밀시트( MILL )는 뺌 ( 12-01 · 현장에서만 씀 )
                 'ETC'     => '기타',
+                'CAD'     => 'CAD DATA',   // 12-01 · CAD DATA 관리
+                'NC'      => 'NC DATA',    // 12-01 · NC DATA 관리
             ],
         ],
         'SHORT_REASON' => [

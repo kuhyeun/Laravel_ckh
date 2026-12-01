@@ -24,10 +24,10 @@
                         <th class="px-3 py-2 text-left font-semibold min-w-[6rem] whitespace-nowrap border-b border-gray-200">아이디</th>
                         <!-- 종류가 12개 ( 11-27 업무 알림 ) — 낱말 단위로 줄바꿈 · 칸이 모자라면 가로 스크롤 -->
                         <th v-for="k in kinds" :key="k.value" class="px-2 py-2 min-w-[7.5rem] text-center font-semibold border-b border-l border-gray-200" style="word-break: keep-all" :title="kindTitle(k)">
-                            <div>{{ k.label }}</div>
-                            <div class="text-[11px] font-normal text-gray-400">{{ k.to }}</div>
+                            <div class="h-[40px]">{{ k.label }}</div>
+                            <!-- <div class="text-[11px] font-normal text-gray-400">{{ k.to }}</div> -->
                             <label class="mt-1 inline-flex items-center gap-1 text-xs font-normal" :class="canWrite ? 'cursor-pointer' : 'opacity-60'">
-                                <input type="checkbox" class="accent-blue-600" :checked="allOn(k.value)" :indeterminate.prop="someOn(k.value)" :disabled="!canWrite || !shown.length" @change="e => setAll(k.value, e.target.checked)" />전체
+                                <input type="checkbox" class="accent-blue-600" :checked="allOn(k.value)" :indeterminate.prop="someOn(k.value)" :disabled="!canWrite || !shown.length" @change="e => setAll(k.value, e.target.checked)" />
                             </label>
                         </th>
                         <th class="border-b border-gray-200"></th>
@@ -43,7 +43,7 @@
                                 :title="u.eligible[k.value] ? '' : `권한 없음 — ${k.needs ?? '권한'}이 없어 켜 둬도 오지 않습니다`">
                                 <input type="checkbox" class="accent-blue-600" :class="u.eligible[k.value] ? '' : 'opacity-40'"
                                     :checked="isOn(u, k.value)" :disabled="!canWrite" @change="e => setOn(u, k.value, e.target.checked)" />
-                                <span v-if="!u.eligible[k.value]" class="text-[11px] text-gray-400">권한 없음</span>
+                                <!-- <span v-if="!u.eligible[k.value]" class="text-[11px] text-gray-400">권한 없음</span> -->
                             </label>
                         </td>
                         <td></td>

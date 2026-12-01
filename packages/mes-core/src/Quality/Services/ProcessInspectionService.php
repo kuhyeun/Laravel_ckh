@@ -129,7 +129,7 @@ class ProcessInspectionService {
             app(InspectionReportService::class)->record($inspection, $data['measure'] ?? null);   // 성적서 ( 11-23 — 설정이 켜졌을 때만 · 측정값 필수 )
             // 불량 LOT : 불합격이 한 LOT 에서만 나왔으면 그 LOT ( 실적별 LOT ) · 아니면 지시 LOT
             $failLots = array_values(array_filter($lots, fn ($l) => $l['fail_qty'] > self::EPS && $l['lot_idx']));
-            $base     = $this->defectBase($wo, $op, $at);
+            $base     = $this->defectBase($wo, $op, $at) + ['equipment_idx' => $data['equipment_idx'] ?? null];   // 고른 설비 ( 12-01 )
             if (count($failLots) === 1) $base['lot_idx'] = (int) $failLots[0]['lot_idx'];
             $this->defects->recordRows($inspection, $base, $fail, $data);
 
@@ -264,6 +264,7 @@ class ProcessInspectionService {
         return [
             'item_idx' => $wo->item_idx, 'lot_idx' => (int) ($wo->lot_idx ?? 0), 'work_order_op_idx' => $op->work_order_op_idx,
             'qty' => $fail, 'defect_type_code' => $data['defect_type_code'] ?? null, 'reason' => $data['reason'] ?? null, 'occurred_at' => $at,
+            'equipment_idx' => $data['equipment_idx'] ?? null,   // 고른 설비 ( 12-01 · 설비별 불량분석 )
         ];
     }
 

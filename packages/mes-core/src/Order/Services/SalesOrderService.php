@@ -183,6 +183,7 @@ class SalesOrderService {
                 $line->fill([
                     'line_no'    => $n + 1,
                     'item_idx'   => $row['item_idx'],
+                    'drawing_version_idx' => $this->drawingOf($line, $row),   // 도면 버전 ( 12-01 · 고른 버전 · 없으면 최신 )
                     'qty'        => (string) $row['qty'],
                     'unit_price' => (string) $price,
                     'amount'     => (string) $amount,
@@ -343,5 +344,21 @@ class SalesOrderService {
         $result  = $this->editHeaderDates($order, $input, ['order' => '수주일', 'due' => '납품일', 'noun' => '수주']);   // Support/OrderHeaderActions
         $history->record($order->sales_order_idx, 'DATES', $before, $history->snapshot($order));   // 변경 이력 ( 11-30 )
         return $result;
+    }
+
+    /**
+     * 수주 품목 도면 버전 ( 12-01 ) — 보낸 버전이 그 품목의 것이면 그대로 · 칸을 안 보냈으면 같은 품목일 때 지금 값 그대로
+     *   그 밖( 비움 · 다른 품목 버전 · 품목을 바꿈 )은 그 품목의 최신 버전 ( 없으면 null )
+     */
+    private function drawingOf(SalesOrderLine $line, array $row): ?int {
+        $itemIdx = (int) $row['item_idx'];
+        if (array_key_exists('drawing_version_idx', $row)) {
+            $want = $row['drawing_version_idx'] ? (int) $row['drawing_version_idx'] : null;
+            if ($want && DB::table('drawing_version')->where('drawing_version_idx', $want)->where('item_idx', $itemIdx)->exists()) return $want;
+        } elseif ($line->exists && (int) $line->item_idx === $itemIdx && $line->drawing_version_idx) {
+            return (int) $line->drawing_version_idx;
+        }
+        $latest = DB::table('drawing_version')->where('item_idx', $itemIdx)->max('drawing_version_idx');
+        return $latest ? (int) $latest : null;
     }
 }

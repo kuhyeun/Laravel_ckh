@@ -222,9 +222,9 @@ class DashboardController extends Controller {
         return $wait->concat($plan)->values()->all();
     }
 
-    // 안전재고 미만 ( 모자란 비율이 큰 순 ) · 입고 예정 = 덜 받은 확정 발주 수량
+    // 안전재고 미만 ( 모자란 비율이 큰 순 ) · 입고 예정 = 덜 받은 확정 발주 수량 · 공구는 빼고( 공구 관리에서 · 11-30 )
     private function shortages(): array {
-        $items = DB::table('item')->where('is_use', 'Y')->where('safety_stock', '>', 0)->get(['item_idx', 'item_code', 'item_name', 'safety_stock']);
+        $items = DB::table('item')->where('is_use', 'Y')->where('safety_stock', '>', 0)->where('item_type', '!=', 'TOOL')->get(['item_idx', 'item_code', 'item_name', 'safety_stock']);
         $stock = $this->stockOf($items->pluck('item_idx')->all());
         $incoming = DB::table('purchase_order_line as l')->join('purchase_order as o', 'o.purchase_order_idx', '=', 'l.purchase_order_idx')
             ->where('o.status', 'CONFIRMED')->where('l.line_status', 'OPEN')->whereIn('l.item_idx', $items->pluck('item_idx')->all() ?: [0])

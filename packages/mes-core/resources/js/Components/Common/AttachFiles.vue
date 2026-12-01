@@ -23,7 +23,7 @@
                 @dragleave.prevent="dragging = false"
                 @drop.prevent="onDrop"
             >
-                <BaseSelect v-model="category" :options="categoryOptions" size="md" class="w-28 shrink-0" :disabled="busy" />
+                <BaseSelect v-if="!fixedCategory" v-model="category" :options="categoryOptions" size="md" class="w-28 shrink-0" :disabled="busy" />
                 <span class="flex-1 text-xs text-gray-400">
                     파일을 끌어다 놓거나 [파일 선택] · 파일당 {{ MAX_MB }}MB · 한 번에 {{ MAX_FILES }}개<template v-if="!refId"> · 저장할 때 함께 올립니다</template>
                 </span>
@@ -105,12 +105,17 @@ import { showAlert } from '@core/Utils/message';
 // 서버 AttachmentService 와 맞출 것
 const MAX_MB     = 50;
 const MAX_FILES  = 10;
-const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'xls', 'xlsx', 'doc', 'docx', 'ppt', 'pptx', 'hwp', 'hwpx', 'txt', 'csv', 'dwg', 'dxf', 'zip'];
+// 서버 AttachmentService::EXTENSIONS 와 같게 ( 12-01 · CAD · NC DATA 형식 추가 )
+const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'xls', 'xlsx', 'doc', 'docx', 'ppt', 'pptx', 'hwp', 'hwpx', 'txt', 'csv', 'dwg', 'dxf', 'zip', '7z',
+    'step', 'stp', 'igs', 'iges', 'x_t', 'x_b', 'sat', 'stl', 'sldprt', 'sldasm', 'slddrw', 'ipt', 'iam', 'idw', 'prt', 'asm', 'catpart', 'catproduct', '3dm', 'jt',
+    'nc', 'tap', 'ngc', 'gcode', 'cnc', 'mpf', 'spf', 'eia', 'ptp', 'iso', 'h', 'min'];
 
 const props = defineProps({
     refType:  { type: String,  required: true },
     refId:    { type: Number,  default: null },    // 없으면 저장 전
     category: { type: String,  default: '' },      // 기본 구분 ( ATTACH_TYPE 코드 )
+    fixedCategory: { type: Boolean, default: false },   // 구분 고르기 숨김 — 늘 category 로 ( 12-01 · CAD · NC DATA )
+    onlyCategory:  { type: Boolean, default: false },   // 목록도 category 파일만 ( 12-01 · 성적서 관리 [수주] — 같은 대상의 다른 구분 파일은 숨김 )
     readonly: { type: Boolean, default: false },
     accept:   { type: String,  default: '' },      // 파일 선택창 형식 ( 비우면 허용 형식 전부 )
     deferred: { type: Boolean, default: false },   // 저장 전에도 골라 둔다 → 저장 뒤 flush( 번호 ) ( 신규 등록 창 )
@@ -146,7 +151,7 @@ async function load() {
         const { data } = await window.axios.get(route('attachment.list'), {
             params: { ref_type: props.refType, ref_idx: props.refId },
         });
-        files.value = data.attachments ?? [];
+        files.value = (data.attachments ?? []).filter(f => !props.onlyCategory || f.category_code === props.category);
         emit('change', files.value.length);
     } catch (e) {
         errorMsg.value = messageOf(e, '첨부 목록을 불러오지 못했습니다.');

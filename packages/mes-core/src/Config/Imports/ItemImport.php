@@ -70,7 +70,7 @@ class ItemImport implements ImportHandler {
     public function find(string $key): ?Model {
         [$code, $spec] = array_pad(explode(self::SEP, $key, 2), 2, null);
         return $spec === null
-            ? Item::where('item_code', $code)->where('item_type', '!=', 'MATERIAL')->first() ?? Item::where('item_code', $code)->first()
+            ? Item::where('item_code', $code)->whereNotIn('item_type', ['MATERIAL', Item::TYPE_TOOL])->first() ?? Item::where('item_code', $code)->where('item_type', '!=', Item::TYPE_TOOL)->first()   // 공구는 건드리지 않는다 ( 같은 품번이면 품번 중복 — 11-30 )
             : Item::where('item_code', $code)->where('spec_key', $spec)->where('item_type', 'MATERIAL')->first();
     }
 

@@ -8,7 +8,7 @@
          검사 공정   → [검사]( 공정검사 창 )
      - 처리 로직은 기존 OpResult.vue 와 같다 ( 같은 API ) -->
 <template>
-    <div class="flex flex-col min-h-0 text-sm text-gray-800">
+    <div class="flex flex-col min-h-0 text-sm text-gray-800" @click="clearRunSel">
         <div v-if="!line" class="flex-1 flex items-center justify-center text-gray-400">{{ loading ? '불러오는 중…' : '작업지시를 불러오지 못했습니다.' }}</div>
         <template v-else>
             <!-- 지시 요약 -->
@@ -48,6 +48,7 @@
                                     <template v-if="o.is_qty || o.is_inspection">실적 <b class="text-gray-700">{{ fmtNum(o.qty) }}</b> / {{ o.base_qty === null ? '—' : fmtNum(o.base_qty) }}</template>
                                     <template v-if="o.due_date"> · {{ o.start_date && o.start_date !== o.due_date ? `기간 ${o.start_date.slice(5)} ~ ${o.due_date.slice(5)}` : `기한 ${o.due_date}` }}</template>
                                 </span>
+                                <span v-if="o.sessions?.length" class="mt-0.5 inline-block px-1 rounded text-[10px] bg-green-50 text-green-700 font-semibold">진행 중 {{ o.sessions.length }}</span>
                                 <span v-if="o.ifl?.length" class="mt-0.5 inline-flex items-center gap-0.5">
                                     <span v-for="s in o.ifl" :key="s.stage" class="px-1 rounded text-[10px]" :class="IFL_CLASS[s.result] ?? 'bg-gray-100 text-gray-500'">{{ s.short }}</span>
                                 </span>
@@ -72,7 +73,11 @@
                             <span v-else-if="op.block" class="text-xs text-gray-500">· {{ op.block }}</span>
                             <div class="flex-1"></div>
                             <!-- 생산 : 실적 등록 · 초중종 검사 -->
-                            <BaseButton v-if="kind === 'RUN' && canRun" size="sm" variant="primary" @click="openRunForm">실적 등록</BaseButton>
+                            <!-- 작업 시작 / 종료 ( 12-01 · 시스템 설정 production.op_run_start_stop ) : 켜면 [실적 등록] 대신 [작업 시작] · 종료는 아래 진행 중 목록에서 -->
+                            <BaseButton v-if="kind === 'RUN' && canRun && ctx.start_stop" size="sm" variant="primary" @click="openStart">작업 시작</BaseButton>
+                            <BaseButton v-else-if="kind === 'RUN' && canRun" size="sm" variant="primary" @click="openRunForm()">실적 등록</BaseButton>
+                            <!-- 유휴 ( 12-01 ) : 실적 이력에서 고른 실적의 유휴 시간 -->
+                            <BaseButton v-if="kind === 'RUN' && op.runs.length" size="sm" :variant="selRun ? 'primary' : 'secondary'" :title="selRun ? `${selRun.no}번째 실적의 유휴 시간` : '실적 이력에서 실적을 먼저 고르세요'" data-keep-run-sel @click="openIdle">유휴</BaseButton>
                             <BaseButton v-if="op.ifl?.length" size="sm" variant="secondary" @click="openInspection(op)">검사</BaseButton>
                             <!-- 외주 : 출고 / 입고 하나로 -->
                             <BaseButton v-if="kind === 'SUBCON' && (urls.issue || urls.receipt)" size="sm" variant="primary" @click="openSubcon">외주 출고 / 입고</BaseButton>
@@ -106,43 +111,102 @@
                             <p v-if="kind === 'INSP'" class="text-xs text-gray-500">판정 · 합격 수량 · 불량은 [검사] 창에서 넣습니다. 합격 수량이 다음 공정의 기준이 됩니다.</p>
                             <p v-if="kind === 'ETC'" class="text-xs text-gray-500">수량을 받지 않는 공정입니다. 끝나면 [완료] 를 누르세요.</p>
 
+                            <!-- 진행 중 작업 ( 12-01 · 작업 시작 / 종료 ) — 카드마다 설비 · 경과 시간( 크게 ) · 작업자 · 시작 시각 · [작업 종료]( 실적 등록 창 · 시작 시각이 채워짐 ) · [취소]
+                                 — 내 작업은 초록 테두리 · 종료 / 취소는 시작한 사람 · 그 작업자 · 관리자만 -->
+                            <section v-if="kind === 'RUN' && (op.sessions?.length || ctx.start_stop)">
+                                <div class="mb-1.5 flex items-center gap-2 text-xs font-semibold text-gray-500">
+                                    <span class="inline-block w-2 h-2 rounded-full" :class="op.sessions?.length ? 'bg-green-500 animate-pulse' : 'bg-gray-300'"></span>
+                                    진행 중 작업 <span class="font-normal text-gray-400">{{ op.sessions?.length ?? 0 }}건</span>
+                                </div>
+                                <p v-if="!op.sessions?.length" class="px-3 py-3 border border-dashed rounded text-center text-xs text-gray-400">진행 중인 작업이 없습니다. [작업 시작] 으로 시작하세요.</p>
+                                <div v-else class="grid grid-cols-3 gap-2">
+                                    <div v-for="sx in op.sessions" :key="sx.session_idx" class="rounded-lg border bg-white flex flex-col"
+                                        :class="sx.mine ? 'border-green-400 ring-1 ring-green-200' : 'border-gray-200'">
+                                        <div class="px-3 pt-2.5 flex items-start gap-2">
+                                            <div class="min-w-0 flex-1">
+                                                <p class="text-[11px] text-gray-400">설비</p>
+                                                <p class="font-semibold text-gray-800 truncate" :title="sx.equipment_name ?? '설비 없음'">{{ sx.equipment_name ?? '설비 없음' }}</p>
+                                            </div>
+                                            <span v-if="sx.mine" class="shrink-0 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-green-100 text-green-700">내 작업</span>
+                                        </div>
+                                        <div class="px-3 py-2 flex items-end justify-between gap-2">
+                                            <div class="min-w-0 text-xs text-gray-600 space-y-0.5">
+                                                <p class="truncate"><span class="text-gray-400">작업자</span> {{ sx.operator }}</p>
+                                                <p class="tabular-nums"><span class="text-gray-400">시작</span> {{ sx.started_at }}</p>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <p class="text-[11px] text-gray-400">경과</p>
+                                                <p class="text-lg leading-6 font-bold text-green-600 tabular-nums">{{ elapsedMin(sx.started_at) }}</p>
+                                            </div>
+                                        </div>
+                                        <div v-if="sx.can_handle && canWrite" class="mt-auto px-3 pb-2.5 flex gap-1.5">
+                                            <BaseButton size="sm" variant="primary" class="flex-1" :disabled="busy || !canRun" @click="openRunForm(sx)">작업 종료</BaseButton>
+                                            <BaseButton size="sm" variant="secondary" :disabled="busy" @click="cancelSession(sx)">취소</BaseButton>
+                                        </div>
+                                        <p v-else class="mt-auto px-3 pb-2.5 text-[11px] text-gray-400">시작한 사람 · 작업자 · 관리자만 종료할 수 있습니다.</p>
+                                    </div>
+                                </div>
+                            </section>
+
                             <!-- 생산 : 실적 이력 ( 11-30 개편 ) — 오래된 것부터 · # 순번 · 작업 시간 한 줄 [수정] · 소요 · 양품( + 불량 · 입고 ) · 누적 진행 막대 · 실적 LOT · 설비 · 작업자 -->
                             <section v-if="kind === 'RUN'">
                                 <div class="mb-1 flex items-baseline gap-2 text-xs font-semibold text-gray-500">
                                     실적 이력 <span class="font-normal text-gray-400">{{ op.runs.length }}건</span>
                                     <span v-if="op.runs.length" class="font-normal">· 양품 합 <b class="text-blue-700">{{ fmtNum(runSum.qty) }}</b><template v-if="runSum.defect > 0"> · 불량 <b class="text-red-600">{{ fmtNum(runSum.defect) }}</b></template></span>
+                                    <span v-if="op.runs.length" class="ml-auto font-normal text-gray-400">줄을 눌러 고른 뒤 위 [유휴] 로 유휴 시간을 넣습니다.</span>
                                 </div>
                                 <div class="border rounded overflow-auto">
                                     <table class="run-tbl w-full table-fixed text-xs" :class="runLot ? 'min-w-[1100px]' : 'min-w-[860px]'">
                                         <!-- # · 작업 시간( 한 줄 ) · 소요 · 양품 · 누적 진행 · [실적 LOT = 남는 폭] · 설비 · 작업자( LOT 없으면 남는 폭 ) · 비고 / 취소 -->
-                                        <colgroup><col class="w-10"><col class="w-64"><col class="w-20"><col class="w-20"><col class="w-48"><col v-if="runLot"><col :class="runLot ? 'w-40' : ''"><col class="w-24"></colgroup>
-                                        <thead class="text-gray-500 bg-gray-50"><tr>
-                                            <th class="text-center">#</th><th class="text-left">작업 시간</th><th class="text-right">소요</th><th class="text-right">양품</th><th class="text-left">누적 진행</th>
-                                            <th v-if="runLot" class="text-left">실적 LOT</th><th class="text-left">설비 · 작업자</th><th></th>
-                                        </tr></thead>
+                                        <colgroup>
+                                            <col class="w-10">
+                                            <col class="w-64">
+                                            <col class="w-28">
+                                            <col class="w-24">
+                                            <!-- <col class="w-48"> -->
+                                            <col v-if="runLot">
+                                            <col :class="runLot ? 'w-40' : ''">
+                                            <col class="w-32">
+                                        </colgroup>
+                                        <thead class="text-gray-500 bg-gray-50">
+                                            <tr>
+                                                <th class="text-center">#</th>
+                                                <th class="text-left">작업 시간</th>
+                                                <th class="text-right">소요</th>
+                                                <th class="text-right">양품</th>
+                                                <!-- <th class="text-left">누적 진행</th> -->
+                                                <th v-if="runLot" class="text-left">실적 LOT</th>
+                                                <th class="text-left">설비 · 작업자</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
                                         <tbody>
-                                            <tr v-if="!op.runs.length"><td :colspan="runLot ? 8 : 7" class="py-4 text-center text-gray-400">실적이 없습니다. [실적 등록] 으로 넣으세요.</td></tr>
-                                            <tr v-for="r in runRows" :key="r.run_idx" class="border-t align-top even:bg-gray-50/70">
+                                            <tr v-if="!op.runs.length"><td :colspan="runLot ? 8 : 7" class="py-4 text-center text-gray-400">실적이 없습니다. {{ ctx.start_stop ? '[작업 시작] 후 [작업 종료] 로 넣으세요.' : '[실적 등록] 으로 넣으세요.' }}</td></tr>
+                                            <tr v-for="r in runRows" :key="r.run_idx" class="border-t align-top cursor-pointer"
+                                                :class="r.run_idx === selRunIdx ? 'bg-blue-50 shadow-[inset_3px_0_0_#3b82f6]' : 'even:bg-gray-50/70 hover:bg-gray-100/70'" data-run-row @click="toggleRunSel(r, $event)">
                                                 <td class="text-center text-gray-400 tabular-nums">{{ r.no }}</td>
                                                 <td class="whitespace-nowrap" :title="runTimeText(r.started_at, r.worked_at)">
                                                     <InlineDateEdit :display="runTimeText(r.started_at, r.worked_at)" label="작업 시간" :target="`${op.name} · ${r.no}번째 실적 · 양품 ${fmtNum(r.qty)}`"
                                                         :fields="[{ key: 'started_at', label: '작업 시작', mode: 'datetime', value: r.started_at ?? '', required: false }, { key: 'worked_at', label: '작업 종료', mode: 'datetime', value: r.worked_at ?? '' }]"
                                                         :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx }" :warning="runDateWarning(r)" :can-edit="canEditRunDate(r)" @saved="refresh()" />
                                                 </td>
-                                                <td class="text-right whitespace-nowrap tabular-nums text-gray-500" title="작업 시작 ~ 종료">{{ r.dur || '—' }}</td>
+                                                <td class="text-right whitespace-nowrap tabular-nums text-gray-500" :title="r.idle_min ? `총 ${r.durAll} − 유휴 ${minText(r.idle_min)}` : '작업 시작 ~ 종료'">
+                                                    {{ r.dur || '—' }}
+                                                    <span v-if="r.idle_min" class="block text-[11px] text-amber-700">유휴 {{ minText(r.idle_min) }}</span>
+                                                </td>
                                                 <td class="text-right whitespace-nowrap">
                                                     <span class="qty font-semibold text-blue-700 tabular-nums">+{{ fmtNum(r.qty) }}</span>
                                                     <span v-if="r.defect_qty > 0" class="ml-1 text-red-600" title="이 실적에 넣은 불량 ( 양품에 들어가지 않음 )">불량 {{ fmtNum(r.defect_qty) }}</span>
                                                     <span v-if="r.received" class="ml-1 px-1 rounded bg-blue-50 text-blue-700" title="이 실적 수량만큼 제품 입고">입고</span>
                                                 </td>
-                                                <td class="whitespace-nowrap" :title="r.pct === null ? '누적 양품' : `누적 양품 ${fmtNum(r.acc)} / 기준 ${fmtNum(op.base_qty)}`">
+                                                <!-- <td class="whitespace-nowrap" :title="r.pct === null ? '누적 양품' : `누적 양품 ${fmtNum(r.acc)} / 기준 ${fmtNum(op.base_qty)}`">
                                                     <div class="flex items-center gap-2">
                                                         <div v-if="r.pct !== null" class="w-24 h-3 shrink-0 rounded-full bg-gray-200 overflow-hidden">
                                                             <div class="h-full rounded-full" :class="r.pct >= 100 ? 'bg-green-500' : 'bg-blue-500'" :style="{ width: `${r.pct}%` }"></div>
                                                         </div>
                                                         <span class="tabular-nums text-gray-600"><b class="text-gray-800">{{ fmtNum(r.acc) }}</b><template v-if="r.pct !== null"> / {{ fmtNum(op.base_qty) }}</template></span>
                                                     </div>
-                                                </td>
+                                                </td> -->
                                                 <td v-if="runLot">
                                                     <div class="flex items-center gap-1">
                                                         <span class="truncate font-medium text-gray-700" :title="r.lot_no ?? ''">{{ r.lot_no ?? '—' }}</span>
@@ -161,8 +225,7 @@
                                                     <p v-if="r.is_proxy" class="truncate text-[11px] text-gray-400">입력 : {{ r.creator }}</p>
                                                 </td>
                                                 <td class="text-right whitespace-nowrap">
-                                                    <button v-if="r.remark" type="button" class="text-gray-500 hover:text-blue-600" :title="r.remark" @click="showAlert('비고', r.remark, 'info')">비고</button>
-                                                    <button v-if="canDelete && op.status !== 'DONE'" type="button" class="ml-2 text-gray-400 hover:text-red-500" :disabled="busy" @click="cancelRun(r)">취소</button>
+                                                    <button v-if="r.remark" type="button" class="text-gray-500 hover:text-blue-600" :title="r.remark" @click="showAlert('비고', r.remark, 'info')">비고</button>                                                    <button v-if="canDelete && op.status !== 'DONE'" type="button" class="ml-2 text-gray-400 hover:text-red-500" :disabled="busy" @click="cancelRun(r)">취소</button>
                                                 </td>
                                             </tr>
                                         </tbody>
@@ -207,7 +270,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { route } from 'ziggy-js';
 import Swal from 'sweetalert2';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
@@ -219,6 +282,8 @@ import RunInputPickModal from '@core/Components/Production/RunInputPickModal.vue
 import ProcessInspectionForm from '@core/Components/Quality/ProcessInspectionForm.vue';
 import OpRunFormModal from '@core/Components/Production/OpRunFormModal.vue';
 import OpRunSimpleModal from '@core/Components/Production/OpRunSimpleModal.vue';
+import OpSessionStartModal from '@core/Components/Production/OpSessionStartModal.vue';
+import RunIdleModal from '@core/Components/Production/RunIdleModal.vue';
 import SubconOpModal from '@core/Components/Production/SubconOpModal.vue';
 import { subconState, loadSubconIssues } from '@core/Components/Production/subconOpState';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
@@ -235,6 +300,7 @@ const props = defineProps({
     onChanged: { type: Function, default: null },       // 목록 다시 읽기
     focusOpIdx: { type: Number, default: null },        // 처음 고를 공정 ( 11-26 · 공정 QR 스캔 )
     openRun:    { type: Boolean, default: false },      // 그 공정의 실적 등록 창까지 연다
+    scanAct:    { type: String, default: null },        // 'start' · 'end' — 공정흐름표 시작 · 종료 코드 ( 12-01 )
 });
 let focusDone = false;
 const { showFlash } = useToast();
@@ -273,10 +339,36 @@ const runRows = computed(() => {
     let acc = 0;
     return (op.value?.runs ?? []).map((r, i) => {
         acc += Number(r.qty) || 0;
-        return { ...r, no: i + 1, acc, pct: base > 0 ? Math.min(100, acc / base * 100) : null, dur: durText(r.started_at, r.worked_at) };
+        // 소요 = ( 종료 − 시작 ) − 유휴 ( 12-01 )
+        const all = minutesOf(r.started_at, r.worked_at);
+        return { ...r, no: i + 1, acc, pct: base > 0 ? Math.min(100, acc / base * 100) : null,
+            durAll: all === null ? '' : minText(all), dur: all === null ? '' : minText(Math.max(0, all - (r.idle_min || 0))) };
     });
 });
+// 고른 실적 ( 12-01 · 위 [유휴] 대상 ) — 공정을 바꾸면 비움 · 다시 불러와도 남아 있으면 유지
+const selRunIdx = ref(null);
+const selRun = computed(() => runRows.value.find(r => r.run_idx === selRunIdx.value) ?? null);
+watch(selectedIdx, () => { selRunIdx.value = null; });
+// 같은 줄을 다시 누르면 풀림 · 줄 안의 단추( 수정 · 연결 · 취소 … )는 고르기만
+function toggleRunSel(r, e) {
+    const onControl = e.target.closest('button, a, input, select');
+    selRunIdx.value = (!onControl && selRunIdx.value === r.run_idx) ? null : r.run_idx;
+}
+// 실적 이력 줄 · [유휴] 단추 밖을 누르면 풀림
+function clearRunSel(e) {
+    if (selRunIdx.value === null || e.target.closest('[data-run-row], [data-keep-run-sel]')) return;
+    selRunIdx.value = null;
+}
 const runSum = computed(() => (op.value?.runs ?? []).reduce((s, r) => ({ qty: s.qty + (Number(r.qty) || 0), defect: s.defect + (Number(r.defect_qty) || 0) }), { qty: 0, defect: 0 }));
+const minutesOf = (from, to) => {
+    if (!from || !to) return null;
+    const m = Math.round((new Date(to.replace(' ', 'T')) - new Date(from.replace(' ', 'T'))) / 60000);
+    return m >= 0 ? m : null;
+};
+const minText = (m) => {
+    const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    return d ? `${d}일 ${h}시간` : h ? (mm ? `${h}시간 ${mm}분` : `${h}시간`) : `${mm}분`;
+};
 function durText(from, to) {
     if (!from || !to) return '';
     const m = Math.round((new Date(to.replace(' ', 'T')) - new Date(from.replace(' ', 'T'))) / 60000);
@@ -333,14 +425,67 @@ const failMsg = (e) => {
     return s === 422 ? Object.values(e.response.data.errors ?? {}).flat().join('\n') : s === 403 ? '권한이 없습니다.' : '처리하지 못했습니다.';
 };
 // 실적 등록 — 시스템 설정 production.op_run_simple( 11-30 ) : 켜면 단순 화면( 키오스크 · 제목 = 품목 - 공정 ) / 끄면 지금 화면
-function openRunForm() {
+//   session ( 12-01 ) : 진행 중 작업의 [종료] — 시작 시각 · 설비 · 작업자가 채워진 실적 등록 창 · 저장하면 그 작업이 종료된다
+function openRunForm(session = null) {
     const simple = !!props.ctx.run_simple;
     modalStore.open(simple ? OpRunSimpleModal : OpRunFormModal, {
-        modalTitle: simple ? `${line.value.item_label} - ${op.value.name}` : `실적 등록 [ ${line.value.wo_no} · ${op.value.name} ]`,
-        line: line.value, op: op.value, ctx: props.ctx,
+        modalTitle: simple ? `${line.value.item_label} - ${op.value.name}` : `${session ? '작업 종료' : '실적 등록'} [ ${line.value.wo_no} · ${op.value.name} ]`,
+        line: line.value, op: op.value, ctx: props.ctx, session,
         onDone: (text, warnings) => { showFlash(okMsg(text, warnings)); refresh(); },
     }, { size: simple ? 'lg' : 'md', closeOnClickOutside: false });
 }
+// ---- 작업 시작 / 종료 · 유휴 ( 12-01 ) ----
+function openStart() {
+    modalStore.open(OpSessionStartModal, {
+        modalTitle: `작업 시작 [ ${line.value.wo_no} · ${op.value.name} ]`, op: op.value, ctx: props.ctx,
+        onDone: () => { showFlash(`${op.value.name} 작업을 시작했습니다.`); refresh(); },
+    }, { size: 'md', closeOnClickOutside: false });
+}
+// 시작 코드 바로 시작 ( 12-01 · 설정 production.op_scan_start_instant ) — 설비 = 그 공정 설비 · 작업자 = 나 · 시각 = 지금 ( 서버 기본 )
+async function startInstant() {
+    const o = op.value;
+    busy.value = true;
+    try {
+        await window.axios.post(route('production.opResult.session.start'), {
+            work_order_op_idx: o.work_order_op_idx, equipment_idx: o.equipment_idx ?? null, operator_idx: props.ctx.me ?? null, started_at: null,
+        });
+        showFlash(`${o.name} 작업을 시작했습니다.`);
+        refresh();
+    } catch (e) {
+        showFlash(failMsg(e), true);
+    } finally {
+        busy.value = false;
+    }
+}
+async function cancelSession(sx) {
+    const r = await showAlert('작업 시작 취소', `${sx.equipment_name ?? '설비 없음'} · ${sx.operator} · ${sx.started_at} 시작을 취소합니다.\n실적은 남지 않습니다.`, 'warning', 'confirm');
+    if (!r.isConfirmed) return;
+    busy.value = true;
+    try {
+        await window.axios.post(route('production.opResult.session.cancel'), { session_idx: sx.session_idx });
+        showFlash('작업 시작을 취소했습니다.');
+        refresh();
+    } catch (e) {
+        showFlash(failMsg(e), true);
+    } finally {
+        busy.value = false;
+    }
+}
+function openIdle() {
+    const r = selRun.value;
+    if (!r) { showAlert('유휴', '실적 이력에서 유휴 시간을 넣을 실적을 먼저 고르세요.', 'info'); return; }
+    if (!r.started_at) { showAlert('유휴', `${r.no}번째 실적은 작업 시작 시각이 없어 유휴를 넣을 수 없습니다.\n작업 시간을 먼저 고치세요.`, 'info'); return; }
+    modalStore.open(RunIdleModal, {
+        modalTitle: `유휴 시간 [ ${op.value.name} · ${r.no}번째 실적 ]`, run: r, reasons: props.ctx.idle_reasons ?? [], canWrite: props.canWrite, users: props.ctx.users ?? [], me: props.ctx.me ?? null,
+        onChange: refresh,
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+// 경과 시간 ( 30초마다 다시 그림 )
+const nowTick = ref(Date.now());
+const tickTimer = setInterval(() => { nowTick.value = Date.now(); }, 30000);
+onUnmounted(() => clearInterval(tickTimer));
+const elapsedMin = (from) => minText(Math.max(0, Math.round((nowTick.value - new Date(String(from).replace(' ', 'T')).getTime()) / 60000)));
+
 function openFlowSheet() {
     modalStore.open(WoFlowPreview, { modalTitle: `공정흐름표 [ ${line.value.wo_no} ]`, routeName: 'production.opResult.flowSheets', ids: [props.woIdx] }, { size: 'xl' });
 }
@@ -361,7 +506,24 @@ function openRunByScan() {
         return;
     }
     if (kind.value !== 'RUN') { showFlash(`${o.name} 은( 는 ) ${KIND_LABEL[kind.value]} 공정입니다. 이 창에서 처리하세요.`); return; }
-    if (canRun.value) { openRunForm(); return; }
+    if (canRun.value) {
+        // 작업 시작 / 종료 ( 12-01 )
+        //   시작 코드( -S ) : 작업 시작 창 · 설정 production.op_scan_start_instant 켜면 창 없이 바로
+        //   종료 코드( -E ) : 내 진행 중 1 = 종료 창 · 여럿 = 목록에서 · 0 = 안내만 ( 절대 시작하지 않음 )
+        //   예전 코드( OP-{idx} ) : 내 진행 중 1 = 종료 · 여럿 = 목록 · 0 = 시작
+        //   설정이 꺼져 있으면 어느 코드든 실적 등록 창
+        if (props.ctx.start_stop) {
+            const mine = (o.sessions ?? []).filter(x => x.mine && x.can_handle);
+            if (props.scanAct === 'start') { props.ctx.scan_start_instant ? startInstant() : openStart(); return; }
+            if (mine.length === 1) openRunForm(mine[0]);
+            else if (mine.length > 1) showFlash('진행 중인 내 작업이 여러 개입니다. 아래 목록에서 종료할 작업을 고르세요.');
+            else if (props.scanAct === 'end') showFlash(`${o.name} : 종료할 진행 중 작업이 없습니다. 먼저 시작 코드를 찍으세요.`, true);
+            else openStart();
+            return;
+        }
+        openRunForm();
+        return;
+    }
     showFlash(!props.canWrite ? '실적 등록 권한이 없습니다.'
         : o.status === 'DONE' || line.value?.status === 'DONE' ? `${o.name} 은( 는 ) 완료된 공정입니다.`
         : o.block ? `${o.name} : ${o.block}` : `${o.name} 은( 는 ) 지금 실적을 넣을 수 없습니다.`, true);

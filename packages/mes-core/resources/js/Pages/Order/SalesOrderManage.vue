@@ -138,6 +138,8 @@ const columns = [
       formatter: ditto(r => escapeHtml(r.order_name)) },
     { header: '품목', name: 'item_summary', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true,
       formatter: pick(r => r.item_summary, r => itemLabel(r)) },
+    // 도면 버전 ( 12-01 · 수주 당시 ) — 품목 줄 · 한 줄 수주
+    { header: '도면', name: 'drawing_no', width: 70, align: 'center', className: 'cursor-pointer', escapeHTML: true, formatter: pick(() => '', r => r.drawing_no ?? '') },
     { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     // 수량 : 품목이 여럿인 수주( 부모 행 )는 비움 ( 11-30 · 수주금액관리와 같이 — 품목마다 단위 · 뜻이 달라 합이 의미 없다 ) · 줄 · 한 줄 수주는 그 줄 수량 + 단위

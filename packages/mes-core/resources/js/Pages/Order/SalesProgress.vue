@@ -2,7 +2,9 @@
      - 한 행 = 수주, ▸ 로 줄 펼침( 줄이 하나면 한 행 — 스타일 가이드 §5 트리 )
      - 줄마다 지시 · 원자재 입고 / 출고 · 공정 요약 · 생산 · 출하검사 · 출하 · 진행 단계 · 납기 지연
      - 줄 클릭 → 공정 상세 모달( SalesProgressDetail ) / 머리 클릭 → 펼침 · 접기
-     - 한 줄에 작업지시가 여럿이면 그 줄 아래로 지시마다 한 행 ( 지시 수량 · 생산 · 공정 · 원자재 출고 · 상태 — 11-12 ) -->
+     - 한 줄에 작업지시가 여럿이면 그 줄 아래로 지시마다 한 행 ( 지시 수량 · 생산 · 공정 · 원자재 출고 · 상태 — 11-12 )
+     - 선택 품목 출하 ( 12-01 · 출하관리 쓰기 권한 ) : 「출하 가능」( 생산 − 출하 − 출하대기 )이 있는 줄만 체크 · 머리 체크 = 그 수주의 출하 가능 줄 전부
+       → [선택 품목 출하] = 새 출하 창( ShipmentForm presetSoLines )에 담김 · 고객사가 섞이면 막음 · 저장하면 목록 새로 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
@@ -17,7 +19,7 @@
             <PartnerSelect v-model="search.partner_idx" :options="partners" class="w-44" all-label="고객사 전체" />
             <BaseSelect v-model="search.status" :options="PROGRESS_STATUS_FILTER" class="w-32" />
             <!-- <label class="flex items-center gap-1.5 text-sm text-gray-600 whitespace-nowrap">
-                <input v-model="search.late" type="checkbox" true-value="1" false-value="" class="accent-red-600" /> 납기 지연만
+                <input v-model="search.late" type="checkbox" true-value="1" false-value="" class="accent-blue-600" /> 납기 지연만
             </label> -->
         </SearchBar>
 
@@ -25,22 +27,27 @@
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
                 <span class="text-sm font-semibold text-gray-600">수주 진행 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-1.5">
+                    <!-- 선택 품목 출하 ( 12-01 · 출하관리 쓰기 권한 ) — 출하 가능( 생산 − 출하 − 출하대기 )이 있는 수주 줄을 체크 → 새 출하 창에 담는다 -->
+                    <BaseButton v-if="canShip" size="sm" variant="primary" :disabled="!shipChecked.length" @click="openShip">선택 품목 출하 ( {{ shipChecked.length }} )</BaseButton>
                     <GridSettingButton :grid="mainGrid" />
                     <ExcelExportButton :rows="exportRows" :columns="shownExportColumns" filename="수주진행" />
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
+                <!-- 체크 칸은 출하 권한이 있을 때만 ( 권한을 읽은 뒤 다시 그린다 ) -->
                 <DataGrid
+                    :key="canShip ? 'ship' : 'view'"
                     ref="mainGrid"
                     :loading="loading"
                     setting-key="main"
                     class="flex-1"
-                    :data="rows"
+                    :data="gridRows"
                     :columns="shownColumns"
                     :options="gridOptions"
                     :pagination="paging"
                     empty-text="조건에 맞는 수주가 없습니다."
                     @row-click="onRowClick"
+                    @select="onSelect"
                     @page="onPage"
                     @sort="onSort"
                 />
@@ -68,6 +75,8 @@ import { PROGRESS_STATUS_FILTER, progressLabel, progressColor } from '@core/Comp
 import { inspectLabel, inspectColor } from '@core/Components/Shipment/shipmentCodes';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
+import BaseButton from '@core/Components/Base/BaseButton.vue';
+import ShipmentForm from '@core/Components/Shipment/ShipmentForm.vue';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
@@ -94,9 +103,11 @@ const search = reactive({ date_basis: 'order_date', from: '', to: '', keyword: '
 const partners = ref([]);
 
 // ---- 그리드 ----
-const gridOptions = {
-    treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: false },
-};
+// 출하 권한이 있으면 체크 칸 ( 12-01 ) — 머리를 체크하면 그 수주의 줄도 같이( cascading ) · 출하 가능이 없는 행은 체크 못 함
+const canShip = ref(false);
+const gridOptions = computed(() => canShip.value
+    ? { rowHeaders: 'checkbox', treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: true } }
+    : { treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: false } });
 
 const lineLike = (row) => !row.is_wo && (row.is_line || row._single);
 const onLine   = (fn) => ({ row }) => lineLike(row) ? fn(row) : '';
@@ -162,6 +173,9 @@ const columns = [
           + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
     { header: '출하일', name: 'shipped_at', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: onLine(r => r.shipped_at ?? '') },
+    // 출하 가능 ( 12-01 ) = 생산 − 출하 − 출하대기 ( 수주 남은 수량까지 · 확정 수주의 진행 중 줄 ) — 있으면 [선택 품목 출하] 로 바로
+    { header: '출하 가능', name: 'ship_avail', width: 100, align: 'right', className: 'cursor-pointer',
+      formatter: onLine(r => r.ship_avail > 0 ? tint(STATUS_COLOR.active, `${fmtNum(r.ship_avail)} ${escapeHtml(r.spec_unit ?? '')}`, true) : '') },
     // 머리( 줄 여럿 ) : 가장 늦은 줄의 단계 · 지시한 줄과 안 한 줄이 섞이면 「일부 미지시」 · 뒤 숫자 = 완료한 품목 / 전체 품목 ( 11-27 )
     { header: '진행', name: 'stage', width: 150, align: 'center', className: 'cursor-pointer',
       formatter: ({ row }) => row.is_wo ? '' : tint(progressColor(row.stage), headStageLabel(row), true)
@@ -207,6 +221,40 @@ async function load() {
         loading.value = false;
     }
 }
+// 체크 막기 ( 12-01 ) — 줄 = 출하 가능이 없으면 · 지시 행 = 늘 · 머리( 줄 여럿 ) = 출하 가능한 줄이 하나도 없으면
+const canCheck = (r) => r.is_wo ? false : lineLike(r) ? r.ship_avail > 0 : (r._children ?? []).some(c => c.ship_avail > 0);
+const markCheck = (r) => ({
+    ...r,
+    _attributes: { ...(r._attributes ?? {}), checkDisabled: !canCheck(r) },
+    ...(r._children ? { _children: r._children.map(markCheck) } : {}),
+});
+const gridRows = computed(() => canShip.value ? rows.value.map(markCheck) : rows.value);
+
+// 체크한 출하 줄 ( 머리 · 지시 행은 빼고 · 같은 줄 한 번 )
+const shipChecked = ref([]);
+function onSelect(sel) {
+    const seen = new Set();
+    shipChecked.value = (sel ?? []).filter(r => lineLike(r) && r.ship_avail > 0 && !seen.has(r.sales_order_line_idx) && seen.add(r.sales_order_line_idx));
+}
+// 선택 품목 출하 — 고객사가 하나일 때만 ( 한 출하 = 한 고객사 ) · 새 출하 창에 그 수주 줄을 담는다( ShipmentForm presetSoLines )
+function openShip() {
+    const list = shipChecked.value;
+    if (!list.length) return;
+    const partnersOf = [...new Set(list.map(r => r.partner_idx))];
+    if (partnersOf.length > 1) {
+        showFlash(`고객사가 다른 수주 품목은 한 출하에 담을 수 없습니다. ( ${[...new Set(list.map(r => r.partner_name))].join(', ')} ) 한 고객사만 고르세요.`, true);
+        return;
+    }
+    modalStore.open(ShipmentForm, {
+        modalTitle: `출하 등록 [ 선택 수주 품목 ${list.length}개 ]`,
+        shipmentIdx: null,
+        presetSoLines: { partner_idx: partnersOf[0], line_idxs: list.map(r => r.sales_order_line_idx) },
+        canWrite: true,
+        canDelete: false,
+        onSaved: (text, warnings = []) => { showFlash(text, false, warnings); load(); },
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+
 function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
@@ -275,6 +323,7 @@ onMounted(async () => {
         const { data } = await window.axios.get(route('order.progress.formData'));
         partners.value = data.partners ?? [];
         shipInspOn.value = data.ship_insp_on !== false;
+        canShip.value = data.can_ship === true;   // 선택 품목 출하 ( 12-01 · 출하관리 쓰기 )
     } catch (e) {
         partners.value = [];
     }

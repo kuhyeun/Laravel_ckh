@@ -73,9 +73,14 @@ class BomService {
     public function assertLines(int $itemIdx, array $lines, string $prefix = 'lines'): void {
         $edges  = $this->edges();
         $errors = [];
+        // 공구( 11-30 )는 BOM 에 넣지 않는다 — 고르기 목록에도 안 나오지만 서버에서도 막는다
+        $ids   = collect($lines)->flatMap(fn ($l) => array_merge([(int) ($l['child_item_idx'] ?? 0)], array_map(fn ($s) => (int) ($s['child_item_idx'] ?? 0), $l['substitutes'] ?? [])))->all();
+        $tools = DB::table('item')->whereIn('item_idx', $ids ?: [0])->where('item_type', 'TOOL')->pluck('item_idx')->flip();
 
-        $check = function (int $childIdx, string $key) use ($itemIdx, $edges, &$errors) {
-            if ($childIdx === $itemIdx) {
+        $check = function (int $childIdx, string $key) use ($itemIdx, $edges, $tools, &$errors) {
+            if ($tools->has($childIdx)) {
+                $errors[$key] = ['공구는 BOM 자재로 넣을 수 없습니다.'];
+            } elseif ($childIdx === $itemIdx) {
                 $errors[$key] = ['자기 자신을 자재로 넣을 수 없습니다.'];   // E_BOM_SELF
             } elseif ($this->reaches($edges, $childIdx, $itemIdx)) {
                 $errors[$key] = ['순환 참조입니다. 이 자재의 BOM 이 이 품목을 포함합니다.'];   // E_BOM_CYCLE

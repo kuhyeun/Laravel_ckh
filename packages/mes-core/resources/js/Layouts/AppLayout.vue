@@ -35,8 +35,10 @@ import BaseModal from '../Components/Modals/BaseModal.vue';
 import ToastHost from '../Components/Common/ToastHost.vue';
 import SessionWatcher from '../Components/Layout/SessionWatcher.vue';
 import DevSourceTag from '../Components/Common/DevSourceTag.vue';
+import { useDeletedUserMark } from '../Composables/useDeletedUserMark';
 
 const page = usePage();
+useDeletedUserMark();   // 삭제한 사용자 이름 빨간색 ( 12-01 · 화면 어디서든 )
 const menuItems = computed(() => page.props.userMenu ?? []);
 const adminItems = computed(() => page.props.adminMenu ?? []);
 </script>

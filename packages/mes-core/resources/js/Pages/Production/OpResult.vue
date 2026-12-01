@@ -133,6 +133,7 @@ async function openWo(row, focus = {}) {
         modalTitle: row.wo_no ? `공정 실적 [ ${row.wo_no} · ${row.item_label} ]` : '공정 실적',   // ?wo= 로 들어오면 번호를 아직 모른다
         woIdx: row.work_order_idx, ctx: ctx.value ?? {}, canWrite: canWrite.value, canDelete: canDelete.value,
         focusOpIdx: focus.op ?? null, openRun: !!focus.run,   // 공정 QR 스캔 ( 11-26 )
+        scanAct: focus.act ?? null,                           // 시작 · 종료 코드 ( OP-{idx}-S / -E · 12-01 )
         onChanged: load,
     }, { size: 'full', closeOnClickOutside: false });
 }
@@ -147,7 +148,7 @@ onMounted(async () => {
     const qs = new URLSearchParams(window.location.search);
     const wo = qs.get('wo');
     if (wo) {
-        openWo({ work_order_idx: Number(wo), wo_no: '', item_label: '' }, { op: qs.get('op') ? Number(qs.get('op')) : null, run: qs.get('run') === '1' });
+        openWo({ work_order_idx: Number(wo), wo_no: '', item_label: '' }, { op: qs.get('op') ? Number(qs.get('op')) : null, run: qs.get('run') === '1', act: ['start', 'end'].includes(qs.get('act')) ? qs.get('act') : null });
         try { window.history.replaceState(window.history.state, '', window.location.pathname); } catch (e) { /* 새로고침해도 다시 열리지 않게 */ }
     } else if (qs.get('kw')) {
         try { window.history.replaceState(window.history.state, '', window.location.pathname); } catch (e) { /* 무시 */ }

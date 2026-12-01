@@ -137,7 +137,7 @@ class ReceiptController extends Controller {
     public function poLines(Request $request) {
         $v = $request->validate(['partner_idx' => 'required|integer']);
 
-        $lines = PurchaseOrderLine::with(['order:purchase_order_idx,order_no,order_date,status,partner_idx', 'item:item_idx,item_code,item_name,spec,material,item_kind,spec_unit'])
+        $lines = PurchaseOrderLine::with(['order:purchase_order_idx,order_no,order_date,status,partner_idx', 'item:item_idx,item_code,item_name,spec,material,item_type,item_kind,spec_unit'])
             ->where('line_status', 'OPEN')
             ->whereHas('order', fn ($q) => $q->where('partner_idx', $v['partner_idx'])->where('status', 'CONFIRMED'))
             ->orderBy('due_date')->orderBy('purchase_order_line_idx')
@@ -156,6 +156,7 @@ class ReceiptController extends Controller {
                 'item_spec'               => $l->item?->spec,
                 'item_material'           => $l->item?->material,
                 'item_kind'               => $l->item?->item_kind,
+                'item_type'               => $l->item?->item_type,
                 'spec_unit'               => $l->item?->spec_unit,
                 'qty'                     => (float) $l->qty,
                 'received_qty'            => (float) $l->received_qty,
@@ -165,6 +166,61 @@ class ReceiptController extends Controller {
             ->values();
 
         return response()->json(['lines' => $lines]);
+    }
+
+    // 입고 대기 ( 12-01 · 입고관리 「입고 대기」 탭 ) — 확정 발주 중 덜 받은 품목 ( 구매처 상관없이 ) · 입고 예정일 순
+    //   거르기 : 입고 예정일 기간 · 구매처 · 품목 대분류( 자재 · 제품 · 공구 ) · 검색어( 발주번호 · 품번 · 품명 ) · 지난 것만
+    public function pending(Request $request) {
+        $v = $request->validate([
+            'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
+            'partner_idx' => 'nullable|integer', 'item_type' => 'nullable|in:MATERIAL,PRODUCT,TOOL',
+            'keyword' => 'nullable|string|max:100', 'late_only' => 'nullable|in:0,1',
+        ]);
+        $lines = PurchaseOrderLine::query()
+            ->with(['order:purchase_order_idx,order_no,order_date,status,partner_idx', 'order.partner:partner_idx,partner_name',
+                    'item:item_idx,item_code,item_name,spec,material,item_type,item_kind,spec_unit'])
+            ->where('line_status', 'OPEN')
+            ->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED')->when($v['partner_idx'] ?? null, fn ($o, $p) => $o->where('partner_idx', $p)))
+            ->when($v['from'] ?? null, fn ($q, $d) => $q->where('due_date', '>=', $d))
+            ->when($v['to'] ?? null, fn ($q, $d) => $q->where('due_date', '<=', $d))
+            ->when(($v['late_only'] ?? '0') === '1', fn ($q) => $q->where('due_date', '<', now()->toDateString()))
+            ->when($v['item_type'] ?? null, fn ($q, $t) => $q->whereHas('item', fn ($i) => $i->where('item_type', $t)))
+            ->tap(fn ($q) => $this->applyKeyword($q, $v['keyword'] ?? null, [
+                'po_no'     => fn ($q, $kw) => $q->whereHas('order', fn ($o) => $o->where('order_no', 'like', $kw)),
+                'item_code' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
+                'item_name' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
+            ]))
+            ->orderBy('due_date')->orderBy('purchase_order_line_idx')
+            ->limit(1000)->get();
+        $waiting = $this->receipts->waitingByLine($lines->pluck('purchase_order_line_idx')->all());
+        $rows = $lines->map(fn (PurchaseOrderLine $l) => [
+            'purchase_order_line_idx' => $l->purchase_order_line_idx,
+            'purchase_order_idx'      => $l->purchase_order_idx,
+            'order_no'                => $l->order->order_no,
+            'line_no'                 => $l->line_no,
+            'order_date'              => $l->order->order_date?->toDateString(),
+            'due_date'                => $l->due_date?->toDateString(),
+            'partner_idx'             => (int) $l->order->partner_idx,
+            'partner_name'            => $l->order->partner?->partner_name,
+            'item_idx'                => $l->item_idx,
+            'item_code'               => $l->item?->item_code,
+            'item_name'               => $l->item?->item_name,
+            'item_spec'               => $l->item?->spec,
+            'item_material'           => $l->item?->material,
+            'item_type'               => $l->item?->item_type,
+            'spec_unit'               => $l->item?->spec_unit,
+            'qty'                     => (float) $l->qty,
+            'received_qty'            => (float) $l->received_qty,
+            'waiting_qty'             => (float) ($waiting[$l->purchase_order_line_idx] ?? 0),   // 다른 입고에서 검사대기
+            'remaining'               => $this->receipts->remainingQty($l, $waiting[$l->purchase_order_line_idx] ?? 0.0),
+        ])->filter(fn ($r) => $r['remaining'] > 0)->values();
+
+        return response()->json(['rows' => $rows, 'total' => $rows->count()]);
+    }
+
+    // 입고 대기 건수 ( 탭 숫자 — 덜 받은 확정 발주 품목 수 )
+    public function pendingCount() {
+        return response()->json(['count' => PurchaseOrderLine::where('line_status', 'OPEN')->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))->count()]);
     }
 
     // 줄마다 입고검사 방식 미리 보기 ( 저장할 때 서버가 다시 정한다 )

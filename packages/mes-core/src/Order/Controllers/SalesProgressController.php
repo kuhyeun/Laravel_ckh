@@ -108,6 +108,8 @@ class SalesProgressController extends Controller {
         return response()->json([
             'partners'    => Partner::where('is_customer', 'Y')->orderBy('partner_name')->forPicker()->get(),
             'ship_insp_on' => $this->shipInspOn(),   // 출하검사를 쓰는가 ( 11-27 — 끄면 목록 · 상세에서 출하검사 칸을 숨긴다 )
+            // [선택 품목 출하] 단추 ( 12-01 ) — 출하관리 쓰기 권한이 있을 때만 ( 출하 창 · 저장은 출하관리 그대로 )
+            'can_ship'     => app(\MesCore\Menu\Services\MenuPermissionService::class)->canPageForMe('Shipment/ShipmentManage', 'can_write'),
         ]);
     }
 
@@ -296,7 +298,17 @@ class SalesProgressController extends Controller {
             'due_date'             => $l->due_date?->toDateString(),
             'line_status'          => $l->line_status,
             'status'               => $o->status,
-            ...($this->progress[$l->sales_order_line_idx] ?? []),
+            'partner_idx'          => $o->partner_idx,
+            ...($p = $this->progress[$l->sales_order_line_idx] ?? []),
+            'ship_avail'           => $this->shipAvail($o, $l, $p),
         ];
+    }
+
+    // 출하 가능 ( 12-01 · [선택 품목 출하] ) = 생산 − 출하 − 출하대기 ( 수주 남은 수량까지 ) · 확정 수주의 진행 중 줄만 ( 출하 창의 수주 줄 고르기와 같은 조건 )
+    private function shipAvail(SalesOrder $o, SalesOrderLine $l, array $p): float {
+        if ($o->status !== 'CONFIRMED' || $l->line_status !== 'OPEN') return 0.0;
+        $shipped = (float) ($p['shipped_qty'] ?? 0) + (float) ($p['pending_ship_qty'] ?? 0);
+        $v = min((float) ($p['produced_qty'] ?? 0) - $shipped, (float) $l->qty - $shipped);
+        return $v > 0.000001 ? round($v, 6) : 0.0;
     }
 }

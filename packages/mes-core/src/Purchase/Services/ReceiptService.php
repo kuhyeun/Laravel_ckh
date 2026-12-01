@@ -47,7 +47,7 @@ class ReceiptService {
     // 입고검사를 하는가 ( NONE 안 함 · FULL 함 ) — 거래처에 값이 있으면 거래처 → 없으면 품목 → 없으면 시스템 설정( 입고검사 사용 = 검사함 ) · 11-13
     //   입고검사 사용이 꺼져 있으면 늘 안 한다
     public function inspectionMode(int $itemIdx, int $partnerIdx): string {
-        if (!$this->policy->isEnabled('quality.incoming_use')) {
+        if (!$this->policy->isEnabled('quality.incoming_use') || Item::whereKey($itemIdx)->value('item_type') === Item::TYPE_TOOL) {   // 공구는 검사 없음 ( 12-01 )
             return 'NONE';
         }
         return (string) ($this->policy->get('quality.incoming_inspection', ['item' => $itemIdx, 'partner' => $partnerIdx]) ?? 'NONE');
@@ -71,12 +71,15 @@ class ReceiptService {
             $warnings[] = $w;
         }
 
-        // LOT 규칙 ( INTERNAL 일 때만 ) · 거래처 넣기
-        [$rule, $withPartner] = $this->resolveRule($data, $errors);
-        $external = $this->lots->enabled() && $this->lots->materialSource() === 'EXTERNAL';
-
         $lines      = array_values($data['lines']);
         $items      = Item::whereIn('item_idx', array_column($lines, 'item_idx'))->get()->keyBy('item_idx');
+        // 공구( 12-01 )는 LOT 을 매기지 않는다 — 공구만 받는 입고는 LOT 규칙 · 공급처 LOT 이 없어도 된다
+        $allTool    = $items->isNotEmpty() && collect($lines)->every(fn ($r) => $items->get($r['item_idx'])?->item_type === Item::TYPE_TOOL);
+
+        // LOT 규칙 ( INTERNAL 일 때만 ) · 거래처 넣기
+        [$rule, $withPartner] = $allTool ? [null, false] : $this->resolveRule($data, $errors);
+        $external = $this->lots->enabled() && $this->lots->materialSource() === 'EXTERNAL';
+
         $warehouses = Warehouse::whereIn('warehouse_idx', array_column($lines, 'warehouse_idx'))->get()->keyBy('warehouse_idx');
         $poLineIdxs = array_filter(array_column($lines, 'purchase_order_line_idx'));
         $poLines    = PurchaseOrderLine::with('order')->whereIn('purchase_order_line_idx', $poLineIdxs)->get()->keyBy('purchase_order_line_idx');
@@ -92,7 +95,7 @@ class ReceiptService {
             if (!$wh || $wh->is_use !== 'Y') {
                 $errors["lines.{$i}.warehouse_idx"] = ['사용 중 창고를 고르세요.'];
             }
-            if ($external && blank($row['external_lot_no'] ?? null)) {
+            if ($external && $item->item_type !== Item::TYPE_TOOL && blank($row['external_lot_no'] ?? null)) {
                 $errors["lines.{$i}.external_lot_no"] = ['공급처 LOT 번호를 넣으세요. ( 공급처 LOT 을 그대로 쓰는 설정 )'];
             }
 
@@ -141,8 +144,9 @@ class ReceiptService {
             ]);
 
             foreach ($lines as $n => $row) {
-                $item = $items->get($row['item_idx']);
-                $lot  = $this->lots->issueMaterialLot($item, $rule, [
+                $item   = $items->get($row['item_idx']);
+                $isTool = $item->item_type === Item::TYPE_TOOL;   // 공구 ( 11-30 ) : 수량으로만 — LOT 없음 · 수입검사 없음
+                $lot  = $isTool ? null : $this->lots->issueMaterialLot($item, $rule, [
                     'partner_idx'     => $partner->partner_idx,
                     'partner_code'    => $partner->partner_code,
                     'with_partner'    => $withPartner,
@@ -151,7 +155,7 @@ class ReceiptService {
                     'spec_value'      => blank($row['spec_value'] ?? null) ? null : (string) $row['spec_value'],
                     'date'            => $occurredAt->toDateString(),
                 ]);
-                $mode = $this->inspectionMode($item->item_idx, $partner->partner_idx);
+                $mode = $isTool ? 'NONE' : $this->inspectionMode($item->item_idx, $partner->partner_idx);
 
                 $line = StockTxnLine::create([
                     'stock_txn_idx'           => $txn->stock_txn_idx,
@@ -351,6 +355,10 @@ class ReceiptService {
             $pol->received_qty = (string) ((float) $pol->received_qty + (float) $delta);
         }
         $this->refreshPoLine($pol, $exceptLine ? (int) $line->stock_txn_line_idx : null);
+
+        // 구매요청 ( 11-30 · 공구 요청 ) : 발주 품목이 입고 완료되면 「입고 완료」 · 취소로 다시 남으면 「발주 완료」
+        $reqs = app(PurchaseRequestService::class);
+        $reqs->refresh($reqs->requestIdxsOfPoLines([$pol->purchase_order_line_idx]));
     }
 
     // 발주 줄 완료 = 받음( 합격 ) + 수입검사 불합격 ≥ 발주 수량 — 불합격분은 다시 받지 않는다( 끝난 발주 · 필요하면 새로 발주 — 11-11 사용자 결정 )

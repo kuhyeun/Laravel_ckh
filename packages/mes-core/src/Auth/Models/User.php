@@ -64,7 +64,40 @@ class User extends Authenticatable {
     public const SYSTEM_LEVEL = 0;
 
     public function scopePickable($query) {
-        return $query->where('is_use', 'Y')->where('user_level', '!=', self::SYSTEM_LEVEL);
+        return $query->where('is_use', 'Y')->whereNull('deleted_at')->where('user_level', '!=', self::SYSTEM_LEVEL);
+    }
+
+    // ---- 삭제 ( 12-01 · 「미사용」과 따로 — 행은 남겨 과거 기록에 이름이 「홍길동 (삭제)」로 보인다 ) ----
+    public const DELETED_MARK = ' (삭제)';
+
+    public function scopeNotDeleted($query) {
+        return $query->whereNull('deleted_at');
+    }
+
+    /** 이 화면 · 저 화면이 이름을 따로 읽어도 다 같이 보이게 이름 자체에 표시를 붙인다 — 화면은 이 이름들을 빨간색으로 ( HandleInertiaRequests deletedUserNames ) */
+    public static function deletedNames(): array {
+        return static::whereNotNull('deleted_at')->pluck('user_name')->filter()->unique()->values()->all();
+    }
+
+    /**
+     * 삭제 — 권한 · 알림 설정 · 받은 알림 · 그리드 설정 지움 / 미사용 · 삭제일 · 이름 「 (삭제)」 · 아이디 「#del{idx}」( 같은 아이디로 새로 만들 수 있게 )
+     * 활동 로그 · 업무 기록( 작업자 · 검사자 · 등록자 … )은 그대로 ( 이름에 표시가 붙어 보인다 )
+     */
+    public function markDeleted(?int $by): void {
+        foreach (['account_menu_permission', 'notification_pref', 'notification', 'user_grid_setting'] as $t) {
+            if (\Illuminate\Support\Facades\Schema::hasTable($t)) \Illuminate\Support\Facades\DB::table($t)->where('account_idx', $this->account_idx)->delete();
+        }
+        $tag  = '#del' . $this->account_idx;
+        $name = (string) ($this->user_name ?: $this->user_id);
+        \Illuminate\Support\Facades\DB::table('account_member')->where('account_idx', $this->account_idx)->update([
+            'is_use'     => 'N',
+            'deleted_at' => now(),
+            'deleted_by' => $by,
+            'user_id'    => mb_substr((string) $this->user_id, 0, 50 - mb_strlen($tag)) . $tag,
+            'user_name'  => mb_substr($name, 0, 50 - mb_strlen(self::DELETED_MARK)) . self::DELETED_MARK,
+            'update_account_idx' => $by,
+            'update_datetime'    => now(),
+        ]);
     }
 
     // 고르기 기본값용 "나" — 시스템 계정이면 null ( 목록에 없으니 기본값도 비운다 )
@@ -75,7 +108,7 @@ class User extends Authenticatable {
 
     // 저장 검사 : 고를 수 있는 계정만 ( exists 대신 )
     public static function pickableRule(): \Illuminate\Validation\Rules\Exists {
-        return \Illuminate\Validation\Rule::exists('account_member', 'account_idx')->where('is_use', 'Y')->whereNot('user_level', self::SYSTEM_LEVEL);
+        return \Illuminate\Validation\Rule::exists('account_member', 'account_idx')->where('is_use', 'Y')->whereNull('deleted_at')->whereNot('user_level', self::SYSTEM_LEVEL);
     }
 
     /** 이름 표시용 — 그 화면 행에 나오는 계정만 읽는다 ( 전에는 화면마다 사용자 표 전체를 읽었다 ) @return \Illuminate\Support\Collection<int, string> account_idx → user_name */

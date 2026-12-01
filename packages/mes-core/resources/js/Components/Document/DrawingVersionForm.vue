@@ -46,7 +46,8 @@ const props = defineProps({
     item:    { type: Object,   required: true },    // { item_idx, item_code, item_name, item_spec }
     version: { type: Object,   default: null },     // 있으면 수정 { drawing_version_idx, version_no, remark }
     nextNo:  { type: String,   default: 'V1' },     // 자동 번호 미리보기
-    onSaved: { type: Function, default: null },     // ( 버전 번호 )
+    onSaved: { type: Function, default: null },     // ( 버전 번호, 버전 IDX )
+    saveRoute: { type: String, default: 'document.drawing.save' },   // 수주 화면에서 열면 order.sales.drawingSave ( 12-01 · 수주관리 권한 · 새로 등록만 )
 });
 const emit = defineEmits(['close']);
 
@@ -58,7 +59,7 @@ const form = reactive({ version_no: props.version?.version_no ?? '', remark: pro
 async function save() {
     saving.value = true; clear();
     try {
-        const { data } = await window.axios.post(route('document.drawing.save'), {
+        const { data } = await window.axios.post(route(props.saveRoute), {
             drawing_version_idx: props.version?.drawing_version_idx ?? null,
             item_idx:   props.item.item_idx,
             version_no: form.version_no.trim() || null,
@@ -68,7 +69,7 @@ async function save() {
             const failed = (await attachRef.value?.flush(data.drawing_version_idx)) ?? [];
             if (failed.length) await showAlert('파일 일부 실패', `${data.version_no} 은( 는 ) 등록했고, 아래 파일은 올리지 못했습니다. 버전 칸의 [파일 추가]로 다시 올리세요.\n${failed.join('\n')}`, 'warning');
         }
-        props.onSaved?.(data.version_no);
+        props.onSaved?.(data.version_no, data.drawing_version_idx);
         emit('close');
     } catch (e) {
         handle(e, '저장하지 못했습니다.', '도면 버전 관리 쓰기 권한이 없습니다.');

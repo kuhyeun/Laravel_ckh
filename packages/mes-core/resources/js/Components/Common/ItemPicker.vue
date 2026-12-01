@@ -40,7 +40,7 @@
                         class="w-full text-left px-2.5 py-1.5 flex items-baseline gap-2"
                         :class="[i === active ? 'bg-blue-100' : 'hover:bg-blue-50', Number(m.item_idx) === Number(modelValue) ? 'text-blue-700 font-medium' : '']"
                         @mousemove="active = i" @click="pick(m)">
-                        <span v-if="showType" class="shrink-0 text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
+                        <span v-if="showType" class="shrink-0 text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
                         <span class="truncate">{{ m.item_name }} <span class="text-gray-400">[{{ m.item_code }}]</span></span>
                         <span v-if="m.spec" class="ml-auto shrink-0 text-xs px-1 rounded bg-gray-100 text-gray-600">{{ m.spec }}</span>
                     </button>
@@ -95,7 +95,7 @@ const q = ref('');
 const popStyle = ref({});
 const modalStore = useModalStore();
 
-const TYPE_LABEL = { MATERIAL: '자재', PRODUCT: '제품' };
+const TYPE_LABEL = { MATERIAL: '자재', PRODUCT: '제품', TOOL: '공구' };   // 공구 ( 11-30 · 발주 · 입고에서만 나온다 )
 // size : core.css 의 .base-input.sm / .lg 에 맡긴다 ( BaseInput 과 같은 높이 — sm 28px · md 32px · lg 42px )
 const sizeClass = computed(() => ({ sm: 'sm', lg: 'lg' }[props.size] ?? ''));
 // ---- 서버 모드 ----

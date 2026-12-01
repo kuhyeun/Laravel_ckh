@@ -261,6 +261,7 @@ const props = defineProps({
     canDelete:   { type: Boolean, default: false },
     onSaved:     { type: Function, default: null },   // ( text, warnings ) — 목록 새로고침 · 알림
     presetLots:  { type: Array,    default: () => [] },   // 선택 품목 출하 ( 11-27 ) — [{ lot_idx, lot_no }] · 새 출하에서만
+    presetSoLines: { type: Object, default: null },       // 수주진행관리 선택 품목 출하 ( 12-01 ) — { partner_idx, line_idxs: [] } · 새 출하에서만
     // 읽는 주소 — 출하이력( 7002 )에서 열면 그 메뉴 권한의 주소 ( 고치기 · 처리는 7001 주소 그대로 — canWrite 가 꺼져 있어 버튼이 없다 )
     readRoutes:  { type: Object, default: () => ({
         show: 'shipment.manage.show', formData: 'shipment.manage.formData', candidates: 'shipment.manage.candidates', soLines: 'shipment.manage.soLines',
@@ -732,6 +733,38 @@ async function applyPresetLots() {
     };
 }
 
+// 수주진행관리 선택 품목 출하 ( 12-01 ) — 고객사를 정하고 고른 수주 줄을 [+ 수주 품목] 과 같이 담는다( 수량 = 남은 수량 · 재고까지 · LOT 선입선출 )
+async function applyPresetSoLines() {
+    const p = props.presetSoLines;
+    if (!p?.line_idxs?.length || props.shipmentIdx) return;
+    form.partner_idx = p.partner_idx;
+    onPartnerChange(p.partner_idx);
+    let list = [];
+    try {
+        list = (await window.axios.get(route(props.readRoutes.soLines), { params: { partner_idx: p.partner_idx } })).data.lines ?? [];
+    } catch (e) {
+        errorMsg.value = failMsg(e);
+        return;
+    }
+    const byIdx = new Map(list.map(x => [Number(x.sales_order_line_idx), x]));
+    const skipped = [];
+    let ok = 0;
+    for (const idx of p.line_idxs) {
+        const so = byIdx.get(Number(idx));
+        if (!so) { skipped.push(`${idx} : 출하할 수 있는 수주 줄이 아닙니다 ( 확정 · 남은 수량 확인 ).`); continue; }
+        await addSoLine(so);
+        const l = lines.value[lines.value.length - 1];
+        if (num(l.qty) > 0) ok++;
+        else skipped.push(`${so.order_no} #${so.line_no} : 출하할 재고가 없습니다.`);
+    }
+    if (ok) dirty.value = true;
+    presetNote.value = {
+        warn: skipped.length > 0,
+        text: `고른 수주 품목 ${p.line_idxs.length}개 중 ${ok}개를 담았습니다. 수량 · LOT 을 확인하고 [저장]하면 출하대기가 됩니다.`
+            + (skipped.length ? `\n확인할 줄 :\n· ${skipped.join('\n· ')}` : ''),
+    };
+}
+
 // 수주가 여럿이면 스캔 칸 아래에서 고르기 ( 고를 때까지 다음 스캔은 기다린다 )
 const scanChoice = ref(null);
 let scanChoiceResolve = null;
@@ -794,5 +827,6 @@ function openInvoice() {
 onMounted(async () => {
     await load();
     await applyPresetLots();   // 선택 품목 출하 ( 11-27 )
+    await applyPresetSoLines();   // 수주진행관리 선택 품목 출하 ( 12-01 )
 });
 </script>

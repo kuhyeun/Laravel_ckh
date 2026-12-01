@@ -198,7 +198,7 @@ class SubconOrderService {
             throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['출고가 있는 품목은 다른 품목으로 바꿀 수 없습니다.']]);
         }
         $item = \MesCore\Config\Models\Item::whereKey((int) ($l['item_idx'] ?? 0))->first();
-        if (!$item || (!$was && $item->is_use !== 'Y')) {
+        if (!$item || (!$was && $item->is_use !== 'Y') || $item->item_type === \MesCore\Config\Models\Item::TYPE_TOOL) {   // 공구 X ( 11-30 )
             throw ValidationException::withMessages(["lines.{$i}.item_idx" => ['받을 품목을 고르세요. ( 사용 중 품목 )']]);
         }
         $qty = (float) $l['qty'];

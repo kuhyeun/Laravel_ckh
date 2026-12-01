@@ -27,6 +27,7 @@ class SalesOrderLine extends Model {
         'sales_order_idx',
         'line_no',
         'item_idx',
+        'drawing_version_idx',   // 도면 버전 ( 12-01 · 수주 당시 )
         'qty',
         'unit_price',
         'amount',

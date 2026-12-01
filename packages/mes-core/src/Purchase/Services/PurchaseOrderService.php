@@ -11,6 +11,9 @@ use MesCore\Config\Models\Partner;
 use MesCore\Purchase\Models\PurchaseOrder;
 use MesCore\Purchase\Models\PurchaseOrderLine;
 use MesCore\Purchase\Models\PurchaseOrderLineSource;
+use MesCore\Purchase\Models\PurchaseRequest;
+use MesCore\Purchase\Models\PurchaseRequestLine;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * 발주 저장 · 채번 · 삭제 ( 트랜잭션 경계 ) — docs/screens/40-구매자재.md
@@ -24,7 +27,7 @@ class PurchaseOrderService {
 
     public const NO_PREFIX = 'PO-';
 
-    public function __construct(private AttachmentService $attachments, private OrderMaterialDemand $demand) {}
+    public function __construct(private AttachmentService $attachments, private OrderMaterialDemand $demand, private PurchaseRequestService $requests) {}
 
     /**
      * @param array $data 검증된 요청 ( 머리 + lines[] )
@@ -68,6 +71,27 @@ class PurchaseOrderService {
             }
             $lines[$i]['_sources'] = array_values($srcs);
         }
+        // 출처 구매요청 ( 11-30 · 공구 요청 ) — requests [ { purchase_request_line_idx, qty } ] · 몫이 없으면 요청 하나 = 줄 수량
+        foreach ($lines as $i => $row) {
+            $reqs = [];
+            foreach (($row['requests'] ?? []) as $r) {
+                $reqs[(int) $r['purchase_request_line_idx']] = ['purchase_request_line_idx' => (int) $r['purchase_request_line_idx'], 'qty' => isset($r['qty']) && $r['qty'] !== '' ? (float) $r['qty'] : null];
+            }
+            if (count($reqs) === 1) {
+                $k = array_key_first($reqs);
+                $reqs[$k]['qty'] ??= (float) $row['qty'];
+            }
+            $lines[$i]['_requests'] = array_values($reqs);
+        }
+        $reqLineIdxs = collect($lines)->flatMap(fn ($r) => array_column($r['_requests'], 'purchase_request_line_idx'))->all();
+        $reqLines    = PurchaseRequestLine::with('request')->whereIn('purchase_request_line_idx', $reqLineIdxs ?: [0])->get()->keyBy('purchase_request_line_idx');
+        $reqOrdered  = $this->requests->orderedByLine($reqLineIdxs, $order->exists ? $order->purchase_order_idx : null);
+        $oldReq      = $order->exists
+            ? DB::table('purchase_order_line_request')->whereIn('purchase_order_line_idx', $existing->keys()->all() ?: [0])->get(['purchase_order_line_idx', 'purchase_request_line_idx'])
+                ->groupBy('purchase_order_line_idx')->map(fn ($g) => $g->pluck('purchase_request_line_idx')->map(fn ($x) => (int) $x)->all())
+            : collect();
+        $seenReq = [];
+
         $pairs = [];
         foreach ($lines as $row) {
             foreach ($row['_sources'] as $s) {
@@ -128,6 +152,26 @@ class PurchaseOrderService {
                 $remainSum += (float) ($d['remain_qty'] ?? 0);
                 $seenPair[$key] = true;
             }
+            // 출처 구매요청 ( 11-30 ) : 같은 품목 · 발주할 수 있는 요청( 요청 · 일부 발주 — 이미 이 줄에 걸린 것은 통과 ) · 한 요청 품목은 한 줄만 · 남은 수량보다 많으면 알림
+            foreach ($row['_requests'] as $q) {
+                $rl   = $reqLines->get($q['purchase_request_line_idx']);
+                $kept = $old && in_array($q['purchase_request_line_idx'], $oldReq[$old->purchase_order_line_idx] ?? [], true);
+                if (!$rl) {
+                    $errors["lines.{$i}.item_idx"] = ['구매요청을 찾을 수 없습니다. 다시 담으세요.'];
+                } elseif ((int) $rl->item_idx !== (int) $row['item_idx']) {
+                    $errors["lines.{$i}.item_idx"] = ["구매요청( {$rl->request?->request_no} )의 품목과 다릅니다."];
+                } elseif (isset($seenReq[$q['purchase_request_line_idx']])) {
+                    $errors["lines.{$i}.item_idx"] = ["같은 구매요청 품목( {$rl->request?->request_no} )이 두 번 들어 있습니다. 하나로 합치세요."];
+                } elseif (!$kept && !in_array($rl->request?->status, PurchaseRequest::OPEN_STATUSES, true)) {
+                    $errors["lines.{$i}.item_idx"] = ["구매요청 {$rl->request?->request_no} 은 " . (PurchaseRequest::STATUSES[$rl->request?->status] ?? '') . ' 상태라 발주할 수 없습니다.'];
+                } else {
+                    $remain = (float) $rl->qty - ($reqOrdered[$rl->purchase_request_line_idx] ?? 0);
+                    if ((float) $q['qty'] > $remain + 1e-9) {
+                        $warnings[] = "{$label} : 구매요청 {$rl->request?->request_no} 의 남은 수량( " . $this->num(max(0, $remain)) . ' )보다 많이 발주합니다.';
+                    }
+                }
+                $seenReq[$q['purchase_request_line_idx']] = true;
+            }
             // 합쳐서 담은 줄 : 발주 수량이 묶은 수주들의 남은 소요 합보다 많으면 알림 ( 재고로 메운 몫은 줄어 있는 게 맞다 )
             if (count($row['_sources']) > 1 && (float) $row['qty'] > $remainSum + 1e-9) {
                 $warnings[] = "{$label} : 묶은 수주 " . count($row['_sources']) . "건의 남은 소요 합( " . $this->num($remainSum) . ' )보다 많이 발주합니다.';
@@ -161,7 +205,8 @@ class PurchaseOrderService {
             throw ValidationException::withMessages($errors);
         }
 
-        DB::transaction(function () use ($order, $data, $lines, $existing) {
+        $beforeReq = $order->exists ? $this->requests->requestIdxsOfOrders([$order->purchase_order_idx]) : [];
+        DB::transaction(function () use ($order, $data, $lines, $existing, $beforeReq) {
             $order->fill([
                 'order_date'  => $data['order_date'],
                 'partner_idx' => $data['partner_idx'],
@@ -208,6 +253,17 @@ class PurchaseOrderService {
                     );
                 }
 
+                // 출처 구매요청 ( 11-30 )
+                $rls = array_column($row['_requests'], 'purchase_request_line_idx');
+                DB::table('purchase_order_line_request')->where('purchase_order_line_idx', $line->purchase_order_line_idx)
+                    ->whereNotIn('purchase_request_line_idx', $rls ?: [0])->delete();
+                foreach ($row['_requests'] as $q) {
+                    DB::table('purchase_order_line_request')->updateOrInsert(
+                        ['purchase_order_line_idx' => $line->purchase_order_line_idx, 'purchase_request_line_idx' => $q['purchase_request_line_idx']],
+                        ['qty' => $this->str((float) ($q['qty'] ?? $row['qty'])), 'create_account_idx' => Auth::id() ?? 0]
+                    );
+                }
+
                 $total += $amount;
                 $keep[] = $line->purchase_order_line_idx;
             }
@@ -218,6 +274,9 @@ class PurchaseOrderService {
 
             $order->total_amount = (string) $total;
             $order->save();
+
+            // 구매요청 상태 ( 일부 발주 · 발주 완료 … ) — 빠진 요청도 다시 ( 11-30 )
+            $this->requests->refresh(array_merge($beforeReq, $this->requests->requestIdxsOfOrders([$order->purchase_order_idx])));
         });
 
         if ($isNew) {
@@ -236,13 +295,17 @@ class PurchaseOrderService {
      * @return string 'deleted' | 'canceled'
      */
     public function delete(PurchaseOrder $order): string {
+        $reqs = $this->requests->requestIdxsOfOrders([$order->purchase_order_idx]);   // 지우면 연결이 사라지므로 먼저 ( 11-30 )
         // 알림 : 발주 취소 ( 삭제 · 취소 — 11-27 )
-        return app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'PO', fn () => $this->deleteOrCancel($order, 'purchase_order'));   // Support/OrderHeaderActions
+        $result = app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'PO', fn () => $this->deleteOrCancel($order, 'purchase_order'));   // Support/OrderHeaderActions
+        $this->requests->refresh($reqs);   // 구매요청이 다시 「요청」으로
+        return $result;
     }
 
     // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )
     public function changeStatus(PurchaseOrder $order, string $to): void {
         $this->changeHeaderStatus($order, $to);   // Support/OrderHeaderActions
+        $this->requests->refresh($this->requests->requestIdxsOfOrders([$order->purchase_order_idx]));   // 다시 열기 · 마감 → 구매요청 다시 계산 ( 11-30 )
     }
 
     // 날짜만 고치기 ( 완료 발주의 [수정] · 11-25 ) — 발주일 + 줄 입고 예정일. 상태 · 발주번호는 그대로

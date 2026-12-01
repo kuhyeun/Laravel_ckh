@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 // 공정실적 ( PRD-06 · 생산 3단계 최소판 ) — docs/screens/50-생산.md "3단계"
 //   왼쪽 : 품목 줄 목록 ( 대기 · 진행 기본 ) / 오른쪽 : 공정별 기준 · 실적 · 상태 · 실적 줄 · 자재
@@ -133,6 +134,11 @@ class OpResultController extends Controller {
         $runDefects = DB::table('defect')->whereIn('run_idx', $ops->flatMap(fn ($o) => $o->runs->pluck('run_idx'))->all() ?: [0])
             ->where('is_canceled', 'N')->groupBy('run_idx')->selectRaw('run_idx, SUM(qty) as n')->pluck('n', 'run_idx');
 
+        // 진행 중 작업 · 유휴 ( 12-01 · 작업 시작 / 종료 )
+        $sessions = app(\MesCore\Production\Services\OpSessionService::class);
+        $openSessions = $sessions->openByOps($ops->pluck('work_order_op_idx')->all());
+        $idleMin = $sessions->idleMinutes($ops->flatMap(fn ($o) => $o->runs->pluck('run_idx'))->all());
+
         $subconRuns = DB::table('subcon_receipt')->where('status', 'DONE')->whereIn('run_idx', $ops->flatMap(fn ($o) => $o->runs->pluck('run_idx'))->all() ?: [0])
             ->pluck('run_idx')->flip()->all();
 
@@ -147,7 +153,7 @@ class OpResultController extends Controller {
             return (float) ($rlByProc[$o->process_idx] ?? 0);
         };
 
-        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf) {
+        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin) {
             $first = $ops->first(fn (WorkOrderOp $x) => $x->isQtyOp());
             return [
                 'work_order_op_idx' => $o->work_order_op_idx,
@@ -179,6 +185,7 @@ class OpResultController extends Controller {
                 // 마지막 공정이 수량 공정 : 실적마다 그 수량만큼 제품 입고 ( 실적 입력 때 창고 )
                 'receives_on_run'   => $this->results->receivesOnRun($ops, $o),
                 'equipment_idx'     => $o->equipment_idx,
+                'sessions'          => $openSessions[$o->work_order_op_idx] ?? [],   // 진행 중 작업 ( 12-01 )
                 'cycle_time_sec'    => $cycleOf($o),   // 개당 표준시간 ( 초 ) — 실적 시작 시간 자동 계산 ( 11-25 · MES_1125 #7 · 지시 값이 0 이면 품목 라우팅 )
                 'equipments'        => $o->process?->equipments->filter(fn ($pe) => $pe->equipment && $pe->equipment->is_use === 'Y')
                     ->map(fn ($pe) => ['equipment_idx' => $pe->equipment_idx, 'equipment_name' => $pe->equipment->equipment_name])->values() ?? [],
@@ -193,6 +200,7 @@ class OpResultController extends Controller {
                     'qty'            => (float) $r->qty,
                     'defect_qty'     => (float) ($runDefects[$r->run_idx] ?? 0),   // 이 실적에 넣은 불량 ( 11-25 )
                     'remark'         => $r->remark,
+                    'idle_min'       => $idleMin[$r->run_idx] ?? 0,   // 유휴 합 ( 분 · 12-01 — 소요에서 뺀다 )
                     'received'       => (bool) $r->stock_txn_line_idx,
                     'via_subcon'     => isset($subconRuns[$r->run_idx]),   // 외주 입고로 들어온 실적 — 날짜 수정은 외주 입고에서 ( 11-25 )
                     'lot_no'         => $r->lot?->lot_no,   // 실적 LOT ( RUN 방식 )
@@ -246,6 +254,10 @@ class OpResultController extends Controller {
             'me'        => User::pickableMe(),
             'now'       => now()->format('Y-m-d\TH:i'),
             'run_simple' => app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_run_simple'),   // 실적 등록 단순 화면 ( 11-30 )
+            'start_stop' => app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_run_start_stop'),   // 작업 시작 / 종료 ( 12-01 )
+            'scan_start_instant' => app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_scan_start_instant'),   // 시작 코드 찍으면 바로 시작 ( 12-01 )
+            'idle_reasons' => SystemCode::where('system_code_group_key', \MesCore\Production\Services\OpSessionService::IDLE_GROUP)->where('is_use', 'Y')->orderBy('sort_order')
+                ->get(['system_code_key', 'system_code_name']),
             // 외주 공정 줄의 [외주 출고 →] · [외주 입고 →] — 그 화면 권한이 있을 때만 주소 ( 11-10 )
             'subcon_issue_url'   => $this->pageUrl('Production/SubconIssue'),
             'subcon_receipt_url' => $this->pageUrl('Production/SubconReceipt'),
@@ -269,6 +281,7 @@ class OpResultController extends Controller {
             'worked_at'         => 'required|date',   // 종료
             'remark'            => 'nullable|string|max:200',
             'warehouse_idx'     => 'nullable|integer',
+            'session_idx'       => 'nullable|integer',   // [작업 종료] 로 열었으면 그 진행 중 작업 ( 12-01 )
             'auto_inputs'       => 'nullable|boolean',   // 투입 LOT 를 선입선출로 자동 ( 단순 화면 · 11-30 — 정책이 수동이어도 )
             // 투입 LOT ( 공정 LOT 추적 지시 — 실적LOT-설계 §5 ) : [ input_type MATERIAL · RUN, lot_idx, qty ]
             'inputs'              => 'nullable|array|max:100',
@@ -286,8 +299,67 @@ class OpResultController extends Controller {
         if (!$op) {
             return response()->json(['message' => 'NotFound'], 404);
         }
-        [, $warnings] = $this->results->addRun($op, $v);
+        $sessions = app(\MesCore\Production\Services\OpSessionService::class);
+        if (!empty($v['session_idx'])) $sessions->openFor((int) $v['session_idx'], (int) $op->work_order_op_idx);   // 진행 중 · 종료할 수 있는 사람인지 먼저
+        [$run, $warnings] = $this->results->addRun($op, $v);
+        if (!empty($v['session_idx'])) $sessions->finish((int) $v['session_idx'], (int) $run->run_idx);
         return response()->json(['message' => 'Success', 'warnings' => $warnings]);
+    }
+
+    // ---- 작업 시작 / 종료 ( 12-01 · 시스템 설정 production.op_run_start_stop ) ----
+
+    public function sessionStart(Request $request) {
+        if (!app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_run_start_stop')) {
+            throw ValidationException::withMessages(['op' => ['작업 시작 / 종료를 쓰지 않는 설정입니다. ( 시스템 설정 )']]);
+        }
+        $v = $request->validate([
+            'work_order_op_idx' => 'required|integer|exists:work_order_op,work_order_op_idx',
+            'equipment_idx'     => 'nullable|integer|exists:equipment,equipment_idx',
+            'operator_idx'      => ['required', 'integer', User::pickableRule()],
+            'started_at'        => 'nullable|date',
+        ], [], ['operator_idx' => '작업자', 'equipment_idx' => '설비', 'started_at' => '시작 시각']);
+        $idx = app(\MesCore\Production\Services\OpSessionService::class)->start(WorkOrderOp::find($v['work_order_op_idx']), $v);
+        return response()->json(['message' => 'Success', 'session_idx' => $idx]);
+    }
+
+    public function sessionCancel(Request $request) {
+        $v = $request->validate(['session_idx' => 'required|integer']);
+        app(\MesCore\Production\Services\OpSessionService::class)->cancel((int) $v['session_idx']);
+        return response()->json(['message' => 'Success']);
+    }
+
+    // ---- 유휴 ( 12-01 · 설정과 관계없이 ) ----
+
+    public function idles(int $runIdx) {
+        return response()->json(['idles' => app(\MesCore\Production\Services\OpSessionService::class)->idles($runIdx)]);
+    }
+
+    // 유휴 넣기 · 고치기 ( idle_idx 있으면 고치기 · 12-01 )
+    public function idleAdd(Request $request) {
+        $v = $request->validate([
+            'run_idx'     => 'required|integer',
+            'idle_idx'    => 'nullable|integer',
+            'idle_from'   => 'required|date',
+            'idle_to'     => 'required|date',
+            'reason_code' => ['required', 'string', \Illuminate\Validation\Rule::exists('system_code', 'system_code_key')->where('system_code_group_key', \MesCore\Production\Services\OpSessionService::IDLE_GROUP)],
+            'remark'      => 'nullable|string|max:200',
+            'entered_by'  => 'nullable|integer|exists:account_member,account_idx',
+        ], [], ['idle_from' => '유휴 시작', 'idle_to' => '유휴 끝', 'reason_code' => '사유', 'remark' => '비고', 'entered_by' => '입력자']);
+        $svc = app(\MesCore\Production\Services\OpSessionService::class);
+        $idleIdx = isset($v['idle_idx']) ? (int) $v['idle_idx'] : null;
+        if ($idleIdx && !DB::table('work_order_op_run_idle')->where('idle_idx', $idleIdx)->where('run_idx', $v['run_idx'])->exists()) {
+            abort(404, '유휴 기록을 찾을 수 없습니다.');
+        }
+        $svc->addIdle((int) $v['run_idx'], $v, $idleIdx);
+        return response()->json(['message' => 'Success', 'idles' => $svc->idles((int) $v['run_idx'])]);
+    }
+
+    public function idleDelete(Request $request) {
+        $v = $request->validate(['idle_idx' => 'required|integer']);
+        $runIdx = (int) DB::table('work_order_op_run_idle')->where('idle_idx', $v['idle_idx'])->value('run_idx');
+        if (!$runIdx) abort(404, '유휴 기록을 찾을 수 없습니다.');
+        DB::table('work_order_op_run_idle')->where('idle_idx', $v['idle_idx'])->delete();
+        return response()->json(['message' => 'Success', 'idles' => app(\MesCore\Production\Services\OpSessionService::class)->idles($runIdx)]);
     }
 
     // ---- 투입 LOT ( 실적LOT-설계 §5 ) ----

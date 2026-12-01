@@ -5,6 +5,7 @@ namespace MesCore\Quality\Controllers;
 use MesCore\Http\Controller;
 use MesCore\Http\Concerns\SearchesKeyword;
 use MesCore\Quality\Services\DefectService;
+use MesCore\Quality\Services\DefectQuery;
 use MesCore\Basic\Models\SystemCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,71 +30,20 @@ class DefectHistoryController extends Controller {
             'with_canceled' => 'nullable|in:0,1',
         ], [], ['from' => '시작일', 'to' => '종료일']);
 
-        $q = DB::table('defect as d')
-            ->leftJoin('inspection as i', 'i.inspection_idx', '=', 'd.inspection_idx')
-            ->leftJoin('item as it', 'it.item_idx', '=', 'd.item_idx')
-            ->leftJoin('lot as l', fn ($j) => $j->on('l.lot_idx', '=', 'd.lot_idx')->where('d.lot_idx', '>', 0))
-            ->leftJoin('partner as p', 'p.partner_idx', '=', 'd.partner_idx')
-            ->leftJoin('account_member as u', 'u.account_idx', '=', 'i.inspector_idx')
-            ->leftJoin('system_code as c', fn ($j) => $j->on('c.system_code_key', '=', 'd.defect_type_code')->where('c.system_code_group_key', DefectService::TYPE_GROUP))
-            // 근거 : 공정 → 품목 줄 · 공정 / 출고 → 출하 줄 / 입고 → 입고 전표
-            ->leftJoin('work_order_op as o', 'o.work_order_op_idx', '=', 'd.work_order_op_idx')
-            ->leftJoin('work_order as w', 'w.work_order_idx', '=', 'o.work_order_idx')
-            ->leftJoin('process as pr', 'pr.process_idx', '=', 'o.process_idx')
-            ->leftJoin('shipment_line as sl', 'sl.shipment_line_idx', '=', 'd.shipment_line_idx')
-            ->leftJoin('shipment as s', 's.shipment_idx', '=', 'sl.shipment_idx')
-            ->leftJoin('stock_txn_line as tl', fn ($j) => $j->on('tl.stock_txn_line_idx', '=', 'i.ref_idx')->where('i.ref_type', 'stock_txn_line'))
-            ->leftJoin('stock_txn as t', 't.stock_txn_idx', '=', 'tl.stock_txn_idx')
-            ->select([
-                'd.defect_idx', 'd.occurred_at', 'd.insp_type', 'd.qty', 'd.defect_type_code', 'd.reason', 'd.is_canceled',
-                'i.insp_type as inspection_kind',
-                'it.item_code', 'it.item_name', 'it.spec as item_spec', 'it.material as item_material', 'it.spec_unit', \Illuminate\Support\Facades\DB::raw(\MesCore\Stock\Models\Lot::showSql('l') . ' as lot_no'), 'p.partner_name',
-                'u.user_name as inspector_name', 'u.user_id as inspector_id', 'c.system_code_name as defect_type',
-                'w.wo_no', 'o.seq as op_seq', 'pr.process_name', 'pr.system_key as process_system_key', 's.shipment_no', 'sl.line_no as shipment_line_no', 't.txn_no',
-            ])
-            ->orderByDesc('d.occurred_at')->orderByDesc('d.defect_idx');
+        $q = DefectQuery::base()->orderByDesc('d.occurred_at')->orderByDesc('d.defect_idx');   // 조회 · 행 모양은 공용 ( 12-01 · 검사불량이력과 같이 )
 
         if (!empty($v['from']))        $q->where('d.occurred_at', '>=', $v['from'] . ' 00:00:00');
         if (!empty($v['to']))          $q->where('d.occurred_at', '<=', $v['to'] . ' 23:59:59');
         if (!empty($v['insp_type']))   $q->where('d.insp_type', $v['insp_type']);
         if (!empty($v['defect_type'])) $q->where('d.defect_type_code', $v['defect_type']);
         if (($v['with_canceled'] ?? '0') !== '1') $q->where('d.is_canceled', 'N');
-        $this->applyKeyword($q, $v['keyword'] ?? null, [
-            'item_code' => fn ($q, $kw) => $q->where('it.item_code', 'like', $kw),
-            'item_name' => fn ($q, $kw) => $q->where('it.item_name', 'like', $kw),
-            'lot_no'    => fn ($q, $kw) => \MesCore\Stock\Models\Lot::whereNoLike($q, $kw, 'l'),
-            'reason'    => fn ($q, $kw) => $q->where('d.reason', 'like', $kw),
-        ]);
+        $this->applyKeyword($q, $v['keyword'] ?? null, DefectQuery::keywordFields());
 
         $rows = $q->limit(self::MAX_ROWS + 1)->get();
         $truncated = $rows->count() > self::MAX_ROWS;
 
         return response()->json([
-            'rows' => $rows->take(self::MAX_ROWS)->map(fn ($r) => [
-                'defect_idx'       => $r->defect_idx,
-                'occurred_at'      => substr((string) $r->occurred_at, 0, 16),
-                'insp_type'        => $r->insp_type,
-                'stage'            => ['IFL_FIRST' => '초물', 'IFL_MIDDLE' => '중물', 'IFL_LAST' => '종물'][$r->inspection_kind] ?? null,
-                'item_code'        => $r->item_code,
-                'item_name'        => $r->item_name,
-                'item_spec'        => $r->item_spec,
-                'item_material'    => $r->item_material,
-                'spec_unit'        => $r->spec_unit,
-                'lot_no'           => $r->lot_no,
-                'partner_name'     => $r->partner_name,
-                'op_name'          => $r->process_name ? \MesCore\Support\OpSeq::name($r->op_seq, \MesCore\Support\OpSeq::isRmKey($r->process_system_key), $r->process_name) : null,
-                'qty'              => (float) $r->qty,
-                'defect_type_code' => $r->defect_type_code,
-                'defect_type'      => $r->defect_type ?? $r->defect_type_code ?? '( 없음 )',
-                'reason'           => $r->reason,
-                'inspector'        => $r->inspector_name ?: $r->inspector_id,
-                'ref_no'           => match ($r->insp_type) {
-                    'PROCESS', 'SUBCON' => $r->wo_no,   // 외주 검사 불량도 지시 공정에 붙는다
-                    'SHIPPING' => $r->shipment_no ? "{$r->shipment_no} - {$r->shipment_line_no}" : null,
-                    default    => $r->txn_no,
-                },
-                'is_canceled'      => $r->is_canceled === 'Y',
-            ])->values(),
+            'rows' => $rows->take(self::MAX_ROWS)->map(fn ($r) => DefectQuery::row($r))->values(),
             'truncated' => $truncated,
             'max_rows'  => self::MAX_ROWS,
         ]);

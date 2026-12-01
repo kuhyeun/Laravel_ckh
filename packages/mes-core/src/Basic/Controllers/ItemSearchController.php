@@ -17,6 +17,7 @@ use MesCore\Http\Controller;
 //     use=SALE     : 출하 — 판매 여부가 켜진 것 ( 자재도 ) · types 를 같이 주면 그 대분류 안에서 ( 수주 = 제품만 )
 //     use=SET_PART : 세트 구성품 ( 11-27 ) — 제품 전부 · 판매 여부가 켜진 자재
 //   세트( 대분류 SET · 11-27 )는 types 에 SET 을 적은 화면( 수주 )에서만 나온다 — 그 밖의 메뉴( BOM · 재고 · 출하 … )에는 안 나온다
+//   공구( 대분류 TOOL · 11-30 )는 발주 · 수동 입고( use=PURCHASE · RECEIPT )와 types 에 TOOL 을 적은 화면( 공구 관리 )에서만 나온다
 class ItemSearchController extends Controller {
 
     private const LIMIT = 30;
@@ -27,7 +28,7 @@ class ItemSearchController extends Controller {
             'q'                => 'nullable|string|max:100',
             'code'             => 'nullable|string|max:40',
             'types'            => 'nullable|array',
-            'types.*'          => 'in:MATERIAL,PRODUCT,SET',
+            'types.*'          => 'in:MATERIAL,PRODUCT,SET,TOOL',
             'use'              => 'nullable|in:PURCHASE,RECEIPT,SALE,SET_PART',
             'exclude'          => 'nullable|array|max:50',
             'exclude.*'        => 'integer',
@@ -57,6 +58,7 @@ class ItemSearchController extends Controller {
             ->when(($v['use'] ?? null) === 'SALE', fn ($q) => $q->where('is_sale', 'Y'))
             ->when(($v['use'] ?? null) === 'SET_PART', fn ($q) => $q->where(fn ($o) => $o->where('item_type', 'PRODUCT')->orWhere(fn ($m) => $m->where('item_type', 'MATERIAL')->where('is_sale', 'Y'))))
             ->when(!in_array('SET', $v['types'] ?? [], true), fn ($q) => $q->where('item_type', '!=', 'SET'))
+            ->when(!in_array('TOOL', $v['types'] ?? [], true) && !in_array($v['use'] ?? null, ['PURCHASE', 'RECEIPT'], true), fn ($q) => $q->where('item_type', '!=', Item::TYPE_TOOL))
             ->when(isset($v['code']) && $v['code'] !== '', fn ($q) => $q->where('item_code', $v['code']))
             ->when(!empty($v['exclude']), fn ($q) => $q->whereNotIn('item_idx', $v['exclude']))
             ->when($words, function ($q) use ($words) {

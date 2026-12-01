@@ -2,50 +2,92 @@
      - 검색 : 공통 검색바 — 입고일 기간 + 검색어 + 구매처 + 상태
      - 목록 : 서버 페이징. 한 행 = 입고 한 건, ▸ 로 줄 펼침 ( 줄이 하나면 펼치지 않고 한 행 — 작업지시 · 출하와 같게 ). 기본 정렬은 등록 시각 최근 먼저 ( 방금 넣은 것이 위 — 재고-수불-설계 §4.3 )
        입고일시( 발생 )와 등록 시각을 둘 다 보여 준다 ( 소급 입력 확인 )
-     - 행 클릭 → 입고 상세( 줄 상태 · 검사 · 줄 취소 ) / [+ 입고 등록] → 등록 창 -->
+     - 행 클릭 → 입고 상세( 줄 상태 · 검사 · 줄 취소 ) / [+ 입고 등록] → 등록 창
+     - [입고 대기] 탭 ( 12-01 ) : 확정 발주 중 덜 받은 품목 ( 구매처 상관없이 · 입고 예정일 순 · 지난 예정일 빨강 )
+         행 클릭 · 체크 → [입고] : 그 구매처 · 그 품목이 담긴 등록 창 ( 구매처가 다른 품목을 함께 고르면 막음 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <div class="flex items-center gap-1 pb-2 shrink-0">
-            <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm">+ 입고 등록</BaseButton>
+        <!-- 탭 ( 12-01 ) -->
+        <div class="flex items-center gap-1 border-b border-gray-200 mb-2 shrink-0">
+            <button v-for="t in PAGE_TABS" :key="t.key" type="button" class="px-4 py-2 text-sm border-b-2 -mb-px"
+                :class="pageTab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'" @click="pageTab = t.key">
+                {{ t.label }}
+                <span v-if="t.key === 'pending' && pendingCount" class="ml-1 px-1.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">{{ pendingCount }}</span>
+            </button>
         </div>
 
-        <SearchBar
-            v-model="search"
-            :date-bases="[{ value: 'occurred_at', label: '입고일' }]"
-            :fields="SEARCH_FIELDS"
-            :loading="loading"
-            :blank="blankFilters"
-            @search="loadFirstPage"
-        >
-            <BaseSelect v-model="search.partner_idx" :options="partnerFilterOptions" class="w-44" />
-            <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-32" />
-        </SearchBar>
-
-        <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
-            <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">입고 목록 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
-                <div class="flex items-center gap-1.5">
-                    <GridSettingButton :grid="mainGrid" />
-                    <ExcelExportButton :rows="exportRows" :columns="columns" :grid="mainGrid" filename="입고목록" />
+        <!-- ===== 입고 대기 ===== -->
+        <template v-if="pageTab === 'pending'">
+            <div v-if="canWrite" class="flex items-center gap-1 pb-2 shrink-0">
+                <BaseButton size="sm" variant="primary" :disabled="!pendChecked.length" @click="receiveLines(pendChecked)">입고</BaseButton>
+                <span class="text-xs text-gray-400 ml-1">행을 누르거나 체크해 [입고] — 그 품목이 담긴 입고 등록 창이 열립니다. ( 같은 구매처끼리 )</span>
+            </div>
+            <SearchBar v-model="pend" :fields="PEND_FIELDS" :loading="pendLoading" :blank="pendBlank" @search="loadPending">
+                <BaseSelect v-model="pend.partner_idx" :options="partnerFilterOptions" class="w-44" />
+                <BaseSelect v-model="pend.item_type" :options="ITEM_TYPE_OPTIONS" class="w-28" />
+                <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
+                    <input type="checkbox" class="accent-blue-600" v-model="pend.late_only" true-value="1" false-value="" /> 예정일 지난 것만
+                </label>
+            </SearchBar>
+            <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
+                    <span class="text-sm font-semibold text-gray-600">입고 대기 · <span class="text-xs text-gray-400">{{ pendRows.length.toLocaleString() }} 건</span></span>
+                    <div class="flex items-center gap-1.5">
+                        <GridSettingButton :grid="pendGrid" />
+                        <ExcelExportButton :rows="() => pendRows" :columns="pendColumns" :grid="pendGrid" filename="입고대기" />
+                    </div>
+                </div>
+                <div class="flex-1 min-h-0 flex flex-col">
+                    <DataGrid ref="pendGrid" :loading="pendLoading" setting-key="pending" class="flex-1" :data="pendRows" :columns="pendColumns"
+                        :options="canWrite ? { rowHeaders: 'checkbox' } : {}" empty-text="입고를 기다리는 발주 품목이 없습니다."
+                        @row-click="row => canWrite && receiveLines([row])" @select="sel => pendChecked = sel" />
                 </div>
             </div>
-            <div class="flex-1 min-h-0 flex flex-col">
-                <DataGrid
-                    ref="mainGrid"
-                    :loading="loading"
-                    setting-key="main"
-                    class="flex-1"
-                    :data="rows"
-                    :columns="columns"
-                    :options="gridOptions"
-                    :pagination="paging"
-                    empty-text="조건에 맞는 입고가 없습니다."
-                    @row-click="row => openDetail(row)"
-                    @page="onPage"
-                    @sort="onSort"
-                />
+        </template>
+
+        <template v-else>
+            <div class="flex items-center gap-1 pb-2 shrink-0">
+                <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm">+ 입고 등록</BaseButton>
             </div>
-        </div>
+
+            <SearchBar
+                v-model="search"
+                :date-bases="[{ value: 'occurred_at', label: '입고일' }]"
+                :fields="SEARCH_FIELDS"
+                :loading="loading"
+                :blank="blankFilters"
+                @search="loadFirstPage"
+            >
+                <BaseSelect v-model="search.partner_idx" :options="partnerFilterOptions" class="w-44" />
+                <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-32" />
+            </SearchBar>
+
+            <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
+                <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
+                    <span class="text-sm font-semibold text-gray-600">입고 목록 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
+                    <div class="flex items-center gap-1.5">
+                        <GridSettingButton :grid="mainGrid" />
+                        <ExcelExportButton :rows="exportRows" :columns="columns" :grid="mainGrid" filename="입고목록" />
+                    </div>
+                </div>
+                <div class="flex-1 min-h-0 flex flex-col">
+                    <DataGrid
+                        ref="mainGrid"
+                        :loading="loading"
+                        setting-key="main"
+                        class="flex-1"
+                        :data="rows"
+                        :columns="columns"
+                        :options="gridOptions"
+                        :pagination="paging"
+                        empty-text="조건에 맞는 입고가 없습니다."
+                        @row-click="row => openDetail(row)"
+                        @page="onPage"
+                        @sort="onSort"
+                    />
+                </div>
+            </div>
+        </template>
     </div>
 </template>
 
@@ -197,7 +239,72 @@ function openDetail(row) {
     );
 }
 
+// ===== 입고 대기 ( 12-01 ) =====
+const PAGE_TABS = [{ key: 'list', label: '입고 목록' }, { key: 'pending', label: '입고 대기' }];
+const pageTab = ref('list');
+const pendingCount = ref(0);
+async function loadPendingCount() {
+    try { pendingCount.value = (await window.axios.get(route('purchase.receipt.pendingCount'))).data.count ?? 0; } catch (e) { /* 숫자만 */ }
+}
+const PEND_FIELDS = [{ value: 'po_no', label: '발주번호' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
+const ITEM_TYPE_OPTIONS = [{ value: '', label: '전체' }, { value: 'MATERIAL', label: '자재' }, { value: 'PRODUCT', label: '제품' }, { value: 'TOOL', label: '공구' }];
+const TYPE_BADGE = { MATERIAL: ['자재', COLORS.gray500], PRODUCT: ['제품', COLORS.blue700], TOOL: ['공구', COLORS.amber700] };
+const pendBlank = () => ({ partner_idx: '', item_type: '', late_only: '' });
+// 기간 칸 없음 — 오래된 미입고도 다 보여야 한다 ( 「예정일 지난 것만」으로 거른다 )
+const pend = reactive({ keyword: '', search_field: '', ...pendBlank() });
+const pendGrid    = ref(null);
+const pendRows    = ref([]);
+const pendLoading = ref(false);
+const pendChecked = ref([]);
+const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const pendColumns = [
+    { header: '발주번호', name: 'order_no', width: 160, sortable: true, className: 'cursor-pointer', formatter: ({ row }) => `${escapeHtml(row.order_no)} - ${row.line_no}` },
+    { header: '발주일', name: 'order_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer' },
+    { header: '구매처', name: 'partner_name', width: 150, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    { header: '구분', name: 'item_type', width: 60, align: 'center', className: 'cursor-pointer',
+      formatter: ({ value }) => TYPE_BADGE[value] ? `<span style="color:${TYPE_BADGE[value][1]}">${TYPE_BADGE[value][0]}</span>` : '' },
+    { header: '품목', name: 'item_code', minWidth: 200, sortable: true, className: 'cursor-pointer', formatter: ({ row }) => escapeHtml(itemLabel(row)) },
+    { header: '규격', name: 'item_spec', width: 110, className: 'cursor-pointer', escapeHTML: true },
+    { header: '발주 수량', name: 'qty', width: 100, align: 'right', className: 'cursor-pointer', formatter: ({ row }) => withUnit(num(row.qty), row) },
+    { header: '입고', name: 'received_qty', width: 90, align: 'right', className: 'cursor-pointer',
+      formatter: ({ row }) => (row.received_qty ? withUnit(num(row.received_qty), row) : '') + (row.waiting_qty ? ` <span style="color:${COLORS.gray400}">( 검사대기 ${num(row.waiting_qty)} )</span>` : '') },
+    { header: '남은 수량', name: 'remaining', width: 100, align: 'right', sortable: true, className: 'cursor-pointer',
+      formatter: ({ row }) => `<span style="font-weight:600">${withUnit(num(row.remaining), row)}</span>` },
+    { header: '입고 예정일', name: 'due_date', width: 110, align: 'center', sortable: true, className: 'cursor-pointer',
+      formatter: ({ value }) => value && value < todayStr() ? `<span style="color:${COLORS.red600};font-weight:600">${value}</span>` : (value ?? '') },
+];
+async function loadPending() {
+    pendLoading.value = true;
+    try {
+        const params = Object.fromEntries(Object.entries(pend).filter(([, v]) => v !== '' && v !== null));
+        const { data } = await window.axios.get(route('purchase.receipt.pending'), { params });
+        pendRows.value = data.rows ?? [];
+        pendChecked.value = [];
+    } catch (e) {
+        showFlash(e.response?.status === 422 ? Object.values(e.response.data.errors ?? {}).flat()[0] : '입고 대기 목록을 불러오지 못했습니다.', true);
+    } finally {
+        pendLoading.value = false;
+    }
+    loadPendingCount();
+}
+// 고른 발주 품목으로 입고 등록 창 — 구매처가 하나여야 한다 ( 입고 한 건 = 구매처 하나 )
+function receiveLines(list) {
+    if (!list.length) return;
+    const partnersOf = [...new Set(list.map(r => r.partner_idx))];
+    if (partnersOf.length > 1) { showFlash('구매처가 다른 품목은 함께 입고할 수 없습니다. 구매처별로 골라 주세요.', true); return; }
+    modalStore.open(ReceiptForm, {
+        poPreset: { partner_idx: partnersOf[0], line_idxs: list.map(r => r.purchase_order_line_idx) },
+        onSaved: (rc, warnings = []) => {
+            const base = rc.status === 'WAIT' ? `${rc.txn_no} 입고 등록 — 검사대기 품목이 있습니다.` : `${rc.txn_no} 입고되었습니다.`;
+            showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
+            loadPending();
+        },
+        modalTitle: '입고 등록',
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+
 onMounted(async () => {
+    loadPendingCount();
     try {
         const { data } = await window.axios.get(route('purchase.receipt.formData'));
         partners.value = data.partners ?? [];

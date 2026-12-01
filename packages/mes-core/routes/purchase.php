@@ -26,12 +26,19 @@ Route::prefix('purchase')->name('purchase.')->middleware([UserAuth::class])->gro
             Route::get('/sheets', [PurchaseOrderController::class, 'sheets'])->name('sheets');   // [미리보기 · 인쇄]
             Route::get('/calc', [PurchaseOrderController::class, 'calc'])->name('calc');   // [계산] 탭 ( 11-20 )
             Route::get('/orderMaterials', [PurchaseOrderController::class, 'orderMaterials'])->name('orderMaterials');   // [+ 수주 자재에서]
+            Route::get('/itemSuppliers', [PurchaseOrderController::class, 'itemSuppliers'])->name('itemSuppliers');   // 품목별 등록 구매처 ( 「구매처가 다릅니다」 · 11-30 )
+            // 공구 요청 탭 ( 11-30 ) — 공구 관리에서 올린 구매요청
+            Route::get('/requests', [PurchaseOrderController::class, 'requests'])->name('requests');
+            Route::get('/requestCount', [PurchaseOrderController::class, 'requestCount'])->name('requestCount');
+            Route::get('/requestLines', [PurchaseOrderController::class, 'requestLines'])->name('requestLines');
         });
 
         Route::middleware($write)->group(function() {
             Route::post('/save', [PurchaseOrderController::class, 'save'])->name('save');
             Route::post('/status', [PurchaseOrderController::class, 'status'])->name('status');
             Route::post('/editDate', [PurchaseOrderController::class, 'editDate'])->name('editDate');   // 완료 발주의 날짜만 ( 11-25 )
+            Route::post('/requestReject', [PurchaseOrderController::class, 'requestReject'])->name('requestReject');   // 구매요청 반려 ( 11-30 )
+            Route::post('/requestClose', [PurchaseOrderController::class, 'requestClose'])->name('requestClose');     // 일부 발주 요청 완료 처리
         });
 
         Route::middleware($delete)->group(function() {
@@ -49,6 +56,8 @@ Route::prefix('purchase')->name('purchase.')->middleware([UserAuth::class])->gro
             Route::get('/show/{txnIdx}', [ReceiptController::class, 'show'])->whereNumber('txnIdx')->name('show');
             // 등록 모달 선택지 + 목록의 구매처 거르기
             Route::get('/formData', [ReceiptController::class, 'formData'])->name('formData');
+            Route::get('/pending', [ReceiptController::class, 'pending'])->name('pending');             // 입고 대기 탭 ( 12-01 )
+            Route::get('/pendingCount', [ReceiptController::class, 'pendingCount'])->name('pendingCount');
         });
 
         Route::middleware($write)->group(function() {

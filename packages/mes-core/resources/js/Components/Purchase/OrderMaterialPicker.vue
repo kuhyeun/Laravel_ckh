@@ -12,7 +12,7 @@
             <BaseInput v-model="keyword" size="md" class="w-72" placeholder="수주번호 · 고객 · 제품 · 자재로 찾기" @keydown.enter.prevent="load" />
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="load">찾기</BaseButton>
             <label class="ml-2 inline-flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
-                <input v-model="includeDone" type="checkbox" class="accent-blue-600" @change="load" /> 남은 소요 없는 줄도
+                <input v-model="includeDone" type="checkbox" class="accent-blue-600" @change="load" />남은 수량 0 포함
             </label>
             <span class="flex-1"></span>
             <span class="text-xs text-gray-400">고른 자재 {{ picked.size }}</span>
@@ -41,9 +41,9 @@
                         <th class="px-2 py-1.5 text-left">제품</th>
                         <th class="px-2 py-1.5">납기</th>
                         <th class="px-2 py-1.5 text-left">자재</th>
-                        <th class="px-2 py-1.5 text-right">소요</th>
+                        <th class="px-2 py-1.5 text-right">필요 수량</th>
                         <th class="px-2 py-1.5 text-right">발주됨</th>
-                        <th class="px-2 py-1.5 text-right">남은 소요</th>
+                        <th class="px-2 py-1.5 text-right">남은 수량</th>
                         <th class="px-2 py-1.5 text-right">현재고</th>
                     </tr>
                 </thead>

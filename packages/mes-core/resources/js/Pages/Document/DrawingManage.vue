@@ -20,6 +20,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="grid" :loading="loading" setting-key="items" class="flex-1" :data="rows" :columns="columns"
+                    active-field="item_idx" :active-key="item?.item_idx ?? null"
                     empty-text="제품 품목이 없습니다." @row-click="pick" />
             </div>
         </section>
@@ -46,7 +47,7 @@
                             <b class="text-[15px]" :class="v.is_latest ? 'text-blue-700' : 'text-gray-800'">{{ v.version_no }}</b>
                             <span v-if="v.is_latest" class="text-[11px] px-1.5 py-0.5 rounded bg-blue-600 text-white">최신</span>
                             <span class="text-xs text-gray-500 tabular-nums">{{ v.created_at }} · {{ v.created_by ?? '-' }}</span>
-                            <span class="text-xs text-gray-500">📎 {{ v.file_count }}</span>
+                            <span class="inline-flex items-center gap-0.5 text-xs text-gray-500" title="파일 수"><PaperClipIcon class="w-3.5 h-3.5" />{{ v.file_count }}</span>
                             <span v-if="v.remark" class="text-xs text-gray-600 truncate min-w-0" :title="v.remark">· {{ v.remark }}</span>
                             <div class="flex-1"></div>
                             <template v-if="canWrite || canDelete">
@@ -81,6 +82,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { COLORS } from '@core/Utils/colors';
+import { PaperClipIcon } from '@heroicons/vue/24/outline';   // 아이콘은 heroicons 로 ( 12-01 · vite 별칭은 24 세트만 )
 
 defineOptions({ layout: AppLayout });
 

@@ -23,7 +23,8 @@ export const ITEM_KINDS = {
     ],
 };
 
-export const itemTypeLabel = (value) => ITEM_TYPES.find(t => t.value === value)?.label ?? value;
+// 공구 ( 11-30 ) : 품목관리에서는 고르지 않는다( ITEM_TYPES 에 없음 ) — 이름만 ( 공구 관리 · 발주 · 입고 )
+export const itemTypeLabel = (value) => value === 'TOOL' ? '공구' : (ITEM_TYPES.find(t => t.value === value)?.label ?? value);
 
 export const itemKindLabel = (value) =>
-    Object.values(ITEM_KINDS).flat().find(k => k.value === value)?.label ?? value;
+    value === 'TOOL' ? '공구' : (Object.values(ITEM_KINDS).flat().find(k => k.value === value)?.label ?? value);

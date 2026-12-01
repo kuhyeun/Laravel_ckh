@@ -20,7 +20,7 @@ class MemberAuthController extends Controller {
     // 개인권한 관리 대상 사용자 목록 ( bypass(레벨 ≤1) 제외 )
     //   템플릿 이름 · 개인 지정( 예외 ) 수 · 부서 이름도 함께 ( 11-13 — 목록에서 누가 어떤 템플릿인지 · 예외가 있는지 )
     public function users() {
-        $users = User::select('account_idx', 'user_id', 'user_name', 'user_level', 'permission_template_idx', 'is_use')
+        $users = User::notDeleted()->select('account_idx', 'user_id', 'user_name', 'user_level', 'permission_template_idx', 'is_use')   // 삭제한 사용자 빠짐 ( 12-01 )
             ->addSelect([
                 'template_name'  => DB::table('permission_template')->select('template_name')->whereColumn('template_idx', 'account_member.permission_template_idx')->limit(1),
                 'override_count' => DB::table('account_menu_permission')->selectRaw('count(*)')->whereColumn('account_idx', 'account_member.account_idx'),

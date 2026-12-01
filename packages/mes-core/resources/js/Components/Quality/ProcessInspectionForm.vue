@@ -80,8 +80,12 @@
                         <FormField label="불량 유형" :required="num(stageForm.fail_qty) > 0">
                             <BaseSelect v-model="stageForm.defect_type_code" :options="options('DEFECT_TYPE')" class="w-full" placeholder="유형 선택" />
                         </FormField>
-                        <FormField label="상세" class="col-span-2">
+                        <FormField label="상세">
                             <BaseInput v-model="stageForm.reason" class="w-full" maxlength="200" placeholder="예: 버 발생 · 치수 0.2 초과" />
+                        </FormField>
+                        <!-- 불량이 난 설비 ( 12-01 · 설비별 불량분석 — 기본값은 실적으로 추정 ) -->
+                        <FormField label="설비">
+                            <BaseSelect v-model="stageForm.equipment_idx" :options="equipmentOptions" class="w-full" />
                         </FormField>
                     </template>
                     <div class="col-span-4 flex items-center gap-2">
@@ -133,6 +137,11 @@
                 <!-- 불량 내역 ( 11-12 — 처음엔 줄 없이 · [+ 줄] 의 수량 합 = 불합격 ) -->
                 <div class="col-span-4">
                     <DefectRows v-model="form.defects" :type-options="options('DEFECT_TYPE')" :errors="errors" placeholder="예: 버 발생 3개" @total="onDefects" />
+                    <div v-if="roundFail > 0" class="mt-2 flex items-center gap-2 text-sm">
+                        <span class="shrink-0 text-gray-500 font-medium">불량이 난 설비</span>
+                        <BaseSelect v-model="form.equipment_idx" :options="equipmentOptions" class="w-72" />
+                        <span class="text-[11px] text-gray-400">앞 공정 실적으로 미리 골라 둡니다 · 설비별 불량분석에 쓰입니다</span>
+                    </div>
                     <p v-if="round.run_lot && roundFail > 0 && Math.abs(defectTotal - roundFail) > 0.000001" class="text-[11px] text-red-500 mt-0.5">불량 내역 합계( {{ fmtNum(defectTotal) }} )가 LOT 불합격 합계( {{ fmtNum(roundFail) }} )와 다릅니다 — 맞춰 주세요.</p>
                 </div>
                 <FormField v-if="op.needs_warehouse" label="입고 창고" required :error="errors.warehouse_idx">
@@ -323,8 +332,11 @@ const canCancel  = ref(false);
 const inspectors = ref([]);
 const warehouses = ref([]);
 
-const form      = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', remark: '', warehouse_idx: '' });
-const stageForm = reactive({ stage: '', result: '', fail_qty: '', defect_type_code: '', reason: '', inspector_idx: '', inspected_at: '', remark: '' });
+const form      = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', remark: '', warehouse_idx: '', equipment_idx: '' });
+const stageForm = reactive({ stage: '', result: '', fail_qty: '', defect_type_code: '', reason: '', inspector_idx: '', inspected_at: '', remark: '', equipment_idx: '' });
+// 불량이 난 설비 ( 12-01 · 설비별 불량분석 ) — 서버 DefectEquipment::candidates ( 이 작업지시 생산 공정의 설비 · 기본값 = 실적으로 추정 )
+const defectEquipment  = ref({ options: [], default: null });
+const equipmentOptions = computed(() => [{ value: '', label: '( 미지정 — 실적으로 추정 )' }, ...defectEquipment.value.options]);
 const { options } = useCommonCode(['DEFECT_TYPE', 'SHORT_REASON']);
 
 const open    = computed(() => op.value && op.value.status !== 'DONE' && ['WAIT', 'RUN'].includes(op.value.wo_status));
@@ -351,6 +363,7 @@ async function load() {
     errorMsg.value = '';
     try {
         const { data } = await window.axios.get(route('quality.process.show', props.opIdx));
+        defectEquipment.value = data.defect_equipment ?? { options: [], default: null };
         op.value         = data.op;
         report.value     = data.report === true;
         specs.value      = data.specs ?? [];
@@ -368,7 +381,7 @@ async function load() {
         warehouses.value = data.warehouses ?? [];
         me = data.me; now = data.now;
         Object.assign(form, {
-            pass_qty: String(data.round?.available ?? data.op.base_qty), fail_qty: '0', defects: [], remark: '',
+            pass_qty: String(data.round?.available ?? data.op.base_qty), fail_qty: '0', defects: [], remark: '', equipment_idx: defectEquipment.value.default ?? '',
             inspector_idx: me ?? '', inspected_at: now, warehouse_idx: form.warehouse_idx || (warehouses.value[0]?.warehouse_idx ?? ''),
         });
         stageForm.stage = '';
@@ -381,7 +394,7 @@ async function load() {
 }
 
 function openStage(stage) {
-    Object.assign(stageForm, { stage, result: '', fail_qty: '', defect_type_code: '', reason: '', remark: '', inspector_idx: me ?? '', inspected_at: now });
+    Object.assign(stageForm, { stage, result: '', fail_qty: '', defect_type_code: '', reason: '', remark: '', inspector_idx: me ?? '', inspected_at: now, equipment_idx: defectEquipment.value.default ?? '' });
 }
 
 async function run(fn, fallback) {
@@ -403,6 +416,7 @@ async function complete() {
         fail_qty:         round.value?.run_lot ? null : (form.fail_qty === '' ? 0 : form.fail_qty),
         lots:             round.value?.run_lot ? lotForm.value.filter(l => num(l.qty) > 0).map(l => ({ lot_idx: l.lot_idx, qty: l.qty, fail_qty: l.fail_qty === '' ? 0 : l.fail_qty })) : [],
         defects: roundFail.value > 0 ? form.defects.map(r => ({ defect_type_code: r.defect_type_code || null, qty: r.qty === '' ? null : r.qty, reason: r.reason || null })) : [],
+        equipment_idx: roundFail.value > 0 && form.equipment_idx !== '' && form.equipment_idx !== null ? Number(form.equipment_idx) : null,
         inspector_idx:    Number(form.inspector_idx),
         inspected_at:     form.inspected_at,
         remark:           form.remark || null,
@@ -443,6 +457,7 @@ async function saveStage() {
         stage:            stageForm.stage,
         result:           stageForm.result,
         fail_qty:         stageForm.result === 'FAIL' && stageForm.fail_qty !== '' ? stageForm.fail_qty : null,
+        equipment_idx:    stageForm.result === 'FAIL' && stageForm.equipment_idx !== '' && stageForm.equipment_idx !== null ? Number(stageForm.equipment_idx) : null,
         defect_type_code: stageForm.result === 'FAIL' ? (stageForm.defect_type_code || null) : null,
         reason:           stageForm.result === 'FAIL' ? (stageForm.reason || null) : null,
         inspector_idx:    Number(stageForm.inspector_idx),

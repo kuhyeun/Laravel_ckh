@@ -101,14 +101,15 @@
                         <table class="w-full table-fixed text-xs">
                             <colgroup>
                                 <col class="w-10">
-                                <col class="w-80">
+                                <col class="w-72">
                                 <col class="w-24">
                                 <col class="w-14">
                                 <col class="w-32">
                                 <col class="w-32">
                                 <col class="w-40">
-                                <col class="w-24">
-                                <col class="w-24">
+                                <col class="w-20">
+                                <col class="w-20">
+                                <col class="w-20">
                                 <!-- <col class="w-48"> -->
                                 <col v-if="isEdit" class="w-32">
                                 <col v-if="!readonly" class="w-10">
@@ -124,6 +125,7 @@
                                     <th class="px-2 py-1.5">납품일 *</th>
                                     <th class="px-2 py-1.5">공정</th>
                                     <th class="px-2 py-1.5">자재</th>
+                                    <th class="px-2 py-1.5">도면</th>
                                     <!-- <th class="px-2 py-1.5 text-left">비고</th> -->
                                     <th v-if="isEdit" class="px-2 py-1.5">작업지시</th>
                                     <th v-if="!readonly" class="px-2 py-1.5"></th>
@@ -167,6 +169,16 @@
                                         <span v-else-if="l.material_modified" class="ml-1 text-[10px] px-1 rounded bg-amber-50 text-amber-700" title="품목 BOM 과 다르게 고쳤습니다">수정됨</span>
                                         <p v-if="materialError(i)" class="text-[11px] text-red-500">자재를 확인하세요</p>
                                     </td>
+                                    <!-- 도면 버전 ( 12-01 ) — 제품만 · 누르면 도면 고르기 · 지정 안 하면 저장 때 최신 -->
+                                    <td class="px-1.5 text-center py-1 leading-[30px]">
+                                        <template v-if="l.item_idx && l.item_type !== 'MATERIAL'">
+                                            <button type="button" class="text-blue-700 hover:underline whitespace-nowrap" :title="l.drawing_no ? '눌러서 도면 보기 · 바꾸기' : '눌러서 도면 고르기 · 올리기'" @click="openDrawing(l)">
+                                                {{ l.drawing_no ? `${l.drawing_no} · 파일 ${l.drawing_files}` : (l.sales_order_line_idx ? '도면 없음' : '저장 때 최신') }}
+                                            </button>
+                                            <span v-if="l.drawing_latest_no" class="block -mt-1.5 text-[10px] leading-4 text-amber-700" :title="`이 품목에 더 새 도면 ${l.drawing_latest_no} 이 있습니다`">새 버전 {{ l.drawing_latest_no }}</span>
+                                        </template>
+                                        <span v-else class="text-gray-300">—</span>
+                                    </td>
                                     <!-- 비고란 숨김처리 -->
                                     <!-- <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
@@ -202,7 +214,7 @@
 
             <!-- 탭 2 · 첨부 ( 고객 발주서 등 — 수정 : 올리기 · 삭제는 바로 저장 / 신규 : 골라 두면 저장할 때 올린다 ) -->
             <div v-show="tab === 'files'" class="pt-4">
-                <AttachFiles ref="attachRef" deferred ref-type="sales_order" :ref-id="form.sales_order_idx" category="ETC" :readonly="!canWrite" @change="n => fileCount = n" />
+                <AttachFiles ref="attachRef" deferred ref-type="sales_order" :ref-id="form.sales_order_idx" category="CERT" :readonly="!canWrite" @change="n => fileCount = n" />
                 <p v-if="isEdit && canWrite" class="mt-2 text-xs text-gray-400">첨부는 올리거나 지우면 바로 반영됩니다. ( [수정]을 누르지 않아도 됩니다 )</p>
             </div>
         </template>
@@ -249,6 +261,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { ORDER_STATUSES, EDITABLE_STATUSES, orderStatusLabel, orderStatusColor } from '@core/Components/Order/orderCodes';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import SalesDrawingPicker from '@core/Components/Order/SalesDrawingPicker.vue';
 import { qtyErrors } from '@core/Utils/lineQty';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
@@ -289,6 +302,8 @@ const blankLine = () => ({
     routing_lines: [], routing_dirty: false, routing_modified: false, routing_locked: false,
     // 자재( 수주 자재 ) : 줄( 대체 자재 포함 ) · 고쳤는가 · 품목 BOM 과 다른가 · 잠김
     material_lines: [], material_dirty: false, material_modified: false, material_locked: false,
+    // 도면 버전 ( 12-01 ) — 비우면 저장 때 최신
+    item_type: '', drawing_version_idx: null, drawing_no: null, drawing_files: 0, drawing_latest_no: null,
 });
 
 const form = reactive({
@@ -310,7 +325,7 @@ const editableStatus = computed(() => EDITABLE_STATUSES.includes(form.status));
 const readonly       = computed(() => !props.canWrite || !editableStatus.value);
 const orderLocked    = computed(() => form.locked);   // 생산 · 출하가 붙은 줄이 있으면 고객사 고정
 // # · 품목 · 수량 · 단위 · 단가 · 금액 · 납품일 · 공정 · 자재 · 비고 = 10 ( + 작업지시 · 삭제 ) — colgroup 과 같아야 한다 ( 많으면 오른쪽에 빈 칸이 생긴다 )
-const colCount       = computed(() => 10 + (isEdit.value ? 1 : 0) + (readonly.value ? 0 : 1));
+const colCount       = computed(() => 11 + (isEdit.value ? 1 : 0) + (readonly.value ? 0 : 1));   // + 도면 ( 12-01 )
 
 // ---- 선택지 ----
 const partners  = ref([]);
@@ -354,6 +369,16 @@ async function expandSet(line, set) {
 }
 
 // 품목을 고르면( 고른 줄 ) 단위 · 판매단가를 채우고 품목 공정( ② ) · 품목 BOM 을 불러온다
+// 도면 고르기 ( 12-01 ) — 그 품목의 도면 버전 · 지정 · [+ 새 버전] ( 수주관리 쓰기 권한 ) · 고칠 수 없는 수주는 보기만
+function openDrawing(l) {
+    modalStore.open(SalesDrawingPicker, {
+        item: { item_idx: Number(l.item_idx), item_code: l.item_code, item_name: l.item_name, item_spec: l.item_spec },
+        selectedIdx: l.drawing_version_idx, canWrite: props.canWrite, canPick: !readonly.value,
+        onPick: (v) => Object.assign(l, { drawing_version_idx: v.drawing_version_idx, drawing_no: v.version_no, drawing_files: v.file_count, drawing_latest_no: v.is_latest ? null : v.latest_no }),
+        modalTitle: `도면 [ ${l.item_code} ]`,
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+
 async function onItemPicked(line, it, fromSet = false) {
     if (!it) return;
     if (it.item_type === 'SET' && !fromSet) { expandSet(line, it); return; }
@@ -363,6 +388,8 @@ async function onItemPicked(line, it, fromSet = false) {
     line.item_name  = it.item_name;
     line.spec_unit  = it.spec_unit;
     line.unit_price = Number(it.std_sale_price ?? 0);
+    // 품목을 바꾸면 도면은 다시 ( 저장 때 그 품목의 최신 ) — 12-01
+    Object.assign(line, { item_type: it.item_type ?? '', drawing_version_idx: null, drawing_no: null, drawing_files: 0, drawing_latest_no: null });
     try {
         const { data } = await window.axios.get(route('order.sales.itemRouting', value));
         if (Number(line.item_idx) !== Number(value)) return;   // 그 사이 다른 품목을 골랐다
@@ -625,6 +652,7 @@ async function save() {
                 unit_price: l.unit_price === '' ? 0 : l.unit_price,
                 due_date:   l.due_date || null,
                 remark:     l.remark || null,
+                drawing_version_idx: l.drawing_version_idx ?? null,   // 도면 버전 ( 12-01 · 비우면 최신 )
                 // 고친 줄만 공정을 보낸다 ( null = 그대로 · 서버가 없으면 품목 공정을 복사 )
                 routing_lines: l.routing_dirty && !l.routing_locked ? l.routing_lines.map(toLinePayload) : null,
                 // 고친 줄만 자재를 보낸다 ( 투입 공정 = 지금 공정 줄의 순서 )

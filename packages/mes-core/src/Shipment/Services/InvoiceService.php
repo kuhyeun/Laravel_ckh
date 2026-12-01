@@ -133,7 +133,7 @@ class InvoiceService {
         $seen   = [];   // 같은 품목은 한 줄만 ( 11-30 ) — 품목 IDX => 줄 번호
         foreach (array_values($v['lines']) as $i => $l) {
             $it = !empty($l['item_idx']) ? $items->get($l['item_idx']) : null;
-            if (!$it) { $errors["lines.{$i}.item_idx"] = ['품목을 고르세요.']; continue; }
+            if (!$it || $it->item_type === Item::TYPE_TOOL) { $errors["lines.{$i}.item_idx"] = ['품목을 고르세요.']; continue; }   // 공구 X ( 11-30 )
             if (isset($seen[$it->item_idx])) { $errors["lines.{$i}.item_idx"] = ["같은 품목이 {$seen[$it->item_idx]}번째에 있습니다. 하나로 합치세요."]; continue; }
             $seen[$it->item_idx] = $i + 1;
             $so = !empty($l['sales_order_line_idx']) ? $soLines->get($l['sales_order_line_idx']) : null;

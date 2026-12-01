@@ -5,8 +5,9 @@ use MesCore\Quality\Controllers\IncomingInspectionController;
 use MesCore\Quality\Controllers\ShippingInspectionController;
 use MesCore\Quality\Controllers\ProcessInspectionController;
 use MesCore\Quality\Controllers\DefectHistoryController;
-use MesCore\Quality\Controllers\InspectionReportController;
-use MesCore\Auth\Middleware\MenuAuth;
+use MesCore\Quality\Controllers\InspectionDefectController;
+use MesCore\Quality\Controllers\EquipmentDefectController;
+use MesCore\Quality\Controllers\InspectionReportController;use MesCore\Auth\Middleware\MenuAuth;
 use MesCore\Auth\Middleware\UserAuth;
 
 // 품질 ( config('mes.modules') 의 Quality ) 엔드포인트
@@ -58,5 +59,19 @@ Route::prefix('quality')->name('quality.')->middleware([UserAuth::class])->group
     Route::prefix('defect')->name('defect.')->middleware(MenuAuth::class . ':Quality/DefectHistory,can_read')->group(function() {
         Route::get('/list', [DefectHistoryController::class, 'list'])->name('list');
         Route::get('/formData', [DefectHistoryController::class, 'formData'])->name('formData');
+    });
+
+    // 검사불량이력 ( Quality/InspectionDefect — 6005 · 6006 · 6007 · 6008 · 조회만 ) — 볼 수 있는 검사는 컨트롤러가 메뉴 권한으로 거른다
+    Route::prefix('inspDefect')->name('inspDefect.')->middleware(MenuAuth::class . ':Quality/InspectionDefect,can_read')->group(function() {
+        Route::get('/formData', [InspectionDefectController::class, 'formData'])->name('formData');
+        Route::get('/list', [InspectionDefectController::class, 'list'])->name('list');
+        Route::get('/summary', [InspectionDefectController::class, 'summary'])->name('summary');
+    });
+
+    // 설비별 불량분석 ( Quality/EquipmentDefect · 6009 · 조회만 )
+    Route::prefix('equipDefect')->name('equipDefect.')->middleware(MenuAuth::class . ':Quality/EquipmentDefect,can_read')->group(function() {
+        Route::get('/formData', [EquipmentDefectController::class, 'formData'])->name('formData');
+        Route::get('/summary', [EquipmentDefectController::class, 'summary'])->name('summary');
+        Route::get('/detail/{equipmentIdx}', [EquipmentDefectController::class, 'detail'])->whereNumber('equipmentIdx')->name('detail');
     });
 });

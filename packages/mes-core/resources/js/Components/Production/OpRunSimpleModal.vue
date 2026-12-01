@@ -119,6 +119,7 @@ const props = defineProps({
     op:     { type: Object, required: true },        // 고른 공정
     ctx:    { type: Object, default: () => ({}) },   // formData { users, warehouses, equipments, me }
     onDone: { type: Function, default: null },
+    session: { type: Object, default: null },   // [작업 종료] 로 열면 그 진행 중 작업 { session_idx, started_at, equipment_idx, operator_idx } ( 12-01 )
 });
 const emit = defineEmits(['close']);
 const { showFlash } = useToast();
@@ -148,7 +149,7 @@ const WH_KEY = 'mes.opResult.warehouse';
 const lastWh = () => { try { return localStorage.getItem(WH_KEY) ?? ''; } catch (e) { return ''; } };
 
 const form = reactive({
-    qty: '', equipment_idx: props.op.equipment_idx ?? '', operator_idx: props.ctx.me ?? '',
+    qty: '', equipment_idx: props.session ? (props.session.equipment_idx ?? '') : (props.op.equipment_idx ?? ''), operator_idx: props.session ? props.session.operator_idx : (props.ctx.me ?? ''),
     started_at: '', worked_at: fmtLocal(new Date()),
     warehouse_idx: lastWh() ? Number(lastWh()) : (props.ctx.warehouses?.[0]?.warehouse_idx ?? ''),
     defects: [],
@@ -173,7 +174,8 @@ function press(k) {
 }
 
 // ---- 시작 시간 자동 ( OpRunFormModal 과 같다 ) ----
-const startAuto = ref(true);
+const startAuto = ref(!props.session);   // [작업 종료] : 시작 시각 = 누른 시각 ( 자동 계산 안 함 · 12-01 )
+if (props.session) form.started_at = String(props.session.started_at).replace(' ', 'T');
 function calcStart() {
     if (!startAuto.value) return;
     const end = parseLocal(form.worked_at);
@@ -253,6 +255,7 @@ async function save() {
             operator_idx: Number(form.operator_idx),
             started_at: form.started_at || null,
             worked_at: form.worked_at,
+            session_idx: props.session?.session_idx ?? null,   // 진행 중 작업 종료 ( 12-01 )
             warehouse_idx: props.op.receives_on_run ? Number(form.warehouse_idx) : null,
             ...(runLot.value ? { inputs: [], auto_inputs: true } : {}),   // 투입 LOT = 서버가 선입선출로 자동
             defects: form.defects,

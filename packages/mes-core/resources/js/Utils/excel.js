@@ -118,9 +118,12 @@ function listValue(col, row, index, rows, gridColumns, context) {
         const gc = gridColumns.find(g => g.name === col.field);
         // 빈 칸 "-" 열( gridColumns _dash )은 엑셀에서는 빈 칸 그대로
         // escapeHTML 열은 formatter 결과가 글자 그대로라 태그를 벗기지 않는다 ( 'a<b>c' 같은 글자가 잘리지 않게 )
-        if (gc?.formatter && !(gc._dash && (v === null || v === undefined || v === ''))) {
-            const out = gc.formatter({ value: v, row, column: gc });
-            v = gc.escapeHTML ? (out ?? '') : stripHtml(out);
+        // 삭제 사용자 빨간색을 감싼 열( gridColumns _deleted )은 감싸기 전 formatter · escape 로 ( 12-01 · 글자 「 (삭제)」는 그대로 남는다 )
+        const fmt = gc?._deleted ? gc._rawFormatter : gc?.formatter;
+        const esc = gc?._deleted ? gc._rawEsc : gc?.escapeHTML;
+        if (fmt && !(gc._dash && (v === null || v === undefined || v === ''))) {
+            const out = fmt({ value: v, row, column: gc });
+            v = esc ? (out ?? '') : stripHtml(out);
         }
     }
     return normalize(v, !!col.numFmt);

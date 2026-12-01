@@ -272,6 +272,79 @@
                 </ShowcaseCard>
             </section>
 
+            <!-- 6-2. 고르기 ( 공통 — 12-01 추가 ) -->
+            <section id="choose" class="scroll-mt-4">
+                <SectionHead title="고르기" note="거래처 · 창고 · 단위 · 품목 · 공정 · 여러 개 · 긴 목록 — 고르는 곳은 모두 이것을 쓴다 ( 선택지는 서버가 거른 목록을 넘긴다 · 예시는 화면 안 데이터 )" />
+                <div class="grid gap-4 md:grid-cols-2">
+                    <ShowcaseCard title="PartnerSelect · WarehouseSelect · UnitSelect" :code="code.choose">
+                        <div class="w-full grid grid-cols-3 gap-3 text-sm">
+                            <div><label class="block text-gray-500 font-medium mb-1">거래처 ( [🔍] 큰 찾기 )</label><PartnerSelect v-model="ch.partner" :options="DEMO_PARTNERS" placeholder="거래처 선택" class="w-full" /></div>
+                            <div><label class="block text-gray-500 font-medium mb-1">창고</label><WarehouseSelect v-model="ch.wh" :options="DEMO_WAREHOUSES" placeholder="창고 선택" /></div>
+                            <div><label class="block text-gray-500 font-medium mb-1">단위 ( 코드관리 UNIT )</label><UnitSelect v-model="ch.unit" /></div>
+                            <div><label class="block text-gray-500 font-medium mb-1">조회 조건 ( 전체 )</label><PartnerSelect v-model="ch.partnerAll" :options="DEMO_PARTNERS" all-label="고객사 전체" class="w-full" /></div>
+                            <div class="col-span-2"><label class="block text-gray-500 font-medium mb-1">선택지에 없는 지금 값 ( 미사용 )</label><PartnerSelect v-model="ch.partnerOld" :options="DEMO_PARTNERS" :current="{ partner_name: '옛 거래처' }" class="w-full" /></div>
+                        </div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="ItemPicker · ProcessPicker — 칸을 누르면 찾기 · [🔍] 큰 찾기 창" :code="code.itemPicker">
+                        <div class="w-full grid grid-cols-2 gap-3 text-sm">
+                            <div><label class="block text-gray-500 font-medium mb-1">품목 ( 목록 모드 · 대분류 배지 )</label><ItemPicker v-model="ch.item" :options="DEMO_ITEMS" show-type /></div>
+                            <div><label class="block text-gray-500 font-medium mb-1">공정</label><ProcessPicker v-model="ch.process" :processes="DEMO_PROCESSES" /></div>
+                            <p class="col-span-2 text-xs text-gray-400">찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 ) · 실제 화면은 서버 모드 <code>:remote="{ types: ['PRODUCT'] }"</code></p>
+                        </div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="MultiSelect ( 여러 개 · 첫 값 = 대표 ) · ListSelect ( 펼친 목록 높이 )" :code="code.multi">
+                        <div class="w-full grid grid-cols-2 gap-3 text-sm">
+                            <div><label class="block text-gray-500 font-medium mb-1">작업자 ( 여러 명 )</label><MultiSelect v-model="ch.workers" :options="DEMO_WORKERS" first-tag="대표" placeholder="작업자" /></div>
+                            <div><label class="block text-gray-500 font-medium mb-1">날 ( 15줄씩 )</label><ListSelect v-model="ch.day" :options="DEMO_DAYS" :visible="8" placeholder="날 선택" /></div>
+                            <p class="col-span-2 text-xs text-gray-400">고른 값 : {{ ch.workers.join(', ') || '( 없음 )' }} · {{ ch.day || '( 없음 )' }}</p>
+                        </div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="큰 찾기 창 — 단추에서 바로 열 때 ( ItemSearchModal · PartnerSearchModal · ProcessSearchModal )" :code="code.searchModal">
+                        <BaseButton variant="secondary" @click="openItemSearch">품목 찾기</BaseButton>
+                        <BaseButton variant="secondary" @click="openItemSearch(true)">품목 여러 개</BaseButton>
+                        <BaseButton variant="secondary" @click="openPartnerSearch">거래처 찾기</BaseButton>
+                        <BaseButton variant="secondary" @click="openProcessSearch">공정 찾기</BaseButton>
+                    </ShowcaseCard>
+                </div>
+            </section>
+
+            <!-- 6-3. 입력 · 파일 · 일정 ( 공통 — 12-01 추가 ) -->
+            <section id="extra" class="scroll-mt-4">
+                <SectionHead title="입력 · 파일 · 일정" note="날짜 고치기 · 날짜 + 적용 · 점검 주기 · 첨부 · 엑셀 일괄 등록 · 간트" />
+                <div class="grid gap-4 md:grid-cols-2">
+                    <ShowcaseCard title="InlineDateEdit — 등록한 기록의 날짜 [수정] ( 작은 창 DateEditDialog )" :code="code.inlineDate">
+                        <div class="w-full space-y-2 text-sm">
+                            <p>입고일시 · <InlineDateEdit value="2026-11-24 14:58" label="입고일시" target="RC-261124-001 · 예시" url="/__styleguide_demo" :can-edit="true" /></p>
+                            <p>작업 시간 · <InlineDateEdit display="2026-11-24 14:58 ~ 16:58" label="작업 시간" target="예시 실적" url="/__styleguide_demo"
+                                :fields="[{ key: 'started_at', label: '작업 시작', mode: 'datetime', value: '2026-11-24 14:58', required: false }, { key: 'worked_at', label: '작업 종료', mode: 'datetime', value: '2026-11-24 16:58' }]" /></p>
+                            <p>권한 없음 · <InlineDateEdit value="2026-11-24" mode="date" url="/__styleguide_demo" :can-edit="false" /></p>
+                            <p class="text-xs text-gray-400">예시라 [저장]은 실패합니다 ( 실제 화면은 url · payload 로 저장 → 토스트 + saved ) · warning 을 주면 저장 전 확인 창</p>
+                        </div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="DateApplyInput — 날짜 + 적용 단추 한 덩어리 ( 납품일 일괄 )" :code="code.dateApply">
+                        <DateApplyInput v-model="ex.applyDate" button-text="빈 칸에 적용" @apply="v => showFlash(`${v} 을 빈 칸에 적용했습니다. ( 예시 )`)" />
+                        <DateApplyInput v-model="ex.applyDt" mode="datetime" button-text="적용" variant="primary" @apply="v => showFlash(`${v} ( 예시 )`)" />
+                    </ShowcaseCard>
+                    <ShowcaseCard title="CheckCycleField — 점검 기준 · 기준날짜 · 다음 점검일 ( 설비 · 계측기 )" :code="code.checkCycle">
+                        <div class="w-full max-w-md"><CheckCycleField v-model:cycle="ex.cycle" v-model:base="ex.base" /></div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="AttachFiles — 첨부 ( 끌어다 놓기 · 구분 · 받기 · 삭제 / 저장 전 deferred )" :code="code.attach">
+                        <div class="w-full"><AttachFiles deferred ref-type="item" :ref-id="null" category="CERT" /></div>
+                        <p class="w-full text-xs text-gray-400">예시는 저장 전( deferred ) 모양 — 파일을 골라도 화면에만 담긴다 · 실제 화면은 저장 뒤 flush( 번호 ) 로 올린다 · fixed-category · only-category · readonly</p>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="ExcelImportButton — 엑셀 일괄 등록 ( 양식 받기 → 올리기 → 검사 → 반영 )" :code="code.excelImport">
+                        <ExcelImportButton layout="item.import" validate-route="config.item.import.validate" commit-route="config.item.import.commit" filename="품목_일괄등록" />
+                        <span class="text-xs text-gray-400">예시는 품목관리 양식 그대로 — [반영] 까지 누르면 실제로 등록됩니다</span>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="GanttTimeline — 행 × 날짜 기간 막대 ( 생산일정 ) · 막대를 끌어 보세요" :code="code.gantt" class="md:col-span-2">
+                        <GanttTimeline class="w-full h-[260px] border border-gray-200" :rows="GANTT_ROWS" :items="gantt.items" :from="gantt.from" :days="10" :day-width="70" :label-width="120" row-title="설비"
+                            :bar-text="it => it.text" :bar-title="it => `${it.text}\n${it.start_date} ~ ${it.end_date}`" :progress="it => it.pct" :flagged="it => it.late"
+                            :movable="() => true" @move="(it, m) => { Object.assign(it, { row_id: m.rowId, start_date: m.start, end_date: m.end }); showFlash(`${it.text} → ${m.rowId} · ${m.start} ~ ${m.end} ( 예시 )`); }"
+                            @item-click="it => showFlash(`${it.text} 을 눌렀습니다. ( 예시 )`)" />
+                    </ShowcaseCard>
+                </div>
+            </section>
+
             <!-- 7. 부품 ( 예전 UI Kit ) -->
             <section id="parts" class="scroll-mt-4">
                 <SectionHead title="부품" note="Select · Input · Checkbox · Button — props 는 docs/screens/01-공통컴포넌트.md" />
@@ -320,6 +393,22 @@ import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
 import MonthCalendar from '@core/Components/Common/MonthCalendar.vue';
+import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
+import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
+import UnitSelect from '@core/Components/Common/UnitSelect.vue';
+import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import ProcessPicker from '@core/Components/Common/ProcessPicker.vue';
+import MultiSelect from '@core/Components/Common/MultiSelect.vue';
+import ListSelect from '@core/Components/Common/ListSelect.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import PartnerSearchModal from '@core/Components/Common/PartnerSearchModal.vue';
+import ProcessSearchModal from '@core/Components/Common/ProcessSearchModal.vue';
+import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import DateApplyInput from '@core/Components/Common/DateApplyInput.vue';
+import CheckCycleField from '@core/Components/Common/CheckCycleField.vue';
+import AttachFiles from '@core/Components/Common/AttachFiles.vue';
+import ExcelImportButton from '@core/Components/Common/ExcelImportButton.vue';
+import GanttTimeline from '@core/Components/Common/GanttTimeline.vue';
 import { thisMonth, addDays, monthLabel as monthLabelOf, shiftMonth as shiftOf } from '@core/Utils/calendar';
 import StyleGuideDemoForm from '@core/Components/Dev/StyleGuideDemoForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -343,6 +432,8 @@ const SECTIONS = [
     { id: 'format',   label: '숫자 · 날짜' },
     { id: 'picker',   label: '날짜 선택' },
     { id: 'calendar', label: '월 달력' },
+    { id: 'choose',   label: '고르기' },
+    { id: 'extra',    label: '입력 · 파일 · 일정' },
     { id: 'parts',    label: '부품' },
 ];
 
@@ -484,6 +575,54 @@ const p2 = (n) => String(n).padStart(2, '0');
 const ymd = `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`;
 const pick = reactive({ d: ymd, dt: `${ymd}T${p2(today.getHours())}:${p2(today.getMinutes())}`, from: ymd, to: ymd, dt2: `${ymd}T09:00`, empty: '', emptyDt: '' });
 
+// ---- 6-2. 고르기 ( 예시 데이터 — 실제 화면은 서버 forPicker · options 를 넘긴다 ) ----
+const DEMO_PARTNERS = [
+    { partner_idx: 1, partner_code: 'CT-01', partner_name: '(주) 예시 고객사', biz_no: '123-45-67890', ceo_name: '홍길동', tel: '02-123-4567' },
+    { partner_idx: 2, partner_code: 'SP-01', partner_name: '(주) 예시 구매처', biz_no: '234-56-78901', ceo_name: '김철수', tel: '031-234-5678' },
+    { partner_idx: 3, partner_code: '',      partner_name: '코드 없는 거래처' },
+];
+const DEMO_WAREHOUSES = [{ warehouse_idx: 1, label: '제1 창고', name: '제1 창고' }, { warehouse_idx: 2, label: 'A동', name: 'A동' }, { warehouse_idx: 3, label: '　A동 / 1구역', name: '1구역' }];
+const DEMO_ITEMS = [
+    { item_idx: 1, item_code: 'PD-01', item_name: '예시 완제품', spec: '100x50x20', spec_unit: 'EA', item_type: 'PRODUCT' },
+    { item_idx: 2, item_code: 'MT-01', item_name: '예시 원자재', spec: 'Φ50x500', spec_unit: 'KG', item_type: 'MATERIAL' },
+    { item_idx: 3, item_code: 'TL-01', item_name: '예시 엔드밀', spec: 'Φ10', spec_unit: 'EA', item_type: 'TOOL' },
+];
+const DEMO_PROCESSES = [
+    { process_idx: 1, process_code: 'P010', process_name: '절단', process_type: 'PRODUCTION', is_system: 'N' },
+    { process_idx: 2, process_code: 'P020', process_name: '가공', process_type: 'EQUIPMENT', is_system: 'N' },
+    { process_idx: 3, process_code: 'P030', process_name: '도금', process_type: 'SUBCON', is_system: 'N' },
+    { process_idx: 4, process_code: 'P040', process_name: '출하검사', process_type: 'INSPECTION', is_system: 'N' },
+];
+const DEMO_WORKERS = [{ value: 1, label: '관리자' }, { value: 2, label: '구건호' }, { value: 3, label: '방지예' }, { value: 4, label: '전준혁' }];
+const DEMO_DAYS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}일` }));
+const ch = reactive({ partner: 1, partnerAll: '', partnerOld: 99, wh: '', unit: '', item: '', process: '', workers: [2, 3], day: '' });
+function openItemSearch(multiple = false) {
+    modalStore.open(ItemSearchModal, {
+        modalTitle: multiple === true ? '품목 여러 개 ( 예시 )' : '품목 찾기 ( 예시 )', options: DEMO_ITEMS, showType: true, multiple: multiple === true,
+        onPick: (it) => showFlash(`${it.item_code} ${it.item_name} 을 골랐습니다. ( 예시 )`),
+        onPickMany: (list) => showFlash(`${list.length}개를 골랐습니다. ( 예시 )`),
+    }, { size: 'xl' });
+}
+function openPartnerSearch() {
+    modalStore.open(PartnerSearchModal, { modalTitle: '거래처 찾기 ( 예시 )', options: DEMO_PARTNERS, onPick: (p) => showFlash(`${p.partner_name} 을 골랐습니다. ( 예시 )`) }, { size: 'lg' });
+}
+function openProcessSearch() {
+    modalStore.open(ProcessSearchModal, { modalTitle: '공정 찾기 ( 예시 )', processes: DEMO_PROCESSES, onPick: (p) => showFlash(`${p.process_name} 을 골랐습니다. ( 예시 )`) }, { size: 'lg' });
+}
+
+// ---- 6-3. 입력 · 파일 · 일정 ----
+const ex = reactive({ applyDate: ymd, applyDt: '', cycle: 'MONTHLY', base: '15' });
+const GANTT_ROWS = [{ id: 'EQ1', label: 'CNC-1', sub: '가공' }, { id: 'EQ2', label: 'CNC-2', sub: '가공' }, { id: 'EQ3', label: '절단기', sub: '절단' }];
+const gantt = reactive({
+    from: ymd,
+    items: [
+        { id: 1, row_id: 'EQ1', text: 'WO-001 · 예시 A 100 EA', start_date: ymd, end_date: addDays(ymd, 2), pct: 0.6 },
+        { id: 2, row_id: 'EQ1', text: 'WO-002 · 예시 B 50 EA', start_date: addDays(ymd, 1), end_date: addDays(ymd, 4), pct: 0 },
+        { id: 3, row_id: 'EQ2', text: 'WO-003 · 지연 예시', start_date: addDays(ymd, 3), end_date: addDays(ymd, 5), pct: 0.2, late: true },
+        { id: 4, row_id: 'EQ3', text: 'WO-004 · 예시 C 30 EA', start_date: addDays(ymd, 5), end_date: addDays(ymd, 8), pct: 1 },
+    ],
+});
+
 // ---- 7. 부품 ----
 const DEMO_OPTIONS = [{ value: 'a', label: '옵션 A' }, { value: 'b', label: '옵션 B' }, { value: 'c', label: '옵션 C' }];
 const demoVal  = ref('a');
@@ -493,6 +632,48 @@ const num      = ref(0);
 
 // ---- 복사용 코드 ----
 const code = {
+    // ---- 고르기 · 입력 · 파일 · 일정 ( 12-01 ) ----
+    choose: `<PartnerSelect v-model="form.partner_idx" :options="ctx.partners" placeholder="거래처 선택" class="w-full"
+    :current="{ partner_name: form.partner_name }" />            <!-- 선택지에 없는 지금 값 → 「이름 ( 현재 선택 불가 )」 -->
+<PartnerSelect v-model="search.partner_idx" :options="partners" all-label="고객사 전체" />   <!-- 조회 조건 -->
+<WarehouseSelect v-model="form.warehouse_idx" :options="ctx.warehouses" placeholder="창고 선택" />
+<UnitSelect v-model="form.spec_unit" />                          <!-- 코드관리 UNIT 을 스스로 읽는다 -->`,
+    itemPicker: `<!-- 서버 모드 ( 대부분 ) : 30개씩 찾기 · [더 보기] · [🔍] 큰 찾기 -->
+<ItemPicker v-model="l.item_idx" :remote="{ types: ['PRODUCT'], use: 'SALE' }" :current="l.item" @select="it => onItem(l, it)" />
+<!-- 목록 모드 : 여는 쪽이 준 목록 안에서 -->
+<ItemPicker v-model="form.item_idx" :options="ctx.items" show-type :exclude="[form.parent_idx]" />
+<ProcessPicker v-model="r.process_idx" :processes="ctx.processes" :current="r.process" />`,
+    multi: `<MultiSelect v-model="c.worker_idxs" :options="workerOptions" first-tag="대표" placeholder="작업자" />   <!-- 값 = 배열 · 첫 값 = 대표 -->
+<ListSelect v-model="form.check_base" :options="MONTH_DAYS" :visible="15" placeholder="날 선택" />            <!-- 펼친 목록 줄 수 -->`,
+    searchModal: `modalStore.open(ItemSearchModal, {
+    modalTitle: '품목 여러 개 추가', remote: { use: 'SALE' }, showType: true, multiple: true,
+    onPick: (it) => addLine(it), onPickMany: (list) => list.forEach(addLine),
+}, { size: 'xl' });
+modalStore.open(PartnerSearchModal, { modalTitle: '거래처 찾기', options: ctx.partners, onPick: p => (form.partner_idx = p.partner_idx) }, { size: 'lg' });
+modalStore.open(ProcessSearchModal, { modalTitle: '공정 찾기', processes: ctx.processes, onPick: p => (r.process_idx = p.process_idx) }, { size: 'lg' });`,
+    inlineDate: `<InlineDateEdit :value="r.received_at" label="입고일시" :target="\`\${r.txn_no} · \${r.item_label}\`"
+    :url="route('purchase.receipt.editDate')" :payload="{ line_idx: r.line_idx }" :can-edit="canWrite"
+    warning="재고 원장의 날짜도 같이 바뀝니다." @saved="load" />
+<!-- 여러 칸을 한 창에서 -->
+<InlineDateEdit :display="runTimeText(r)" label="작업 시간" :url="route('production.opResult.run.editDate')" :payload="{ run_idx: r.run_idx }"
+    :fields="[{ key: 'started_at', label: '작업 시작', mode: 'datetime', value: r.started_at, required: false },
+              { key: 'worked_at',  label: '작업 종료', mode: 'datetime', value: r.worked_at }]" />`,
+    dateApply: `<DateApplyInput v-model="bulkDue" button-text="빈 칸에 적용" @apply="d => lines.forEach(l => l.due_date ||= d)" />`,
+    checkCycle: `<CheckCycleField v-model:cycle="form.check_cycle" v-model:base="form.check_base" :errors="{ cycle: errors.check_cycle, base: errors.check_base }" />`,
+    attach: `<!-- 저장된 대상 : 올리기 · 삭제는 바로 저장 -->
+<AttachFiles ref-type="sales_order" :ref-id="form.sales_order_idx" category="CERT" :readonly="!canWrite" @change="n => fileCount = n" />
+<!-- 신규 : 골라 두었다가 저장 뒤 attachRef.flush( 새 번호 ) -->
+<AttachFiles ref="attachRef" deferred ref-type="item" :ref-id="form.item_idx" category="DRAWING" />
+<!-- 한 구분만 ( CAD · NC DATA · 성적서 관리 ) -->
+<AttachFiles ref-type="item_cad" :ref-id="picked.item_idx" category="CAD" fixed-category only-category />`,
+    excelImport: `<ExcelImportButton v-if="canWrite" layout="item.import"
+    validate-route="config.item.import.validate" commit-route="config.item.import.commit"
+    filename="품목_일괄등록" :on-done="loadFirstPage" />`,
+    gantt: `<GanttTimeline class="flex-1 min-h-0 border border-gray-200" :rows="rows" :items="items" :from="from" :days="7" row-title="설비"
+    :bar-style="it => ({ background: STATUS_COLOR.active, color: COLORS.white })" :bar-text="it => it.text"
+    :progress="it => it.done / it.qty" :flagged="it => it.late" :movable="it => it.status !== 'DONE'"
+    @move="(it, m) => save(it, m.rowId, m.start, m.end)" @item-click="open" />`,
+
     layout: `<template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- ① 버튼 줄 ( 화면 제목은 상단 TopFrame 이 메뉴 이름으로 띄운다 — 여기에 두지 않는다 ) -->

@@ -45,6 +45,11 @@ html, body, button, input, select, textarea, .swal2-popup {
   --dp-font-family: var(--app-font);
 }
 
+/* 삭제한 사용자 이름 ( 12-01 · useDeletedUserMark — 「홍길동 (삭제)」 글자 강조 · DOM 은 그대로 ) */
+::highlight(deleted-user) {
+  color: #dc2626;
+}
+
 /* Core Base Styles */
 @layer components {
   html, body {

@@ -40,24 +40,8 @@
                 <p v-if="errors.purchase_cost" class="text-xs text-red-500 mt-0.5">{{ errors.purchase_cost[0] }}</p>
                 <p v-else-if="Number(form.purchase_cost) > 0" class="text-[11px] text-gray-400 mt-0.5 text-right">₩ {{ Number(form.purchase_cost).toLocaleString() }}</p>
             </div>
-            <!-- 점검 ( 11-19 ) : 두 칸을 한 상자로 묶고 안내는 두 칸 너비 한 줄 — 오른쪽 칸만 아래로 늘어나지 않게 -->
-            <div class="col-span-2 grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60">
-                <FormField label="점검 기준" :error="errors.check_cycle">
-                    <BaseSelect v-model="form.check_cycle" :options="CHECK_CYCLES" class="w-full" :disabled="!canWrite" @update:model-value="onCycleChange" />
-                </FormField>
-                <FormField label="점검 기준날짜" :error="errors.check_base">
-                    <BaseSelect v-if="form.check_cycle === 'WEEKLY'" v-model="form.check_base" :options="WEEKDAYS" placeholder="요일 선택" class="w-full" :disabled="!canWrite" />
-                    <!-- 31줄이 한 번에 펼쳐지면 길어서 15줄 높이로 ( 11-19 ) -->
-                    <ListSelect v-else-if="form.check_cycle === 'MONTHLY'" v-model="form.check_base" :options="MONTH_DAYS" :visible="15" placeholder="날 선택" :disabled="!canWrite" />
-                    <BaseDatePicker v-else-if="form.check_cycle === 'YEARLY'" v-model="form.check_base" class="w-full" :disabled="!canWrite" />
-                    <BaseInput v-else model-value="" class="w-full" placeholder="점검 기준을 먼저 고르세요" disabled />
-                </FormField>
-                <p v-if="!errors.check_base && checkHint" class="col-span-2 flex items-center gap-1.5 text-[11px] text-gray-500">
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5 shrink-0 text-gray-400"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v5" stroke-linecap="round" /><circle cx="10" cy="6.3" r="0.9" fill="currentColor" stroke="none" /></svg>
-                    <span>{{ checkHint }}</span>
-                    <span v-if="nextCheck" class="text-blue-600">· 다음 점검일 {{ nextCheck }}</span>
-                </p>
-            </div>
+            <!-- 점검 ( 11-19 · 12-01 공용 CheckCycleField — 계측기 관리와 같이 ) -->
+            <CheckCycleField v-model:cycle="form.check_cycle" v-model:base="form.check_base" :disabled="!canWrite" :errors="{ cycle: errors.check_cycle, base: errors.check_base }" class="col-span-2" />
             <!-- 사용 여부 : 점검 상자 아래 ( 11-19 ) -->
             <div class="col-span-2 pt-1">
                 <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite">
@@ -91,7 +75,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import ListSelect from '@core/Components/Common/ListSelect.vue';
+import CheckCycleField from '@core/Components/Common/CheckCycleField.vue';
 import { usePage } from '@inertiajs/vue3';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 
@@ -134,60 +118,13 @@ const lineOptions = computed(() => {
     return opts;
 });
 
-// ---- 관리 항목 선택지 ( 11-19 ) ----
-const CHECK_CYCLES = [{ value: 'NONE', label: '미지정' }, { value: 'WEEKLY', label: '주간' }, { value: 'MONTHLY', label: '월간' }, { value: 'YEARLY', label: '연간' }];
-const WEEKDAYS     = ['월', '화', '수', '목', '금', '토', '일'].map((d, i) => ({ value: String(i + 1), label: `${d}요일` }));
-const MONTH_DAYS   = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${String(i + 1).padStart(2, '0')}일` }));
+// ---- 관리 항목 선택지 ( 11-19 ) — 점검 기준 · 기준날짜 칸은 CheckCycleField ( 12-01 ) ----
 // 지금 담당자가 미사용 · 퇴사 등으로 목록에 없으면 표시용으로 붙인다
 const withCurrent = (list, idx, name) => idx && !list.some(o => Number(o.value) === Number(idx)) ? [...list, { value: idx, label: `${name ?? idx} ( 미사용 )` }] : list;
 const baseUsers      = computed(() => props.users.map(u => ({ value: u.account_idx, label: u.user_name || u.user_id })));
 const userOptions    = computed(() => [{ value: '', label: '— 없음 —' }, ...withCurrent(baseUsers.value, src.manager_idx, src.manager_name)]);
 const subUserOptions = computed(() => [{ value: '', label: '— 없음 —' }, ...withCurrent(baseUsers.value, src.sub_manager_idx, src.sub_manager_name)
     .filter(o => !form.manager_idx || Number(o.value) !== Number(form.manager_idx))]);   // ( 정 )으로 고른 사람은 뺀다
-// 다음 점검일 미리 보기 — 오늘 이후 처음 오는 점검일 ( 오늘이면 오늘 ) · 월간 : 없는 날은 그 달의 말일
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const lastDay = (y, m) => new Date(y, m + 1, 0).getDate();   // m : 0 ~ 11
-const nextCheck = computed(() => {
-    const b = String(form.check_base ?? '');
-    if (!b) return '';
-    const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (form.check_cycle === 'WEEKLY') {
-        const dow = Number(b), cur = today.getDay() || 7;   // 1 월 ~ 7 일
-        const d = new Date(today); d.setDate(d.getDate() + (dow - cur + 7) % 7);
-        return ymd(d);
-    }
-    if (form.check_cycle === 'MONTHLY') {
-        const at = (y, m) => new Date(y, m, Math.min(Number(b), lastDay(y, m)));
-        let d = at(today.getFullYear(), today.getMonth());
-        if (d < today) d = at(today.getFullYear(), today.getMonth() + 1);
-        return ymd(d);
-    }
-    if (form.check_cycle === 'YEARLY') {
-        const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(b);
-        if (!m) return '';
-        const at = (y) => new Date(y, Number(m[1]) - 1, Math.min(Number(m[2]), lastDay(y, Number(m[1]) - 1)));
-        let d = at(today.getFullYear());
-        if (d < today) d = at(today.getFullYear() + 1);
-        return ymd(d);
-    }
-    return '';
-});
-
-// 점검 안내 한 줄 ( 다음 점검일은 옆에 따로 )
-const checkHint = computed(() => {
-    if (form.check_cycle === 'NONE') return '';
-    if (form.check_cycle === 'YEARLY') return form.check_base ? '매년 이 날짜( 월 · 일 )에 점검합니다' : '점검할 날짜를 고르세요';
-    if (form.check_cycle === 'MONTHLY') return !form.check_base ? '점검할 날을 고르세요' : (Number(form.check_base) >= 29 ? '그 날이 없는 달은 말일에 점검합니다' : `매달 ${form.check_base}일에 점검합니다`);
-    if (form.check_cycle === 'WEEKLY') return form.check_base ? `매주 ${WEEKDAYS.find(w => w.value === String(form.check_base))?.label ?? ''}에 점검합니다` : '점검할 요일을 고르세요';
-    return '';
-});
-
-// 점검 기준을 바꾸면 기준날짜를 비운다 ( 뜻이 달라진다 )
-function onCycleChange(v) {
-    form.check_cycle = v;
-    form.check_base  = '';
-}
-
 const errors   = ref({});
 const errorMsg = ref('');
 const saving   = ref(false);

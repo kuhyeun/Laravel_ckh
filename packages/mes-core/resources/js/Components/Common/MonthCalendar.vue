@@ -14,7 +14,7 @@
         <div class="grid grid-cols-7 bg-gray-50 text-xs text-gray-500 sticky top-0 z-10 border-b">
             <div v-for="(d, i) in WEEKDAYS" :key="d" class="px-2 py-1.5 text-center" :class="i === 0 ? 'text-red-500' : (i === 6 ? 'text-blue-600' : '')">{{ d }}</div>
         </div>
-        <div v-for="(w, wi) in weeks" :key="wi" class="relative border-b border-gray-200" :style="{ minHeight: `${Math.max(minWeekHeight, 28 + w.laneCount * 24 + 8)}px` }">
+        <div v-for="(w, wi) in weeks" :key="wi" class="relative border-b border-gray-200" :style="{ minHeight: `${Math.max(minWeekHeight, 36 + w.laneCount * 24 + 8)}px` }">
             <!-- 날짜 칸 ( 끌어 놓을 자리 · 빈 곳 누르면 day-click ) -->
             <div class="absolute inset-0 grid grid-cols-7">
                 <div v-for="(d, di) in w.days" :key="d.date" :data-date="d.date"
@@ -25,7 +25,8 @@
                 </div>
             </div>
             <!-- 막대 ( 주마다 줄을 나눠 겹치지 않게 ) -->
-            <div class="relative grid grid-cols-7 gap-y-1 pt-6 pb-1 pointer-events-none" :style="{ gridTemplateRows: `repeat(${w.laneCount}, 20px)` }">
+            <!-- pt-8 : 날짜 숫자와 첫 막대 사이 여백 ( 12-01 · 전에는 pt-6 이라 숫자 밑에 붙어 보였다 ) -->
+            <div class="relative grid grid-cols-7 gap-y-1 pt-8 pb-1 pointer-events-none" :style="{ gridTemplateRows: `repeat(${w.laneCount}, 20px)` }">
                 <div v-for="s in w.segs" :key="`${keyOf(s.item)}-${wi}`"
                     class="pointer-events-auto relative mx-0.5 h-5 px-1 flex items-center gap-1 text-[11px] overflow-hidden shadow-sm"
                     :class="[s.isStart ? 'rounded-l ml-1' : '', s.isEnd ? 'rounded-r mr-1' : '', isDragging(s.item) ? 'opacity-80 ring-2 ring-blue-300' : '', movable(s.item) ? 'cursor-grab' : 'cursor-pointer']"

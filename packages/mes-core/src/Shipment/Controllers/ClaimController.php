@@ -260,7 +260,7 @@ class ClaimController extends Controller {
     //   줄은 claim_line_idx 로 잇는다 ( 있으면 고치고 · 없으면 넣고 · 빠진 줄은 지운다 — 첨부가 있으면 막음 )
     private function saveDirect(?object $claim, array $d): object {
         $errors = [];
-        $items  = DB::table('item')->whereIn('item_idx', collect($d['lines'])->pluck('item_idx')->filter()->all())->where('is_use', 'Y')->pluck('item_idx')->flip();
+        $items  = DB::table('item')->whereIn('item_idx', collect($d['lines'])->pluck('item_idx')->filter()->all())->where('is_use', 'Y')->where('item_type', '!=', 'TOOL')->pluck('item_idx')->flip();   // 공구 X ( 11-30 )
         foreach ($d['lines'] as $i => $l) {
             if (empty($l['item_idx']) || !$items->has((int) $l['item_idx'])) {
                 $errors["lines.{$i}.item_idx"] = ['품목을 고르세요. ( 사용 중 품목 )'];

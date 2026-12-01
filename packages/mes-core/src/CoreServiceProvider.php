@@ -40,6 +40,7 @@ class CoreServiceProvider extends ServiceProvider {
         'Product'    => ['product.php'],    // Material 필요 ( 재고 엔진 · 창고이동 )
         'Label'      => ['label.php'],      // 바코드 라벨 — Material 필요 ( LOT ) · 출하 라벨은 Shipment
         'Document'   => ['document.php'],   // DATA 관리 — 문서관리( 웹 폴더 )
+        'Equip'      => ['equip.php'],      // 설비관리 — 공구 관리( 11-30 ) · Material 필요 ( 재고 엔진 )
     ];
 
     public function register(): void {
@@ -66,9 +67,9 @@ class CoreServiceProvider extends ServiceProvider {
             $service = new AttachmentService();
             $service->register('item', 'Config/ItemManage', Item::class);
             $service->register('partner', 'Config/PartnerManage', Partner::class);
-            $service->register('sales_order', 'Order/SalesOrderManage', SalesOrder::class);
+            $service->register('sales_order', ['Order/SalesOrderManage', 'Document/CertManage'], SalesOrder::class);   // 성적서 관리 [수주] 탭에서도 ( 12-01 · 같은 파일 )
             $service->register('purchase_order', 'Purchase/PurchaseOrderManage', PurchaseOrder::class);
-            // 입고 줄 ( 성적서 · 밀시트 ) — 검사 전에도 붙인다. 입고검사 · 입고관리 어느 쪽 권한으로도
+            // 입고 줄 ( 성적서 등 ) — 검사 전에도 붙인다. 입고검사 · 입고관리 어느 쪽 권한으로도
             $service->register('receipt_line', ['Quality/IncomingInspection', 'Purchase/ReceiptManage'], StockTxnLine::class);
             $service->register('work_order', 'Production/WorkOrderManage', WorkOrder::class);
             // 지시 공정 ( 공정검사 성적서 · 11-18 ) — 검사 공정 · 초중종 공정 · 검사 전후 언제든 · 공정검사 권한
@@ -80,7 +81,10 @@ class CoreServiceProvider extends ServiceProvider {
             // 문서관리 폴더 ( 웹 폴더 ) — 파일 삭제는 삭제 권한 ( 다른 첨부는 쓰기 권한 )
             $service->register(\MesCore\Document\Models\DocFolder::REF_TYPE, 'Document/DocumentManage', \MesCore\Document\Models\DocFolder::class, 'can_delete');
             // 도면 버전 ( 11-27 ) — 도면 버전 관리 권한 ( 올리기 · 지우기 = 쓰기 )
-            $service->register(\MesCore\Document\Models\DrawingVersion::REF_TYPE, 'Document/DrawingManage', \MesCore\Document\Models\DrawingVersion::class);
+            $service->register(\MesCore\Document\Models\DrawingVersion::REF_TYPE, ['Document/DrawingManage', 'Order/SalesOrderManage'], \MesCore\Document\Models\DrawingVersion::class);   // 수주 품목 도면 ( 12-01 · 수주관리 권한으로도 올림 )
+            // CAD · NC DATA ( 12-01 · 품목별 파일 ) — 메뉴마다 따로 · 삭제는 삭제 권한
+            $service->register('item_cad', 'Document/CadDataManage', \MesCore\Config\Models\Item::class, 'can_delete');
+            $service->register('item_nc', 'Document/NcDataManage', \MesCore\Config\Models\Item::class, 'can_delete');
             return $service;
         });
     }

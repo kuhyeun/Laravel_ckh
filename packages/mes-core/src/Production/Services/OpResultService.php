@@ -270,6 +270,7 @@ class OpResultService {
                 $before += (array) request()->attributes->get(DateEdit::BEFORE, []);
             }
 
+            app(OpSessionService::class)->assertIdlesWithin((int) $run->run_idx, $startedAt, $workedAt);   // 유휴가 새 시간 밖으로 나가면 막음 ( 12-01 )
             $run->fill(['started_at' => $startedAt, 'worked_at' => $workedAt])->save();
             // 재공 이력 : 이 실적의 줄 ( 생산 + · 앞 공정 − ) — 취소 반대 줄은 취소 시각이라 그대로
             DB::table('wip_txn')->where('run_idx', $run->run_idx)->where('is_reversal', 'N')->update(['occurred_at' => $workedAt]);

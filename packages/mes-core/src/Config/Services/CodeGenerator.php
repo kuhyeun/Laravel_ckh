@@ -19,8 +19,13 @@ class CodeGenerator {
     private const DIGITS = 4;
 
     public static function item(?string $type, ?string $kind, array $reserved = []): string {
-        $prefix = $type === 'MATERIAL' ? 'MT' : ($type === 'SET' ? 'ST' : ($kind === 'SEMI' ? 'SM' : 'PD'));   // 세트 ST ( 11-27 )
+        $prefix = $type === 'MATERIAL' ? 'MT' : ($type === 'SET' ? 'ST' : ($type === 'TOOL' ? 'TL' : ($kind === 'SEMI' ? 'SM' : 'PD')));   // 세트 ST ( 11-27 ) · 공구 TL ( 11-30 )
         return self::next('item', 'item_code', $prefix, $reserved);
+    }
+
+    // 계측기 관리번호 GA-0001 ( 12-01 )
+    public static function gauge(): string {
+        return self::next('gauge', 'gauge_no', 'GA');
     }
 
     /** @param array{is_customer?:?string, is_supplier?:?string, is_subcon?:?string} $roles Y / N */

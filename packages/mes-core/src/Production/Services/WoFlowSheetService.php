@@ -9,6 +9,7 @@ use MesCore\Production\Models\WorkOrderOp;
 // 공정흐름표 ( 11-26 · 고정 배치 WoFlowPages — 문서 양식에서 뺐다 ) — 작업지시 하나 = 문서 한 건
 //   머리 : 작업지시 · 품목 정보 + 작업지시 코드 ( QR · 바코드 모두 지시 번호 ) — 찍으면 공정실적관리의 그 작업지시
 //   표   : 공정 줄 + 공정 코드 ( QR · 바코드 모두 OP-{공정 IDX} ) — 찍으면 공정실적관리의 그 공정 실적 등록 ( ScanController )
+//          작업 시작 / 종료가 켜져 있으면 생산 공정 줄은 시작 OP-{IDX}-S · 종료 OP-{IDX}-E 두 개 ( 12-01 )
 //          줄마다 crews( 설비 · 작업자 묶음 ) · 원자재출고면 materials( 지시 자재 — 품번 · 품명 · 필요 수량 ) · 외주면 partner( 외주처 )
 //   아래 : 작업지시서 번호 코드 — 찍으면 작업지시관리에서 그 번호로 검색
 class WoFlowSheetService {
@@ -49,6 +50,7 @@ class WoFlowSheetService {
         $orders = DB::table('work_order_source as ws')->join('sales_order_line as sl', 'sl.sales_order_line_idx', '=', 'ws.sales_order_line_idx')
             ->join('sales_order as so', 'so.sales_order_idx', '=', 'sl.sales_order_idx')
             ->where('ws.work_order_idx', $wo->work_order_idx)->pluck('so.order_no')->unique()->sort()->implode(', ');
+        $startStop = app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('production.op_run_start_stop');   // 생산 공정 줄 = 시작 · 종료 코드 ( 12-01 )
 
         return [
             'work_order_idx' => $wo->work_order_idx,
@@ -65,7 +67,8 @@ class WoFlowSheetService {
             'lot_no'         => $wo->lot?->lot_no,
             'order_no'       => $orders,
             'remark'         => $wo->remark,
-            'lines'          => $ops->map(function (WorkOrderOp $o, $i) use ($assign, $eqName, $wkName, $materials, $partners) {
+            'start_stop'     => $startStop,
+            'lines'          => $ops->map(function (WorkOrderOp $o, $i) use ($assign, $eqName, $wkName, $materials, $partners, $startStop) {
                 $crews = collect($assign[$o->work_order_op_idx]['crews'] ?? []);
                 return [
                     // 설비 ( 작업자 ) 묶음 — 설비 없이 작업자만이면 equipment null
@@ -85,6 +88,9 @@ class WoFlowSheetService {
                     'start_date'   => self::d($o->start_date),   // 공정 기간 시작 ( 11-27 )
                     'due_date'     => self::d($o->due_date),
                     'op_code'      => 'OP-' . $o->work_order_op_idx,                  // QR · 바코드 같은 값
+                    // 작업 시작 / 종료 코드 ( 12-01 · 설정이 켜져 있고 생산 공정일 때만 — 그 밖은 op_code 하나 )
+                    'start_code'   => $startStop && $kind === 'RUN' ? 'OP-' . $o->work_order_op_idx . '-S' : null,
+                    'end_code'     => $startStop && $kind === 'RUN' ? 'OP-' . $o->work_order_op_idx . '-E' : null,
                 ];
             })->all(),
         ];

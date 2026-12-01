@@ -5,14 +5,16 @@
      - LOT : 자재 기준 규칙이 여럿이면 고른다 · 거래처 요소가 ASK 면 [LOT 번호에 거래처 넣기]
              공급처 LOT 을 그대로 쓰는 설정( EXTERNAL )이면 공급처 LOT 필수
      - 수정은 없다 ( 저장 후에는 줄 취소 → 다시 입고 )
-     - preset { item_idx, warehouse_idx } : 재고관리의 [입고] — 그 품목 · 창고로 직접 추가 줄 하나를 채워 연다 ( 입고는 늘 새 LOT ) -->
+     - preset { item_idx, warehouse_idx } : 재고관리의 [입고] — 그 품목 · 창고로 직접 추가 줄 하나를 채워 연다 ( 입고는 늘 새 LOT )
+     - poPreset { partner_idx, line_idxs } ( 12-01 · 입고관리 「입고 대기」 탭 ) : 그 구매처를 고르고 그 발주 품목을 담아 연다
+     - 공구 ( 12-01 ) : LOT · 수입검사가 없다 — 공급처 LOT · Heat No 칸은 막고 검사는 「—」 · 공구만 받으면 LOT 규칙이 없어도 된다 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <template v-else>
             <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
-            <p v-if="lotRuleMissing" class="mb-3 px-3 py-2 rounded border border-amber-200 bg-amber-50 text-xs text-amber-800">
+            <p v-if="lotRuleMissing && !allTool" class="mb-3 px-3 py-2 rounded border border-amber-200 bg-amber-50 text-xs text-amber-800">
                 자재 기준 LOT 규칙이 없습니다. LOT규칙관리에서 '자재' 기준 규칙을 등록해야 입고할 수 있습니다.
             </p>
 
@@ -76,7 +78,7 @@
                             <tr v-for="pl in picker.lines" :key="pl.purchase_order_line_idx" class="border-t border-blue-100" :class="alreadyAdded(pl) ? 'opacity-40' : ''">
                                 <td class="px-2 py-1 text-center"><input type="checkbox" class="row-check" v-model="picker.checked" :value="pl.purchase_order_line_idx" :disabled="alreadyAdded(pl)" /></td>
                                 <td class="px-2 py-1 whitespace-nowrap">{{ pl.order_no }}-{{ pl.line_no }}</td>
-                                <td class="px-2 py-1 truncate" :title="`${pl.item_code} ${pl.item_name}`">{{ pl.item_code }} {{ pl.item_name }}</td>
+                                <td class="px-2 py-1 truncate" :title="`${pl.item_code} ${pl.item_name}`"><span v-if="pl.item_type === 'TOOL'" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ pl.item_code }} {{ pl.item_name }}</td>
                                 <td class="px-2 py-1 text-right">{{ fmt(pl.qty) }}</td>
                                 <td class="px-2 py-1 text-right">{{ fmt(pl.received_qty) }}</td>
                                 <td class="px-2 py-1 text-right font-semibold">{{ fmt(pl.remaining) }}</td>
@@ -126,7 +128,7 @@
                             <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-middle">
                                 <td class="px-2 py-1.5 text-center text-gray-400">{{ i + 1 }}</td>
                                 <td class="px-1.5 py-1">
-                                    <p v-if="l.purchase_order_line_idx" class="py-1.5 truncate" :title="`${l.item_code} ${l.item_name}`">{{ l.item_code }} {{ l.item_name }}</p>
+                                    <p v-if="l.purchase_order_line_idx" class="py-1.5 truncate" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
                                     <ItemPicker v-else v-model="l.item_idx" :remote="RECEIPT_REMOTE" show-type @select="row => onItemPicked(l, row)" />
                                     <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
                                 </td>
@@ -144,14 +146,17 @@
                                     <p v-if="lineError(i, 'warehouse_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'warehouse_idx') }}</p>
                                 </td>
                                 <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.external_lot_no" size="md" class="w-full" maxlength="50" placeholder="공급처 LOT" />
+                                    <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" placeholder="공구 — LOT 없음" disabled />
+                                    <BaseInput v-else v-model="l.external_lot_no" size="md" class="w-full" maxlength="50" placeholder="공급처 LOT" />
                                     <p v-if="lineError(i, 'external_lot_no')" class="text-[11px] text-red-500">{{ lineError(i, 'external_lot_no') }}</p>
                                 </td>
                                 <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.heat_no" size="md" class="w-full" maxlength="50" />
+                                    <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" disabled />
+                                    <BaseInput v-else v-model="l.heat_no" size="md" class="w-full" maxlength="50" />
                                     <p v-if="lineError(i, 'heat_no')" class="text-[11px] text-red-500">{{ lineError(i, 'heat_no') }}</p>
                                 </td>
-                                <td class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
+                                <td v-if="isTool(l)" class="px-2 py-1.5 text-center text-gray-400" title="공구는 수입검사를 하지 않습니다">—</td>
+                                <td v-else class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
                                 <td class="px-1 py-1 text-center">
                                     <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="removeLine(i)">✕</button>
                                 </td>
@@ -159,7 +164,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">무검사 품목은 저장하면 바로 재고에 잡힙니다. 검사 품목은 검사대기로 남고, 검사완료한 합격분만 재고에 잡힙니다. 저장하면 품목마다 LOT 번호가 매겨집니다.</p>
+                <p class="text-xs text-gray-400 mt-1">무검사 품목은 저장하면 바로 재고에 잡힙니다. 검사 품목은 검사대기로 남고, 검사완료한 합격분만 재고에 잡힙니다. 저장하면 품목마다 LOT 번호가 매겨집니다. ( 공구는 LOT · 검사 없이 바로 재고 )</p>
             </section>
 
             <FormField label="비고" class="mt-3">
@@ -169,7 +174,7 @@
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
-            <BaseButton variant="primary" size="sm" :disabled="saving || loading || !form.lines.length || lotRuleMissing" @click="save">
+            <BaseButton variant="primary" size="sm" :disabled="saving || loading || !form.lines.length || (lotRuleMissing && !allTool)" @click="save">
                 {{ saving ? '저장 중…' : '입고 등록' }}
             </BaseButton>
         </ModalFooter>
@@ -197,6 +202,7 @@ import { fmtNum } from '@core/Utils/format';
 const props = defineProps({
     onSaved: { type: Function, default: null },   // 저장 후 ( { stock_txn_idx, txn_no, status }, 경고 )
     preset:  { type: Object, default: null },     // { item_idx, warehouse_idx } — 직접 추가 줄 하나를 채워 연다
+    poPreset: { type: Object, default: null },    // { partner_idx, line_idxs } — 그 구매처 · 그 발주 품목을 담아 연다 ( 입고 대기 탭 · 12-01 )
 });
 const emit = defineEmits(['close']);
 
@@ -218,6 +224,9 @@ const form = reactive({ partner_idx: '', occurred_at: '', lot_rule_idx: '', with
 const ruleOptions      = computed(() => lot.rules.map(r => ({ value: r.lot_rule_idx, label: r.lot_rule_name })));
 const selectedRule     = computed(() => lot.rules.find(r => Number(r.lot_rule_idx) === Number(form.lot_rule_idx)) ?? lot.rules[0] ?? null);
 const lotRuleMissing   = computed(() => lot.enabled && lot.source === 'INTERNAL' && !lot.rules.length);
+// 공구 ( 12-01 ) — LOT · 검사 없음 · 모두 공구면 LOT 규칙이 없어도 입고
+const isTool  = (l) => l.item_type === 'TOOL';
+const allTool = computed(() => form.lines.length > 0 && form.lines.every(isTool));
 
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
 const fmt = (v) => fmtNum(num(v));   // 빈 칸 · 글자는 0 ( 입력 칸용 ) — 모양은 공용 fmtNum
@@ -233,7 +242,7 @@ function rememberWarehouse(v) {
 }
 
 const blankLine = (extra = {}) => ({
-    _key: ++keySeq, item_idx: '', item_code: '', item_name: '', item_kind: '', spec_unit: '',
+    _key: ++keySeq, item_idx: '', item_code: '', item_name: '', item_kind: '', item_type: '', spec_unit: '',
     purchase_order_line_idx: null, order_label: '', remaining: 0,
     qty: '', warehouse_idx: defaultWarehouse(), external_lot_no: '', heat_no: '', remark: '', insp_mode: '',
     ...extra,
@@ -259,7 +268,8 @@ async function refreshModes() {
 // 품목을 고르면( 고른 줄 — 서버 모드 ItemPicker ) 단위 · 소분류를 채운다
 function onItemPicked(line, it) {
     if (!it) return;
-    Object.assign(line, { item_code: it.item_code, item_name: it.item_name, item_kind: it.item_kind, spec_unit: it.spec_unit });
+    Object.assign(line, { item_code: it.item_code, item_name: it.item_name, item_kind: it.item_kind, item_type: it.item_type, spec_unit: it.spec_unit });
+    if (isTool(line)) { line.external_lot_no = ''; line.heat_no = ''; }
     refreshModes();
 }
 
@@ -291,7 +301,7 @@ async function togglePicker() {
 function addPicked() {
     picker.lines.filter(pl => picker.checked.includes(pl.purchase_order_line_idx)).forEach(pl => {
         form.lines.push(blankLine({
-            item_idx: pl.item_idx, item_code: pl.item_code, item_name: pl.item_name, item_kind: pl.item_kind, spec_unit: pl.spec_unit,
+            item_idx: pl.item_idx, item_code: pl.item_code, item_name: pl.item_name, item_kind: pl.item_kind, item_type: pl.item_type, spec_unit: pl.spec_unit,
             purchase_order_line_idx: pl.purchase_order_line_idx, order_label: `${pl.order_no}-${pl.line_no}`,
             remaining: pl.remaining, qty: String(pl.remaining),
         }));
@@ -320,6 +330,15 @@ onMounted(async () => {
             // 정해 온 품목 : 고르기 목록을 받아 두지 않으므로 그 품목 줄을 한 번 불러와 채운다
             const { data: found } = await window.axios.get(route('common.items.search'), { params: { ids: [props.preset.item_idx] } });
             onItemPicked(form.lines[0], found.rows?.[0]);
+        }
+        // 입고 대기 탭에서 고른 발주 품목 ( 12-01 )
+        if (props.poPreset?.partner_idx) {
+            form.partner_idx = props.poPreset.partner_idx;
+            const { data: po } = await window.axios.get(route('purchase.receipt.poLines'), { params: { partner_idx: form.partner_idx } });
+            picker.lines   = po.lines ?? [];
+            picker.checked = picker.lines.filter(pl => (props.poPreset.line_idxs ?? []).includes(pl.purchase_order_line_idx)).map(pl => pl.purchase_order_line_idx);
+            if (picker.checked.length) addPicked();
+            else errorMsg.value = '고른 발주 품목을 찾지 못했습니다. ( 그 사이 입고됐거나 발주가 바뀌었습니다 )';
         }
     } catch (e) {
         errorMsg.value = '입고 정보를 불러오지 못했습니다.';

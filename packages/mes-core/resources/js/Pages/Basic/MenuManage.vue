@@ -144,16 +144,14 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">URL 경로</label>
                             <BaseInput v-model="form.url_path" class="w-full" placeholder="예: /basic/menu (페이지 없으면 비움)" />
+                            <p class="text-xs text-gray-400 mt-1">이 주소 + 화면 컴포넌트만 있으면 열립니다 ( route 파일에 화면 라우트 불필요 · API 주소와 같으면 안 됨 )</p>
                             <p v-if="errors.url_path" class="text-xs text-red-500 mt-1">{{ errors.url_path[0] }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">아이콘</label>
                             <BaseInput v-model="form.menu_icon" class="w-full" placeholder="아이콘 클래스/이름" />
                         </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">라우트명 ( 미들웨어 설정 등 route 설정시 필요한 변수명칭 )</label>
-                            <BaseInput v-model="form.menu_route_name" class="w-full" placeholder="예: basic.menu" />
-                        </div>
+                        <!-- 라우트명( menu_route_name ) 칸은 뺌 ( 12-01 · 쓰는 곳 없음 — 화면은 URL 경로 → 화면 컴포넌트로 열린다 ) -->
                         <div class="flex items-end gap-6">
                             <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N">사용</BaseCheckbox>
                             <BaseCheckbox variant="switch" v-model="form.is_display" true-value="Y" false-value="N">메뉴 표시</BaseCheckbox>

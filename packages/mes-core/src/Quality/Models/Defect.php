@@ -15,7 +15,7 @@ class Defect extends Model {
     const UPDATED_AT = null;
 
     protected $fillable = [
-        'inspection_idx', 'insp_type', 'item_idx', 'lot_idx', 'partner_idx', 'work_order_op_idx', 'run_idx', 'shipment_line_idx',
+        'inspection_idx', 'insp_type', 'item_idx', 'lot_idx', 'partner_idx', 'work_order_op_idx', 'run_idx', 'equipment_idx', 'equipment_src', 'shipment_line_idx',
         'qty', 'defect_type_code', 'reason', 'occurred_at', 'is_canceled', 'create_account_idx',
     ];
 
@@ -29,6 +29,15 @@ class Defect extends Model {
     protected static function booted(): void {
         static::creating(function (self $m) {
             $m->create_account_idx ??= Auth::id() ?? 0;
+            // 불량 설비 ( 12-01 · 설비별 불량분석 ) — 공정 불량만 · 검사에서 고른 설비가 있으면 그것( MANUAL ) · 없으면 실적 → 추정 ( DefectEquipment )
+            if ($m->insp_type === 'PROCESS') {
+                if ($m->equipment_idx) {
+                    $m->equipment_src ??= 'MANUAL';
+                } else {
+                    [$m->equipment_idx, $m->equipment_src] = app(\MesCore\Quality\Services\DefectEquipment::class)
+                        ->resolve($m->work_order_op_idx ? (int) $m->work_order_op_idx : null, $m->run_idx ? (int) $m->run_idx : null, $m->occurred_at);
+                }
+            }
         });
     }
 }

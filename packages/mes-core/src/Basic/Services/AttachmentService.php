@@ -32,7 +32,11 @@ class AttachmentService {
         'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp',
         'xls', 'xlsx', 'doc', 'docx', 'ppt', 'pptx', 'hwp', 'hwpx', 'txt', 'csv',
         'dwg', 'dxf',
-        'zip',
+        'zip', '7z',
+        // CAD DATA ( 12-01 · 3D · 교환 형식 )
+        'step', 'stp', 'igs', 'iges', 'x_t', 'x_b', 'sat', 'stl', 'sldprt', 'sldasm', 'slddrw', 'ipt', 'iam', 'idw', 'prt', 'asm', 'catpart', 'catproduct', '3dm', 'jt',
+        // NC DATA ( 12-01 · NC 프로그램 )
+        'nc', 'tap', 'ngc', 'gcode', 'cnc', 'mpf', 'spf', 'eia', 'ptp', 'iso', 'h', 'min',
     ];
 
     /** @var array<string, array{menu: string|string[], model: class-string, delete: string}> */

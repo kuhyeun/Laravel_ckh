@@ -78,7 +78,7 @@
                             <input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="picked.has(Number(m.item_idx))" @change="togglePicked(m)" />
                         </td>
                         <td v-if="showType" class="px-2 py-1.5 text-center">
-                            <span class="text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500'">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
+                            <span class="text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
                         </td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_code">{{ m.item_code }}</td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_name">{{ m.item_name }}</td>
@@ -143,7 +143,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['close']);
 
-const TYPE_LABEL = { PRODUCT: '제품', MATERIAL: '자재' };
+const TYPE_LABEL = { PRODUCT: '제품', MATERIAL: '자재', TOOL: '공구' };
 
 // ---- 먼저 보이는 탭 ( pinned ) ----
 const pinnedRows = computed(() => props.pinned?.rows ?? []);
@@ -169,8 +169,8 @@ function pickMany() {
     emit('close');
     props.onPickMany?.(list);
 }
-const kindLabel  = (m) => m.item_type === 'MATERIAL' ? '자재' : (m.item_kind === 'SEMI' ? '반제품' : '제품');
-const kindClass  = (m) => m.item_type === 'MATERIAL' ? 'bg-gray-100 text-gray-600' : (m.item_kind === 'SEMI' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700');
+const kindLabel  = (m) => m.item_type === 'MATERIAL' ? '자재' : (m.item_type === 'TOOL' ? '공구' : (m.item_kind === 'SEMI' ? '반제품' : '제품'));
+const kindClass  = (m) => m.item_type === 'MATERIAL' ? 'bg-gray-100 text-gray-600' : m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : (m.item_kind === 'SEMI' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700');
 const PAGE = 30;
 
 const q       = ref(props.initialQ);

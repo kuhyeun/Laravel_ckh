@@ -41,6 +41,7 @@ class DefectService {
             'lot_idx'           => $d['lot_idx'] ?? 0,
             'partner_idx'       => $d['partner_idx'] ?? null,
             'work_order_op_idx' => $d['work_order_op_idx'] ?? null,
+            'equipment_idx'     => $d['equipment_idx'] ?? null,   // 공정검사에서 고른 설비 ( 12-01 · 없으면 Defect 가 추정 )
             'shipment_line_idx' => $d['shipment_line_idx'] ?? null,
             'qty'               => (string) $d['qty'],
             'defect_type_code'  => $d['defect_type_code'],

@@ -162,6 +162,7 @@ class SalesOrderController extends Controller {
             'lines.*.unit_price'           => 'nullable|numeric|min:0|max:9999999999999',
             'lines.*.due_date'             => 'required|date_format:Y-m-d',
             'lines.*.remark'               => 'nullable|string|max:200',
+            'lines.*.drawing_version_idx'  => 'nullable|integer',   // 도면 버전 ( 12-01 · 비우면 최신 )
             // 줄 공정( ③ ) — 보내지 않으면( null ) 그대로
             'lines.*.routing_lines'        => 'nullable|array|max:100',
         ] + RoutingService::lineRules('lines.*.routing_lines') + $this->materialRules(), [
@@ -292,6 +293,7 @@ class SalesOrderController extends Controller {
 
     // 목록 한 행 = 머리 + 줄( _children ). 줄은 트리의 아래 행으로 그린다
     private function toRow(SalesOrder $o): array {
+        $drawings = $this->drawingsOf($o->lines);
         $lines = $o->lines;
         $first = $lines->first();
         $units = $lines->map(fn ($l) => $l->item?->spec_unit)->unique();
@@ -322,6 +324,7 @@ class SalesOrderController extends Controller {
                 'customer_po_no'       => $o->customer_po_no,
                 'manager_name'         => $o->manager_name,
                 'line_no'              => $l->line_no,
+                'drawing_no'           => $drawings[$l->sales_order_line_idx]['drawing_no'] ?? null,   // 도면 버전 ( 12-01 )
                 'item_code'            => $l->item?->item_code,
                 'item_name'            => $l->item?->item_name,
                 'item_spec'            => $l->item?->spec,
@@ -370,6 +373,7 @@ class SalesOrderController extends Controller {
 
     // 수정 모달용
     private function toForm(SalesOrder $o): array {
+        $drawings = $this->drawingsOf($o->lines);
         return [
             'sales_order_idx' => $o->sales_order_idx,
             'order_no'        => $o->order_no,
@@ -391,11 +395,13 @@ class SalesOrderController extends Controller {
                 'item_name'            => $l->item?->item_name,
                 'item_spec'            => $l->item?->spec,
                 'item_material'        => $l->item?->material,
+                'item_type'            => $l->item?->item_type,
                 'spec_unit'            => $l->item?->spec_unit,
                 'qty'                  => (float) $l->qty,
                 'unit_price'           => (float) $l->unit_price,
                 'amount'               => (float) $l->amount,
                 'due_date'             => $l->due_date?->toDateString(),
+                ...$drawings[$l->sales_order_line_idx] ?? ['drawing_version_idx' => null, 'drawing_no' => null, 'drawing_files' => 0, 'drawing_latest_no' => null],   // 도면 버전 ( 12-01 )
                 'produced_qty'         => (float) $l->produced_qty,
                 'shipped_qty'          => (float) $l->shipped_qty,
                 'line_status'          => $l->line_status,
@@ -408,5 +414,36 @@ class SalesOrderController extends Controller {
                 'material'             => $this->materialPayload($l),
             ])->values()->all(),
         ];
+    }
+
+    // 수주 화면의 도면 [+ 새 버전] ( 12-01 ) — 수주관리 쓰기 권한으로 새 버전만 ( 고치기 · 지우기는 도면 버전 관리에서 )
+    public function drawingSave(Request $request) {
+        if ($request->filled('drawing_version_idx')) abort(403, '도면 버전 수정은 도면 버전 관리에서 합니다.');
+        return app(\MesCore\Document\Controllers\DrawingController::class)->save($request);
+    }
+
+    /**
+     * 수주 품목 도면 ( 12-01 ) — { 줄 IDX: { drawing_version_idx, drawing_no, drawing_files, drawing_latest_no( 더 새 버전이 있으면 그 번호 ) } }
+     */
+    private function drawingsOf($lines): array {
+        $lines = collect($lines);
+        $dvIdxs = $lines->pluck('drawing_version_idx')->filter()->unique()->values()->all();
+        $dv = DB::table('drawing_version')->whereIn('drawing_version_idx', $dvIdxs ?: [0])->pluck('version_no', 'drawing_version_idx');
+        $files = DB::table('attachment')->where('ref_type', \MesCore\Document\Models\DrawingVersion::REF_TYPE)->whereIn('ref_idx', $dvIdxs ?: [0])
+            ->groupBy('ref_idx')->selectRaw('ref_idx, COUNT(*) AS n')->pluck('n', 'ref_idx');
+        $latest = DB::table('drawing_version as d')->whereIn('d.item_idx', $lines->pluck('item_idx')->unique()->all() ?: [0])
+            ->whereRaw('d.drawing_version_idx = ( SELECT MAX(x.drawing_version_idx) FROM drawing_version x WHERE x.item_idx = d.item_idx )')
+            ->get(['d.item_idx', 'd.drawing_version_idx', 'd.version_no'])->keyBy('item_idx');
+        $out = [];
+        foreach ($lines as $l) {
+            $lt = $latest[$l->item_idx] ?? null;
+            $out[$l->sales_order_line_idx] = [
+                'drawing_version_idx' => $l->drawing_version_idx ? (int) $l->drawing_version_idx : null,
+                'drawing_no'          => $l->drawing_version_idx ? ($dv[$l->drawing_version_idx] ?? null) : null,
+                'drawing_files'       => (int) ($files[$l->drawing_version_idx] ?? 0),
+                'drawing_latest_no'   => $lt && (int) $lt->drawing_version_idx !== (int) $l->drawing_version_idx ? $lt->version_no : null,
+            ];
+        }
+        return $out;
     }
 }

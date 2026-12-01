@@ -36,20 +36,22 @@ class ScanController extends Controller {
     private function find(string $code): array {
         $miss = fn (string $m) => ['type' => null, 'label' => null, 'url' => null, 'message' => $m];
         // 주소면 /go/{wo|op}/{값} 만 본다
-        if (preg_match('#/go/(wo|op)/([^/?\#\s]+)#i', $code, $m)) {
+        if (preg_match('#/go/(wo|op)/([^/?\#\s]+)#i', $code, $m)) {   // op 값에 -S / -E 가 붙어 와도 그대로 ( OP-12-S )
             $code = strtolower($m[1]) === 'op' ? 'OP-' . urldecode($m[2]) : urldecode($m[2]);
         }
         $base = $this->perm->canPageForMe('Production/OpResult', 'can_read')
             ? Menu::where('page_component', 'Production/OpResult')->orderByRaw("read_only = 'N' DESC")->value('url_path') : null;
 
-        // 공정
-        if (preg_match('/^OP-(\d+)$/i', $code, $m)) {
+        // 공정 — OP-{idx} ( 공정 종류에 맞는 창 ) · OP-{idx}-S / -E ( 12-01 · 작업 시작 / 종료 코드 — 공정흐름표 · 설정 production.op_run_start_stop )
+        if (preg_match('/^OP-(\d+)(?:-([SE]))?$/i', $code, $m)) {
+            $act = match (strtoupper($m[2] ?? '')) { 'S' => '&act=start', 'E' => '&act=end', default => '' };
             $op = DB::table('work_order_op as o')->join('work_order as w', 'w.work_order_idx', '=', 'o.work_order_idx')
                 ->leftJoin('process as p', 'p.process_idx', '=', 'o.process_idx')
                 ->where('o.work_order_op_idx', (int) $m[1])->first(['o.work_order_op_idx', 'o.work_order_idx', 'w.wo_no', 'p.process_name']);
             if (!$op) return $miss("{$code} : 공정을 찾을 수 없습니다.");
             if (!$base) return $miss('공정실적관리 권한이 없습니다.');
-            return ['type' => 'OP', 'label' => "{$op->wo_no} · {$op->process_name}", 'url' => "{$base}?wo={$op->work_order_idx}&op={$op->work_order_op_idx}&run=1", 'message' => null];
+            $tag = $act === '&act=start' ? ' · 작업 시작' : ($act === '&act=end' ? ' · 작업 종료' : '');
+            return ['type' => 'OP', 'label' => "{$op->wo_no} · {$op->process_name}{$tag}", 'url' => "{$base}?wo={$op->work_order_idx}&op={$op->work_order_op_idx}&run=1{$act}", 'message' => null];
         }
         // 작업지시 ( 번호 그대로 )
         $wo = DB::table('work_order')->where('wo_no', $code)->first(['work_order_idx', 'wo_no']);

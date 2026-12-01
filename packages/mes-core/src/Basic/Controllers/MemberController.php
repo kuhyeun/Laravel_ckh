@@ -41,6 +41,7 @@ class MemberController extends Controller {
             ])
             ->where('user_level', $myLevel === User::SYSTEM_LEVEL ? '>=' : '>', $myLevel)   // 나보다 하위만 ( 시스템 계정은 전부 )
             ->where('account_idx', '!=', $myIdx)
+            ->notDeleted()   // 삭제한 사용자는 목록에서 빠짐 ( 12-01 · 미사용은 그대로 보임 )
             ->orderBy('account_idx')
             ->get();
 
@@ -74,7 +75,7 @@ class MemberController extends Controller {
         ], ['user_level.min' => '나보다 하위 권한 레벨만 지정할 수 있습니다.']);
 
         try {
-            $user = $idx ? User::find($idx) : new User();
+            $user = $idx ? User::notDeleted()->find($idx) : new User();   // 삭제한 사용자는 고치지 않음 ( 12-01 )
             if ($idx && !$user) {
                 return response()->json(['message' => 'NotFound'], 404);
             }
@@ -130,7 +131,7 @@ class MemberController extends Controller {
         $myLevel = (int) Auth::user()->user_level;
 
         try {
-            $user = User::find($request->input('account_idx'));
+            $user = User::notDeleted()->find($request->input('account_idx'));
             if (!$user) {
                 return response()->json(['message' => 'NotFound'], 404);
             }
@@ -142,10 +143,8 @@ class MemberController extends Controller {
                 return response()->json(['message' => 'Forbidden'], 403);
             }
 
-            // 지우지 않고 미사용으로 ( ADR 0019 · 코드 검사 B-6 — 작업자 · 검사자로 남은 과거 기록의 이름이 깨지지 않게 · 로그인 · 고르기에서 빠진다 )
-            $user->is_use = false;
-            $user->update_account_idx = Auth::id();
-            $user->save();
+            // 삭제 ( 12-01 · 「미사용」과 따로 ) — 행은 남기고 권한 · 알림 · 그리드 설정 지움 · 이름 「 (삭제)」 · 아이디 다시 쓸 수 있게 ( User::markDeleted )
+            DB::transaction(fn () => $user->markDeleted(Auth::id()));
 
             return response()->json(['message' => 'Success'], 200);
         } catch (\Throwable $e) {
@@ -162,7 +161,7 @@ class MemberController extends Controller {
         ]);
 
         $myLevel = (int) Auth::user()->user_level;
-        $users   = User::whereIn('account_idx', array_unique($validated['account_idxs']))->get();
+        $users   = User::notDeleted()->whereIn('account_idx', array_unique($validated['account_idxs']))->get();
 
         if ($users->isEmpty()) {
             return response()->json(['message' => 'NotFound'], 404);
@@ -182,8 +181,8 @@ class MemberController extends Controller {
 
         try {
             DB::transaction(function () use ($users) {
-                // 지우지 않고 미사용으로 ( ADR 0019 · 코드 검사 B-6 )
-                User::whereIn('account_idx', $users->pluck('account_idx'))->update(['is_use' => 'N', 'update_account_idx' => Auth::id()]);
+                // 삭제 ( 12-01 · User::markDeleted — 권한 · 알림 · 그리드 설정 지움 · 이름 「 (삭제)」 )
+                $users->each(fn (User $u) => $u->markDeleted(Auth::id()));
             });
 
             return response()->json(['message' => 'Success', 'deleted' => $users->count()], 200);

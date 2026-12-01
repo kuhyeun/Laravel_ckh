@@ -10,10 +10,16 @@
      - 완료 · 취소 상태는 읽기 전용. 완료는 [수정]으로 날짜만 ( 발주일 · 줄 입고 예정일 — 그 자리에서 날짜 칸만 열고 아래 [저장] · 11-25 )
      - [발주서] : 저장된 발주를 미리보기 · 인쇄 모달( PurchaseOrderPreview — A4 )로 — 저장한 내용 기준 ( 11-05 엑셀 → 인쇄 )
      - 첨부 탭 : 저장한 뒤 첨부 ( AttachFiles )
+     - 구매요청 ( 11-30 · 구매관리 「공구 요청」 탭 ) : preset { lines, suppliers } 로 요청 품목이 담긴 채 열린다 — 줄 아래 「구매요청 PR-…」( 품목 고정 · ✕ 로 끊기 )
+       수량을 줄이거나 줄을 빼고 저장하면 그 요청은 「일부 발주」로 남는다 · 구매처는 담은 공구가 모두 등록된 구매처가 있으면 그것으로
+       고른 구매처가 그 공구의 등록 구매처가 아니면 줄 아래 · 위에 빨갛게 「구매처가 다릅니다」 ( 막지 않음 )
      - 계산 탭 ( 11-20 · 고칠 수 있을 때만 ) : 기간 · 기준( 수주 / 생산계획 ) · 리드타임으로 자재 발주 수량 계산 → 줄을 누르면 기본 탭 품목에 추가 ( PurchaseCalcPanel ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
+        <div v-if="!readonly && mismatchCount" class="mb-3 px-3 py-2 rounded border border-red-300 bg-red-50 text-sm text-red-700 font-semibold">
+            구매처가 다른 공구가 {{ mismatchCount }}건 섞여 있습니다. 구매처별로 나눠 발주하세요. ( 그 줄을 ✕ 로 빼면 요청에 남습니다 )
+        </div>
 
         <!-- 탭 -->
         <div class="flex gap-1 border-b shrink-0">
@@ -124,7 +130,7 @@
                                 <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
                                     <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
-                                        <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
+                                        <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0 || l.requests.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
                                         <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
                                         <!-- 출처 수주 줄 ( 수주 자재에서 담은 줄 ) — 하나면 그대로 · 여럿이면 「수주 n건 ▸」 펼침 ( 11-24 ) -->
                                         <p v-if="l.sources.length === 1" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-blue-700">
@@ -149,6 +155,16 @@
                                                 </li>
                                             </ul>
                                         </div>
+                                        <!-- 출처 구매요청 ( 11-30 ) -->
+                                        <p v-for="(q, k) in l.requests" :key="q.purchase_request_line_idx" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-amber-700">
+                                            <span class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50">요청</span>
+                                            <span class="min-w-0 truncate" :title="q.label">{{ q.label }}</span>
+                                            <span v-if="l.requests.length > 1" class="shrink-0 text-gray-500">몫 {{ fmt(q.qty) }}</span>
+                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="구매요청 연결 끊기 ( 일반 품목으로 )" @click="l.requests.splice(k, 1)">✕</button>
+                                        </p>
+                                        <p v-if="!readonly && mismatch(l)" class="mt-0.5 text-[11px] leading-4 text-red-600 font-semibold">
+                                            구매처가 다릅니다 ( 등록 구매처 : {{ suppliers[l.item_idx].map(p => p.partner_name).join(', ') }} )
+                                        </p>
                                     </td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
@@ -254,6 +270,7 @@ async function flushAttach(refId) {
 
 const props = defineProps({
     order:    { type: Object,   default: null },   // 목록 행 ( purchase_order_idx 로 다시 조회 )
+    preset:   { type: Object,   default: null },   // 새 발주에 담을 구매요청 품목 { lines: [ requestLines ], suppliers } ( 11-30 · 공구 요청 탭 )
     canWrite: { type: Boolean,  default: false },
     onSaved:  { type: Function, default: null },   // 저장 후 ( 저장된 발주, 경고 )
 });
@@ -278,7 +295,39 @@ const blankLine = () => ({
     _key: ++keySeq, purchase_order_line_idx: null, item_idx: '', item_code: '', item_name: '', spec_unit: '',
     qty: '', unit_price: 0, due_date: '', received_qty: 0, locked: false, min_qty: 0, remark: '',
     sources: [], _open: false,   // 출처 수주 줄 [ { sales_order_line_idx, qty( 그 수주의 몫 ), label } ] ( 수주 자재에서 · 합쳐서 담으면 여럿 · 11-24 )
+    requests: [],                // 출처 구매요청 [ { purchase_request_line_idx, qty, label } ] ( 11-30 )
 });
+
+// ---- 구매처가 다른 공구 ( 11-30 ) — 요청에서 담은 줄만 · 품목에 등록 구매처가 있는데 고른 구매처가 없으면 ----
+const suppliers = ref({});   // { item_idx: [ { partner_idx, partner_name, is_main } ] }
+const mismatch = (l) => l.requests?.length > 0 && form.partner_idx !== '' && form.partner_idx !== null
+    && (suppliers.value[l.item_idx]?.length ?? 0) > 0 && !suppliers.value[l.item_idx].some(p => Number(p.partner_idx) === Number(form.partner_idx));
+const mismatchCount = computed(() => form.lines.filter(mismatch).length);
+async function loadSuppliers() {
+    const ids = [...new Set(form.lines.filter(l => l.requests.length && l.item_idx).map(l => Number(l.item_idx)))].filter(id => !(id in suppliers.value));
+    if (!ids.length) return;
+    try {
+        const { data } = await window.axios.get(route('purchase.order.itemSuppliers'), { params: { item_idxs: ids } });
+        suppliers.value = { ...suppliers.value, ...(data.suppliers ?? {}) };
+    } catch (e) { /* 못 불러와도 발주는 그대로 */ }
+}
+// 요청 품목을 담아 새로 열 때 : 줄 · 발주명 · 구매처( 담은 품목 모두에 등록된 구매처 — 주 거래처 먼저 · 없으면 첫 품목의 주 거래처 )
+function applyPreset(p) {
+    suppliers.value = { ...(p.suppliers ?? {}) };
+    form.lines = (p.lines ?? []).map(r => ({
+        ...blankLine(), item_idx: r.item_idx, item_code: r.item_code, item_name: r.item_name, item_spec: r.item_spec, spec_unit: r.spec_unit,
+        qty: String(r.remain_qty), unit_price: Number(r.std_buy_price ?? 0), due_date: r.need_date && r.need_date >= today.value ? r.need_date : '',
+        requests: [{ purchase_request_line_idx: r.purchase_request_line_idx, qty: r.remain_qty, label: `구매요청 ${r.request_no}${r.need_date ? ` · 필요일 ${r.need_date}` : ''}` }],
+    }));
+    const nos = [...new Set((p.lines ?? []).map(r => r.request_no))];
+    form.order_name = `구매요청 ${nos.slice(0, 3).join(', ')}${nos.length > 3 ? ` 외 ${nos.length - 3}건` : ''}`.slice(0, 100);
+    const lists = form.lines.map(l => suppliers.value[l.item_idx] ?? []).filter(x => x.length);
+    const common = lists.length ? lists[0].find(c => lists.every(list => list.some(x => x.partner_idx === c.partner_idx))) : null;
+    const pick = common ?? lists[0]?.[0] ?? null;
+    if (pick && partners.value.some(pp => Number(pp.partner_idx) === Number(pick.partner_idx))) form.partner_idx = pick.partner_idx;
+    sortLines();
+    applyPartnerPrices(form.lines);
+}
 
 const form = reactive({
     purchase_order_idx: props.order?.purchase_order_idx ?? null,
@@ -494,9 +543,10 @@ function fillForm(o) {
         status:          o.status,
         remark:          o.remark ?? '',
         locked:          o.locked === true,
-        lines:           (o.lines ?? []).map(l => ({ ...blankLine(), ...l, sources: l.sources ?? [], remark: l.remark ?? '' })),
+        lines:           (o.lines ?? []).map(l => ({ ...blankLine(), ...l, sources: l.sources ?? [], requests: l.requests ?? [], remark: l.remark ?? '' })),
     });
     sortLines();
+    loadSuppliers();
 }
 
 onMounted(async () => {
@@ -511,7 +561,8 @@ onMounted(async () => {
             fillForm(show.data.order);
         } else {
             form.order_date = today.value;
-            form.lines.push(blankLine());
+            if (props.preset?.lines?.length) applyPreset(props.preset);
+            else form.lines.push(blankLine());
         }
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '발주를 찾을 수 없습니다. 목록을 새로고침하세요.' : '발주 정보를 불러오지 못했습니다.';
@@ -544,6 +595,7 @@ async function save() {
                 due_date:   l.due_date || null,
                 remark:     l.remark || null,
                 sources: l.sources.map(s => ({ sales_order_line_idx: s.sales_order_line_idx, qty: l.sources.length > 1 ? s.qty : null })),   // 출처 하나 = 몫은 줄 수량( 서버 )
+                requests: l.requests.map(q => ({ purchase_request_line_idx: q.purchase_request_line_idx, qty: l.requests.length > 1 ? q.qty : null })),   // 구매요청 ( 11-30 ) — 하나면 줄 수량
             })),
         };
         const { data } = await window.axios.post(route('purchase.order.save'), payload);

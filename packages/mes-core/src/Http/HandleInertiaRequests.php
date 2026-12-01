@@ -38,6 +38,8 @@ class HandleInertiaRequests extends Middleware {
                 && SystemConfig::get('Common', 'dev_source_tag', 'Y') !== 'N',
             // 자사 정보 ( 11-27 · 자사정보관리 상호 · 로고 ) — 상단 제목 · 모니터링 머리 / 상호가 없으면 화면이 'MES'
             'company'     => Auth::check() ? $this->company() : null,
+            // 삭제한 사용자 이름( 「홍길동 (삭제)」 ) — 화면 어디서든 이 글자를 빨간색으로 ( useDeletedUserMark · 12-01 )
+            'deletedUserNames' => Auth::check() ? \MesCore\Auth\Models\User::deletedNames() : [],
         ]);
     }
 

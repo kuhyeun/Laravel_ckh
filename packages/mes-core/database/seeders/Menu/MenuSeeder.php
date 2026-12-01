@@ -56,7 +56,7 @@ class MenuSeeder extends Seeder {
                 'module_code' => $menuData['module_code'] ?? '',
                 // 기능 스위치가 꺼지면 메뉴 미표시 ( system_config feature.* )
                 'feature_key' => $menuData['feature_key'] ?? null,
-                'menu_route_name' => $menuData['menu_route_name'],
+                'menu_route_name' => null,   // 쓰지 않음 ( 12-01 · 화면은 url_path → page_component )
                 'url_path' => $menuData['url_path'] ?? null,
                 'page_component' => $menuData['page_component'] ?? null,
                 'page_options' => $menuData['page_options'] ?? null,

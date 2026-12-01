@@ -244,6 +244,31 @@ class BizNotifier {
         $this->notes->send($kind, $this->notes->usersWithPage($page, 'can_read'), $msg + ['page' => $page]);
     }
 
+    // ---- 공구 구매요청 ( 11-30 ) ----
+
+    // 요청 등록 → 구매관리 쓰기 권한자 ( 발주할 사람 )
+    public function purchaseRequested(object $r): void {
+        $this->later(function () use ($r) {
+            $lines = DB::table('purchase_request_line as l')->join('item as i', 'i.item_idx', '=', 'l.item_idx')
+                ->where('l.purchase_request_idx', $r->purchase_request_idx)->orderBy('l.line_no')->get(['i.item_name', 'l.qty', 'i.spec_unit']);
+            $first = $lines->first();
+            $items = $first ? "{$first->item_name} {$this->num((float) $first->qty)} {$first->spec_unit}" . ($lines->count() > 1 ? ' 외 ' . ($lines->count() - 1) . '건' : '') : '';
+            $need  = $r->need_date ? ' · 필요일 ' . (is_string($r->need_date) ? $r->need_date : $r->need_date->toDateString()) : '';
+            $this->notes->send('TOOL_REQUEST_CREATED', $this->notes->usersWithPage(self::PAGE_PO, 'can_write'), [
+                'title' => "공구 구매요청 · {$r->request_no}", 'body' => "{$this->actorName()} 님 · {$items}{$need}",
+                'page' => self::PAGE_PO, 'ref_type' => 'purchase_request', 'ref_idx' => (int) $r->purchase_request_idx,
+            ]);
+        });
+    }
+
+    // 반려 → 요청한 사람
+    public function purchaseRequestRejected(object $r): void {
+        $this->later(fn () => $this->notes->send('TOOL_REQUEST_REJECTED', [(int) $r->request_account_idx], [
+            'title' => "공구 구매요청 반려 · {$r->request_no}", 'body' => "{$this->actorName()} 님 · 사유 : {$r->reject_reason}",
+            'page' => 'Equip/ToolManage', 'ref_type' => 'purchase_request', 'ref_idx' => (int) $r->purchase_request_idx,
+        ]));
+    }
+
     // 트랜잭션이 끝난 뒤 ( 밖이면 바로 ) — 알림 때문에 업무가 실패하지 않게
     private function later(callable $fn): void {
         DB::afterCommit(function () use ($fn) {

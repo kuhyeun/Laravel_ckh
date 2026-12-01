@@ -26,12 +26,15 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
             Route::get('/itemBom/{itemIdx}', [SalesOrderController::class, 'itemBom'])->whereNumber('itemIdx')->name('itemBom');
             // 세트 구성품 ( 11-27 · 세트를 고르면 구성품 줄로 펼친다 )
             Route::get('/setItems/{itemIdx}', [\MesCore\Config\Controllers\ItemController::class, 'setItems'])->whereNumber('itemIdx')->name('setItems');
+            // 수주 품목 도면 ( 12-01 ) — 그 품목의 도면 버전 목록 ( 도면 버전 관리와 같은 데이터 · 파일은 공용 첨부 API )
+            Route::get('/drawings/{itemIdx}', [\MesCore\Document\Controllers\DrawingController::class, 'versions'])->whereNumber('itemIdx')->name('drawings');
         });
 
         Route::middleware($write)->group(function() {
             Route::post('/save', [SalesOrderController::class, 'save'])->name('save');
             Route::post('/status', [SalesOrderController::class, 'status'])->name('status');
             Route::post('/editDate', [SalesOrderController::class, 'editDate'])->name('editDate');   // 완료 수주의 날짜만 ( 11-25 )
+            Route::post('/drawingSave', [SalesOrderController::class, 'drawingSave'])->name('drawingSave');   // 수주 화면의 [+ 새 버전] ( 12-01 · 새로 등록만 )
         });
 
         Route::middleware($delete)->group(function() {

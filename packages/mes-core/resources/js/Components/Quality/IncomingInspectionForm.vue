@@ -2,7 +2,7 @@
      - 검사대기 : 합격 + 불합격 = 입고 수량 → [검사완료]. 합격분만 재고에 잡히고, 불합격분은 불량 기록 ( 사유 필수 )
      - 검사완료 : 결과를 보여 주고 [검사 취소] ( 합격분이 이미 출고 · 이동됐으면 서버가 막는다 )
      - 검사자 기본값 = 로그인 사용자, 바꿀 수 있다 ( 입력한 사람과 다르면 대신 입력 )
-     - 첨부( 성적서 · 밀시트 )는 입고 품목에 붙는다 — 검사 전에도 올릴 수 있다
+     - 첨부( 성적서 등 )는 입고 품목에 붙는다 — 검사 전에도 올릴 수 있다
      - [성적서] 탭 ( 11-23 · 설정 '입고검사 성적서 관리' 가 켜졌을 때 ) : 기준서 항목마다 측정값( 필수 ) → 검사완료와 같이 저장 · 완료 뒤 보기 · [인쇄]
      - 검사완료 뒤 [수정] ( 11-25 ) : 검사일시만 고친다 ( 판정 · 수량 · 검사자는 그대로 ) — 합격분이 있으면 재고 원장 일시도 같이 바뀌어 확인 창
      - 권한은 서버가 본다 ( 두 메뉴 중 어느 쪽 쓰기 권한이든 ). canWrite 는 버튼만 숨긴다 -->
@@ -70,9 +70,9 @@
                 <InspectionReportSheet v-else :saved="inspection?.measures ?? []" :saved-spec-name="inspection?.spec_name ?? ''" :inspection-idx="inspection?.mode === 'SHEET' ? inspection.inspection_idx : null" />
             </div>
 
-            <!-- 첨부 ( 성적서 · 밀시트 — 입고 품목 ) -->
+            <!-- 첨부 ( 성적서 등 — 입고 품목 ) -->
             <div v-show="tab === 'files'" class="mt-3">
-                <p class="mb-1.5 text-xs text-gray-500">성적서 · 밀시트 — 입고 품목에 붙습니다( 검사 전에도 올릴 수 있음 )</p>
+                <p class="mb-1.5 text-xs text-gray-500">성적서 등 — 입고 품목에 붙습니다( 검사 전에도 올릴 수 있음 )</p>
                 <AttachFiles ref-type="receipt_line" :ref-id="line.stock_txn_line_idx" category="CERT" :readonly="!canWrite || line.line_status === 'CANCELED'" @change="n => fileCount = n" />
             </div>
         </template>

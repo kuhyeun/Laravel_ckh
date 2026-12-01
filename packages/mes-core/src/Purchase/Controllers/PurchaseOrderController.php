@@ -11,6 +11,8 @@ use MesCore\Config\Models\ItemPartner;
 use MesCore\Purchase\Models\PurchaseOrder;
 use MesCore\Purchase\Models\PurchaseOrderLine;
 use MesCore\Purchase\Services\PurchaseOrderService;
+use MesCore\Purchase\Services\PurchaseRequestService;
+use MesCore\Purchase\Models\PurchaseRequest;
 use MesCore\Purchase\Services\PurchaseOrderSheetService;
 use MesCore\Config\Services\SiteConfigService;
 use Illuminate\Database\Eloquent\Builder;
@@ -195,6 +197,10 @@ class PurchaseOrderController extends Controller {
             'lines.*.sources'                          => 'nullable|array|max:200',
             'lines.*.sources.*.sales_order_line_idx'   => 'required|integer',
             'lines.*.sources.*.qty'                    => 'nullable|numeric|min:0|max:999999999999',
+            // 출처 구매요청 ( 11-30 · 「공구 요청」 탭에서 담은 줄 ) — qty = 그 요청의 몫
+            'lines.*.requests'                              => 'nullable|array|max:50',
+            'lines.*.requests.*.purchase_request_line_idx'  => 'required|integer',
+            'lines.*.requests.*.qty'                        => 'nullable|numeric|min:0|max:999999999999',
         ], [
             'lines.required' => '품목을 하나 이상 넣으세요.',
             'lines.min'      => '품목을 하나 이상 넣으세요.',
@@ -400,8 +406,83 @@ class PurchaseOrderController extends Controller {
                 'locked'                  => $l->hasDownstream(),
                 'min_qty'                 => $l->minQty(),
                 'remark'                  => $l->remark,
-            ] + $this->sourceOf($l))->values()->all(),
+            ] + $this->sourceOf($l) + $this->requestOf($l))->values()->all(),
         ];
+    }
+
+    // 줄 출처 구매요청 ( 11-30 ) — [ { purchase_request_line_idx, purchase_request_idx, qty, label "PR-…" } ]
+    private function requestOf(PurchaseOrderLine $l): array {
+        return ['requests' => DB::table('purchase_order_line_request as r')
+            ->join('purchase_request_line as q', 'q.purchase_request_line_idx', '=', 'r.purchase_request_line_idx')
+            ->join('purchase_request as p', 'p.purchase_request_idx', '=', 'q.purchase_request_idx')
+            ->where('r.purchase_order_line_idx', $l->purchase_order_line_idx)->orderBy('r.purchase_order_line_request_idx')
+            ->get(['r.purchase_request_line_idx', 'q.purchase_request_idx', 'r.qty', 'p.request_no', 'p.need_date'])
+            ->map(fn ($x) => ['purchase_request_line_idx' => (int) $x->purchase_request_line_idx, 'purchase_request_idx' => (int) $x->purchase_request_idx,
+                'qty' => (float) $x->qty, 'label' => "구매요청 {$x->request_no}" . ($x->need_date ? " · 필요일 {$x->need_date}" : '')])->all()];
+    }
+
+    // ---- 공구 요청 탭 ( 11-30 ) — 공구 관리에서 올린 구매요청 · 골라서 발주 · 반려 · 완료 처리 ----
+
+    public function requests(Request $request, PurchaseRequestService $svc) {
+        $v = $request->validate([
+            'from'    => 'nullable|date', 'to' => 'nullable|date',
+            'status'  => ['nullable', Rule::in(array_merge(['OPEN'], array_keys(PurchaseRequest::STATUSES)))],
+            'keyword' => 'nullable|string|max:100',
+        ]);
+        $q = $svc->query('TOOL')
+            ->when($v['from'] ?? null, fn ($q, $d) => $q->where('request_date', '>=', $d))
+            ->when($v['to'] ?? null, fn ($q, $d) => $q->where('request_date', '<=', $d))
+            ->when(($v['status'] ?? null) === 'OPEN', fn ($q) => $q->whereIn('status', PurchaseRequest::OPEN_STATUSES))
+            ->when(!in_array($v['status'] ?? 'OPEN', ['OPEN', ''], true), fn ($q) => $q->where('status', $v['status']))
+            ->tap(fn ($q) => $this->applyKeyword($q, $v['keyword'] ?? null, [
+                'request_no' => fn ($q, $kw) => $q->where('request_no', 'like', $kw),
+                'item'       => fn ($q, $kw) => $q->whereHas('lines.item', fn ($i) => $i->where('item_code', 'like', $kw)->orWhere('item_name', 'like', $kw)),
+                'reason'     => fn ($q, $kw) => $q->where('reason', 'like', $kw),
+            ]));
+        $ctx = [];
+        return $this->listResponse($request, $q, ['request_no', 'request_date', 'need_date', 'status'], 'rows',
+            function (PurchaseRequest $r) use (&$ctx, $svc) { return $svc->toRow($r, $ctx); }, function ($rows) use (&$ctx, $svc) { $ctx = $svc->prepare($rows); });
+    }
+
+    // 발주 대기 건수 ( 탭 숫자 )
+    public function requestCount() {
+        return response()->json(['count' => PurchaseRequest::where('request_type', 'TOOL')->whereIn('status', PurchaseRequest::OPEN_STATUSES)->count()]);
+    }
+
+    // 발주 창에 담을 요청 품목 ( 남은 수량 ) + 품목별 등록 구매처
+    public function requestLines(Request $request, PurchaseRequestService $svc) {
+        $v = $request->validate(['purchase_request_idxs' => 'required|array|min:1|max:100', 'purchase_request_idxs.*' => 'integer']);
+        $lines = $svc->linesForOrder($v['purchase_request_idxs']);
+        return response()->json(['lines' => $lines, 'suppliers' => $this->suppliersOf(array_column($lines, 'item_idx'))]);
+    }
+
+    public function requestReject(Request $request, PurchaseRequestService $svc) {
+        $v = $request->validate([
+            'purchase_request_idxs' => 'required|array|min:1|max:100', 'purchase_request_idxs.*' => 'integer',
+            'reason' => 'required|string|max:200',
+        ], [], ['reason' => '반려 사유']);
+        return response()->json(['message' => 'Success', 'done' => $svc->reject($v['purchase_request_idxs'], $v['reason'])]);
+    }
+
+    public function requestClose(Request $request, PurchaseRequestService $svc) {
+        $v = $request->validate(['purchase_request_idxs' => 'required|array|min:1|max:100', 'purchase_request_idxs.*' => 'integer']);
+        return response()->json(['message' => 'Success', 'done' => $svc->close($v['purchase_request_idxs'])]);
+    }
+
+    // 품목별 등록 구매처 ( 품목 「거래처」 · 공구의 주 구매처 ) — 발주 창의 「구매처가 다릅니다」
+    public function itemSuppliers(Request $request) {
+        $v = $request->validate(['item_idxs' => 'required|array|max:500', 'item_idxs.*' => 'integer']);
+        return response()->json(['suppliers' => $this->suppliersOf($v['item_idxs'])]);
+    }
+
+    /** { item_idx: [ { partner_idx, partner_name, is_main } ] } — 주 거래처 먼저 */
+    private function suppliersOf(array $itemIdxs): object {
+        return (object) DB::table('item_partner as ip')->join('partner as p', 'p.partner_idx', '=', 'ip.partner_idx')
+            ->whereIn('ip.item_idx', $itemIdxs ?: [0])
+            ->orderByRaw("ip.is_main = 'Y' DESC")->orderBy('ip.sort_order')
+            ->get(['ip.item_idx', 'ip.partner_idx', 'p.partner_name', 'ip.is_main'])
+            ->groupBy('item_idx')->map(fn ($g) => $g->map(fn ($x) => ['partner_idx' => (int) $x->partner_idx, 'partner_name' => $x->partner_name, 'is_main' => $x->is_main === 'Y'])->values()->all())
+            ->all();
     }
 
     // 줄 출처 ( 수주 자재에서 내린 줄 ) : 여러 개( 11-24 · 합쳐서 담은 줄 ) — [ { sales_order_line_idx, qty( 그 수주의 몫 ), label "SO-… #n · 제품" } ]

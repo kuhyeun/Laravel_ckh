@@ -65,6 +65,7 @@ class ItemController extends Controller {
         ]);
 
         $items = Item::query()
+            ->where('item_type', '!=', Item::TYPE_TOOL)   // 공구는 공구 관리에서만 ( 11-30 )
             ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
                 'item_code' => fn ($q, $kw) => $q->where('item_code', 'like', $kw),
                 'item_name' => fn ($q, $kw) => $q->where('item_name', 'like', $kw),
@@ -81,7 +82,7 @@ class ItemController extends Controller {
 
     public function show(int $itemIdx) {
         $item = Item::find($itemIdx);
-        if (!$item) {
+        if (!$item || $item->item_type === Item::TYPE_TOOL) {   // 공구는 공구 관리에서 ( 11-30 )
             return response()->json(['message' => 'NotFound'], 404);
         }
 
@@ -97,9 +98,9 @@ class ItemController extends Controller {
             'item_idxs.*' => 'integer',
         ]);
 
-        $idxs = array_values(array_unique($validated['item_idxs']));
+        $idxs = Item::whereIn('item_idx', array_values(array_unique($validated['item_idxs'])))->where('item_type', '!=', Item::TYPE_TOOL)->pluck('item_idx')->all();   // 공구 빼고 ( 11-30 )
 
-        if (!Item::whereIn('item_idx', $idxs)->exists()) {
+        if (!$idxs) {
             return response()->json(['message' => 'NotFound'], 404);
         }
 
@@ -128,7 +129,7 @@ class ItemController extends Controller {
     public function save(Request $request) {
         $idx  = $request->input('item_idx');
         $item = $idx ? Item::find($idx) : new Item();
-        if ($idx && !$item) {
+        if ($idx && (!$item || $item->item_type === Item::TYPE_TOOL)) {   // 공구는 공구 관리에서 ( 11-30 )
             return response()->json(['message' => 'NotFound'], 404);
         }
 

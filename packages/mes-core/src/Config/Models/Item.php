@@ -25,6 +25,9 @@ class Item extends Model {
         'SET'      => ['SET'],
     ];
     const TYPE_SET = 'SET';
+    // 공구 ( 11-30 · 공구 관리 9003 ) : 대분류 TOOL · 소분류 TOOL — 품목관리에서는 다루지 않는다( KINDS_BY_TYPE 에 없음 )
+    //   조달 구분 구매 · 판매 안 함 고정 · 발주 · 입고 품목 고르기에서만 나온다 · LOT · 수입검사 없음( 수량 관리 )
+    const TYPE_TOOL = 'TOOL';
 
     // 1개 생산 표준시간( cycle_time_sec ) = 기본 라우팅의 공정별 개당 시간 합계
     //   품목 저장( 라우팅 변경 ) · 라우팅 저장( 줄 변경 ) 때 다시 계산한다. 라우팅이 없으면 0
@@ -140,6 +143,12 @@ class Item extends Model {
             //   일부 칸만 읽어 온 모델( select )을 저장할 때는 건드리지 않는다 — 읽지 않은 칸을 기본값으로 덮지 않게
             $isMaterial = $m->item_type === 'MATERIAL';
             $has        = fn (string $k) => !$m->exists || array_key_exists($k, $m->getAttributes());
+            if ($m->item_type === self::TYPE_TOOL) {   // 공구 : 구매 · 판매 안 함 · 소분류 TOOL 고정 ( 11-30 )
+                $m->item_kind = self::TYPE_TOOL;
+                if ($has('procure_type')) $m->procure_type = 'BUY';
+                if ($has('is_sale'))      $m->is_sale = 'N';
+                return;
+            }
             if ($m->item_type !== null && $has('procure_type') && !in_array($m->procure_type, $isMaterial ? ['BUY', 'NONE', 'SUPPLIED'] : ['NONE', 'BUY'], true)) {
                 $m->procure_type = $isMaterial ? 'BUY' : 'NONE';
             }

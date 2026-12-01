@@ -63,6 +63,7 @@ class LeadTimeController extends Controller {
 
         $items = Item::forPicker()
             ->where('is_use', 'Y')
+            ->where('item_type', '!=', Item::TYPE_TOOL)   // 공구는 생산하지 않는다 ( 11-30 )
             ->orderBy('item_code')
             ->get()
             ->map(fn (Item $i) => $i->pickerRow()
