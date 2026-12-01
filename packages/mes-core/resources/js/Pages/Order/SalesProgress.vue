@@ -28,15 +28,15 @@
                 <span class="text-sm font-semibold text-gray-600">수주 진행 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-1.5">
                     <!-- 선택 품목 출하 ( 12-01 · 출하관리 쓰기 권한 ) — 출하 가능( 생산 − 출하 − 출하대기 )이 있는 수주 줄을 체크 → 새 출하 창에 담는다 -->
-                    <BaseButton v-if="canShip" size="sm" variant="primary" :disabled="!shipChecked.length" @click="openShip">선택 품목 출하 ( {{ shipChecked.length }} )</BaseButton>
+                    <BaseButton v-if="canShip" class="h-[28px]" size="sm" variant="primary" :disabled="!shipChecked.length" @click="openShip">선택 품목 출하 ( {{ shipChecked.length }} )</BaseButton>
                     <GridSettingButton :grid="mainGrid" />
                     <ExcelExportButton :rows="exportRows" :columns="shownExportColumns" filename="수주진행" />
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
-                <!-- 체크 칸은 출하 권한이 있을 때만 ( 권한을 읽은 뒤 다시 그린다 ) -->
+                <!-- 체크 칸은 출하 권한이 있을 때만 — 권한( formData )을 읽은 뒤 한 번만 그린다 ( 12-01 · 전에는 :key 로 두 번 그려 깜빡였다 ) -->
                 <DataGrid
-                    :key="canShip ? 'ship' : 'view'"
+                    v-if="ctxReady"
                     ref="mainGrid"
                     :loading="loading"
                     setting-key="main"
@@ -105,6 +105,7 @@ const partners = ref([]);
 // ---- 그리드 ----
 // 출하 권한이 있으면 체크 칸 ( 12-01 ) — 머리를 체크하면 그 수주의 줄도 같이( cascading ) · 출하 가능이 없는 행은 체크 못 함
 const canShip = ref(false);
+const ctxReady = ref(false);   // formData 를 읽었나 ( 그리드는 그 뒤 한 번만 )
 const gridOptions = computed(() => canShip.value
     ? { rowHeaders: 'checkbox', treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: true } }
     : { treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: false } });
@@ -327,6 +328,7 @@ onMounted(async () => {
     } catch (e) {
         partners.value = [];
     }
+    ctxReady.value = true;
     // 첫 조회는 검색바가 보낸다
 });
 </script>

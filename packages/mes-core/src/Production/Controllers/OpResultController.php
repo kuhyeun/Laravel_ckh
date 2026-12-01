@@ -301,8 +301,12 @@ class OpResultController extends Controller {
         }
         $sessions = app(\MesCore\Production\Services\OpSessionService::class);
         if (!empty($v['session_idx'])) $sessions->openFor((int) $v['session_idx'], (int) $op->work_order_op_idx);   // 진행 중 · 종료할 수 있는 사람인지 먼저
-        [$run, $warnings] = $this->results->addRun($op, $v);
-        if (!empty($v['session_idx'])) $sessions->finish((int) $v['session_idx'], (int) $run->run_idx);
+        // 실적 저장 + 진행 중 작업 종료를 한 트랜잭션으로 ( 12-01 점검 — 둘 중 하나만 남지 않게 )
+        [, $warnings] = DB::transaction(function () use ($op, $v, $sessions) {
+            [$run, $warnings] = $this->results->addRun($op, $v);
+            if (!empty($v['session_idx'])) $sessions->finish((int) $v['session_idx'], (int) $run->run_idx);
+            return [$run, $warnings];
+        });
         return response()->json(['message' => 'Success', 'warnings' => $warnings]);
     }
 
@@ -356,10 +360,9 @@ class OpResultController extends Controller {
 
     public function idleDelete(Request $request) {
         $v = $request->validate(['idle_idx' => 'required|integer']);
-        $runIdx = (int) DB::table('work_order_op_run_idle')->where('idle_idx', $v['idle_idx'])->value('run_idx');
-        if (!$runIdx) abort(404, '유휴 기록을 찾을 수 없습니다.');
-        DB::table('work_order_op_run_idle')->where('idle_idx', $v['idle_idx'])->delete();
-        return response()->json(['message' => 'Success', 'idles' => app(\MesCore\Production\Services\OpSessionService::class)->idles($runIdx)]);
+        $svc = app(\MesCore\Production\Services\OpSessionService::class);
+        $runIdx = $svc->deleteIdle((int) $v['idle_idx']);   // 취소된 실적이면 막음 ( 12-01 점검 )
+        return response()->json(['message' => 'Success', 'idles' => $svc->idles($runIdx)]);
     }
 
     // ---- 투입 LOT ( 실적LOT-설계 §5 ) ----

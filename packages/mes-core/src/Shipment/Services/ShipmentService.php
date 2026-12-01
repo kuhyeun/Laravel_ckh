@@ -502,6 +502,11 @@ class ShipmentService {
             if ($s->status === 'CANCELED') {
                 throw ValidationException::withMessages(['status' => ["{$s->shipment_no} 는 이미 취소되었습니다."]]);
             }
+            // 클레임이 걸린 출하는 취소 막음 ( 12-01 점검 — 취소된 출하를 가리키는 클레임이 남았다 ) · 클레임을 먼저 지운다
+            $claims = \Illuminate\Support\Facades\DB::table('claim')->where('shipment_idx', $s->shipment_idx)->pluck('claim_no');
+            if ($claims->isNotEmpty()) {
+                throw ValidationException::withMessages(['status' => ["{$s->shipment_no} 에 클레임( {$claims->implode(', ')} )이 있어 취소할 수 없습니다. 클레임관리에서 먼저 지우세요."]]);
+            }
             $wasDone = $s->status === 'DONE';   // 알림 ( 11-27 )
             if ($s->status === 'DONE') {
                 // 건 전체 역분개 — 원장 · 수주 출하 수량

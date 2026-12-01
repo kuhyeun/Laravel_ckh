@@ -18,9 +18,9 @@
     <div class="flex flex-col min-h-0">
         <!-- 그리드 자리 : TUI 의 fitToParent 는 그리드 요소의 바로 위 부모 높이에 맞춘다 → 페이징 바를 뺀 이 칸만 부모가 되게 감싼다 -->
         <div class="relative flex-1 min-h-0">
-            <div ref="gridContainer" class="absolute inset-0 overflow-hidden"></div>
-            <!-- 조회 중 : 앞 결과를 가리고 알림 ( 끝나면 새 목록 ) -->
-            <div v-if="showLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/75" aria-live="polite">
+            <div ref="gridContainer" class="absolute inset-0 overflow-hidden" :class="{ 'mes-grid-pending': !loadedOnce }"></div>
+            <!-- 조회 중 : 앞 결과를 가리고 알림 ( 끝나면 새 목록 ) — 첫 조회 때는 가릴 앞 결과가 없어 띄우지 않는다( 12-01 · 빈 그리드 → 덮개 → 목록으로 깜빡였다 ) -->
+            <div v-if="showLoading && loadedOnce" class="absolute inset-0 z-10 flex items-center justify-center bg-white/75" aria-live="polite">
                 <div class="flex items-center gap-2 px-4 py-2 rounded-md border border-gray-200 bg-white shadow-sm text-sm text-gray-600">
                     <svg class="w-4 h-4 animate-spin text-blue-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25" />
@@ -55,6 +55,11 @@
     </div>
 </template>
 
+<script>
+// 열 설정 기억 ( 화면 · 키 → 설정 ) — 모든 DataGrid 가 같이 쓴다( 모듈 하나 ) · 브라우저를 새로 고치면 다시 읽는다 ( 12-01 )
+const SETTING_CACHE = new Map();
+</script>
+
 <script setup>
 import { decorateColumns } from '@core/Utils/gridColumns';
 import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue';
@@ -84,6 +89,12 @@ const emit = defineEmits(['row-click', 'grid-mounted', 'select', 'page', 'sort']
 
 const gridContainer = ref(null);
 const showLoading   = useDelayedBusy(() => props.loading);
+// 첫 조회가 끝났나 ( 12-01 ) — 그 전에는 「결과 없음」 문구 · 조회 중 덮개를 띄우지 않는다
+//   끝난 것으로 보는 때 : 데이터가 들어옴 · 조회 중 → 끝 · 처음부터 데이터가 있음 · 조회 없는 그리드( 2.5 초 안에 조회가 안 시작 )
+const loadedOnce = ref((props.data ?? []).length > 0);
+let firstTimer = setTimeout(() => { if (!props.loading) loadedOnce.value = true; }, 2500);
+watch(() => props.loading, (on, was) => { if (on) clearTimeout(firstTimer); if (was && !on) loadedOnce.value = true; });
+onBeforeUnmount(() => clearTimeout(firstTimer));
 const { gridInstance, setGrid, autoResizeGrid } = useGrid();
 
 // 오른쪽 클릭 메뉴 : 그리드 기본 메뉴에서 내보내기( TXT · CSV · 엑셀 )를 뺀 복사만
@@ -109,20 +120,28 @@ const baseColumns = () => {
 };
 
 let savedSetting = null;   // 마지막으로 읽거나 저장한 열 설정 — 열( props.columns )이 바뀌어도 다시 입힌다
+// 읽은 열 설정은 기억 ( 12-01 · 화면을 다시 열 때 서버를 기다리지 않고 바로 그리드 — 빈 칸으로 기다리다 그려져 깜빡였다 )
+const cacheKey = () => `${settingParams().page}|${settingParams().key}`;
 async function loadSetting() {
+    if (SETTING_CACHE.has(cacheKey())) return savedSetting = SETTING_CACHE.get(cacheKey());
     try {
         const { data } = await window.axios.get(route('common.gridSetting.show'), { params: settingParams() });
+        SETTING_CACHE.set(cacheKey(), data.columns ?? null);
         return savedSetting = data.columns ?? null;
     } catch (e) {
         return null;   // 못 읽으면 기본 구성
     }
 }
+// setColumns 는 TUI 안에서 정렬을 풀며 beforeUnsort 를 낸다 → 그걸 「사용자가 정렬을 풀었다」로 알면 다시 조회했다( 12-01 · 화면이 뜰 때 두 번 조회 )
+let applyingColumns = false;
 function applyColumns(cols) {
     gridColumns.value = cols;
-    gridInstance.value?.setColumns(cols);
+    applyingColumns = true;
+    try { gridInstance.value?.setColumns(cols); } finally { applyingColumns = false; }
 }
 async function saveSetting(list) {
     await window.axios.post(route('common.gridSetting.save'), { ...settingParams(), columns: list });
+    SETTING_CACHE.set(cacheKey(), list);
 }
 
 function openSettings() {
@@ -138,6 +157,7 @@ function openSettings() {
         onReset: async () => {
             await window.axios.post(route('common.gridSetting.reset'), settingParams());
             savedSetting = null;
+            SETTING_CACHE.set(cacheKey(), null);
             applyColumns(applyGridSetting(baseColumns(), null));
         },
     }, { size: 'lg' });
@@ -245,6 +265,7 @@ onMounted(async () => {
     grid?.on('beforeSort', (ev) => {
         if (!props.pagination) return;
         ev.stop();
+        if (applyingColumns) return;
         const dir = (serverSort.key === ev.columnName && serverSort.dir === 'asc') ? 'desc' : 'asc';
         serverSort.key = ev.columnName;
         serverSort.dir = dir;
@@ -254,6 +275,7 @@ onMounted(async () => {
     grid?.on('beforeUnsort', (ev) => {
         if (!props.pagination) return;
         ev.stop();
+        if (applyingColumns) return;   // 열을 다시 입히며 TUI 가 낸 것 — 사용자 동작 아님 ( 다시 조회하지 않는다 )
         serverSort.key = '';
         serverSort.dir = '';
         emit('sort', { key: '', dir: '' });
@@ -280,6 +302,7 @@ watch(() => props.data, (next) => {
     activeRowKey = null;   // resetData 가 행 클래스를 지웠다
     paintActive();
     emit('select', []);
+    loadedOnce.value = true;
 });
 
 // ---- 지금 고른 행 ( active-field · active-key ) ----
@@ -340,6 +363,8 @@ function changePerPage(n) {
 .pg-btn.is-current:hover { background: theme('colors.blue.600'); border-color: theme('colors.blue.600'); color: theme('colors.white'); }
 
 
+/* 첫 조회 전 : TUI 의 「결과 없음」 층을 감춘다 ( 12-01 ) */
+.mes-grid-pending :deep(.tui-grid-layer-state) { visibility: hidden; }
 /* 빈 결과 문구 ( TUI 기본 문구를 바꾼다 ) */
 .mes-grid-has-empty :deep(.tui-grid-layer-state-content p) { font-size: 0; }
 .mes-grid-has-empty :deep(.tui-grid-layer-state-content p)::after {

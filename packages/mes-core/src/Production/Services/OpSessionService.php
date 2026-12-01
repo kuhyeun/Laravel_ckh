@@ -42,7 +42,7 @@ class OpSessionService {
                 ->exists();
             if ($dup) throw ValidationException::withMessages(['equipment_idx' => ['같은 작업자 · 같은 설비로 이미 진행 중입니다. 그 작업을 먼저 종료하세요.']]);
             return DB::table('work_order_op_session')->insertGetId([
-                'work_order_op_idx' => $op->work_order_op_idx, 'equipment_idx' => $d['equipment_idx'] ?: null, 'operator_idx' => $d['operator_idx'],
+                'work_order_op_idx' => $op->work_order_op_idx, 'equipment_idx' => ($d['equipment_idx'] ?? null) ?: null, 'operator_idx' => $d['operator_idx'],   // 설비 키가 없어도 ( 12-01 점검 )
                 'started_at' => $at, 'status' => 'OPEN', 'create_account_idx' => Auth::id() ?? 0, 'create_datetime' => now(),
             ]);
         });
@@ -149,6 +149,18 @@ class OpSessionService {
                 'entered_by' => $d['entered_by'] ?? Auth::id(),   // 입력자 ( 고른 사람 · 기본 = 로그인 계정 )
                 'create_account_idx' => Auth::id() ?? 0, 'create_datetime' => now(),
             ]);
+        });
+    }
+
+    /** 유휴 지우기 ( 12-01 점검 — 넣기 · 고치기와 같은 막기 : 취소된 실적 ) — 지운 유휴의 run_idx */
+    public function deleteIdle(int $idleIdx): int {
+        return DB::transaction(function () use ($idleIdx) {
+            $idle = DB::table('work_order_op_run_idle')->where('idle_idx', $idleIdx)->lockForUpdate()->first();
+            if (!$idle) abort(404, '유휴 기록을 찾을 수 없습니다.');
+            $run = DB::table('work_order_op_run')->where('run_idx', $idle->run_idx)->first(['is_canceled']);
+            if (!$run || $run->is_canceled === 'Y') throw ValidationException::withMessages(['idle_idx' => ['취소된 실적의 유휴는 지울 수 없습니다.']]);
+            DB::table('work_order_op_run_idle')->where('idle_idx', $idleIdx)->delete();
+            return (int) $idle->run_idx;
         });
     }
 

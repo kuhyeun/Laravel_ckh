@@ -174,7 +174,7 @@ function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage();
 function select(idx) { woIdx.value = idx; }
 
 onMounted(() => {
-    load();
+    // 첫 조회는 검색바가 보낸다 ( 12-01 · 여기서도 load() 해 두 번 조회했다 )
     const wo = Number(new URLSearchParams(window.location.search).get('wo'));
     if (wo) select(wo);
 });

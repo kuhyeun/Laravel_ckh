@@ -131,11 +131,15 @@ class InvoiceService {
         $errors = [];
         $lines  = [];
         $seen   = [];   // 같은 품목은 한 줄만 ( 11-30 ) — 품목 IDX => 줄 번호
+        // 출하에서 만든 명세서( 12-01 점검 ) : 출하에 같은 품목이 수주 줄 · 단가가 다른 줄로 둘 있을 수 있어
+        //   같은 품목 + 같은 수주 줄 + 같은 단가일 때만 막는다 ( 그대로 저장이 막히던 것 ) · 손으로 만드는 명세서는 그대로 한 줄만
+        $fromShipment = $inv && $inv->source !== 'MANUAL';
         foreach (array_values($v['lines']) as $i => $l) {
             $it = !empty($l['item_idx']) ? $items->get($l['item_idx']) : null;
             if (!$it || $it->item_type === Item::TYPE_TOOL) { $errors["lines.{$i}.item_idx"] = ['품목을 고르세요.']; continue; }   // 공구 X ( 11-30 )
-            if (isset($seen[$it->item_idx])) { $errors["lines.{$i}.item_idx"] = ["같은 품목이 {$seen[$it->item_idx]}번째에 있습니다. 하나로 합치세요."]; continue; }
-            $seen[$it->item_idx] = $i + 1;
+            $key = $fromShipment ? $it->item_idx . '|' . ($l['sales_order_line_idx'] ?? '') . '|' . (float) ($l['unit_price'] ?? 0) : $it->item_idx;
+            if (isset($seen[$key])) { $errors["lines.{$i}.item_idx"] = ["같은 품목이 {$seen[$key]}번째에 있습니다. 하나로 합치세요."]; continue; }
+            $seen[$key] = $i + 1;
             $so = !empty($l['sales_order_line_idx']) ? $soLines->get($l['sales_order_line_idx']) : null;
             $lines[] = [
                 'item_idx'   => $it->item_idx,

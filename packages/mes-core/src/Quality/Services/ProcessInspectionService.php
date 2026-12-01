@@ -169,8 +169,7 @@ class ProcessInspectionService {
             $fail = $data['result'] === 'FAIL' ? (float) ($data['fail_qty'] ?? 0) : 0.0;
             if ($fail < 0) {
                 throw ValidationException::withMessages(['fail_qty' => ['불량 수량은 0 이상이어야 합니다.']]);
-            }
-            if ($data['result'] === 'FAIL' && $fail > 0) {
+            }            if ($data['result'] === 'FAIL' && $fail > 0) {
                 $this->defects->validate($fail, $data['defect_type_code'] ?? null, $data['reason'] ?? null);
             }
 

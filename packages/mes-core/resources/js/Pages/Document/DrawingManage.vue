@@ -97,13 +97,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 const columns = [
     { header: '품번', name: 'item_code', width: 120, sortable: true, escapeHTML: true },
     { header: '품명', name: 'item_name', minWidth: 140, sortable: true, escapeHTML: true },
-    { header: '규격', name: 'item_spec', width: 110, escapeHTML: true },
+    { header: '규격', name: 'item_spec', width: 150, escapeHTML: true },
     { header: '소분류', name: 'item_kind', width: 70, align: 'center', escapeHTML: true },
     { header: '최신 버전', name: 'latest_no', width: 85, align: 'center', sortable: true,
       formatter: ({ value }) => value ? `<b style="color:${COLORS.blue700}">${esc(value)}</b>` : `<span style="color:${COLORS.gray400}">-</span>` },
     { header: '등록일', name: 'latest_at', width: 95, align: 'center', sortable: true, formatter: ({ value }) => value ?? '' },
-    { header: '버전', name: 'version_count', width: 55, align: 'right', formatter: ({ value }) => value || '' },
-    { header: '파일', name: 'file_count', width: 55, align: 'right', formatter: ({ value }) => value || '' },
 ].map(c => ({ ...c, className: 'cursor-pointer' }));   // 행을 누르면 오른쪽에 버전 ( 11-27 )
 
 const grid      = ref(null);
