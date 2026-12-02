@@ -8,6 +8,7 @@ use MesCore\Order\Models\SalesOrderLine;
 
 // 발주 줄 출처 — 수주 자재를 발주로 내린 연결 ( 지금은 발주 줄 하나에 하나 · 나중에 합치기면 여럿 )
 class PurchaseOrderLineSource extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'purchase_order_line_source';
     protected $primaryKey = 'purchase_order_line_source_idx';

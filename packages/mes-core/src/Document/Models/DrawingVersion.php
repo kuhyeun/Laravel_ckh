@@ -9,6 +9,7 @@ use MesCore\Config\Models\Item;
 
 // 도면 버전 ( 11-27 · 11001 도면 버전 관리 ) — 품목마다 여러 버전 · 파일은 attachment( ref_type = drawing_version )
 class DrawingVersion extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     // 첨부 대상 이름 ( AttachmentService 등록 · attachment.ref_type )
     public const REF_TYPE = 'drawing_version';

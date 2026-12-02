@@ -28,6 +28,11 @@ class CodeGenerator {
         return self::next('gauge', 'gauge_no', 'GA');
     }
 
+    // 공정코드 PR-01 ( 12-02 · 공정은 수가 적어 2 자리 — 99 를 넘으면 PR-100 ) · PD 는 제품 품번이라 PR
+    public static function process(): string {
+        return self::next('process', 'process_code', 'PR', [], 2);
+    }
+
     /** @param array{is_customer?:?string, is_supplier?:?string, is_subcon?:?string} $roles Y / N */
     public static function partner(array $roles, array $reserved = []): string {
         $prefix = ($roles['is_customer'] ?? 'N') === 'Y' ? 'CU'
@@ -36,7 +41,7 @@ class CodeGenerator {
         return self::next('partner', 'partner_code', $prefix, $reserved);
     }
 
-    private static function next(string $table, string $column, string $prefix, array $reserved = []): string {
+    private static function next(string $table, string $column, string $prefix, array $reserved = [], int $digits = self::DIGITS): string {
         $max   = 0;
         $taken = array_flip(array_map('strval', $reserved));
         foreach (DB::table($table)->where($column, 'like', "{$prefix}-%")->pluck($column)->concat($reserved) as $code) {
@@ -45,7 +50,7 @@ class CodeGenerator {
             }
         }
         do {
-            $code = sprintf('%s-%0' . self::DIGITS . 'd', $prefix, ++$max);
+            $code = sprintf('%s-%0' . $digits . 'd', $prefix, ++$max);
         } while (isset($taken[$code]) || DB::table($table)->where($column, $code)->exists());
         return $code;
     }

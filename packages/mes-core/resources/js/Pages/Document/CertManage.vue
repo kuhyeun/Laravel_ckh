@@ -53,18 +53,54 @@
                 <BaseSelect v-model="ls.insp_type" :options="INSP_OPTIONS" class="w-28" />
                 <BaseSelect v-model="ls.category" :options="categoryFilter" class="w-28" />
             </SearchBar>
-            <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
-                <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                    <span class="text-sm font-semibold text-gray-600">검사 성적서 · <span class="text-xs text-gray-400">{{ lPaging.total.toLocaleString() }} 건</span></span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs text-gray-400">올리기 · 지우기는 각 검사 창( 수입 · 공정 · 출하 )에서 합니다</span>
-                        <GridSettingButton :grid="lGrid" />
-                        <ExcelExportButton :grid="lGrid" layout="cert.lots" :rows="lExport" :columns="LOT_COLS" filename="검사 성적서" />
+            <!-- 왼쪽 LOT 목록 · 오른쪽 고른 LOT 의 성적서 ( 12-02 · 수주 탭과 같은 모양 ) -->
+            <div class="flex-1 min-h-0 flex gap-3">
+                <div class="w-[46%] min-w-[420px] shrink-0 flex flex-col border border-gray-200 overflow-hidden">
+                    <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
+                        <span class="text-sm font-semibold text-gray-600">LOT · <span class="text-xs text-gray-400">{{ lPaging.total.toLocaleString() }} 건</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <GridSettingButton :grid="lGrid" />
+                            <ExcelExportButton layout="cert.lots" :rows="lExport" :columns="FILE_COLS" filename="검사 성적서" />
+                        </div>
+                    </div>
+                    <div class="flex-1 min-h-0 flex flex-col">
+                        <DataGrid ref="lGrid" :loading="lLoading" setting-key="lotGroups" class="flex-1" :data="lRows" :columns="LOT_COLS" :options="{}"
+                            :pagination="lPaging" active-field="lot_no" :active-key="lotPicked?.lot_no ?? null"
+                            empty-text="조건에 맞는 성적서가 없습니다." @row-click="pickLot" @page="lPage" />
                     </div>
                 </div>
-                <div class="flex-1 min-h-0 flex flex-col">
-                    <DataGrid ref="lGrid" :loading="lLoading" setting-key="lots" class="flex-1" :data="lRows" :columns="LOT_COLS" :options="{}"
-                        :pagination="lPaging" empty-text="조건에 맞는 성적서가 없습니다." @page="lPage" />
+                <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
+                    <div v-if="!lotPicked" class="flex-1 flex items-center justify-center text-sm text-gray-400">왼쪽에서 LOT 을 고르세요.</div>
+                    <template v-else>
+                        <div class="shrink-0 px-3 py-2 border-b bg-gray-50/70">
+                            <p class="text-sm font-semibold text-gray-700">{{ lotPicked.lot_no }} <span class="font-normal text-gray-500">· {{ itemLabel(lotPicked) }}</span></p>
+                            <p class="text-xs text-gray-500">{{ [lotPicked.item_spec, lotPicked.partner_text].filter(Boolean).join(' · ') }}</p>
+                        </div>
+                        <div class="flex-1 min-h-0 overflow-y-auto p-3">
+                            <p v-if="filesLoading" class="py-6 text-center text-xs text-gray-400">불러오는 중…</p>
+                            <p v-else-if="!lotFiles.length" class="py-6 text-center text-xs text-gray-400">성적서가 없습니다.</p>
+                            <table v-else class="w-full table-fixed text-xs">
+                                <colgroup><col class="w-12"><col class="w-44"><col><col class="w-14"><col class="w-52"></colgroup>
+                                <thead><tr class="border-b text-gray-500">
+                                    <th class="py-1.5 px-2 text-left font-medium">검사</th>
+                                    <th class="py-1.5 px-2 text-left font-medium">관련 번호</th>
+                                    <th class="py-1.5 px-2 text-left font-medium">파일</th>
+                                    <th class="py-1.5 px-2 text-left font-medium">구분</th>
+                                    <th class="py-1.5 px-2 text-left font-medium">올린 사람 · 시각</th>
+                                </tr></thead>
+                                <tbody>
+                                    <tr v-for="f in lotFiles" :key="f.attachment_idx" class="border-b last:border-b-0 hover:bg-gray-50">
+                                        <td class="py-1.5 px-2">{{ INSP_LABEL[f.insp_type] ?? f.insp_type }}</td>
+                                        <td class="py-1.5 px-2 truncate" :title="[f.ref_no, f.partner_name].filter(Boolean).join(' · ')">{{ f.ref_no }}<span v-if="f.partner_name" class="text-gray-400"> · {{ f.partner_name }}</span></td>
+                                        <td class="py-1.5 px-2 break-all"><a :href="route('document.cert.download', f.attachment_idx)" class="text-blue-700 hover:underline">{{ f.file_name }}</a> <span class="text-gray-400">{{ sizeText(f.file_size) }}</span></td>
+                                        <td class="py-1.5 px-2 text-gray-600">{{ nameOf('ATTACH_TYPE', f.category_code) }}</td>
+                                        <td class="py-1.5 px-2 text-gray-500 truncate">{{ f.created_by }} · {{ f.created_at }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="mt-2 text-xs text-gray-400">올리기 · 지우기는 각 검사 창( 수입 · 공정 · 출하 )에서 합니다.</p>
+                        </div>
+                    </template>
                 </div>
             </div>
         </template>
@@ -150,7 +186,16 @@ const categoryFilter = computed(() => [{ value: '', label: '구분 전체' }, ..
 const lBlank = () => ({ insp_type: '', category: 'CERT' });
 const ls = reactive({ date_basis: 'created_at', from: '', to: '', keyword: '', search_field: '', ...lBlank() });
 const sizeText = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : n >= 1024 ? `${Math.round(n / 1024)}KB` : `${n}B`;
+// 왼쪽 LOT 목록 ( 12-02 )
 const LOT_COLS = [
+    { header: 'LOT', name: 'lot_no', width: 190, className: 'cursor-pointer', escapeHTML: true },
+    { header: '품목', name: 'item_code', minWidth: 140, className: 'cursor-pointer', formatter: ({ row }) => esc(itemLabel(row)) },
+    { header: '검사', name: 'insp', width: 90, align: 'center', className: 'cursor-pointer', formatter: ({ row }) => (row.insp ?? []).map(t => INSP_LABEL[t] ?? t).join(' · ') },
+    { header: '성적서', name: 'file_count', width: 60, align: 'right', className: 'cursor-pointer', formatter: ({ value }) => `<b style="color:${COLORS.blue700}">${value}</b>` },
+    { header: '마지막 올림', name: 'last_at', width: 96, align: 'center', className: 'cursor-pointer', formatter: ({ value }) => value ? value.slice(0, 10) : '' },
+];
+// 엑셀 = 파일 줄 그대로
+const FILE_COLS = [
     { header: '올린 날', name: 'created_at', width: 124, align: 'center' },
     { header: '검사', name: 'insp_type', width: 56, align: 'center', formatter: ({ value }) => INSP_LABEL[value] ?? value },
     // LOT 이 여럿이면 한 줄로 「첫 LOT 외 n」 · 마우스를 올리면 전부 ( 12-01 · 줄 높이가 늘어 다른 목록과 달라 보였다 )
@@ -172,12 +217,31 @@ const lLoading = ref(false);
 const lPaging  = reactive({ page: 1, perPage: 50, total: 0 });
 
 const lParams = (extra = {}) => clean({ ...ls, ...extra });
+// 고른 LOT · 그 LOT 의 파일 ( 같은 조건으로 )
+const lotPicked    = ref(null);
+const lotFiles     = ref([]);
+const filesLoading = ref(false);
+async function pickLot(row) {
+    lotPicked.value = row;
+    filesLoading.value = true;
+    try {
+        lotFiles.value = (await window.axios.get(route('document.cert.lots'), { params: lParams({ lot_no: row.lot_no }) })).data.rows ?? [];
+    } catch (e) {
+        lotFiles.value = [];
+        showFlash(errText(e, '성적서를 불러오지 못했습니다.'), true);
+    } finally {
+        filesLoading.value = false;
+    }
+}
 async function lLoad() {
     lLoading.value = true;
     try {
-        const { data } = await window.axios.get(route('document.cert.lots'), { params: lParams({ page: lPaging.page, perPage: lPaging.perPage }) });
+        const { data } = await window.axios.get(route('document.cert.lotGroups'), { params: lParams({ page: lPaging.page, perPage: lPaging.perPage }) });
         lRows.value = data.rows ?? [];
         Object.assign(lPaging, { total: data.total ?? 0, page: data.page ?? 1, perPage: data.perPage ?? lPaging.perPage });
+        // 고른 LOT 이 새 목록에 있으면 파일도 다시 · 없으면 비움
+        const keep = lotPicked.value && lRows.value.find(r => r.lot_no === lotPicked.value.lot_no);
+        if (keep) pickLot(keep); else { lotPicked.value = null; lotFiles.value = []; }
     } catch (e) {
         showFlash(errText(e, '성적서를 불러오지 못했습니다.'), true);
     } finally {

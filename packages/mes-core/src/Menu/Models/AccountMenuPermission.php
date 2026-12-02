@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 사용자별 메뉴 권한 ( 레벨 기본값 override )
 class AccountMenuPermission extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'account_menu_permission';
     protected $primaryKey = 'permission_idx';

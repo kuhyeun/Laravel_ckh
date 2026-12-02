@@ -10,6 +10,7 @@ use MesCore\Support\RecordsAccount;
 // 작업지시 공정 — 라우팅의 사본 ( 지시에서 순서 · 추가 · 삭제 가능, 라우팅이 바뀌어도 소급 안 됨 )
 //   status · qty( 실적 합 ) · short_* · started_at · done_at 은 3단계 공정실적( OpResultService )이 고친다
 class WorkOrderOp extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'work_order_op';

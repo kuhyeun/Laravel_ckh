@@ -12,6 +12,7 @@ use MesCore\Support\RecordsAccount;
 //   stock_txn_line_idx : 마지막 공정 실적이면 그 수량만큼 한 제품 입고 줄 ( 부분 입고 )
 //   lot_idx : 실적 LOT ( 지시가 RUN 방식일 때 — 마지막 수량 공정 = 제품 LOT · 그 밖 = 공정 LOT · docs/실적LOT-설계.md )
 class WorkOrderOpRun extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'work_order_op_run';

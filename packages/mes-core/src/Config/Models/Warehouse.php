@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 창고 ( BAS-06 ) — 자기참조 계층
 class Warehouse extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'warehouse';
     protected $primaryKey = 'warehouse_idx';

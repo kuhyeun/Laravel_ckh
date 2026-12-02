@@ -137,18 +137,19 @@
                             <label class="block text-sm font-medium text-gray-600 mb-1">페이지 컴포넌트 ( 실제 Vue 파일 위치 )</label>
                             <BaseInput v-model="form.page_component" class="w-full" placeholder="예: Basic/MenuManage" />
                             <p v-if="errors.page_component" class="text-xs text-red-500 mt-1">{{ errors.page_component[0] }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">URL 경로</label>
+                            <BaseInput v-model="form.url_path" class="w-full" placeholder="예: /basic/menu (페이지 없으면 비움)" />
+                            <p v-if="errors.url_path" class="text-xs text-red-500 mt-1">{{ errors.url_path[0] }}</p>
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">화면 옵션 <span class="text-xs font-normal text-gray-400">( JSON — 같은 화면을 메뉴마다 다르게 · 예: {"warehouse_filter": false} )</span></label>
                             <BaseInput v-model="form.page_options" class="w-full" placeholder="비우면 기본" />
                             <p v-if="errors.page_options" class="text-xs text-red-500 mt-1">{{ errors.page_options[0] }}</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">URL 경로</label>
-                            <BaseInput v-model="form.url_path" class="w-full" placeholder="예: /basic/menu (페이지 없으면 비움)" />
-                            <p class="text-xs text-gray-400 mt-1">이 주소 + 화면 컴포넌트만 있으면 열립니다 ( route 파일에 화면 라우트 불필요 · API 주소와 같으면 안 됨 )</p>
-                            <p v-if="errors.url_path" class="text-xs text-red-500 mt-1">{{ errors.url_path[0] }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">아이콘</label>
+                            <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">아이콘</label>
                             <BaseInput v-model="form.menu_icon" class="w-full" placeholder="아이콘 클래스/이름" />
                         </div>
                         <!-- 라우트명( menu_route_name ) 칸은 뺌 ( 12-01 · 쓰는 곳 없음 — 화면은 URL 경로 → 화면 컴포넌트로 열린다 ) -->

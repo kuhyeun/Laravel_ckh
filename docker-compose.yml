@@ -5,9 +5,11 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: 123456
       MYSQL_DATABASE: laravel
+      TZ: Asia/Seoul   # 컨테이너 시계 KST ( 12-02 )
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+09:00   # DB 도구로 봐도 TIMESTAMP 칸이 KST ( 12-02 · 앱 연결은 원래 +09:00 )
     ports:
       - "3305:3306"
     volumes:
@@ -28,6 +30,7 @@ services:
     working_dir: /var/www/html
     environment:
       - APP_DEBUG=true
+      - TZ=Asia/Seoul   # 컨테이너 시계 KST ( 12-02 · 앱 시간대는 .env APP_TIMEZONE )
     depends_on:
       - mysql
 

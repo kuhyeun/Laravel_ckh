@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 권한 템플릿 ( 사용자에게 연결해 메뉴 권한 기본값으로 사용 )
 class PermissionTemplate extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'permission_template';
     protected $primaryKey = 'template_idx';

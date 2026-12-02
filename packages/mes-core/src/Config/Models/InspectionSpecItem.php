@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 // 검사기준서 줄 ( 기준서 1 : N )
 //   inspection_item_idx 는 출처 표시일 뿐 — 값은 고르는 순간 복사되어 여기에 있다
 class InspectionSpecItem extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'inspection_spec_item';
     protected $primaryKey = 'inspection_spec_item_idx';

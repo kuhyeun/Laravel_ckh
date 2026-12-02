@@ -28,8 +28,10 @@
                             <div v-for="(b, k) in zones" :key="`z${k}`" class="zone" :style="boxStyle(b)"><span>{{ b.label }}</span></div>
                             <div v-for="b in equipBoxes" :key="b.equipment_idx" class="eq" :class="b.row.state.toLowerCase()" :style="boxStyle(b)"
                                 :title="`${b.row.name} · ${STATUS_LABEL[b.row.state]}${b.row.reason ? ` · ${b.row.reason}` : ''}`">
-                                <div class="eq-top"><span class="nm">{{ b.row.name }}</span><span class="st">{{ STATUS_LABEL[b.row.state] }}</span></div>
+                                <!-- 설비명 = 블록 정가운데 · 상태 + 오늘 생산 / 지난 시간 = 아래 오른쪽 ( 12-02 ) -->
+                                <div class="eq-name"><span class="nm">{{ b.row.name }}</span></div>
                                 <div class="eq-bot">
+                                    <span class="st">{{ STATUS_LABEL[b.row.state] }}</span>
                                     <template v-if="b.row.state === 'RUN'"><span class="k">오늘</span><b>{{ fmtNum(b.row.today_qty) }}</b></template>
                                     <template v-else><b class="dur">{{ dur(b.row.minutes) }}째</b></template>
                                 </div>
@@ -164,18 +166,19 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 .ls-empty small { font-size: 1.6vh; font-weight: 500; color: var(--m-mute); }
 
 .zone { position: absolute; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--m-border); border-radius: 10px; background: color-mix(in srgb, var(--m-mute) 8%, transparent); }
-.zone span { font-size: 28px; font-weight: 700; color: var(--m-mute); }
+.zone span { font-size: 28px; font-weight: 700; color: var(--m-mute); text-align: center; }   /* 좁은 통로에서 줄이 나뉘어도 가운데 ( 12-02 ) */
 
-.eq { --c: var(--m-on); --soft: var(--m-on-soft); --t: var(--m-on-text); position: absolute; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 10px;
+/* 설비 블록 ( 12-02 ) — 설비명은 블록 정가운데( 위아래 · 좌우 ) · 상태 배지 + 오늘 생산 / 지난 시간은 아래 왼쪽 한 줄 */
+.eq { --c: var(--m-on); --soft: var(--m-on-soft); --t: var(--m-on-text); position: absolute;
     border-radius: 10px; background: var(--soft); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); border-left-width: 8px; border-left-color: var(--c); overflow: hidden; }
 .eq.idle { --c: var(--m-idle); --soft: var(--m-idle-soft); --t: var(--m-sub); }
 .eq.stop { --c: var(--m-off); --soft: var(--m-off-soft); --t: var(--m-off-text); animation: ls-alert 2s ease-in-out infinite; }
 @keyframes ls-alert { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--m-off) 35%, transparent); } }
-/* 판이 줄어 그려지므로( 보통 0.5 ~ 0.7 배 ) 글자를 크게 — 좁은 박스는 상태가 아래 줄로 */
-.eq-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 6px; min-width: 0; }
-.eq-top .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eq-top .st { flex: none; font-size: 22px; font-weight: 800; color: var(--t); }
-.eq-bot { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; white-space: nowrap; }
+/* 판이 줄어 그려지므로( 보통 0.5 ~ 0.7 배 ) 글자를 크게 */
+.eq-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; }
+.eq-name .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-bot { position: absolute; left: 6px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; white-space: nowrap; }   /* 아래 오른쪽 ( 12-02 ) */
+.eq-bot .st { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--t); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .eq-bot .k { font-size: 18px; color: var(--m-mute); }
 .eq-bot b { font-size: 32px; font-weight: 800; color: var(--t); font-variant-numeric: tabular-nums; }
 .eq-bot b.dur { font-size: 24px; }

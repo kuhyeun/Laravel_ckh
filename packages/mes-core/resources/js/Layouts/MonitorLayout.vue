@@ -36,7 +36,7 @@
                         <ClockIcon />
                     </button>
                     <div v-if="setOpen" class="mon-set-pop" @keydown.esc="setOpen = false">
-                        <div class="ttl">장 넘김 시간</div>
+                        <div class="ttl">자동 넘김 시간</div>
                         <div class="row">
                             <input ref="secEl" v-model="secInput" type="number" :min="MIN_SEC" :max="MAX_SEC" step="1" @keydown.enter.prevent="saveSec" />
                             <span>초</span>

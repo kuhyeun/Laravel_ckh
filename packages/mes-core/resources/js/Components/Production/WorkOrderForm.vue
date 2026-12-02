@@ -106,7 +106,7 @@
                 <!-- 너비 320px ( 11-18 — 240 에서는 품목 · LOT 이 잘렸다 ) · 품목 이름은 두 줄까지 -->
                 <div class="w-64 shrink-0 border rounded overflow-y-auto self-start max-h-full">
                     <button v-for="(l, i) in lines" :key="l._key" type="button"
-                        class="w-full text-left px-2.5 py-2 border-b last:border-b-0 transition-colors"
+                        class="w-full text-left px-3 py-3 border-b last:border-b-0 transition-colors"
                         :class="selected === i ? 'bg-blue-50' : 'hover:bg-gray-50'"
                         @click="selected = i">
                         <div class="flex items-start gap-1.5">
@@ -115,14 +115,15 @@
                             <span v-if="lineHasError(i)" class="text-red-500">•</span>
                             <button v-if="!l.work_order_idx && sheetEditable" type="button" class="text-gray-400 hover:text-red-500" title="저장 안 한 품목 지우기" @click.stop="removeLine(i)">✕</button>
                         </div>
-                        <div v-if="l._semiOf || l.parent_work_order_idx || l.item_kind === 'SEMI'" class="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-500">
+                        <div v-if="l._semiOf || l.parent_work_order_idx || l.item_kind === 'SEMI'" class="flex items-center gap-1.5 mt-1.5 text-[11px] text-gray-500">
                             <span class="shrink-0 whitespace-nowrap px-1 rounded bg-violet-50 text-violet-600">반제품</span>
                             <span v-if="semiParentNo(l)" class="truncate">{{ semiParentNo(l) }} 용</span>
                             <span v-if="l._semiStock !== null" class="ml-auto shrink-0" :class="l._semiStock >= num(l.target_qty) ? 'text-emerald-600' : ''">재고 {{ fmt(l._semiStock) }}</span>
                         </div>
-                        <div class="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
-                            <span class="shrink-0">{{ l.target_qty ? fmt(l.target_qty) : '—' }}</span>
-                            <span v-if="l.lot_no" class="min-w-0 truncate" :title="l.lot_no">{{ l.lot_no }}</span>
+                        <div class="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
+                            <!-- 지시 수량 + 단위 · LOT ( 12-02 · 실제 LOT 번호가 있을 때만 — 실적마다 생기는 방식은 표시 안 함 ) -->
+                            <span class="shrink-0">{{ l.target_qty ? `${fmt(l.target_qty)} ${l.spec_unit || ''}`.trim() : '—' }}</span>
+                            <span v-if="l.lot_no && l.lot_no !== '실적마다 생성'" class="min-w-0 truncate" :title="`LOT ${l.lot_no}`">LOT {{ l.lot_no }}</span>
                             <span class="ml-auto shrink-0 whitespace-nowrap font-semibold" :style="{ color: woStatusColor(l.status) }">{{ woStatusLabel(l.status) }}</span>
                         </div>
                     </button>

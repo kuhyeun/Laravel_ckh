@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 //   CREATE · RELOAD 는 공정 목록 통째 ( before_json · after_json = { base_routing_idx?, lines: [{ seq, process_idx }] } )
 //   ADD · REMOVE · MOVE · UPDATE 는 공정 한 줄 ( UPDATE 의 json = 바뀐 값만 )
 class RoutingChangeLog extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'routing_change_log';
     protected $primaryKey = 'log_idx';

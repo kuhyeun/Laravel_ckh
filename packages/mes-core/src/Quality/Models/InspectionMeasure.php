@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 //   검사 한 건 × 기준서 줄 하나 — 저장 때 기준서 줄의 복사본 + 시료별 측정값( measured ) + 판정( 서버가 매김 )
 //   기준서를 나중에 고쳐도 지난 성적서는 그대로 · 검사가 취소되면 같이 취소된 것으로 본다 ( 검사 기록에 딸림 )
 class InspectionMeasure extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'inspection_measure';
     protected $primaryKey = 'inspection_measure_idx';

@@ -272,6 +272,14 @@ html, body, button, input, select, textarea, .swal2-popup {
     padding: 0 14px;
   }
 
+  /* 목록 머리 도구 줄 ( 12-02 ) — 열 설정 · 엑셀( .grid-tool )과 같은 줄의 버튼은 모두 28px
+     화면마다 고치지 않게 :has 로 — 그 줄( 열 설정 · 엑셀을 바로 품은 칸 )의 BaseButton 까지 */
+  .grid-tool-btn { height: 28px; }
+  :where(div:has(> .grid-tool)) > .base-btn {
+    height: 28px;
+    padding: 0 10px;
+  }
+
   .base-btn:not(:disabled):hover {
     background: theme('colors.gray.100');
     border-color: theme('colors.gray.400');

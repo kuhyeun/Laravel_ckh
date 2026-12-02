@@ -67,7 +67,7 @@ const canDelete = computed(() => myPerm.value.can_delete === true);
 // 권한 레벨 표시용
 const LEVELS = { 0: '시스템관리자', 1: '관리자', 10: '중간관리자', 99: '사용자' };
 
-// ISO( '2026-09-02T08:03:58.000000Z' ) → '2026-09-02 08:03:58' ( 저장값 그대로, 타임존 변환 없음 )
+// ISO( '2026-09-02T17:03:58+09:00' — 서버가 KST 로 내보냄 · SerializesLocalDate 12-02 ) → '2026-09-02 17:03:58'
 function fmtDateTime(v) {
     if (!v) return '-';
     return String(v).replace('T', ' ').slice(0, 19);

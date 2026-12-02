@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 거래처 출고지 ( 거래처 1 : N )
 class PartnerSite extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'partner_site';
     protected $primaryKey = 'site_idx';

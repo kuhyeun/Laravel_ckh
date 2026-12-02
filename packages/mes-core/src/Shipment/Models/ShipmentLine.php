@@ -9,6 +9,7 @@ use MesCore\Order\Models\SalesOrderLine;
 
 // 출하 줄 — 수주 줄( 없으면 품목 출하 ) · 단가는 수주 줄에서 복사 · 출하검사 결과( inspect_status )
 class ShipmentLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'shipment_line';
     protected $primaryKey = 'shipment_line_idx';

@@ -38,6 +38,7 @@ Route::prefix('document')->name('document.')->middleware([UserAuth::class])->gro
     Route::prefix('cert')->name('cert.')->middleware(MenuAuth::class . ':Document/CertManage,can_read')->group(function() {
         Route::get('/orders', [\MesCore\Document\Controllers\CertController::class, 'orders'])->name('orders');
         Route::get('/lots', [\MesCore\Document\Controllers\CertController::class, 'lots'])->name('lots');
+        Route::get('/lotGroups', [\MesCore\Document\Controllers\CertController::class, 'lotGroups'])->name('lotGroups');   // LOT 목록 ( 12-02 )
         Route::get('/download/{attachmentIdx}', [\MesCore\Document\Controllers\CertController::class, 'download'])->whereNumber('attachmentIdx')->name('download');
     });
 

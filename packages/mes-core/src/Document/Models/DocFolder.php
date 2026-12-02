@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 문서관리 폴더 ( 11004 ) — 자기참조 계층 · 파일은 attachment( ref_type = doc_folder )
 class DocFolder extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     // 첨부 대상 이름 ( AttachmentService 등록 · attachment.ref_type )
     public const REF_TYPE = 'doc_folder';

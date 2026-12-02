@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 계측기 ( 12-01 · 계측기 관리 ) — 점검 이력은 GaugeCheck
 class Gauge extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'gauge';
     protected $primaryKey = 'gauge_idx';

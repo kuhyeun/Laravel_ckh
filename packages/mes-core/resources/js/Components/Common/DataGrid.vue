@@ -69,7 +69,7 @@ import { useGrid } from '@core/Composables/useGrid';
 import { useDelayedBusy } from '@core/Composables/useDelayedBusy';
 import { useModalStore } from '@core/Stores/modalStore';
 import GridColumnSettings from '@core/Components/Common/GridColumnSettings.vue';
-import { applyGridSetting, toSetting } from '@core/Utils/gridSetting';
+import { applyGridSetting, toSetting, isFlex } from '@core/Utils/gridSetting';
 
 const PER_PAGE_OPTIONS = [20, 50, 100, 200];
 
@@ -164,16 +164,27 @@ function openSettings() {
 }
 
 // 끌어서 바꾼 너비 : 잠깐 모았다가 저장
+//   남는 폭을 채우는 열( 코드에 width 없음 · minWidth )은 끈 너비를 「최소 너비」로 — 고정하지 않는다 ( 12-02 )
+//   TUI 는 끈 열을 고정 너비로 바꿔 버려 그 열을 줄이면 오른쪽이 비었다 → 끌기가 끝나면 열을 다시 입혀 채우는 열이 남는 폭을 다시 나눈다
 let widthTimer = null;
+let relayoutTimer = null;
 function onColumnResize(ev) {
+    let flex = false;
     (ev.resizedColumns ?? []).forEach(({ columnName, width }) => {
         const c = gridColumns.value.find(x => x.name === columnName && x._origHeader !== undefined);
-        if (c) { c._savedWidth = Math.round(width); c.width = Math.round(width); }
+        if (!c) return;
+        c._savedWidth = Math.round(width);
+        if (isFlex(c)) { c.minWidth = Math.round(width); delete c.width; flex = true; }
+        else c.width = Math.round(width);
     });
     clearTimeout(widthTimer);
     widthTimer = setTimeout(() => saveSetting(toSetting(gridColumns.value)).catch(() => {}), 800);
+    if (flex) {
+        clearTimeout(relayoutTimer);
+        relayoutTimer = setTimeout(() => applyColumns(gridColumns.value.map(c => ({ ...c }))), 200);   // 끄는 동안은 기다렸다가 한 번
+    }
 }
-onBeforeUnmount(() => clearTimeout(widthTimer));
+onBeforeUnmount(() => { clearTimeout(widthTimer); clearTimeout(relayoutTimer); });
 
 // 칸이 아닌 곳( 그리드 바깥 · 그리드 안 빈 곳 · 머리 )을 누르면 칸 포커스 · 선택 테두리를 뺀다
 //   오른쪽 클릭 메뉴( 복사는 포커스 칸을 쓴다 ) · 편집기 · 그리드 달력은 그대로 둔다

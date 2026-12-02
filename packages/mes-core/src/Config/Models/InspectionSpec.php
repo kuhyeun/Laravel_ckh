@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 //           검사 창( 공정검사 )에서 기본 기준서가 먼저 골라지고 다른 것으로 바꿔 볼 수 있다
 //   11-23 : 기본 기준서를 검사 종류별로( default_incoming · default_process · default_shipping — 종류마다 하나 ) · 줄의 시료 수 ( 성적서 — docs/검사성적서-설계.md )
 class InspectionSpec extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'inspection_spec';
     protected $primaryKey = 'inspection_spec_idx';

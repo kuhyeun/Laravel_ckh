@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 //   routing_line_idx = 투입 지점이자 소요 조건. 라우팅의 "줄"을 가리킨다( 공정 마스터가 아님 )
 //   substitutes = 대체 자재 N ( 이 줄 대신 쓸 수 있는 자재 · 소요는 대체 자재 기준 )
 class BomLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'bom_line';
     protected $primaryKey = 'bom_line_idx';

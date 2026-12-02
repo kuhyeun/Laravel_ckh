@@ -10,6 +10,7 @@ use MesCore\Basic\Services\PolicyService;
 //   format_spec = 요소의 순서 있는 목록. render() 가 요소 값을 구분자로 이어 번호를 만든다
 //   ( 화면 미리보기와 나중의 실제 발행이 같은 조립 규칙을 쓰도록 여기에 둔다 )
 class LotRule extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'lot_rule';
     protected $primaryKey = 'lot_rule_idx';

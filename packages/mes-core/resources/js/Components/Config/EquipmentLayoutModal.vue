@@ -309,8 +309,8 @@ async function close() {
 .box { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; border-radius: 8px; touch-action: none; }
 .equip { background: theme('colors.blue.50'); border: 2px solid theme('colors.blue.400'); color: theme('colors.blue.900'); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
 .equip:hover { border-color: theme('colors.blue.600'); }
-.eq-name { font-size: 18px; font-weight: 700; line-height: 1.2; padding: 0 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eq-code { font-size: 13px; color: theme('colors.blue.700'); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-name { font-size: 24px; font-weight: 700; line-height: 1.2; padding: 4px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-code { font-size: 16px; color: theme('colors.blue.700'); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zone { background: theme('colors.gray.100 / 70%'); border: 2px dashed theme('colors.gray.400'); color: theme('colors.gray.500'); }
 .zone-label { font-size: 20px; font-weight: 600; padding: 0 6px; }
 .sel { outline: 3px solid theme('colors.amber.400'); outline-offset: 2px; z-index: 5; }

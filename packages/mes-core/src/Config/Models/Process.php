@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 공정 ( BAS-04 )
 class Process extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'process';
     protected $primaryKey = 'process_idx';

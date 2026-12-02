@@ -152,7 +152,8 @@ watch([days, basis, lead, subtract, overdue], () => { result.value = null; picke
 // 기간 미리보기 ( 계산 전에도 )
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 const range = computed(() => {
-    const base = props.today || addDays(new Date().toISOString().slice(0, 10), 0);
+    const now = new Date();
+    const base = props.today || addDays(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, 0);   // 내 PC 날짜 ( 12-02 · toISOString 은 UTC )
     const n = Math.max(0, parseInt(days.value, 10) || 0), l = Math.max(0, parseInt(lead.value, 10) || 0);
     return result.value
         ? { from: result.value.from, to: result.value.to, dueFrom: result.value.due_from, dueTo: result.value.due_to }

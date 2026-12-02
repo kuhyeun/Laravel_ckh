@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 // 공정별 사용 가능 설비 ( 공정 1 : N )
 //   setup_loss : 설비가 못 쓰게 만드는 길이 ( 자재가 아니라 공정 × 설비의 성질, ADR 0010 )
 class ProcessEquipment extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'process_equipment';
     protected $primaryKey = 'process_equipment_idx';

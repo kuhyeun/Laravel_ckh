@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 // 제조리드타임 ( BAS-09 )
 //   item_idx = NULL 이 기본값. 품목 행이 있으면 그 행만 쓰고 빈 칸은 0, 없으면 기본값
 class LeadTime extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'lead_time';
     protected $primaryKey = 'lead_time_idx';

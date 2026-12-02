@@ -18,7 +18,7 @@
 
         <!-- 합계 -->
         <div class="grid grid-cols-5 gap-2 mb-3 shrink-0">
-            <div v-for="c in cards" :key="c.key" class="px-4 py-2.5 rounded border bg-white" :class="c.border">
+            <div v-for="c in cards" :key="c.key" class="px-4 py-2.5 rounded border-2 bg-white" :class="c.border">
                 <p class="text-xs text-gray-500">{{ c.label }}</p>
                 <p class="text-xl font-bold tabular-nums" :class="c.text">{{ won(summary[c.key]) }}</p>
                 <p class="text-[11px] text-gray-400">{{ c.hint }}</p>
@@ -76,11 +76,11 @@ const partnerFilterOptions = computed(() => [{ value: '', label: '고객사 전�
 const summary = reactive({ order: 0, ship: 0, invoice: 0, unship: 0, price_diff: 0 });
 const won = (v) => `${fmtNum(Math.round(Number(v) || 0))}`;
 const cards = computed(() => [
-    { key: 'order',      label: '수주 금액',      hint: '수량 × 수주 단가',              border: 'border-gray-200',  text: 'text-gray-900' },
-    { key: 'ship',       label: '출하 금액',      hint: '출하 완료만',                    border: 'border-blue-200',  text: 'text-blue-700' },
-    { key: 'invoice',    label: '거래명세서 금액', hint: '유효한 명세서 공급가액',          border: 'border-indigo-200', text: Math.round(summary.invoice) !== Math.round(summary.ship) ? 'text-red-600' : 'text-indigo-700' },
-    { key: 'unship',     label: '미출하 금액',    hint: '( 수주 − 출하 수량 ) × 수주 단가', border: 'border-amber-200', text: summary.unship < 0 ? 'text-red-600' : summary.unship > 0 ? 'text-amber-700' : 'text-gray-400' },
-    { key: 'price_diff', label: '단가 차이',      hint: '출하 단가를 바꾼 만큼',           border: 'border-red-200',   text: Math.round(summary.price_diff) !== 0 ? 'text-red-600' : 'text-gray-400' },
+    { key: 'order',      label: '수주 금액',      hint: '수량 × 수주 단가',              border: 'border-gray-300',  text: 'text-gray-900' },
+    { key: 'ship',       label: '출하 금액',      hint: '출하 완료만',                    border: 'border-blue-300',  text: 'text-blue-700' },
+    { key: 'invoice',    label: '거래명세서 금액', hint: '유효한 명세서 공급가액',          border: 'border-indigo-300', text: Math.round(summary.invoice) !== Math.round(summary.ship) ? 'text-red-600' : 'text-indigo-700' },
+    { key: 'unship',     label: '미출하 금액',    hint: '( 수주 − 출하 수량 ) × 수주 단가', border: 'border-amber-300', text: summary.unship < 0 ? 'text-red-600' : summary.unship > 0 ? 'text-amber-700' : 'text-gray-400' },
+    { key: 'price_diff', label: '단가 차이',      hint: '출하 단가를 바꾼 만큼',           border: 'border-red-300',   text: Math.round(summary.price_diff) !== 0 ? 'text-red-600' : 'text-gray-400' },
 ]);
 
 // ---- 그리드 ----

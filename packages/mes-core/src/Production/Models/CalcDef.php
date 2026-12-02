@@ -7,6 +7,7 @@ use MesCore\Support\RecordsAccount;
 
 // 자재소요 계산식 — docs/자재소요-계산-설계.md §7. 등록 화면( SYS-13 )은 Phase 2 — 지금은 내장 3종( CalcDefSeeder )
 class CalcDef extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'calc_def';

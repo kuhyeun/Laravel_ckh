@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use MesCore\Database\Factories\Menu\MenuFactory;
 
 class Menu extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use HasFactory;
 
     protected static function newFactory() {

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 // BOM ( BAS-03 ) — 품목 × 버전. 변경 한 번이 버전 하나이므로 버전 목록이 곧 변경 이력
 //   owner_type : ITEM 품목 BOM( BOM관리 · scopeItemBoms ) / ORDER_LINE 수주 줄 자재( 수주 저장 때 품목 BOM 복사 · 목록에 안 보임 )
 class Bom extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     const OWNER_ITEM       = 'ITEM';
     const OWNER_ORDER_LINE = 'ORDER_LINE';

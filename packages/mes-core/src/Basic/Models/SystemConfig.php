@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
  *      두 컬럼을 WHERE 조건으로 쓰도록 교정 ( 이게 없으면 한 컬럼만으로 갱신/삭제됨 )
  */
 class SystemConfig extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table = 'system_config';
 

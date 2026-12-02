@@ -108,6 +108,10 @@ class ProcessController extends Controller {
             return response()->json(['message' => 'NotFound'], 404);
         }
 
+        // 새 공정인데 공정코드를 비웠으면 자동으로 ( PR-01 … · CodeGenerator · 12-02 ) — 수정은 지금처럼 필수
+        if (!$process->exists && trim((string) $request->input('process_code')) === '') {
+            $request->merge(['process_code' => \MesCore\Config\Services\CodeGenerator::process()]);
+        }
         $validated = $request->validate([
             'process_code'    => ['required', 'string', 'max:30', Rule::unique('process', 'process_code')->ignore($idx, 'process_idx')],
             'process_name'    => 'required|string|max:60',

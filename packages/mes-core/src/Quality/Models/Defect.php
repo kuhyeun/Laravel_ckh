@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 불량 — 입고 · 공정 · 출하 검사 불합격분 ( DefectService ). 유형 = DEFECT_TYPE · 검사 취소면 is_canceled = Y
 class Defect extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'defect';
     protected $primaryKey = 'defect_idx';

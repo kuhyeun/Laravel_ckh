@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 //   BOM 의 투입 지점이 이 IDX 를 가리킨다 → 순서를 바꿔도 참조 유지
 //   source_routing_line_idx : 복사해 온 원본 줄 ( ② ← 틀 · ③ ← ② ) — 화면에서 더한 공정이면 NULL
 class RoutingLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'routing_line';
     protected $primaryKey = 'routing_line_idx';

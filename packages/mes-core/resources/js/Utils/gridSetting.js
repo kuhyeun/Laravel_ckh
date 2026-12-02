@@ -5,6 +5,8 @@
 //   저장에 없는 열( 새로 생긴 열 )은 끝에 보이게 붙고, 저장에만 있는 열( 없어진 열 )은 무시한다
 
 export const isSettable = (c) => !!c.name && !c.name.startsWith('_') && c.name !== 'mesDetail' && !c.hidden;
+// 남는 폭을 채우는 열 — 화면 코드에 width 가 없는 열( minWidth 만 · 아무것도 없음 ) ( 12-02 )
+export const isFlex = (c) => (c._origWidth !== undefined ? c._origWidth : c.width) == null;
 
 /**
  * 화면 열 + 저장 설정 → 그리드에 줄 열
@@ -30,7 +32,8 @@ export function applyGridSetting(base, saved) {
             hidden,
             _userHidden: hidden,
             _savedWidth: s.width ?? null,
-            ...(s.width ? { width: s.width } : {}),
+            // 저장한 너비 : 고정 열 = width / 남는 폭을 채우는 열( 코드에 width 없음 · minWidth ) = 최소 너비 ( 12-02 — 고정하면 다른 열을 줄였을 때 오른쪽이 비었다 )
+            ...(s.width ? (isFlex(c) ? { minWidth: s.width } : { width: s.width }) : {}),
         });
     }
     for (const c of byName.values()) ordered.push({ ...c, _origHeader: c.header, _origWidth: c.width ?? null, _userHidden: false, _savedWidth: null });

@@ -61,19 +61,61 @@ class CertController extends Controller {
     }
 
     // ---- [LOT] ----
+    public const NO_LOT = '( LOT 없음 )';   // LOT 을 못 찾은 파일 ( 출하 배정 전 등 )
+
+    // 왼쪽 : LOT 목록 ( 12-02 — LOT 하나에 성적서 여럿 · 고르면 오른쪽에 그 LOT 의 파일 ) — 파일이 LOT 여럿에 걸리면 각 LOT 에 다 센다
+    public function lotGroups(Request $request) {
+        $v = $this->lotFilter($request);
+        $groups = [];
+        foreach ($this->lotRows($v) as $r) {
+            foreach ($r['lots'] ?: [self::NO_LOT] as $lot) {
+                $g = $groups[$lot] ??= ['lot_no' => $lot, 'item_code' => $r['item_code'], 'item_name' => $r['item_name'], 'item_spec' => $r['item_spec'],
+                                        'insp' => [], 'file_count' => 0, 'last_at' => '', 'partners' => []];
+                $g['insp'][$r['insp_type']] = true;
+                $g['file_count']++;
+                if ($r['created_at'] > $g['last_at']) $g['last_at'] = $r['created_at'];
+                if ($r['partner_name']) $g['partners'][$r['partner_name']] = true;
+                $groups[$lot] = $g;
+            }
+        }
+        $rows = collect($groups)->map(fn ($g) => [...$g, 'insp' => array_keys($g['insp']), 'partner_text' => implode(', ', array_keys($g['partners']))])
+            ->sortByDesc('last_at')->values();
+        if (($v['export'] ?? '0') === '1') return response()->json(['rows' => $rows]);
+        $per = (int) ($v['perPage'] ?? 50);
+        $page = max(1, min((int) ($v['page'] ?? 1), (int) max(1, ceil($rows->count() / $per))));
+        return response()->json(['rows' => $rows->forPage($page, $per)->values(), 'total' => $rows->count(), 'page' => $page, 'perPage' => $per]);
+    }
+
+    // 오른쪽 · 엑셀 : 파일 줄 — lot_no 를 주면 그 LOT 의 파일만 ( 12-02 )
     public function lots(Request $request) {
-        $v = $request->validate([
+        $v = $this->lotFilter($request);
+        $rows = $this->lotRows($v);
+        if (!empty($v['lot_no'])) {
+            $rows = $rows->filter(fn ($r) => $v['lot_no'] === self::NO_LOT ? !$r['lots'] : in_array($v['lot_no'], $r['lots'], true))->values();
+        }
+        if (($v['export'] ?? '0') === '1' || !empty($v['lot_no'])) return response()->json(['rows' => $rows]);
+        $per = (int) ($v['perPage'] ?? 50);
+        $page = max(1, min((int) ($v['page'] ?? 1), (int) max(1, ceil($rows->count() / $per))));
+        return response()->json(['rows' => $rows->forPage($page, $per)->values(), 'total' => $rows->count(), 'page' => $page, 'perPage' => $per]);
+    }
+
+    private function lotFilter(Request $request): array {
+        return $request->validate([
             'from'         => 'nullable|date_format:Y-m-d',
             'to'           => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'insp_type'    => ['nullable', Rule::in(array_keys(self::INSP_REFS))],
             'category'     => 'nullable|string|max:30',   // 비우면 전부 · 화면 기본 CERT
             'keyword'      => 'nullable|string|max:100',
             'search_field' => 'nullable|in:lot_no,item_code,item_name,ref_no,file_name',
+            'lot_no'       => 'nullable|string|max:100',
             'page'         => 'nullable|integer|min:1',
             'perPage'      => 'nullable|integer|in:20,50,100,200',
             'export'       => 'nullable|in:0,1',
         ], [], ['from' => '시작일', 'to' => '종료일']);
+    }
 
+    // 조건에 맞는 파일 줄 ( 검사별로 모아 검색어 · 정렬 )
+    private function lotRows(array $v): Collection {
         $types = !empty($v['insp_type']) ? [$v['insp_type']] : array_keys(self::INSP_REFS);
         $rows = collect();
         foreach ($types as $t) $rows = $rows->concat($this->{'rows' . ucfirst(strtolower($t))}($v));
@@ -94,13 +136,8 @@ class CertController extends Controller {
                 default     => $lotHit($r) || $has($r['item_code']) || $has($r['item_name']) || $has($r['ref_no']) || $has($r['file_name']),
             });
         }
-        $rows = $rows->sortByDesc(fn ($r) => $r['created_at'] . sprintf('%012d', $r['attachment_idx']))->values()
+        return $rows->sortByDesc(fn ($r) => $r['created_at'] . sprintf('%012d', $r['attachment_idx']))->values()
             ->map(fn ($r) => $r + ['lot_text' => implode(', ', $r['lots'])]);
-
-        if (($v['export'] ?? '0') === '1') return response()->json(['rows' => $rows]);
-        $per = (int) ($v['perPage'] ?? 50);
-        $page = max(1, min((int) ($v['page'] ?? 1), (int) max(1, ceil($rows->count() / $per))));
-        return response()->json(['rows' => $rows->forPage($page, $per)->values(), 'total' => $rows->count(), 'page' => $page, 'perPage' => $per]);
     }
 
     public function download(int $attachmentIdx) {

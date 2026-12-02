@@ -7,6 +7,7 @@ use MesCore\Support\RecordsAccount;
 
 // 문서 양식 ( A4 — 발주서 · 출하지시서 · 11-18 ) — 문서 종류별 기본 양식 하나. 배치는 design ( DocTemplateController 가 검사 )
 class DocTemplate extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'doc_template';

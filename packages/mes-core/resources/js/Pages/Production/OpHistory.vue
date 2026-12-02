@@ -371,7 +371,7 @@ const sheetPct = (s) => {
     return t > 0 ? Math.round(s.lines.reduce((a, l) => a + Math.min(l.received_qty, l.target_qty), 0) / t * 100) : 0;
 };
 const sheetState = (s) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;   // 오늘 = 내 PC 날짜 ( 12-02 · toISOString 은 UTC 라 오전 9 시 전엔 어제였다 )
     if (s.status !== 'DONE' && s.due_date && s.due_date < today) return { label: '지연', badge: 'bg-red-50 text-red-600' };
     return { DONE: { label: '완료', badge: 'bg-green-50 text-green-700' }, RUN: { label: '진행', badge: 'bg-blue-50 text-blue-700' } }[s.status] ?? { label: '대기', badge: 'bg-gray-100 text-gray-600' };
 };

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 공지사항 ( 11-27 ) — 모니터링 화면 아래에 흐르는 글 · 게시 기간( 일시 — 비우면 항상 ) · 사용( N = 숨김 )
 class Notice extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'notice';
     protected $primaryKey = 'notice_idx';

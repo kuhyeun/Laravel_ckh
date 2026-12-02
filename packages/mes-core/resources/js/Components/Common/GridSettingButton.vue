@@ -3,7 +3,7 @@
 <template>
     <button
         type="button"
-        class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+        class="grid-tool grid-tool-btn inline-flex items-center gap-1 px-2 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50"
         title="열 설정 ( 표시 · 이름 · 순서 )"
         :disabled="!grid"
         @click="grid?.openSettings()"

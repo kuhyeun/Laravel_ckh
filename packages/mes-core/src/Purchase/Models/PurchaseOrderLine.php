@@ -8,6 +8,7 @@ use MesCore\Config\Models\Item;
 
 // 발주 줄 ( PUR-02 ) — 입고 예정일 · 단가는 줄에 저장 ( 품목 단가를 나중에 바꿔도 그대로 )
 class PurchaseOrderLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'purchase_order_line';
     protected $primaryKey = 'purchase_order_line_idx';

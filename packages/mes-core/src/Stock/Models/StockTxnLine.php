@@ -11,6 +11,7 @@ use MesCore\Support\RecordsAccount;
 // 수불 전표 줄 — 검사대기 줄은 원장에 쓰지 않으므로 여기에 담는다
 //   pass_qty = 재고에 잡힌 수량 ( 무검사면 수량 그대로, 검사면 합격 수량 )
 class StockTxnLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'stock_txn_line';

@@ -9,6 +9,7 @@ use MesCore\Order\Models\SalesOrderLine;
 
 // 작업지시 ↔ 수주 줄 — 분할( 한 수주 줄 → 지시 여럿 ) · 병합( 한 지시 ← 수주 줄 여럿 )
 class WorkOrderSource extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'work_order_source';
     protected $primaryKey = 'work_order_source_idx';

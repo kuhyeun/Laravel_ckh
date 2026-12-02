@@ -167,6 +167,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
+import { ymd } from '@core/Utils/calendar';
 
 const props = defineProps({
     claimIdx:  { type: Number,   default: null },   // 있으면 수정
@@ -222,7 +223,7 @@ function openItemsMulti() {
         }),
     }, { size: 'xl' });
 }
-const today = ref(new Date().toISOString().slice(0, 10));
+const today = ref(ymd(new Date()));   // 서버 today 를 받기 전 기본값 — 내 PC 날짜 ( 12-02 · toISOString 은 UTC 라 오전 9 시 전엔 어제였다 )
 
 const savedLines = computed(() => lines.value.filter(l => l.claim_line_idx));
 // 저장 줄 = 수량을 넣은 줄 ( 서버 오류 키 lines.N 은 이 순서 )

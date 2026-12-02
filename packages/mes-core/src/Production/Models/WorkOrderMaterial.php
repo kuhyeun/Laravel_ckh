@@ -12,6 +12,7 @@ use MesCore\Support\RecordsAccount;
 //   is_extra     : Y = BOM 외 자재 ( 출고 창의 [+ 자재 추가] — bom_line_idx NULL · qty_per 0 · 지시를 다시 저장해도 남는다 )
 //   substitute_of_idx : 대체 자재 행이면 주 자재 행 — 자기 소요( qty_per · 계산식 ) · 출고 합계를 따로 가진다 ( docs/대체자재-수주자재-설계.md )
 class WorkOrderMaterial extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'work_order_material';

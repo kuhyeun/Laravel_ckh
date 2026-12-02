@@ -9,6 +9,7 @@ use MesCore\Config\Models\Item;
 // 생산계획 — 품목 하나를 언제 얼마나 만들지 · 수주 줄 여럿을 담는다( sources ) ( 선택 단계 · docs/생산계획-설계.md )
 //   상태 : 저장하는 값은 계획 · 취소뿐. 화면 상태( 계획 · 지시 일부 · 지시 완료 · 취소 )는 지시 수량으로 ( displayStatus )
 class ProductionPlan extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'production_plan';
     protected $primaryKey = 'production_plan_idx';

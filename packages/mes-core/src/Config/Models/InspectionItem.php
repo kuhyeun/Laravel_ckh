@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 // 검사항목 ( BAS-11 )
 //   정량 : 이름 · 방법 · 단위 / 정성 : 이름 · 방법 · 판정 기준
 class InspectionItem extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'inspection_item';
     protected $primaryKey = 'inspection_item_idx';

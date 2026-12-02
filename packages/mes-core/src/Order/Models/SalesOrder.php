@@ -9,6 +9,7 @@ use MesCore\Config\Models\Partner;
 // 수주 머리 ( SAL-02 ) — docs/screens/30-수주.md
 //   저장 · 채번 · 삭제는 SalesOrderService ( 머리 + 줄 한 트랜잭션 )
 class SalesOrder extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'sales_order';
     protected $primaryKey = 'sales_order_idx';

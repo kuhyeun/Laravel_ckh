@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 //   ITEM       : ② 품목 전용 — 품목 저장 때 틀을 복사 ( item.routing_idx 가 이것을 가리킨다 )
 //   ORDER_LINE : ③ 수주 줄 전용 — 수주 저장 때 ② 를 복사
 class Routing extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     const OWNER_TEMPLATE   = 'TEMPLATE';
     const OWNER_ITEM       = 'ITEM';

@@ -28,7 +28,7 @@
                 <span class="text-sm font-semibold text-gray-600">수주 진행 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-1.5">
                     <!-- 선택 품목 출하 ( 12-01 · 출하관리 쓰기 권한 ) — 출하 가능( 생산 − 출하 − 출하대기 )이 있는 수주 줄을 체크 → 새 출하 창에 담는다 -->
-                    <BaseButton v-if="canShip" class="h-[28px]" size="sm" variant="primary" :disabled="!shipChecked.length" @click="openShip">선택 품목 출하 ( {{ shipChecked.length }} )</BaseButton>
+                    <BaseButton v-if="canShip" variant="primary" :disabled="!shipChecked.length" @click="openShip">선택 품목 출하 ( {{ shipChecked.length }} )</BaseButton>
                     <GridSettingButton :grid="mainGrid" />
                     <ExcelExportButton :rows="exportRows" :columns="shownExportColumns" filename="수주진행" />
                 </div>
@@ -137,7 +137,7 @@ const opCell = (r) => {
 const qtyOf = (done, total, color, unit = '') => `${tint(color, fmtNum(done))} ${muted(`/ ${fmtNum(total)}${unit ? ' ' + escapeHtml(unit) : ''}`)}`;
 
 const columns = [
-    { header: '수주번호', name: 'order_no', width: 180, sortable: true, className: 'cursor-pointer', lockHide: true,
+    { header: '수주번호', name: 'order_no', width: 200, sortable: true, className: 'cursor-pointer', lockHide: true,
       formatter: ({ row }) => row.is_wo ? muted(`└ ${escapeHtml(row.wo_no)}`) : row.is_line ? `${row.order_no} - ${row.line_no}` : row.order_no },
     { header: '수주일', name: 'order_date', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: ditto(r => r.order_date ?? '') },

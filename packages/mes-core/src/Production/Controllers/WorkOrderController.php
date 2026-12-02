@@ -275,6 +275,7 @@ class WorkOrderController extends Controller {
             'ops'         => $routingIdx ? $this->opsFromRouting((int) $routingIdx) : [],
             'bom'         => $this->bomPreview($item->item_idx, !empty($v['sales_order_line_idx']) ? (int) $v['sales_order_line_idx'] : null),
             'scan_qty'    => (float) ($item->pack_qty ?: 1),
+            'spec_unit'   => $item->spec_unit,   // 줄 목록 「50 EA」 ( 12-02 )
             // 먼저 만들 하위 반제품 ( 깊은 것부터 · 개당 소요 · 현재고 ) — 화면의 "반제품 함께 지시"
             'semi_parts'  => app(\MesCore\Production\Services\SemiPartService::class)
                 ->forProduct($item->item_idx, !empty($v['sales_order_line_idx']) ? (int) $v['sales_order_line_idx'] : null),
@@ -417,7 +418,7 @@ class WorkOrderController extends Controller {
             'item_short'     => \MesCore\Config\Models\Item::labelOf($w->item, true),   // 머리 행 요약용
             'spec_unit'      => $w->item?->spec_unit,
             'target_qty'     => (float) $w->target_qty,
-            'lot_no'         => $w->isRunLot() ? '실적별' : $w->lot?->lot_no,   // RUN 방식 = 실적마다 LOT
+            'lot_no'         => $w->isRunLot() ? '실적마다 생성' : $w->lot?->lot_no,   // RUN 방식 = 실적마다 LOT
             'order_summary'  => $orderNos->isEmpty() ? '' : $orderNos->first() . ($orderNos->count() > 1 ? ' 외 ' . ($orderNos->count() - 1) : ''),
             'ops_count'      => $w->ops_count,
             'done_ops_count' => $w->done_ops_count,
@@ -581,7 +582,7 @@ class WorkOrderController extends Controller {
             'spec_unit'      => $w->item?->spec_unit,
             'routing_idx'    => $w->routing_idx,
             'bom_idx'        => $w->bom_idx,
-            'lot_no'         => $w->isRunLot() ? '실적별' : $w->lot?->lot_no,   // RUN 방식 = 실적마다 LOT
+            'lot_no'         => $w->isRunLot() ? '실적마다 생성' : $w->lot?->lot_no,   // RUN 방식 = 실적마다 LOT
             'lot_rule_idx'   => $w->lot_rule_idx,
             'target_qty'     => (float) $w->target_qty,
             'scan_qty'       => (float) $w->scan_qty,

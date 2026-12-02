@@ -9,6 +9,7 @@ use MesCore\Support\RecordsAccount;
 // 바코드 라벨 발행 — LOT 하나 × 장수( 자재식별표 · 현품표 — 11-25 출하 줄 라벨은 없앰 ). 번호는 UNIQUE 아님 ( 같은 번호 재발행 )
 //   지우지 않는다 ( 번호가 이미 밖에 붙어 있다 ) — 폐기는 status = SCRAPPED + 사유
 class BarcodeLabel extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'barcode_label';

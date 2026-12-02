@@ -8,6 +8,7 @@ use MesCore\Order\Models\SalesOrderLine;
 
 // 생산계획 ↔ 수주 줄 ( 계획 하나에 수주 여럿 — 이 계획에 담은 수량 )
 class ProductionPlanSource extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'production_plan_source';
     protected $primaryKey = 'production_plan_source_idx';

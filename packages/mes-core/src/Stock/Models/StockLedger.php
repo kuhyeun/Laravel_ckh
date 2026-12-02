@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 // 재고 원장 — 추가만. 고치지 않고 역분개( reverses_idx / reversed_by_idx )로 되돌린다
 //   쓰는 곳은 StockService 하나. 화면 조회에서 GROUP BY 하지 않는다 ( 현재고는 stock_balance )
 class StockLedger extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'stock_ledger';
     protected $primaryKey = 'stock_ledger_idx';

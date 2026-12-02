@@ -9,6 +9,7 @@ use MesCore\Config\Models\Partner;
 // 발주 머리 ( PUR-02 ) — docs/screens/40-구매자재.md
 //   수주( SalesOrder )와 같은 모양. 저장 · 채번 · 삭제는 PurchaseOrderService
 class PurchaseOrder extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'purchase_order';
     protected $primaryKey = 'purchase_order_idx';

@@ -10,6 +10,7 @@ use MesCore\Support\RecordsAccount;
 //   품목 줄( work_order ) 여럿을 지시 한 장으로. 착수 · 기한 · 담당 · 비고는 지시서에만
 //   상태는 품목 줄에서 정해진다 ( WorkOrderSheetService::refreshStatus )
 class WorkOrderSheet extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'work_order_sheet';

@@ -15,8 +15,9 @@
         <template v-else>
             <!-- 기본 -->
             <div class="grid grid-cols-2 gap-x-4 gap-y-3">
-                <FormField label="공정코드" required :error="errors.process_code">
-                    <BaseInput v-model="form.process_code" class="w-full" placeholder="예: OP-020" :disabled="readonly" />
+                <!-- 새 공정은 비우면 자동( PR-01 … · 12-02 ) · 수정은 필수 -->
+                <FormField label="공정코드" :required="isEdit" :hint="isEdit ? '' : '비우면 자동'" :error="errors.process_code">
+                    <BaseInput v-model="form.process_code" class="w-full" :placeholder="isEdit ? '예: OP-020' : '비우면 자동 ( 예: PR-01 )'" :disabled="readonly" />
                 </FormField>
                 <FormField label="공정명" required :error="errors.process_name">
                     <BaseInput v-model="form.process_name" class="w-full" :disabled="readonly" />
@@ -70,7 +71,7 @@
                     <div>
                         <span class="text-sm font-semibold text-gray-600">사용 가능 설비</span>
                         <span v-if="form.process_type === 'EQUIPMENT'" class="ml-1 text-xs text-red-500">* 설비생산은 1개 이상 필수</span>
-                        <p class="text-xs text-gray-400 mt-0.5">물림·세팅 손실은 이 설비에 물릴 때 못 쓰게 되는 길이입니다( 품목 단위, 자르지 않는 공정은 0 ).</p>
+                        <p class="text-xs text-gray-400 mt-0.5">물림·세팅 손실은 이 설비에 물릴 때 못 쓰게 되는 길이입니다( 품목 단위, 자르지 않는 공정은 0 )</p>
                     </div>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="!availableEquipments.length" @click="addEquipment">+ 설비</BaseButton>
                 </div>

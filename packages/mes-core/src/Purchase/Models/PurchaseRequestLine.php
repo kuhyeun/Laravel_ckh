@@ -7,6 +7,7 @@ use MesCore\Config\Models\Item;
 
 // 구매요청 품목 ( 11-30 )
 class PurchaseRequestLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'purchase_request_line';
     protected $primaryKey = 'purchase_request_line_idx';

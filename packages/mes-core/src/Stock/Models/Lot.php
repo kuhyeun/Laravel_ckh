@@ -14,6 +14,7 @@ use MesCore\Support\RecordsAccount;
 //     모델의 lot_no 를 읽으면 표시 번호가 나온다 ( 관계로 부를 때 lot_title 도 같이 고를 것 — 'lot:lot_idx,lot_no,lot_title' )
 //     원번호 = original_no ( getRawOriginal ) · 쿼리 빌더는 Lot::showSql('l') · 검색은 Lot::whereNoLike()
 class Lot extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'lot';

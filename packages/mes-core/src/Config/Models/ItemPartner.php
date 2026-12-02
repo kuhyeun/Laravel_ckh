@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 품목 거래처 ( 품목 1 : N · 11-25 ) — 구매처만 · is_main = 주 거래처( 품목당 하나 )
 class ItemPartner extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'item_partner';
     protected $primaryKey = 'item_partner_idx';

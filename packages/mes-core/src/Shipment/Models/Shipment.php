@@ -10,6 +10,7 @@ use MesCore\Config\Models\Partner;
 // 출하 머리 = 출하 건 · 출하지시서 ( SHP-02 ) — docs/screens/60-출하.md
 //   단계 : 출하대기( WAIT ) → 결재( approval_status ) → 출하검사( 줄 inspect_status ) → 출하처리( DONE ) — 처리 · 판정은 ShipmentService
 class Shipment extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'shipment';
     protected $primaryKey = 'shipment_idx';

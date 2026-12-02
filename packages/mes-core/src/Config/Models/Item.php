@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 // 품목 마스터 ( BAS-02 )
 class Item extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'item';
     protected $primaryKey = 'item_idx';

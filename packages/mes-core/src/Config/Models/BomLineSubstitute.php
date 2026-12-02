@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 
 // BOM 대체 자재 ( 자재 줄 1 : N ) — 주 자재 대신 쓸 수 있는 자재 · 소요는 이 자재 기준 ( docs/대체자재-수주자재-설계.md )
 class BomLineSubstitute extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'bom_line_substitute';
     protected $primaryKey = 'bom_line_substitute_idx';

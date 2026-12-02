@@ -8,10 +8,10 @@
      - label  : 버튼 글자 ( 기본 '엑셀' — 한 건 출력 양식이면 '발주서' 등 )
      - 양식은 개발자가 만들어 배포한다 — 사용자는 고르기만 한다 -->
 <template>
-    <div ref="root" class="relative inline-block">
+    <div ref="root" class="grid-tool relative inline-block">
         <button
             type="button"
-            class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+            class="grid-tool-btn inline-flex items-center gap-1 px-2 text-xs rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50"
             :disabled="busy || disabled"
             @click="onClick"
         >

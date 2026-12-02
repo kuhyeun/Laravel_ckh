@@ -8,6 +8,7 @@ use MesCore\Auth\Models\User;
 
 // 첨부파일 ( CMP-03 ) — ref_type + ref_idx 로 어떤 대상에도 붙는다. 저장 · 삭제는 AttachmentService
 class Attachment extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'attachment';
     protected $primaryKey = 'attachment_idx';

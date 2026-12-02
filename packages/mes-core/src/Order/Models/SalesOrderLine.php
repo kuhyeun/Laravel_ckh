@@ -9,6 +9,7 @@ use MesCore\Production\Models\WorkOrderSource;
 
 // 수주 줄 ( SAL-02 ) — 품목별 납품일 · 단가는 줄에 저장 ( 품목 단가를 나중에 바꿔도 그대로 )
 class SalesOrderLine extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'sales_order_line';
     protected $primaryKey = 'sales_order_line_idx';

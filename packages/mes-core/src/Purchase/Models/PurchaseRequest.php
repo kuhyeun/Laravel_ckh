@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 구매요청 ( 11-30 ) — 공구 관리에서 요청 · 구매관리 「공구 요청」 탭에서 발주 · 상태는 PurchaseRequestService::refresh
 class PurchaseRequest extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'purchase_request';
     protected $primaryKey = 'purchase_request_idx';

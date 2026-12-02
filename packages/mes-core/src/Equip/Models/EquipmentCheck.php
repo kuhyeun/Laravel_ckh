@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 // 설비 점검 이력 ( 12-01 · 설비관리 > 설비보전관리 ) — 설비 등록은 기준정보관리 · 여기서는 이력만 한 줄씩 ( 고치지 않음 — 지우고 다시 )
 class EquipmentCheck extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'equipment_check';
     protected $primaryKey = 'equipment_check_idx';

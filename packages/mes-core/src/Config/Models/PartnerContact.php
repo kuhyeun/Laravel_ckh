@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 // 거래처 담당자 ( 거래처 1 : N )
 //   contact_type = 무슨 역할( 코드 PARTNER_CONTACT_TYPE ) / site_idx = 어디 소속( NULL = 본사 )
 class PartnerContact extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'partner_contact';
     protected $primaryKey = 'contact_idx';

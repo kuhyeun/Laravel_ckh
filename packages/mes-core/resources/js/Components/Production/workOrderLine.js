@@ -27,6 +27,7 @@ export const toOps = (list) => list.map(({ equipment_idx, worker_idx, crews, ...
 export const blankLine = (extra = {}) => ({
     _key: nextKey(), work_order_idx: null, wo_no: '', lot_no: '', status: 'WAIT', source: 'MANUAL',
     item_idx: '', target_qty: '', scan_qty: 1, lot_rule_idx: '', routing_idx: '', ops: [], sources: [],
+    spec_unit: '',          // 품목 단위 ( 줄 목록 「50 EA」 — 12-02 )
     bom: null,              // 품목을 새로 고를 때 받은 BOM 미리보기
     savedMaterials: [],     // 저장된 줄의 자재 사본
     savedItem: '',          // 저장된 품목 이름 ( 지금은 고를 수 없는 품목일 때 표시 )
@@ -48,6 +49,7 @@ export const lineFromServer = (o) => blankLine({
     savedMaterials: o.materials ?? [], savedItem: o.item_spec ? `${o.item_code} ${o.item_name} · ${o.item_spec}` : `${o.item_code} ${o.item_name}`,
     production_plan_idx: o.production_plan_idx ?? null, plan_no: o.plan_no ?? '',
     item_kind: o.item_kind ?? '',
+    spec_unit: o.spec_unit ?? '',
     parent_work_order_idx: o.parent_work_order_idx ?? null,
     parent_wo_no: o.parent_wo_no ?? '', parent_item: o.parent_item ?? '',
 });
@@ -62,6 +64,7 @@ export async function applyItemDefaults(line, itemIdx, { isNew = true, salesOrde
     line.routing_idx = data.routing_idx ?? '';
     line.ops         = toOps(data.ops ?? []);
     line.bom         = data.bom;
+    line.spec_unit   = data.spec_unit ?? '';
     if (isNew) line.scan_qty = data.scan_qty ?? 1;
     line.sources = [];
     return data;
@@ -75,6 +78,7 @@ export async function applyOrderRouting(line, salesOrderLineIdx) {
     line.routing_idx = data.routing_idx ?? '';
     line.ops         = toOps(data.ops ?? []);
     line.bom         = data.bom;   // 자재도 그 줄의 수주 자재로 ( 저장하면 다시 복사 )
+    line.spec_unit   = data.spec_unit ?? line.spec_unit;
 }
 
 // 같은 지시에 담을 수 있는 수주 줄 : 공정 순서( routing_key ) · 자재 구성( material_key )이 첫 수주 줄과 같아야 한다

@@ -81,7 +81,7 @@ class OpResultController extends Controller {
             'item_material'  => $w->item?->material,
             'target_qty'     => (float) $w->target_qty,
             'spec_unit'      => $w->item?->spec_unit,
-            'lot_no'         => $w->isRunLot() ? '실적별' : $w->lot?->lot_no,
+            'lot_no'         => $w->isRunLot() ? '실적마다 생성' : $w->lot?->lot_no,
             'due_date'       => $w->sheet?->due_date?->toDateString(),
             'start_date'     => $w->start_date?->toDateString(),   // 착수 예정일 ( 11-25 · 공정실적 개편 목록 )
             'remark'         => $w->remark,                         // 작업지시 비고 ( 줄 )
@@ -220,7 +220,7 @@ class OpResultController extends Controller {
             'item_label'     => \MesCore\Config\Models\Item::labelOf($wo->item),
             'spec_unit'      => $wo->item?->spec_unit,
             'target_qty'     => (float) $wo->target_qty,
-            'lot_no'         => $wo->isRunLot() ? '실적별' : $wo->lot?->lot_no,
+            'lot_no'         => $wo->isRunLot() ? '실적마다 생성' : $wo->lot?->lot_no,
             'lot_mode'       => $wo->lot_mode,
             'lot_input_auto' => $wo->isRunLot() && $this->results->lotInputAuto(),   // 투입 LOT 자동( 선입선출 ) — 화면에서 고르지 않는다
             'due_date'       => $wo->sheet?->due_date?->toDateString(),

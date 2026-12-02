@@ -9,6 +9,7 @@ use MesCore\Support\RecordsAccount;
 // 수불 전표 머리 — 입고( IN_PURCHASE ) · 나중에 출고 · 이동 · 조정도 같은 표
 //   status 는 줄에서 계산한다 ( refreshStatus )
 class StockTxn extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'stock_txn';

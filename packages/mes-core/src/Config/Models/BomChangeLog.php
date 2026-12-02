@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 //   CREATE · RELOAD : 자재 구성 통째 ( { base_bom_idx, lines: [{ child_item_idx, qty }] } )
 //   ADD · REMOVE · UPDATE : 자재 줄 하나 / SUB_ADD · SUB_REMOVE · SUB_UPDATE : 대체 자재 하나 ( main_item_idx = 그 주 자재 )
 class BomChangeLog extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
 
     protected $table      = 'bom_change_log';
     protected $primaryKey = 'log_idx';

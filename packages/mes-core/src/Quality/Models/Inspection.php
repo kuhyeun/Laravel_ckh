@@ -9,6 +9,7 @@ use MesCore\Support\RecordsAccount;
 // 검사 기록 — Phase 1 은 입고 SIMPLE ( 검사완료 버튼 + 합격 / 불합격 수량 )
 //   inspector_idx( 검사한 사람 )와 create_account_idx( 입력한 사람 )가 다르면 대신 입력
 class Inspection extends Model {
+    use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )
     use RecordsAccount;
 
     protected $table      = 'inspection';
