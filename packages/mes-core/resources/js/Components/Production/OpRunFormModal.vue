@@ -121,6 +121,7 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
+import { crewDefault, crewWorkerFor } from '@core/Components/Production/opCrew';
 import { fmtMin } from '@core/Components/Config/routingLines';
 
 const props = defineProps({
@@ -155,7 +156,8 @@ const WH_KEY = 'mes.opResult.warehouse';
 const lastWh = () => { try { return localStorage.getItem(WH_KEY) ?? ''; } catch (e) { return ''; } };
 
 const form = reactive({
-    qty: '', equipment_idx: props.session ? (props.session.equipment_idx ?? '') : (props.op.equipment_idx ?? ''), operator_idx: props.session ? props.session.operator_idx : (props.ctx.me ?? ''),
+    // 설비 · 작업자 : [작업 종료]면 그 진행 중 작업 · 아니면 작업지시에서 정한 묶음( opCrew · 12-02 )
+    qty: '', ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
     started_at: '', worked_at: fmtLocal(new Date()), remark: '',
     warehouse_idx: lastWh() ? Number(lastWh()) : (props.ctx.warehouses?.[0]?.warehouse_idx ?? ''), inputs: [],
     defects: [],   // 불량 줄 [{ defect_type_code, qty, reason }] ( #11 )
@@ -231,7 +233,12 @@ watch(() => form.qty, () => clearErr('qty'));
 watch(() => form.worked_at, () => clearErr('worked_at'));
 watch(() => form.started_at, () => clearErr('started_at'));
 watch(() => form.operator_idx, () => clearErr('operator_idx'));
-watch(() => form.equipment_idx, () => clearErr('equipment_idx'));
+watch(() => form.equipment_idx, (v) => {
+    clearErr('equipment_idx');
+    // 설비를 바꾸면 : 지금 작업자가 그 설비 묶음( 작업지시 )에 없으면 그 묶음의 첫 작업자로 ( 12-02 )
+    const w = crewWorkerFor(props.op, v, form.operator_idx);
+    if (w !== null) form.operator_idx = w;
+});
 watch(() => form.warehouse_idx, () => clearErr('warehouse_idx'));
 
 function focusField(f) {

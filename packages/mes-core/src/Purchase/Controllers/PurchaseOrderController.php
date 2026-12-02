@@ -103,10 +103,9 @@ class PurchaseOrderController extends Controller {
             ->select('purchase_order.*')
             ->addSelect([
                 'partner_name'  => Partner::select('partner_name')->whereColumn('partner.partner_idx', 'purchase_order.partner_idx'),
-                // 입고가 끝나지 않은 줄 중 가장 이른 입고 예정일
-                'next_due_date' => PurchaseOrderLine::selectRaw('MIN(due_date)')
-                    ->whereColumn('purchase_order_line.purchase_order_idx', 'purchase_order.purchase_order_idx')
-                    ->where('line_status', 'OPEN'),
+                // 입고가 끝나지 않은 줄 중 가장 이른 입고 예정일 — 모두 끝났으면( 완료 · 마감 ) 전체 줄 중 가장 이른 날 ( 12-02 · 전에는 빈칸 )
+                'next_due_date' => PurchaseOrderLine::selectRaw("COALESCE(MIN(CASE WHEN line_status = 'OPEN' THEN due_date END), MIN(CASE WHEN line_status != 'CANCELED' THEN due_date END), MIN(due_date))")
+                    ->whereColumn('purchase_order_line.purchase_order_idx', 'purchase_order.purchase_order_idx'),
             ])
             ->with(['lines.item:item_idx,item_code,item_name,spec,material,spec_unit'])
             ->orderByDesc('order_date')
@@ -365,6 +364,7 @@ class PurchaseOrderController extends Controller {
                 'due_date'                => $l->due_date?->toDateString(),
                 'received_qty'            => (float) $l->received_qty,
                 'failed_qty'              => $this->failedOf($l),   // 수입검사 불합격 ( 다시 안 받음 — 받음 + 불합격 = 완료 )
+                'other_qty'               => app(\MesCore\Purchase\Services\ReceiptService::class)->otherItemQty($l),   // 다른 품목으로 받은 합격분 ( 12-02 · 받음 + 불합격 + 다른 품목 = 완료 )
                 'line_status'             => $l->line_status,
                 'status'                  => $o->status,
             ])->values()->all(),
@@ -403,6 +403,7 @@ class PurchaseOrderController extends Controller {
                 'due_date'                => $l->due_date?->toDateString(),
                 'received_qty'            => (float) $l->received_qty,
                 'failed_qty'              => $this->failedOf($l),   // 수입검사 불합격 ( 다시 안 받음 — 받음 + 불합격 = 완료 )
+                'other_qty'               => app(\MesCore\Purchase\Services\ReceiptService::class)->otherItemQty($l),   // 다른 품목으로 받은 합격분 ( 12-02 · 받음 + 불합격 + 다른 품목 = 완료 )
                 'line_status'             => $l->line_status,
                 'locked'                  => $l->hasDownstream(),
                 'min_qty'                 => $l->minQty(),

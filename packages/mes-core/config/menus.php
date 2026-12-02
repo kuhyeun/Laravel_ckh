@@ -287,21 +287,24 @@ return [
         'menu_level' => 99,
         'children' => [
             [
+                // 발주 등록 · 수정 · 마감 ( 12-02 · DB 와 맞춤 — 전에는 3002 가 이 화면이었다 )
                 'menu_code' => '3001',
                 'menu_name' => '구매관리',
                 'menu_icon' => null,
                 'module_code' => 'Material',
-                'is_use' => 'N',
-                'is_display' => 'N',
+                'url_path' => '/purchase/order',
+                'page_component' => 'Purchase/PurchaseOrderManage',
                 'menu_level' => 99,
             ],
             [
+                // 발주서 보기 · 인쇄만 ( 12-02 · 물품표와 같은 방식 — 등록은 구매관리 )
                 'menu_code' => '3002',
-                'menu_name' => '발주서관리 ( 구매관리 )',
+                'menu_name' => '발주서관리',
                 'menu_icon' => null,
                 'module_code' => 'Material',
-                'url_path' => '/purchase/order',
-                'page_component' => 'Purchase/PurchaseOrderManage',
+                'url_path' => '/purchase/order-sheet',
+                'page_component' => 'Purchase/PurchaseOrderSheet',
+                'read_only' => 'Y',
                 'menu_level' => 99,
             ],
             [
@@ -390,6 +393,17 @@ return [
                 'module_code' => 'Material',
                 'url_path' => '/stock/adjust',
                 'page_component' => 'Stock/StockAdjust',
+                'menu_level' => 99,
+            ],
+            [
+                // 절단관리 ( 12-02 ) — 자재 LOT 을 잘라 결과 LOT 들로 · 절단 이력 ( 기능 스위치 「절단 관리 사용」 을 켜야 보인다 )
+                'menu_code' => '3013',
+                'menu_name' => '절단관리',
+                'menu_icon' => null,
+                'module_code' => 'Material',
+                'feature_key' => 'feature.cutting',
+                'url_path' => '/stock/cut',
+                'page_component' => 'Stock/StockCut',
                 'menu_level' => 99,
             ],
         ],

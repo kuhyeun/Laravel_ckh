@@ -1,7 +1,7 @@
 <!-- 실적 등록 단순 화면 ( 11-30 · 키오스크 느낌 ) — 시스템 설정 production.op_run_simple 을 켜면 OpRunFormModal 대신
      - 창 제목 = 「품목 - 공정」 ( 부르는 쪽 OpResultWoModal ) · 큰 글씨 · 큰 칸 · 큰 단추
      - 양품 수량 : 숫자 패드 · −10 −1 +1 +10 · [남은 수량 전부] · 키보드로도
-     - 작업자 = 로그인 계정 · 설비 = 공정 기본( 우선순위 1 ) · 종료 = 지금 · 시작 = 자동( 종료 − 수량 × 개당 시간 · 없으면 2시간 ) — 시간은 큰 달력으로 바로 ( 11-30 )
+     - 작업자 · 설비 = 작업지시에서 정한 묶음( opCrew · 12-02 — 없으면 로그인 계정 · 공정 기본 설비 ) · 종료 = 지금 · 시작 = 자동( 종료 − 수량 × 개당 시간 · 없으면 2시간 ) — 시간은 큰 달력으로 바로 ( 11-30 )
      - 숨김 : 비고 · 투입 LOT ( 저장 때 auto_inputs — 서버가 먼저 들어온 LOT 부터 자동 연결 · LOT 투입 방식이 수동이어도 )
      - 불량 = 지금 창( DefectInputModal ) 그대로 · 오류 = 그 칸 빨간 테두리 + 커서 ( OpRunFormModal 과 같다 ) -->
 <template>
@@ -113,6 +113,7 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
+import { crewDefault, crewWorkerFor } from '@core/Components/Production/opCrew';
 
 const props = defineProps({
     line:   { type: Object, required: true },        // 작업지시 줄 ( opResult.show )
@@ -149,7 +150,8 @@ const WH_KEY = 'mes.opResult.warehouse';
 const lastWh = () => { try { return localStorage.getItem(WH_KEY) ?? ''; } catch (e) { return ''; } };
 
 const form = reactive({
-    qty: '', equipment_idx: props.session ? (props.session.equipment_idx ?? '') : (props.op.equipment_idx ?? ''), operator_idx: props.session ? props.session.operator_idx : (props.ctx.me ?? ''),
+    // 설비 · 작업자 : [작업 종료]면 그 진행 중 작업 · 아니면 작업지시에서 정한 묶음( opCrew · 12-02 )
+    qty: '', ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
     started_at: '', worked_at: fmtLocal(new Date()),
     warehouse_idx: lastWh() ? Number(lastWh()) : (props.ctx.warehouses?.[0]?.warehouse_idx ?? ''),
     defects: [],
@@ -216,7 +218,12 @@ watch(() => form.qty, () => clearErr('qty'));
 watch(() => form.worked_at, () => clearErr('worked_at'));
 watch(() => form.started_at, () => clearErr('started_at'));
 watch(() => form.operator_idx, () => clearErr('operator_idx'));
-watch(() => form.equipment_idx, () => clearErr('equipment_idx'));
+watch(() => form.equipment_idx, (v) => {
+    clearErr('equipment_idx');
+    // 설비를 바꾸면 : 지금 작업자가 그 설비 묶음( 작업지시 )에 없으면 그 묶음의 첫 작업자로 ( 12-02 )
+    const w = crewWorkerFor(props.op, v, form.operator_idx);
+    if (w !== null) form.operator_idx = w;
+});
 watch(() => form.warehouse_idx, () => clearErr('warehouse_idx'));
 
 function showErrors(map) {

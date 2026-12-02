@@ -319,8 +319,8 @@ class ItemController extends Controller {
         }
 
         $item = new Item();
-        // 받는 것 = 품번 · 품명 · 규격 · 소분류 · 단위 — 나머지는 품목 등록 기본값
-        $input = array_merge(['serial_use' => 'N', 'is_use' => 'Y'], $request->only(['item_code', 'item_name', 'spec', 'item_kind', 'spec_unit']), ['item_type' => 'MATERIAL']);
+        // 받는 것 = 품번 · 품명 · 규격 · 소분류 · 조달 구분( 12-02 · 창 기본 = 생산 ) · 단위 — 나머지는 품목 등록 기본값 ( 조달 구분을 안 보내면 자재 기본 = 구매 )
+        $input = array_merge(['serial_use' => 'N', 'is_use' => 'Y'], $request->only(['item_code', 'item_name', 'spec', 'item_kind', 'procure_type', 'spec_unit']), ['item_type' => 'MATERIAL']);
         $data  = ItemRules::normalize(Validator::make($input, ItemRules::rules($item, 'MATERIAL', $v['spec'] ?? null),
             ItemRules::MESSAGES, ItemRules::ATTRIBUTES)->validate());
         ItemRules::assertBusiness($item, $data);

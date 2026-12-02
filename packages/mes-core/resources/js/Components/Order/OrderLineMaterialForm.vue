@@ -43,7 +43,7 @@
                 <thead class="bg-gray-50 text-gray-500 sticky top-0">
                     <tr>
                         <th class="px-2 py-1.5 font-medium text-left">자재 <span class="text-red-400">*</span></th>
-                        <th class="px-2 py-1.5 font-medium text-left">규격</th>
+                        <th class="px-2 py-1.5 font-medium text-left">규격 <SymbolCopy /></th>
                         <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
                         <th v-if="SHOW_OP" class="px-2 py-1.5 font-medium">투입 공정</th>
                         <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">계산식</th>
@@ -161,6 +161,7 @@ import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import SpecPicker from '@core/Components/Config/SpecPicker.vue';
+import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
 import { specKey, withSpec } from '@core/Utils/format';
 import { showAlert } from '@core/Utils/message';
 import { quickMaterial } from '@core/Components/Config/quickMaterial';

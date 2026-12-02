@@ -63,7 +63,7 @@ class IncomingInspectionController extends Controller {
             ->addSelect(['partner_name' => Partner::select('partner_name')->whereColumn('partner.partner_idx', 'stock_txn.partner_idx')])
             ->where('stock_txn.txn_type', ReceiptService::TXN_TYPE)
             ->where('stock_txn_line.insp_mode', '!=', 'NONE')
-            ->with(['item:item_idx,item_code,item_name,spec,material,spec_unit', 'lot', 'warehouse:warehouse_idx,warehouse_name'])
+            ->with(['item:item_idx,item_code,item_name,spec,material,spec_unit', 'lot', 'warehouse:warehouse_idx,warehouse_name', 'purchaseOrderLine.item:item_idx,item_code,item_name'])
             ->orderBy('stock_txn.occurred_at')
             ->orderBy('stock_txn_line.stock_txn_line_idx');
 
@@ -99,6 +99,8 @@ class IncomingInspectionController extends Controller {
             'fail_qty'           => (float) $l->fail_qty,
             'insp_mode'          => $l->insp_mode,
             'line_status'        => $l->line_status,
+            'other_of'           => app(\MesCore\Purchase\Services\ReceiptService::class)->isOtherItem($l) ? \MesCore\Config\Models\Item::labelOf($l->purchaseOrderLine->item) : null,   // 다른 품목 입고 ( 12-02 ) — 발주 품목
+            'remark'             => $l->remark,
         ]);
     }
 
@@ -128,6 +130,8 @@ class IncomingInspectionController extends Controller {
                 'qty'                => (float) $line->qty,
                 'insp_mode'          => $line->insp_mode,
                 'line_status'        => $line->line_status,
+                'other_of'           => app(\MesCore\Purchase\Services\ReceiptService::class)->isOtherItem($line) ? \MesCore\Config\Models\Item::labelOf($line->purchaseOrderLine->item) : null,   // 다른 품목 입고 ( 12-02 ) — 발주 품목
+                'remark'             => $line->remark,
             ],
             // 성적서 ( 11-23 ) : 설정이 켜졌으면 고를 기준서( 이 검사 종류의 기본 먼저 ) · 저장된 측정값
             'report'     => $reports->enabled('INCOMING'),

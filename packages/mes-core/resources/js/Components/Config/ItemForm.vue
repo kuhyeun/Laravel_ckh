@@ -50,10 +50,8 @@
             <FormField v-if="!isSet" label="소분류" required :error="errors.item_kind">
                 <BaseSelect v-model="form.item_kind" :options="kindOptions" class="w-full" :disabled="!canWrite" />
             </FormField>
-            <FormField label="규격" :error="errors.spec">
-                <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) -->
-                <SpecPicker v-model="form.spec" :can-create="canWrite" :disabled="!canWrite" />
-            </FormField>
+            <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) · 라벨 옆 Φ 복사 ( SpecField ) -->
+            <SpecField v-model="form.spec" :error="errors.spec" :can-create="canWrite" :disabled="!canWrite" />
             <!-- 재질 ( 11-26 다시 엶 ) — 라벨 「규격 / 재질」 · 공정흐름표 · BOM 카드에 나온다
                  11-27 : 규격과 같이 코드관리 재질( MATERIAL )에서 찾기 · 새 재질도 그대로 ( 저장하면 재질 코드에 추가 ) -->
             <FormField label="재질" :error="errors.material">
@@ -445,6 +443,7 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import RoutingLinesEditor from '@core/Components/Config/RoutingLinesEditor.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import SpecPicker from '@core/Components/Config/SpecPicker.vue';
+import SpecField from '@core/Components/Common/SpecField.vue';
 import { toLinePayload, totalCycleOf, fmtMin } from '@core/Components/Config/routingLines';
 import { showAlert } from '@core/Utils/message';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';

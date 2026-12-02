@@ -290,7 +290,7 @@ class ToolController extends Controller {
         }
         $incoming = DB::table('purchase_order_line as l')->join('purchase_order as o', 'o.purchase_order_idx', '=', 'l.purchase_order_idx')
             ->whereIn('o.status', ['DRAFT', 'CONFIRMED'])->where('l.line_status', 'OPEN')->whereIn('l.item_idx', $itemIdxs)
-            ->groupBy('l.item_idx')->selectRaw('l.item_idx, SUM(GREATEST(l.qty - l.received_qty, 0)) AS q')->pluck('q', 'item_idx')
+            ->groupBy('l.item_idx')->selectRaw('l.item_idx, SUM(GREATEST(l.qty - l.received_qty - (SELECT COALESCE(SUM(sl.pass_qty), 0) FROM stock_txn_line sl WHERE sl.purchase_order_line_idx = l.purchase_order_line_idx AND sl.line_status = \'DONE\' AND sl.item_idx != l.item_idx), 0)) AS q')->pluck('q', 'item_idx')   // 다른 품목 합격분 ( 12-02 )
             ->map(fn ($x) => (float) $x)->all();
         return [array_map(fn ($x) => round($x, 6), $pending), $incoming];
     }

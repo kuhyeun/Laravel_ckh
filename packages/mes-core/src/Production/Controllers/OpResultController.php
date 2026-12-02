@@ -153,7 +153,10 @@ class OpResultController extends Controller {
             return (float) ($rlByProc[$o->process_idx] ?? 0);
         };
 
-        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin) {
+        // 작업지시에서 정한 설비 · 작업자 묶음 ( 12-02 · 실적 등록 · 작업 시작 창이 미리 채운다 )
+        $assign = \MesCore\Production\Services\WorkOrderService::opAssignments($ops);
+
+        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin, $assign) {
             $first = $ops->first(fn (WorkOrderOp $x) => $x->isQtyOp());
             return [
                 'work_order_op_idx' => $o->work_order_op_idx,
@@ -185,6 +188,7 @@ class OpResultController extends Controller {
                 // 마지막 공정이 수량 공정 : 실적마다 그 수량만큼 제품 입고 ( 실적 입력 때 창고 )
                 'receives_on_run'   => $this->results->receivesOnRun($ops, $o),
                 'equipment_idx'     => $o->equipment_idx,
+                'crews'             => $assign[$o->work_order_op_idx]['crews'] ?? [],   // [{ equipment_idx, worker_idxs }] — 작업지시의 설비 · 작업자 ( 12-02 )
                 'sessions'          => $openSessions[$o->work_order_op_idx] ?? [],   // 진행 중 작업 ( 12-01 )
                 'cycle_time_sec'    => $cycleOf($o),   // 개당 표준시간 ( 초 ) — 실적 시작 시간 자동 계산 ( 11-25 · MES_1125 #7 · 지시 값이 0 이면 품목 라우팅 )
                 'equipments'        => $o->process?->equipments->filter(fn ($pe) => $pe->equipment && $pe->equipment->is_use === 'Y')

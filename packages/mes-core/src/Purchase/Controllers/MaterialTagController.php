@@ -113,11 +113,11 @@ class MaterialTagController extends Controller {
             ->leftJoin('lot as nl', 'nl.lot_idx', '=', 'tl.lot_idx')
             // 그 LOT 을 만든 전환 = 같은 전표의 뺀 줄이 그 LOT 의 원 LOT
             ->leftJoin('stock_txn_line as sa', fn ($j) => $j->on('sa.stock_txn_idx', '=', 'tl.stock_txn_idx')->on('sa.lot_idx', '=', 'nl.parent_lot_idx')->where('sa.pass_qty', '<', 0))
-            // 입고 + LOT 전환으로 생긴 LOT 의 받은 줄 ( 11-25 · 재고조정 )
+            // 입고 + LOT 전환 · 절단으로 생긴 LOT 의 받은 줄 ( 11-25 · 재고조정 / 12-02 · 절단관리 )
             ->where(fn ($w) => $w->where(fn ($x) => $x->where('t.txn_type', 'like', 'IN\_%')->whereNotIn('t.txn_type', ['IN_PRODUCTION', 'IN_RETURN']))
-                ->orWhere(fn ($x) => $x->where('t.txn_type', 'LOT_CHANGE')->where('tl.pass_qty', '>', 0)->where('nl.source', 'CONVERT')->whereNotNull('sa.stock_txn_line_idx')))
+                ->orWhere(fn ($x) => $x->whereIn('t.txn_type', ['LOT_CHANGE', 'CUT'])->where('tl.pass_qty', '>', 0)->where('nl.source', 'CONVERT')->whereNotNull('sa.stock_txn_line_idx')))
             ->where('t.status', '!=', 'CANCELED')->where('tl.line_status', '!=', 'CANCELED')->whereNotNull('tl.lot_idx')
-            ->groupBy('tl.lot_idx')->selectRaw("tl.lot_idx, SUM(CASE WHEN t.txn_type = 'LOT_CHANGE' THEN tl.pass_qty ELSE tl.qty END) as in_qty");
+            ->groupBy('tl.lot_idx')->selectRaw("tl.lot_idx, SUM(CASE WHEN t.txn_type IN ('LOT_CHANGE', 'CUT') THEN tl.pass_qty ELSE tl.qty END) as in_qty");
         return DB::table('lot as l')
             ->join('item as i', 'i.item_idx', '=', 'l.item_idx')
             ->joinSub($in, 'rin', 'rin.lot_idx', '=', 'l.lot_idx')

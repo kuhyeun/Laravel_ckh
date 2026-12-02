@@ -24,7 +24,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -33,6 +33,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
+import { crewDefault, crewWorkerFor } from '@core/Components/Production/opCrew';
 
 const props = defineProps({
     op:     { type: Object, required: true },               // 고른 공정 ( equipments · equipment_idx · sessions )
@@ -43,7 +44,10 @@ const emit = defineEmits(['close']);
 
 const pad = (n) => String(n).padStart(2, '0');
 const nowLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const form = reactive({ equipment_idx: props.op.equipment_idx ?? '', operator_idx: props.ctx.me ?? '', started_at: nowLocal() });
+// 설비 · 작업자 = 작업지시에서 정한 묶음 — 이미 진행 중인 묶음은 건너뛴다 ( opCrew · 12-02 )
+const form = reactive({ ...crewDefault(props.op, props.ctx.me, { skip: props.op.sessions ?? [] }), started_at: nowLocal() });
+// 설비를 바꾸면 : 지금 작업자가 그 설비 묶음에 없으면 그 묶음의 첫 작업자로
+watch(() => form.equipment_idx, (v) => { const w = crewWorkerFor(props.op, v, form.operator_idx); if (w !== null) form.operator_idx = w; });
 
 // 설비 : 이 공정 설비 먼저 · 나머지는 「다른 공정」 ( 실적 등록 창과 같다 )
 const equipOptions = computed(() => {

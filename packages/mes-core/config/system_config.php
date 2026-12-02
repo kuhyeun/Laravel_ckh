@@ -60,6 +60,9 @@ return [
         'production_plan' => [ 'name' => '생산계획 시뮬레이션 사용', 'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL', 'visible' => false ],
         'serial'          => [ 'name' => '시리얼 번호 사용',         'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
                                'remark' => '켜야 품목에서 시리얼을 고를 수 있습니다' ],
+        // 절단관리 ( 12-02 ) — 자재 LOT 을 잘라 다른 품목 · 잔재 LOT 으로 ( 자재관리 > 절단관리 메뉴 3013 · 업체마다 켠다 )
+        'cutting'         => [ 'name' => '절단 관리 사용',           'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
+                               'remark' => '켜면 자재관리에 절단관리 메뉴가 보입니다 — 자재 LOT 을 잘라 결과 품목별 새 LOT 으로 남기고 절단 이력을 봅니다' ],
     ],
 
     // ---- B-1. 재고 · 수불 ----
@@ -183,7 +186,7 @@ return [
         // docs/실적LOT-설계.md §3 ( 11-11 )
         'op_before_rm_out_done' => [ 'name' => '원자재출고 완료 전 다음 공정 진행', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL',
                                     'remark' => '켜면 그 품목 줄에 자재 출고가 1건이라도 있으면 원자재출고 공정을 완료하지 않아도 다음 공정 실적을 넣는다 ( 원자재출고 공정만 · 수량 상한 없음 ). 끄면 원자재출고를 [완료] 해야 다음 공정' ],
-        'op_lot_tracking'       => [ 'name' => '공정 LOT 추적', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+        'op_lot_tracking'       => [ 'name' => '공정 LOT 추적', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL',
                                     'remark' => '켜면 새로 만드는 작업지시는 실적마다 LOT 를 발급한다 ( 마지막 수량 공정 = 제품 LOT · 그 밖 = 공정 LOT ). 끄면 지시 1개에 LOT 1개 ( 지금 방식 ) · 이미 만든 지시는 만들 때의 방식 그대로',
                                     'depends_on' => [ 'feature.lot', 'Y' ] ],
         // 공정 LOT 추적을 켰을 때만 보인다 ( 11-12 ) — 실적을 넣을 때 투입 LOT 를 사람이 고를지 · 선입선출로 자동 연결할지

@@ -7,7 +7,9 @@
      - 수정은 없다 ( 저장 후에는 줄 취소 → 다시 입고 )
      - preset { item_idx, warehouse_idx } : 재고관리의 [입고] — 그 품목 · 창고로 직접 추가 줄 하나를 채워 연다 ( 입고는 늘 새 LOT )
      - poPreset { partner_idx, line_idxs } ( 12-01 · 입고관리 「입고 대기」 탭 ) : 그 구매처를 고르고 그 발주 품목을 담아 연다
-     - 공구 ( 12-01 ) : LOT · 수입검사가 없다 — 공급처 LOT · Heat No 칸은 막고 검사는 「—」 · 공구만 받으면 LOT 규칙이 없어도 된다 -->
+     - 공구 ( 12-01 ) : LOT · 수입검사가 없다 — 공급처 LOT · Heat No 칸은 막고 검사는 「—」 · 공구만 받으면 LOT 규칙이 없어도 된다
+     - 다른 품목 ( 12-02 · 잘못 들어온 자재 ) : 발주 줄의 [다른 품목] → 바로 아래에 같은 발주에 딸린 줄 — 품목 · 수량 · 메모
+         그 수량만큼 발주 줄 수량을 줄인다( 빼면 되돌린다 ) · 품목관리에 없으면 [+ 새 자재 등록]( 품목관리 쓰기 권한 ) · 서버 ReceiptService 다른 품목 입고 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
@@ -128,18 +130,29 @@
                             <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-middle">
                                 <td class="px-2 py-1.5 text-center text-gray-400">{{ i + 1 }}</td>
                                 <td class="px-1.5 py-1">
-                                    <p v-if="l.purchase_order_line_idx" class="py-1.5 truncate" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
+                                    <!-- 다른 품목 줄 ( 12-02 ) -->
+                                    <template v-if="l.parent_key">
+                                        <p class="mb-0.5 text-[11px] text-amber-700"><span class="px-1 rounded bg-amber-50 font-semibold">다른 품목</span> 발주 품목 : {{ l.other_of }}</p>
+                                        <ItemPicker v-model="l.item_idx" :remote="RECEIPT_REMOTE" :exclude="[parentOf(l)?.item_idx]" :can-create="canCreateItem" create-procure="BUY" show-type placeholder="실제로 들어온 품목"
+                                            @select="row => onItemPicked(l, row)" />
+                                        <BaseInput v-model="l.remark" size="sm" class="w-full mt-1" maxlength="200" placeholder="메모 ( 예: 재질 SUS303 으로 들어옴 )" />
+                                    </template>
+                                    <div v-else-if="l.purchase_order_line_idx" class="flex items-center gap-1.5">
+                                        <p class="py-1.5 truncate flex-1 min-w-0" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
+                                        <button v-if="!isTool(l)" type="button" class="shrink-0 px-1.5 h-6 rounded border border-gray-300 text-[11px] text-gray-600 hover:bg-gray-50 hover:text-blue-700"
+                                            title="발주 품목과 다른 품목이 섞여 들어왔을 때 — 그만큼 나눠 다른 품목으로 받습니다" @click="addOther(l)">다른 품목</button>
+                                    </div>
                                     <ItemPicker v-else v-model="l.item_idx" :remote="RECEIPT_REMOTE" show-type @select="row => onItemPicked(l, row)" />
                                     <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
                                 </td>
                                 <td class="px-2 py-1.5 text-gray-600 whitespace-nowrap">{{ l.order_label || '( 직접 )' }}
                                     <p v-if="lineError(i, 'purchase_order_line_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'purchase_order_line_idx') }}</p>
                                 </td>
-                                <td class="px-2 py-1.5 text-right text-gray-500">{{ l.purchase_order_line_idx ? fmt(l.remaining) : '—' }}</td>
+                                <td class="px-2 py-1.5 text-right text-gray-500">{{ l.purchase_order_line_idx && !l.parent_key ? fmt(l.remaining) : '—' }}</td>
                                 <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" />
+                                    <BaseInput :model-value="l.qty" type="number" min="0" size="md" class="w-full text-right" @update:model-value="v => setQty(l, v)" />
                                     <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
-                                    <p v-else-if="l.purchase_order_line_idx && num(l.qty) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
+                                    <p v-else-if="l.purchase_order_line_idx && !l.parent_key && groupQty(l) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" @update:model-value="rememberWarehouse" />
@@ -216,6 +229,7 @@ const errors   = ref({});
 const partners   = ref([]);
 const warehouses = ref([]);
 const lot        = reactive({ enabled: true, source: 'INTERNAL', rules: [] });
+const canCreateItem = ref(false);   // 다른 품목 줄의 [+ 새 자재 등록] ( 품목관리 쓰기 권한 · 12-02 )
 const today      = ref('');
 
 let keySeq = 0;
@@ -244,6 +258,7 @@ function rememberWarehouse(v) {
 const blankLine = (extra = {}) => ({
     _key: ++keySeq, item_idx: '', item_code: '', item_name: '', item_kind: '', item_type: '', spec_unit: '',
     purchase_order_line_idx: null, order_label: '', remaining: 0,
+    parent_key: null, other_of: '',   // 다른 품목 줄 ( 12-02 ) : 딸린 발주 줄 · 그 발주 품목 글자
     qty: '', warehouse_idx: defaultWarehouse(), external_lot_no: '', heat_no: '', remark: '', insp_mode: '',
     ...extra,
 });
@@ -311,7 +326,38 @@ function addPicked() {
 }
 
 function addDirect() { form.lines.push(blankLine()); }
-function removeLine(i) { form.lines.splice(i, 1); errors.value = {}; }
+function removeLine(i) {
+    const l = form.lines[i];
+    if (l.parent_key) {
+        const parent = parentOf(l);
+        if (parent) parent.qty = String(num(parent.qty) + num(l.qty));   // 나눴던 수량을 발주 줄로 되돌린다
+        form.lines.splice(i, 1);
+    } else {
+        form.lines = form.lines.filter(x => x !== l && x.parent_key !== l._key);   // 발주 줄을 빼면 딸린 다른 품목 줄도
+    }
+    errors.value = {};
+}
+
+// ---- 다른 품목 ( 12-02 · 발주 품목과 다른 것이 섞여 들어왔을 때 ) ----
+const parentOf = (l) => form.lines.find(x => x._key === l.parent_key) ?? null;
+// 같은 발주 줄로 받는 수량 합 ( 발주 줄 + 딸린 다른 품목 줄 ) — 남은 수량 초과 알림
+const groupQty = (l) => form.lines.filter(x => x === l || x.parent_key === l._key).reduce((a, x) => a + num(x.qty), 0);
+function addOther(parent) {
+    const kids = form.lines.filter(x => x.parent_key === parent._key);
+    const at   = form.lines.indexOf(kids.length ? kids[kids.length - 1] : parent) + 1;
+    form.lines.splice(at, 0, blankLine({
+        purchase_order_line_idx: parent.purchase_order_line_idx, order_label: parent.order_label, remaining: parent.remaining,
+        parent_key: parent._key, other_of: `${parent.item_code} ${parent.item_name}`, warehouse_idx: parent.warehouse_idx,
+    }));
+}
+// 수량 : 다른 품목 줄을 늘리면 그만큼 발주 줄을 줄인다 ( 0 아래로는 안 ) — 발주 줄은 그대로 고친다
+function setQty(l, v) {
+    if (l.parent_key) {
+        const parent = parentOf(l);
+        if (parent) parent.qty = String(Math.max(0, num(parent.qty) - (num(v) - num(l.qty))));
+    }
+    l.qty = v;
+}
 
 // ---- 불러오기 · 저장 ----
 onMounted(async () => {
@@ -320,6 +366,7 @@ onMounted(async () => {
         partners.value   = data.partners ?? [];
         warehouses.value = data.warehouses ?? [];
         Object.assign(lot, data.lot ?? {});
+        canCreateItem.value = data.can_create_item === true;
         form.occurred_at  = data.now;
         today.value       = (data.now ?? '').slice(0, 10);
         form.lot_rule_idx = lot.rules[0]?.lot_rule_idx ?? '';

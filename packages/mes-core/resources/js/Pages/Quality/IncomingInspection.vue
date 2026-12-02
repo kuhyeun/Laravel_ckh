@@ -58,6 +58,7 @@ import IncomingInspectionForm from '@core/Components/Quality/IncomingInspectionF
 import { useModalStore } from '@core/Stores/modalStore';
 import { receiptStatusLabel, receiptStatusColor, inspModeLabel, qtyText } from '@core/Components/Stock/stockCodes';
 import { COLORS } from '@core/Utils/colors';
+import { escapeHtml } from '@core/Utils/gridTree';
 import { useToast } from '@core/Composables/useToast';
 
 defineOptions({ layout: AppLayout });
@@ -90,8 +91,9 @@ const columns = [
     { header: '입고번호', name: 'txn_no', width: 130, sortable: true, className: 'cursor-pointer' },
     { header: '입고일시', name: 'occurred_at', width: 130, align: 'center', sortable: true, className: 'cursor-pointer' },
     { header: '구매처', name: 'partner_name', width: 130, className: 'cursor-pointer', escapeHTML: true },
-    { header: '품목', name: 'item_code', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true,
-      formatter: ({ row }) => itemLabel(row) },
+    // 다른 품목 입고 줄( 12-02 )은 앞에 [다른 품목] — 마우스를 올리면 발주 품목
+    { header: '품목', name: 'item_code', minWidth: 200, sortable: true, className: 'cursor-pointer',
+      formatter: ({ row: r }) => (r.other_of ? `<span style="color:${COLORS.amber700};font-weight:600" title="발주 품목 : ${escapeHtml(r.other_of)}">[다른 품목]</span> ` : '') + escapeHtml(itemLabel(r)) },
     { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: 'LOT', name: 'lot_no', width: 150, className: 'cursor-pointer', escapeHTML: true },

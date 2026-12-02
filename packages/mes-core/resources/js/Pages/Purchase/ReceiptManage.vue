@@ -152,8 +152,9 @@ const columns = [
     { header: '입고일시', name: 'occurred_at', width: 125, align: 'center', sortable: true, className: 'cursor-pointer', formatter: ditto(r => r.occurred_at) },
     { header: '구매처', name: 'partner_name', width: 160, sortable: true, className: 'cursor-pointer', formatter: ditto(r => escapeHtml(r.partner_name)) },
     { header: '발주', name: 'po_summary', width: 140, className: 'cursor-pointer', escapeHTML: true, formatter: pick(r => r.po_summary, r => r.order_no ?? '( 직접 )') },
-    { header: '품목', name: 'item_summary', minWidth: 180, sortable: true, className: 'cursor-pointer', escapeHTML: true,
-      formatter: pick(r => r.item_summary, r => itemLabel(r)) },
+    // 다른 품목 입고 줄( 12-02 )은 앞에 [다른 품목] — 마우스를 올리면 발주 품목 ( 색을 입혀 escapeHTML 대신 직접 이스케이프 )
+    { header: '품목', name: 'item_summary', minWidth: 180, sortable: true, className: 'cursor-pointer',
+      formatter: pick(r => escapeHtml(r.item_summary), r => (r.other_of ? `<span style="color:${COLORS.amber700};font-weight:600" title="발주 품목 : ${escapeHtml(r.other_of)}">[다른 품목]</span> ` : '') + escapeHtml(itemLabel(r))) },
     { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: 'LOT', name: 'lot_no', minWidth: 150, className: 'cursor-pointer', escapeHTML: true, formatter: pick(blank, r => r.lot_no ?? '') },

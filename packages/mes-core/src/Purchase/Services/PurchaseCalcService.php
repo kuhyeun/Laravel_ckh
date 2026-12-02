@@ -76,7 +76,7 @@ class PurchaseCalcService {
             ->whereIn('pol.item_idx', $idxs)
             ->where('pol.line_status', 'OPEN')->whereIn('po.status', ['DRAFT', 'CONFIRMED'])
             ->when($exceptPoIdx, fn ($w) => $w->where('po.purchase_order_idx', '!=', $exceptPoIdx))
-            ->groupBy('pol.item_idx')->selectRaw('pol.item_idx, SUM(GREATEST(pol.qty - pol.received_qty, 0)) as qty')->pluck('qty', 'item_idx');
+            ->groupBy('pol.item_idx')->selectRaw('pol.item_idx, SUM(GREATEST(pol.qty - pol.received_qty - (SELECT COALESCE(SUM(sl.pass_qty), 0) FROM stock_txn_line sl WHERE sl.purchase_order_line_idx = pol.purchase_order_line_idx AND sl.line_status = \'DONE\' AND sl.item_idx != pol.item_idx), 0)) as qty')->pluck('qty', 'item_idx');   // 다른 품목 합격분은 더 안 온다 ( 12-02 )
 
         $rows = [];
         foreach ($merged as $idx => $m) {

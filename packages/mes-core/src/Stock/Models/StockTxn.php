@@ -23,6 +23,7 @@ class StockTxn extends Model {
         'MOVE'        => '창고이동',
         'ADJUST'      => '재고조정',
         'LOT_CHANGE'  => 'LOT 전환',   // 재고조정의 다른 품목 새 LOT · LOT 분리 · 합치기 ( 11-25 )
+        'CUT'         => '절단',       // 절단관리 — 원 LOT 을 잘라 결과 LOT 들로 ( 12-02 )
         'ISSUE_WO'      => '자재출고',
         'IN_RETURN'     => '자재반납',
         'IN_LEFTOVER'   => '잔재 입고',   // 쓰고 남은 토막을 다른 품목으로 ( 11-12 )
@@ -55,6 +56,11 @@ class StockTxn extends Model {
 
     public function partner() {
         return $this->belongsTo(Partner::class, 'partner_idx', 'partner_idx');
+    }
+
+    // 등록한 사람 ( 12-02 · 절단관리 목록 「작업자」 )
+    public function creator() {
+        return $this->belongsTo(\MesCore\Auth\Models\User::class, 'create_account_idx', 'account_idx');
     }
 
     // 줄 상태로 머리 상태를 맞춘다 — 검사대기 줄이 있으면 WAIT, 모두 취소면 CANCELED, 그 외 DONE

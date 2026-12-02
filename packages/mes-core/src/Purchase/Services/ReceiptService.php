@@ -30,6 +30,9 @@ use MesCore\Stock\Services\StockService;
  *   되돌리기( unconfirm ) : 역분개 · 발주 입고 수량 − . 그 LOT 이 이미 출고 · 이동됐으면 막음 ( §16-4 )
  *   수정은 없다 — 취소 후 다시 입고 ( 원장이 추가만이므로 )
  *   줄 취소 : 그 LOT 에 발행된 라벨도 폐기( 사유 '입고 취소' ) — 붙어 있는 라벨을 찍으면 폐기 알림
+ *   다른 품목 입고 ( 12-02 · 잘못 들어온 자재 ) : 발주 줄( A )에 딸린 입고 줄의 품목이 B — 등록 때 A 10 을 A 8 + B 2 로 나눠 받는다
+ *     B 는 B 품목 그대로( LOT · 검사 · 재고 ) · 발주 줄 받은 수량( received_qty )은 A 만 센다 ( A 재고 · 수주 자재 계산이 틀어지지 않게 )
+ *     발주 줄 완료 = A 받음 + 불합격 + 다른 품목 합격 ≥ 발주 수량 · 남은 수량에서도 뺀다 — isOtherItem() · otherItemQty()
  */
 class ReceiptService {
     use \MesCore\Support\FormatsQty;   // str() · num() ( 코드 검사 C-1 )
@@ -110,8 +113,9 @@ class ReceiptService {
                     $errors["lines.{$i}.purchase_order_line_idx"] = ['다른 구매처의 발주입니다.'];
                 } elseif ($pol->order->status !== 'CONFIRMED') {
                     $errors["lines.{$i}.purchase_order_line_idx"] = ['확정 상태의 발주만 입고할 수 있습니다. ( ' . PurchaseOrder::STATUSES[$pol->order->status] . ' )'];
-                } elseif ((int) $pol->item_idx !== (int) $row['item_idx']) {
-                    $errors["lines.{$i}.item_idx"] = ['발주 품목과 다릅니다.'];
+                } elseif ((int) $pol->item_idx !== (int) $row['item_idx'] && !$this->canReceiveAsOther($item)) {
+                    // 다른 품목 입고 ( 12-02 ) — 수동 입고와 같은 품목만 ( 자재 · 구매품 제품 )
+                    $errors["lines.{$i}.item_idx"] = ['다른 품목으로 받을 수 있는 품목이 아닙니다. ( 자재 · 구매품 제품 )'];
                 } elseif ($pol->line_status === 'CANCELED') {
                     $errors["lines.{$i}.purchase_order_line_idx"] = ['취소된 발주 품목입니다.'];
                 } else {
@@ -290,9 +294,39 @@ class ReceiptService {
 
     // 발주 줄의 남은 수량 = 발주 수량 − 입고된 수량 − 불합격( 다시 안 받음 · 11-11 ) − 다른 입고에서 검사대기 중인 수량
     //   $waiting : 미리 읽어 둔 검사대기 합 ( waitingByLine() — 여러 줄이면 한 번에 읽어 넘긴다 )
+    //   다른 품목으로 받은 합격분도 뺀다 ( 12-02 — received_qty 는 발주 품목만 센다 )
     public function remainingQty(PurchaseOrderLine $pol, ?float $waiting = null): float {
         $waiting ??= $this->waitingByLine([$pol->purchase_order_line_idx])[$pol->purchase_order_line_idx] ?? 0.0;
-        return (float) $pol->qty - (float) $pol->received_qty - $this->failedQty($pol->purchase_order_line_idx) - $waiting;
+        return (float) $pol->qty - (float) $pol->received_qty - $this->failedQty($pol->purchase_order_line_idx) - $this->otherItemQty($pol) - $waiting;
+    }
+
+    // 다른 품목 입고 줄인가 ( 12-02 ) — 발주 줄에 딸렸는데 품목이 다르다
+    public function isOtherItem(StockTxnLine $line, ?PurchaseOrderLine $pol = null): bool {
+        if (!$line->purchase_order_line_idx) return false;
+        $pol ??= $line->purchaseOrderLine;
+        return $pol && (int) $pol->item_idx !== (int) $line->item_idx;
+    }
+
+    // 발주 줄에 다른 품목으로 받은 합격 수량 ( 입고완료 줄 ) — 줄 완료 · 남은 수량 계산용
+    public function otherItemQty(PurchaseOrderLine $pol, ?int $exceptLineIdx = null): float {
+        return (float) StockTxnLine::where('purchase_order_line_idx', $pol->purchase_order_line_idx)->where('line_status', 'DONE')
+            ->where('item_idx', '!=', $pol->item_idx)
+            ->when($exceptLineIdx, fn ($q) => $q->where('stock_txn_line_idx', '!=', $exceptLineIdx))
+            ->sum('pass_qty');
+    }
+
+    /** 발주 줄별 다른 품목 합격 수량 ( 여러 줄 한 번에 ) — @return array<int, float> */
+    public function otherItemByLine(array $lineIdxs): array {
+        if (!$lineIdxs) return [];
+        return DB::table('stock_txn_line as sl')->join('purchase_order_line as pol', 'pol.purchase_order_line_idx', '=', 'sl.purchase_order_line_idx')
+            ->whereIn('sl.purchase_order_line_idx', $lineIdxs)->where('sl.line_status', 'DONE')->whereColumn('sl.item_idx', '!=', 'pol.item_idx')
+            ->groupBy('sl.purchase_order_line_idx')->selectRaw('sl.purchase_order_line_idx, SUM(sl.pass_qty) as n')->pluck('n', 'purchase_order_line_idx')
+            ->map(fn ($n) => (float) $n)->all();
+    }
+
+    // 다른 품목으로 받을 수 있는가 = 수동 입고와 같은 기준 ( 자재 · 공구 전부 + 구매품으로 지정한 제품 )
+    private function canReceiveAsOther(Item $item): bool {
+        return $item->item_type !== 'PRODUCT' || $item->procure_type === 'BUY';
     }
 
     // 발주 줄의 수입검사 불합격 합 ( 검사완료된 입고 줄 — 취소 · 검사대기 제외 )
@@ -351,7 +385,8 @@ class ReceiptService {
         if (!$pol) {
             return;
         }
-        if ((float) $delta != 0) {
+        // 다른 품목 줄( 12-02 )은 받은 수량에 넣지 않는다 — 줄 완료 판단에서만 센다( refreshPoLine )
+        if ((float) $delta != 0 && !$this->isOtherItem($line, $pol)) {
             $pol->received_qty = (string) ((float) $pol->received_qty + (float) $delta);
         }
         $this->refreshPoLine($pol, $exceptLine ? (int) $line->stock_txn_line_idx : null);
@@ -365,7 +400,8 @@ class ReceiptService {
     //   received_qty 는 합격분 그대로 ( 재고 · 수주 자재 발주됨과 맞춘다 ) · 발주 머리 : 모든 줄 완료 → 완료 · 다시 남으면 확정
     private function refreshPoLine(PurchaseOrderLine $pol, ?int $exceptLineIdx = null): void {
         if ($pol->line_status !== 'CANCELED') {
-            $done = (float) $pol->received_qty + $this->failedQty($pol->purchase_order_line_idx, $exceptLineIdx) >= (float) $pol->qty - 0.000001;
+            $done = (float) $pol->received_qty + $this->failedQty($pol->purchase_order_line_idx, $exceptLineIdx)
+                + $this->otherItemQty($pol, $exceptLineIdx) >= (float) $pol->qty - 0.000001;   // 다른 품목 합격분도 ( 12-02 )
             $pol->line_status = $done ? 'DONE' : 'OPEN';
         }
         $pol->save();

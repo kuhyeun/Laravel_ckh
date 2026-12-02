@@ -208,14 +208,33 @@ const exportColumns = computed(() => gridColumns.value);
 defineExpose({ gridInstance, openSettings, exportColumns });
 
 // 빈 _children 은 지운다 ( 아래 단계까지 )
+//   TUI 가 행에 덧붙인 내부 값( _attributes · rowKey … )도 걷어 낸 새 행으로 ( 12-02 )
+//   — 탭을 오가 그리드를 다시 만들 때 화면이 들고 있던 같은 행을 다시 넘기면, 이전 그리드가 붙인 트리 연결이 남아 있어
+//     새 그리드가 트리를 끝없이 다시 만들다 메모리가 바닥났다 ( 입고관리 : 입고 대기 → 입고 목록 )
+//   _attributes 는 화면이 넣는 값( 행 색 className · 체크 막기 checkDisabled · disabled · 펼침 expanded )만 남긴다 — 트리 연결 · 행 번호는 TUI 가 붙인 것
+const TUI_KEYS   = ['_relationListItemMap', '_disabledPriority', 'rowKey', 'sortKey', 'uniqueKey', 'rowSpanMap'];
+const ATTR_KEEP  = ['className', 'checkDisabled', 'disabled', 'expanded'];
+function cleanRow(r) {
+    if (!r || typeof r !== 'object') return r;
+    const out = { ...r };
+    TUI_KEYS.forEach(k => delete out[k]);
+    if (out._attributes) {
+        const a = {};
+        ATTR_KEEP.forEach(k => { if (out._attributes[k] !== undefined) a[k] = out._attributes[k]; });
+        out._attributes = a;
+    }
+    return out;
+}
 function treeRows(rows) {
     return (rows ?? []).map(r => {
-        if (!Array.isArray(r._children)) return r;
-        if (!r._children.length) {
-            const { _children, ...rest } = r;
-            return rest;
+        const row = cleanRow(r);
+        if (!Array.isArray(row._children)) return row;
+        if (!row._children.length) {
+            delete row._children;
+            return row;
         }
-        return { ...r, _children: treeRows(r._children) };
+        row._children = treeRows(row._children);
+        return row;
     });
 }
 

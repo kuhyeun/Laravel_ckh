@@ -28,7 +28,8 @@ class DashboardController extends Controller {
     private const DONE_DAYS = 7;   // 출하 리스트의 완료 건 기간 ( 오늘 포함 )
 
     // 발주 줄의 수입검사 불합격 합 ( 취소 안 된 입고 줄 ) — 입고 예정에서 뺀다 : 불합격분은 다시 받지 않는다 ( 11-11 사용자 결정 )
-    private const FAILED_SQL = "(SELECT COALESCE(SUM(sl.fail_qty), 0) FROM stock_txn_line sl WHERE sl.purchase_order_line_idx = l.purchase_order_line_idx AND sl.line_status != 'CANCELED')";
+    // 다시 안 받는 수량 = 수입검사 불합격 + 다른 품목으로 받은 합격분 ( 12-02 · 다른 품목 입고 — received_qty 는 발주 품목만 센다 )
+    private const FAILED_SQL = "(SELECT COALESCE(SUM(sl.fail_qty), 0) + COALESCE(SUM(CASE WHEN sl.line_status = 'DONE' AND sl.item_idx != l.item_idx THEN sl.pass_qty ELSE 0 END), 0) FROM stock_txn_line sl WHERE sl.purchase_order_line_idx = l.purchase_order_line_idx AND sl.line_status != 'CANCELED')";
 
     private const LINK_PAGES = [
         'orders'    => 'Order/SalesOrderManage',

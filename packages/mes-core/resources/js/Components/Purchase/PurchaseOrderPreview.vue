@@ -46,6 +46,8 @@ import { failMsg } from '@core/Composables/useFlash';
 
 const props = defineProps({
     ids: { type: Array, default: () => [] },   // 발주 idx
+    // 인쇄 데이터를 받을 라우트 ( 12-02 · 발주서관리 화면은 자기 권한의 purchase.sheet.sheets )
+    sheetsRoute: { type: String, default: 'purchase.order.sheets' },
 });
 defineEmits(['close']);
 
@@ -73,7 +75,7 @@ onMounted(async () => {
     document.documentElement.classList.add('po-printing');
     try {
         if (!props.ids.length) throw new Error('none');
-        const { data } = await window.axios.get(route('purchase.order.sheets'), { params: { ids: props.ids } });
+        const { data } = await window.axios.get(route(props.sheetsRoute), { params: { ids: props.ids } });
         docs.value = data.docs ?? [];
         images.value = data.images ?? {};
         template.value = data.template?.design ? data.template : null;

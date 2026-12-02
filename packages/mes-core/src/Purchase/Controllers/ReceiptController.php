@@ -77,7 +77,7 @@ class ReceiptController extends Controller {
             ->addSelect(['partner_name' => Partner::select('partner_name')->whereColumn('partner.partner_idx', 'stock_txn.partner_idx')])
             ->where('txn_type', ReceiptService::TXN_TYPE)
             ->with(['lines.item:item_idx,item_code,item_name,spec,material,item_kind,spec_unit', 'lines.lot', 'lines.warehouse:warehouse_idx,warehouse_name',
-                    'lines.purchaseOrderLine.order:purchase_order_idx,order_no'])
+                    'lines.purchaseOrderLine.order:purchase_order_idx,order_no', 'lines.purchaseOrderLine.item:item_idx,item_code,item_name'])   // 발주 품목 ( 다른 품목 입고 표시 · 12-02 )
             ->orderByDesc('recorded_at')
             ->orderByDesc('stock_txn_idx');
 
@@ -130,6 +130,8 @@ class ReceiptController extends Controller {
                 'rules'   => $rules,
             ],
             'now'        => now()->format('Y-m-d\TH:i'),
+            // 다른 품목 입고 줄의 [+ 새 자재 등록] ( 12-02 · 품목관리 쓰기 권한 — 품목관리에 없는 자재가 들어왔을 때 )
+            'can_create_item' => app(\MesCore\Menu\Services\MenuPermissionService::class)->canPageForMe('Config/ItemManage', 'can_write'),
         ]);
     }
 
@@ -219,8 +221,13 @@ class ReceiptController extends Controller {
     }
 
     // 입고 대기 건수 ( 탭 숫자 — 덜 받은 확정 발주 품목 수 )
+    // 탭 숫자 = 입고 대기 목록과 같은 기준 ( 12-02 · 남은 수량 > 0 — 검사대기 · 불합격 · 다른 품목으로 받은 것은 뺀다 )
+    //   전에는 열린 발주 줄을 그냥 세어, 검사대기로 다 받은 줄도 숫자에 들어가 목록( 0건 )과 달랐다
     public function pendingCount() {
-        return response()->json(['count' => PurchaseOrderLine::where('line_status', 'OPEN')->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))->count()]);
+        $lines   = PurchaseOrderLine::where('line_status', 'OPEN')->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))->get();
+        $waiting = $this->receipts->waitingByLine($lines->pluck('purchase_order_line_idx')->all());
+        $count   = $lines->filter(fn (PurchaseOrderLine $l) => $this->receipts->remainingQty($l, $waiting[$l->purchase_order_line_idx] ?? 0.0) > 0)->count();
+        return response()->json(['count' => $count]);
     }
 
     // 줄마다 입고검사 방식 미리 보기 ( 저장할 때 서버가 다시 정한다 )
@@ -329,7 +336,8 @@ class ReceiptController extends Controller {
             'item_summary'  => $first ? \MesCore\Config\Models\Item::labelOf($first->item, $lines->count() > 1) . ($lines->count() > 1 ? ' 외 ' . ($lines->count() - 1) . '건' : '') : '',
             'total_qty'     => $units->count() === 1 ? (float) $lines->where('line_status', '!=', 'CANCELED')->sum('qty') : null,
             // 발주 · 불량 · 입고( 재고에 잡힌 = 합격 ) 합 — 단위가 하나일 때만 ( 취소 줄 빼고 ) / 검사대기는 따로
-            'po_qty_total'  => $units->count() === 1 && $live->contains(fn ($l) => $l->purchaseOrderLine) ? (float) $live->sum(fn ($l) => (float) ($l->purchaseOrderLine?->qty ?? 0)) : null,
+            //   같은 발주 줄을 여러 줄( 다른 품목 입고 · 12-02 )로 받았으면 그 발주 수량은 한 번만
+            'po_qty_total'  => $units->count() === 1 && $live->contains(fn ($l) => $l->purchaseOrderLine) ? (float) $live->filter(fn ($l) => $l->purchaseOrderLine)->unique('purchase_order_line_idx')->sum(fn ($l) => (float) $l->purchaseOrderLine->qty) : null,
             'fail_total'    => $units->count() === 1 ? (float) $live->sum('fail_qty') : null,
             'pass_total'    => $units->count() === 1 ? (float) $live->where('line_status', 'DONE')->sum('pass_qty') : null,
             'wait_total'    => $units->count() === 1 ? (float) $live->where('line_status', 'WAIT')->sum('qty') : null,
@@ -362,6 +370,9 @@ class ReceiptController extends Controller {
                 'insp_mode'               => $l->insp_mode,
                 'line_status'             => $l->line_status,
                 'has_inspection'          => $l->insp_mode !== 'NONE',
+                // 다른 품목 입고 ( 12-02 ) — 발주 품목과 다르면 그 발주 품목 · 메모
+                'other_of'                => $this->receipts->isOtherItem($l) ? \MesCore\Config\Models\Item::labelOf($l->purchaseOrderLine->item) : null,
+                'remark'                  => $l->remark,
             ])->values()->all(),
         ];
     }

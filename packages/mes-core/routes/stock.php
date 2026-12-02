@@ -51,6 +51,20 @@ Route::prefix('stock')->name('stock.')->middleware([UserAuth::class])->group(fun
         });
     });
 
+    // 절단관리 ( Stock/StockCut · 12-02 · 기능 스위치 feature.cutting — 메뉴 3013 ) — 자재 LOT 을 잘라 결과 LOT 들로 ( StockCutService )
+    Route::prefix('cut')->name('cut.')->group(function() {
+        Route::middleware(MenuAuth::class . ':Stock/StockCut,can_read')->group(function() {
+            Route::get('/list', [\MesCore\Stock\Controllers\StockCutController::class, 'list'])->name('list');
+            Route::get('/formData', [\MesCore\Stock\Controllers\StockCutController::class, 'formData'])->name('formData');
+        });
+        Route::middleware(MenuAuth::class . ':Stock/StockCut,can_write')->group(function() {
+            Route::get('/lots', [\MesCore\Stock\Controllers\StockCutController::class, 'lots'])->name('lots');
+            Route::post('/save', [\MesCore\Stock\Controllers\StockCutController::class, 'save'])->name('save');
+        });
+        Route::post('/cancel/{txnIdx}', [\MesCore\Stock\Controllers\StockCutController::class, 'cancel'])->whereNumber('txnIdx')
+            ->middleware(MenuAuth::class . ':Stock/StockCut,can_delete')->name('cancel');
+    });
+
     // 기타출고 ( 재고관리 LOT 창의 [출고] — 권한 = 출고관리 Production/MaterialIssue ) · 이력은 출고관리의 [기타출고] 탭
     Route::prefix('misc')->name('misc.')->middleware(ItemScope::class . ':MATERIAL')->group(function() {
         Route::middleware(MenuAuth::class . ':Production/MaterialIssue,can_read')->group(function() {

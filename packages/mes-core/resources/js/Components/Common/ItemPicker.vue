@@ -72,6 +72,7 @@ const props = defineProps({
     placeholder: { type: String,  default: '품목 선택' },
     allowEmpty:  { type: Boolean, default: false },      // ( 없음 ) 고르기
     canCreate:   { type: Boolean, default: false },      // [+ 새 자재 등록] ( 품목관리 쓰기 권한 )
+    createProcure: { type: String, default: '' },        // 새 자재 등록 창의 조달 구분 기본값 ( 12-02 · 비우면 창 기본 「생산」 — 입고 다른 품목은 BUY )
     current:     { type: Object,  default: null },       // 선택지에 없는 지금 값( 미사용 등 ) 표시용 { item_code, item_name, spec }
     currentNote: { type: String,  default: '현재 선택 불가' },   // 그 값 뒤에 붙는 말
     noteOf:      { type: Function, default: null },      // ( 불러온 품목 ) → 그 값 뒤에 붙는 말 · null 이면 currentNote ( 11-24 : 품목 BOM 에서 온 반제품 등 )
@@ -273,6 +274,7 @@ function openCreate() {
     close();
     modalStore.open(QuickMaterialForm, {
         initial,
+        ...(props.createProcure ? { defaultProcure: props.createProcure } : {}),
         onDone: (item) => {
             known.value = { ...known.value, [item.item_idx]: item };
             emit('created', item);

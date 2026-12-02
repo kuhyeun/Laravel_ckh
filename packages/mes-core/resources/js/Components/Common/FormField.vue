@@ -5,10 +5,18 @@
      - error : 서버 422 의 그 칸 배열( errors.x ) 또는 문구 — 첫 줄만 보인다
      - hint  : 라벨 옆 작은 회색 글자 ( 예 : '비우면 자동' )
      - 슬롯 help : 칸 아래 안내 ( 오류가 없을 때도 보이는 회색 글자 등 )
+     - 슬롯 label-extra : 라벨 옆 작은 단추 등 ( 12-02 · 예 : 규격의 Φ 복사 SymbolCopy )
      - 바깥 class 는 이 칸( div )에 붙는다 ( col-span-2 등 ) -->
 <template>
     <div>
-        <label v-if="label" class="block text-gray-500 font-medium mb-1">
+        <!-- label-extra 는 <label> 바깥에 ( 12-02 — 안에 두면 label 이 그 단추를 제 컨트롤로 삼아 라벨 글자 hover · 클릭이 단추로 갔다 ) -->
+        <div v-if="label && $slots['label-extra']" class="flex items-center gap-1.5 mb-1">
+            <label class="text-gray-500 font-medium">
+                {{ label }}<span v-if="required" class="text-red-500"> *</span><span v-if="hint" class="ml-1 text-xs font-normal text-gray-400">{{ hint }}</span>
+            </label>
+            <slot name="label-extra" />
+        </div>
+        <label v-else-if="label" class="block text-gray-500 font-medium mb-1">
             {{ label }}<span v-if="required" class="text-red-500"> *</span><span v-if="hint" class="ml-1 text-xs font-normal text-gray-400">{{ hint }}</span>
         </label>
         <slot />

@@ -15,9 +15,7 @@
             <FormField label="공구명" required :error="errors.item_name">
                 <BaseInput v-model="form.item_name" class="w-full" :disabled="!canWrite" />
             </FormField>
-            <FormField label="규격" :error="errors.spec">
-                <BaseInput v-model="form.spec" class="w-full" placeholder="예: D6 x 50L" :disabled="!canWrite" />
-            </FormField>
+            <SpecField v-model="form.spec" :error="errors.spec" plain placeholder="예: D6 x 50L" :disabled="!canWrite" />
             <FormField label="단위" required :error="errors.spec_unit">
                 <UnitSelect v-model="form.spec_unit" :disabled="!canWrite" empty-hint />
             </FormField>
@@ -64,6 +62,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
+import SpecField from '@core/Components/Common/SpecField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';

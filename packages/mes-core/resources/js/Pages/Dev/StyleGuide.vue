@@ -302,6 +302,15 @@
                     <ShowcaseCard title="KeywordField — 검색바 밖( 패널 · 창 안 목록 )의 검색 조건 + 검색어 ( placeholder 는 늘 「검색어를 입력하세요」 )" :code="code.keywordField">
                         <KeywordField v-model="ch.kw" v-model:field="ch.kwField" :fields="[{ value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }]" @enter="showFlash(`${ch.kwField || '통합검색'} : ${ch.kw} ( 예시 )`)" />
                     </ShowcaseCard>
+                    <ShowcaseCard title="SpecField — 규격 칸 한 덩어리 ( 라벨 + Φ 복사 + 규격 찾기 · plain 이면 글자 칸 ) — 규격 입력은 이것으로" :code="code.specField">
+                        <div class="grid grid-cols-2 gap-3 w-[560px]">
+                            <SpecField v-model="ch.spec" />
+                            <SpecField v-model="ch.spec2" plain placeholder="예: D6 x 50L" />
+                        </div>
+                    </ShowcaseCard>
+                    <ShowcaseCard title="SymbolCopy — 규격 라벨 옆 Φ 복사 ( 누르면 클립보드 → 칸에서 Ctrl+V · http 사내 IP 에서도 )" :code="code.symbolCopy">
+                        <FormField label="규격" class="w-72"><template #label-extra><SymbolCopy /></template><BaseInput class="w-full" placeholder="예: Φ10×1000" /></FormField>
+                    </ShowcaseCard>
                     <ShowcaseCard title="큰 찾기 창 — 단추에서 바로 열 때 ( ItemSearchModal · PartnerSearchModal · ProcessSearchModal )" :code="code.searchModal">
                         <BaseButton variant="secondary" @click="openItemSearch">품목 찾기</BaseButton>
                         <BaseButton variant="secondary" @click="openItemSearch(true)">품목 여러 개</BaseButton>
@@ -413,6 +422,8 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import ExcelImportButton from '@core/Components/Common/ExcelImportButton.vue';
 import GanttTimeline from '@core/Components/Common/GanttTimeline.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
+import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
+import SpecField from '@core/Components/Common/SpecField.vue';
 import { thisMonth, addDays, monthLabel as monthLabelOf, shiftMonth as shiftOf } from '@core/Utils/calendar';
 import StyleGuideDemoForm from '@core/Components/Dev/StyleGuideDemoForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -599,7 +610,7 @@ const DEMO_PROCESSES = [
 ];
 const DEMO_WORKERS = [{ value: 1, label: '관리자' }, { value: 2, label: '구건호' }, { value: 3, label: '방지예' }, { value: 4, label: '전준혁' }];
 const DEMO_DAYS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}일` }));
-const ch = reactive({ partner: 1, partnerAll: '', partnerOld: 99, wh: '', unit: '', item: '', process: '', workers: [2, 3], day: '', kw: '', kwField: '' });
+const ch = reactive({ partner: 1, partnerAll: '', partnerOld: 99, wh: '', unit: '', item: '', process: '', workers: [2, 3], day: '', kw: '', kwField: '', spec: '', spec2: '' });
 function openItemSearch(multiple = false) {
     modalStore.open(ItemSearchModal, {
         modalTitle: multiple === true ? '품목 여러 개 ( 예시 )' : '품목 찾기 ( 예시 )', options: DEMO_ITEMS, showType: true, multiple: multiple === true,
@@ -654,6 +665,16 @@ const code = {
 params: { keyword: keyword.value || undefined, search_field: keywordField.value || undefined }
 <!-- 화면 목록 : matchKeyword( 줄, 검색어, 조건, { 조건: 줄 → 글자 } ) ( @core/Utils/keyword ) -->
 const shown = computed(() => rows.value.filter(r => matchKeyword(r, q.value, qField.value, { item_code: r => r.item_code, item_name: r => r.item_name })));`,
+    specField: `<!-- 코드관리 규격에서 찾기 ( SpecPicker ) — 그 밖의 속성은 입력 칸에 -->
+<SpecField v-model="form.spec" :error="errors.spec" :can-create="canWrite" :disabled="!canWrite" />
+<!-- 그냥 글자 칸 ( BaseInput ) · 바깥 class 는 칸에 -->
+<SpecField v-model="form.spec" :error="errors.spec" plain placeholder="예: D6 x 50L" class="col-span-2" />
+<!-- 라벨 · 기호 바꾸기 -->
+<SpecField v-model="o.cut_spec" label="절단 치수" plain symbol="Φ" />`,
+    symbolCopy: `<!-- 라벨 칸 : FormField 의 label-extra 슬롯 / 표 머리 : 글자 옆에 그대로 -->
+<FormField label="규격"><template #label-extra><SymbolCopy /></template><SpecPicker v-model="form.spec" /></FormField>
+<th>규격 <SymbolCopy /></th>
+<SymbolCopy symbol="×" />   <!-- 다른 기호도 -->`,
     searchModal: `modalStore.open(ItemSearchModal, {
     modalTitle: '품목 여러 개 추가', remote: { use: 'SALE' }, showType: true, multiple: true,
     onPick: (it) => addLine(it), onPickMany: (list) => list.forEach(addLine),

@@ -69,6 +69,14 @@ Route::prefix('purchase')->name('purchase.')->middleware([UserAuth::class])->gro
         });
     });
 
+    // 발주서관리 ( Purchase/PurchaseOrderSheet — 메뉴 자재관리 > 발주서관리 3002 · 12-02 ) — 구매관리에서 등록한 발주를 보기만 : 목록 · 발주서 미리보기 · 인쇄
+    //   물품표와 같은 방식 ( 행 클릭 = 바로 발주서 ) · 데이터는 구매관리와 같은 컨트롤러 — 권한만 이 화면의 읽기
+    Route::prefix('sheet')->name('sheet.')->middleware(MenuAuth::class . ':Purchase/PurchaseOrderSheet,can_read')->group(function() {
+        Route::get('/list', [PurchaseOrderController::class, 'list'])->name('list');
+        Route::get('/formData', [PurchaseOrderController::class, 'formData'])->name('formData');
+        Route::get('/sheets', [PurchaseOrderController::class, 'sheets'])->name('sheets');
+    });
+
     // 물품표 ( Purchase/MaterialTag — 메뉴 자재관리 > 물품표 3012 ) — 자재 LOT 라벨 미리보기 · 인쇄 ( 없으면 발행 → 쓰기 권한 )
     Route::prefix('tag')->name('tag.')->group(function() {
         Route::middleware(MenuAuth::class . ':Purchase/MaterialTag,can_read')->group(function() {
