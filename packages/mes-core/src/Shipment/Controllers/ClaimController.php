@@ -93,16 +93,19 @@ class ClaimController extends Controller {
 
     // 클레임을 걸 출하 ( 완료 ) — 최근 순 · 검색어( 출하번호 · 고객사 · 품번 · 품명 )
     public function shipments(Request $request) {
-        $v = $request->validate(['keyword' => 'nullable|string|max:100']);
+        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30']);
         $q = DB::table('shipment as s')->join('partner as pt', 'pt.partner_idx', '=', 's.partner_idx')->where('s.status', 'DONE')
             ->select('s.shipment_idx', 's.shipment_no', 's.shipped_at', 'pt.partner_name',
                 DB::raw('(SELECT COUNT(*) FROM shipment_line x WHERE x.shipment_idx = s.shipment_idx) as line_count'));
-        if (filled($v['keyword'] ?? null)) {
-            $kw = '%' . addcslashes(trim($v['keyword']), '%_\\') . '%';
-            $q->where(fn ($w) => $w->where('s.shipment_no', 'like', $kw)->orWhere('pt.partner_name', 'like', $kw)
-                ->orWhereExists(fn ($e) => $e->from('shipment_line as l')->join('item as i', 'i.item_idx', '=', 'l.item_idx')
-                    ->whereColumn('l.shipment_idx', 's.shipment_idx')->where(fn ($x) => $x->where('i.item_code', 'like', $kw)->orWhere('i.item_name', 'like', $kw))));
-        }
+        // 검색 조건 ( 12-02 · 조건 + 검색어 — KeywordField )
+        $line = fn (string $col) => fn ($q, $kw) => $q->whereExists(fn ($e) => $e->from('shipment_line as l')->join('item as i', 'i.item_idx', '=', 'l.item_idx')
+            ->whereColumn('l.shipment_idx', 's.shipment_idx')->where($col, 'like', $kw));
+        $this->applyKeyword($q, $v['keyword'] ?? null, [
+            'shipment_no'  => fn ($q, $kw) => $q->where('s.shipment_no', 'like', $kw),
+            'partner_name' => fn ($q, $kw) => $q->where('pt.partner_name', 'like', $kw),
+            'item_code'    => $line('i.item_code'),
+            'item_name'    => $line('i.item_name'),
+        ]);
         $list = $q->orderByDesc('s.shipped_at')->orderByDesc('s.shipment_idx')->limit(100)->get();
         // 품목 ( 출하 줄 순서 — 품번 · 품명 · 수량 ) : 고르기 전에 어떤 품목인지 보이게 ( 11-05 )
         $items = DB::table('shipment_line as l')->join('item as i', 'i.item_idx', '=', 'l.item_idx')->whereIn('l.shipment_idx', $list->pluck('shipment_idx'))

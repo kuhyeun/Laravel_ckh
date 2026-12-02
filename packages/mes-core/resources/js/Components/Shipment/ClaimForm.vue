@@ -9,7 +9,7 @@
         <!-- ① 출하 고르기 -->
         <template v-if="!shipment && !direct">
             <div class="flex items-center gap-2 mb-2">
-                <BaseInput v-model="keyword" class="w-72" placeholder="출하번호 · 고객사 · 품번 · 품명" @keyup.enter="loadShipments" />
+                <KeywordField v-model="keyword" v-model:field="keywordField" :fields="SHIP_FIELDS" @enter="loadShipments" />
                 <BaseButton size="sm" variant="secondary" @click="loadShipments">검색</BaseButton>
                 <span class="text-xs text-gray-400">출하 완료 건 · 최근 100건 — 행을 누르면 고릅니다</span>
                 <div class="flex-1"></div>
@@ -155,6 +155,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
@@ -185,6 +186,8 @@ const saving    = ref(false);
 const errors    = ref({});
 const errorMsg  = ref('');
 const keyword   = ref('');
+const keywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const SHIP_FIELDS  = [{ value: 'shipment_no', label: '출하번호' }, { value: 'partner_name', label: '고객사' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
 const shipments = ref([]);
 const shipment  = ref(null);
 const claim     = ref(null);
@@ -233,7 +236,7 @@ const idxOf  = (l) => filled().indexOf(l);
 async function loadShipments() {
     loading.value = true;
     try {
-        const { data } = await window.axios.get(route('shipment.claim.shipments'), { params: { keyword: keyword.value || undefined } });
+        const { data } = await window.axios.get(route('shipment.claim.shipments'), { params: { keyword: keyword.value || undefined, search_field: keyword.value ? (keywordField.value || undefined) : undefined } });
         shipments.value = data.rows ?? [];
     } finally {
         loading.value = false;

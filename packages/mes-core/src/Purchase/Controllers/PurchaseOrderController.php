@@ -66,10 +66,11 @@ class PurchaseOrderController extends Controller {
     public function orderMaterials(Request $request) {
         $v = $request->validate([
             'keyword'            => 'nullable|string|max:100',
+            'search_field'       => ['nullable', \Illuminate\Validation\Rule::in(\MesCore\Purchase\Services\OrderMaterialDemand::KEYWORD_FIELDS)],   // 조건 + 검색어 ( 12-02 )
             'purchase_order_idx' => 'nullable|integer',   // 고치는 발주 — 발주됨에서 뺀다 ( 화면이 센다 )
             'include_done'       => 'nullable|boolean',
         ]);
-        return response()->json(['rows' => $this->demand->rows($v['keyword'] ?? null, $v['purchase_order_idx'] ?? null, !empty($v['include_done']))]);
+        return response()->json(['rows' => $this->demand->rows($v['keyword'] ?? null, $v['purchase_order_idx'] ?? null, !empty($v['include_done']), null, $v['search_field'] ?? null)]);
     }
 
     // [계산] 탭 ( 11-20 ) : 기간 안에 발주해야 할 수주 · 생산계획의 자재 → 필요 · 재고 · 입고 대기 · 안전재고 · 발주 수량 ( PurchaseCalcService )

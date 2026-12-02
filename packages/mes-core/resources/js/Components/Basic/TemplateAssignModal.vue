@@ -14,7 +14,7 @@
         <div class="flex items-center gap-2 mb-1.5">
             <span class="text-gray-500 font-medium w-16 shrink-0">사용자</span>
             <template v-if="!lockUsers">
-                <BaseInput v-model="q" class="flex-1" size="md" placeholder="이름 · 아이디 · 부서 · 지금 템플릿" />
+                <KeywordField v-model="q" v-model:field="qField" :fields="USER_FIELDS" class="flex-1" input-class="flex-1 min-w-0" />
             </template>
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ checkedIds.size }}명 선택</span>
         </div>
@@ -63,6 +63,8 @@
 import { ref, computed } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
+import { matchKeyword } from '@core/Utils/keyword';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 
@@ -82,14 +84,10 @@ const templateOptions = computed(() => [{ value: '', label: '템플릿 없음' }
 const templateName = computed(() => templateOptions.value.find(o => o.value === templateSel.value)?.label ?? '');
 
 const q = ref('');
-const shown = computed(() => {
-    const words = q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return props.users;
-    return props.users.filter(u => {
-        const hay = [u.user_name, u.user_id, u.dept_name, u.template_name].filter(Boolean).join(' ').toUpperCase();
-        return words.every(w => hay.includes(w));
-    });
-});
+const qField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const USER_FIELDS = [{ value: 'user_name', label: '이름' }, { value: 'user_id', label: '아이디' }, { value: 'dept_name', label: '부서' }, { value: 'template_name', label: '지금 템플릿' }];
+const USER_PICK = { user_name: u => u.user_name, user_id: u => u.user_id, dept_name: u => u.dept_name, template_name: u => u.template_name };
+const shown = computed(() => props.users.filter(u => matchKeyword(u, q.value, qField.value, USER_PICK)));
 
 const checkedIds = ref(new Set(props.checked));
 const allChecked  = computed(() => shown.value.length > 0 && shown.value.every(u => checkedIds.value.has(u.account_idx)));

@@ -30,11 +30,17 @@ class SubconMaterialService {
 
     public function __construct(private MaterialIssueService $issues) {}
 
-    // 외주 건 목록 ( 검색어 : 발주 · 출고번호 · 지시번호 · 품번 · 품명 · 외주처 )
-    public function cases(?string $keyword = null): Collection {
-        $kw = $keyword !== null && trim($keyword) !== '' ? '%' . trim($keyword) . '%' : null;
-        $match = fn ($q, string $no) => $kw ? $q->where(fn ($w) => $w->where($no, 'like', $kw)->orWhere('w.wo_no', 'like', $kw)
-            ->orWhere('i.item_code', 'like', $kw)->orWhere('i.item_name', 'like', $kw)->orWhere('p.partner_name', 'like', $kw)) : $q;
+    public const KEYWORD_FIELDS = ['ref_no', 'wo_no', 'item_code', 'item_name', 'partner_name'];
+
+    // 외주 건 목록 ( 검색어 : 발주 · 출고번호 · 지시번호 · 품번 · 품명 · 외주처 — field 를 주면 그 조건만 · 12-02 )
+    public function cases(?string $keyword = null, ?string $field = null): Collection {
+        $kw = $keyword !== null && trim($keyword) !== '' ? '%' . addcslashes(trim($keyword), '%_\\') . '%' : null;
+        $match = function ($q, string $no) use ($kw, $field) {
+            if (!$kw) return $q;
+            $cols = ['ref_no' => $no, 'wo_no' => 'w.wo_no', 'item_code' => 'i.item_code', 'item_name' => 'i.item_name', 'partner_name' => 'p.partner_name'];
+            $use  = $field && isset($cols[$field]) ? [$cols[$field]] : array_values($cols);
+            return $q->where(fn ($w) => collect($use)->each(fn ($c) => $w->orWhere($c, 'like', $kw)));
+        };
 
         $orders = $match(DB::table('subcon_order_line as l')
             ->join('subcon_order as o', 'o.subcon_order_idx', '=', 'l.subcon_order_idx')

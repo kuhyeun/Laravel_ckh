@@ -74,6 +74,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { qtyText, STOCK_ROUTES } from '@core/Components/Stock/stockCodes';
 import { COLORS } from '@core/Utils/colors';
+import { escapeHtml } from '@core/Utils/gridTree';
 import { useToast } from '@core/Composables/useToast';
 import { openStockTxnDateEdit } from '@core/Components/Stock/stockTxnDateEdit';
 
@@ -114,10 +115,11 @@ const CONFIG = {
         list: R.adjustList, cancel: R.adjustCancel, editDate: R.adjustEditDate,
         editNote: '조정 전 장부 수량 · 증감은 등록 때 값 그대로입니다.',
         columns: [
-            { header: '조정번호', name: 'txn_no', width: 115, sortable: true },
+            // { header: '조정번호', name: 'txn_no', width: 115, sortable: true },
             { ...common[0], header: '조정일시' }, common[1],
-            { header: '구분', name: 'kind', width: 105, align: 'center', escapeHTML: true,
-              formatter: ({ value, row }) => value && value !== '수량 조정' ? `<span style="color:${COLORS.blue700};font-weight:600">${value}</span>${row.delta < 0 ? ' · 뺌' : ' · 받음'}` : (value ?? '') },
+            // 색을 입히는 formatter 라 escapeHTML 은 쓰지 않고 값만 직접 이스케이프 ( 켜 두면 태그가 글자로 보인다 )
+            { header: '구분', name: 'kind', width: 105, align: 'center',
+              formatter: ({ value, row }) => value && value !== '수량 조정' ? `<span style="color:${COLORS.blue700};font-weight:600">${escapeHtml(value)}</span>${row.delta < 0 ? ' · 뺌' : ' · 받음'}` : escapeHtml(value) },
             common[2], common[3], common[5],
             { header: '창고', name: 'warehouse_name', width: 90, escapeHTML: true },
             { header: '장부 → 조정 후', name: 'book_qty', width: 105, align: 'right', formatter: ({ row }) => `${fmtNum(row.book_qty)} → ${fmtNum(row.qty)}` },

@@ -9,7 +9,7 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
-            <BaseInput v-model="keyword" size="md" class="w-72" placeholder="수주번호 · 고객 · 제품 · 자재로 찾기" @keydown.enter.prevent="load" />
+            <KeywordField v-model="keyword" v-model:field="keywordField" :fields="DEMAND_FIELDS" @enter="load" />
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="load">찾기</BaseButton>
             <label class="ml-2 inline-flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
                 <input v-model="includeDone" type="checkbox" class="accent-blue-600" @change="load" />남은 수량 0 포함
@@ -121,6 +121,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { fmtNum } from '@core/Utils/format';
 
@@ -132,6 +133,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const keyword     = ref('');
+const keywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const DEMAND_FIELDS = [{ value: 'order_no', label: '수주번호' }, { value: 'partner_name', label: '고객사' }, { value: 'product', label: '제품' }, { value: 'item_code', label: '자재 품번' }, { value: 'item_name', label: '자재 품명' }];
 const includeDone = ref(false);
 const rows        = ref([]);
 const loading     = ref(false);
@@ -175,6 +178,7 @@ async function load() {
     try {
         const { data } = await window.axios.get(route('purchase.order.orderMaterials'), { params: {
             keyword: keyword.value.trim() || undefined,
+            search_field: keyword.value.trim() ? (keywordField.value || undefined) : undefined,
             purchase_order_idx: props.purchaseOrderIdx || undefined,
             include_done: includeDone.value ? 1 : undefined,
         } });

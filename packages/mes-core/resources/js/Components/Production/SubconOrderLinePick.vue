@@ -5,7 +5,7 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
-            <BaseInput v-model="keyword" class="w-64" placeholder="지시번호 · 품번 · 품명" @keyup.enter="load" />
+            <KeywordField v-model="keyword" v-model:field="keywordField" :fields="LINE_FIELDS" @enter="load" />
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="load">조회</BaseButton>
             <span class="text-xs text-gray-400">{{ rows.length }} 건</span>
         </div>
@@ -50,6 +50,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
@@ -63,6 +64,8 @@ const emit = defineEmits(['close']);
 const { showFlash } = useToast();
 
 const keyword = ref('');
+const keywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const LINE_FIELDS  = [{ value: 'wo_no', label: '지시번호' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
 const rows    = ref([]);
 const loading = ref(false);
 const picked  = ref(new Set());
@@ -80,7 +83,7 @@ function toggleAll() {
 async function load() {
     loading.value = true;
     try {
-        const params = keyword.value ? { keyword: keyword.value } : {};
+        const params = keyword.value ? { keyword: keyword.value, search_field: keywordField.value || undefined } : {};
         const { data } = await window.axios.get(route('production.subcon.order.candidates'), { params: { ...params, _t: Date.now() } });
         const skip = new Set(props.existing.map(Number));
         rows.value = (data.rows ?? []).filter(r => !skip.has(Number(r.work_order_op_idx)));

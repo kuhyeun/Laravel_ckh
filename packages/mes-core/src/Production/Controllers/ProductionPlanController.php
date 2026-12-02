@@ -82,7 +82,7 @@ class ProductionPlanController extends Controller {
 
     // 계획에 담을 수주 줄 : 확정 수주 · 진행 중 줄 · 계획 안 잡힌 수량 · 공정 · 자재 열쇠( 같은 것끼리만 담는다 )
     public function orderLines(Request $request) {
-        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'item_idx' => 'nullable|integer', 'exclude_plan_idx' => 'nullable|integer']);
+        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30', 'item_idx' => 'nullable|integer', 'exclude_plan_idx' => 'nullable|integer']);
         $planned = DB::table('production_plan_source as s')->join('production_plan as p', 'p.production_plan_idx', '=', 's.production_plan_idx')
             ->where('p.status', '!=', 'CANCELED')
             ->when($v['exclude_plan_idx'] ?? null, fn ($q, $id) => $q->where('p.production_plan_idx', '!=', $id))
@@ -92,12 +92,13 @@ class ProductionPlanController extends Controller {
             ->where('line_status', 'OPEN')
             ->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))
             ->when($v['item_idx'] ?? null, fn ($q, $id) => $q->where('item_idx', $id))
-            ->when($v['keyword'] ?? null, function ($q, $kw) {
-                $like = '%' . addcslashes($kw, '%_\\') . '%';
-                $q->where(fn ($o) => $o->whereHas('order', fn ($s) => $s->where('order_no', 'like', $like)
-                        ->orWhereHas('partner', fn ($p) => $p->where('partner_name', 'like', $like)))
-                    ->orWhereHas('item', fn ($i) => $i->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)));
-            })
+            // 검색 조건 ( 12-02 · 조건 + 검색어 — KeywordField )
+            ->tap(fn ($q) => $this->applyKeyword($q, $v['keyword'] ?? null, [
+                'order_no'     => fn ($q, $kw) => $q->whereHas('order', fn ($s) => $s->where('order_no', 'like', $kw)),
+                'partner_name' => fn ($q, $kw) => $q->whereHas('order.partner', fn ($p) => $p->where('partner_name', 'like', $kw)),
+                'item_code'    => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
+                'item_name'    => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
+            ]))
             ->orderBy('due_date')->limit(300)->get();
 
         $idxs = $lines->pluck('sales_order_line_idx')->all();

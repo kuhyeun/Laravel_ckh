@@ -6,12 +6,12 @@
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="note" class="mb-2 text-xs text-gray-600">{{ note }}</p>
         <div class="flex items-center gap-2 mb-2 shrink-0">
-            <BaseInput v-model="search" class="w-80" placeholder="LOT · 품번 · 품명 찾기" />
+            <KeywordField v-model="search" v-model:field="searchField" :fields="PICK_FIELDS" />
             <button v-if="search" type="button" class="text-xs text-gray-400 hover:text-gray-600" @click="search = ''">지우기</button>
         </div>
         <div class="flex-1 min-h-0 max-h-[60vh] overflow-y-auto">
             <RunInputPicker :op-idx="opIdx" :model-value="picked" :exclude="exclude" :candidates-route="candidatesRoute"
-                :title="title" :required="required" :search="search" @update:model-value="v => picked = v" />
+                :title="title" :required="required" :search="search" :search-field="searchField" @update:model-value="v => picked = v" />
         </div>
         <p v-if="errorMsg" class="mt-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         <ModalFooter>
@@ -26,6 +26,7 @@
 <script setup>
 import { ref } from 'vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import RunInputPicker from '@core/Components/Production/RunInputPicker.vue';
@@ -45,6 +46,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const search   = ref('');
+const searchField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const PICK_FIELDS = [{ value: 'lot_no', label: 'LOT' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
 const picked   = ref(props.value.map(x => ({ ...x })));
 const saving   = ref(false);
 const errorMsg = ref('');

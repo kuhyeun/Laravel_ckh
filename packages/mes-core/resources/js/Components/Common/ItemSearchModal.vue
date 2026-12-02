@@ -50,7 +50,7 @@
 
         <template v-else>
         <div class="flex items-center gap-2 mb-2">
-            <BaseInput ref="searchInput" v-model="q" class="flex-1" placeholder="품번 · 품명 · 규격 ( 띄어 쓰면 모두 포함 )"
+            <KeywordField ref="searchInput" v-model="q" v-model:field="qField" :fields="KEYWORD_FIELDS" class="flex-1 min-w-0" input-class="flex-1 min-w-0"
                 @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ countText }}</span>
         </div>
@@ -124,8 +124,8 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { route } from 'ziggy-js';
-import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { specKey, fmtNum } from '@core/Utils/format';
 
@@ -174,6 +174,8 @@ const kindClass  = (m) => m.item_type === 'MATERIAL' ? 'bg-gray-100 text-gray-60
 const PAGE = 30;
 
 const q       = ref(props.initialQ);
+const qField  = ref('');   // 검색 조건 ( '' = 통합 )
+const KEYWORD_FIELDS = [{ value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'spec', label: '규격' }];
 const active  = ref(-1);
 const rows    = ref([]);
 const hasMore = ref(false);
@@ -189,8 +191,9 @@ const matched = computed(() => {
     const ex = new Set(props.exclude.map(Number));
     return props.options.filter(m => {
         if (ex.has(Number(m.item_idx))) return false;
-        const hay = `${m.item_code} ${m.item_name} ${m.spec ?? ''}`.toUpperCase();
-        const key = specKey(m.spec);
+        const f   = qField.value;
+        const hay = (f ? String(m[f] ?? '') : `${m.item_code} ${m.item_name} ${m.spec ?? ''}`).toUpperCase();
+        const key = !f || f === 'spec' ? specKey(m.spec) : '';
         return words.every(w => hay.includes(w) || key.includes(specKey(w)));
     });
 });
@@ -203,7 +206,7 @@ async function fetchRows(reset) {
     loading.value = true;
     try {
         const { data } = await window.axios.get(route('common.items.search'), { params: {
-            q: q.value.trim() || undefined,
+            q: q.value.trim() || undefined, search_field: qField.value || undefined,
             types: props.remote.types, extra: props.remote.extra, use: props.remote.use,
             include_inactive: props.remote.includeInactive ? 1 : undefined,
             exclude: props.exclude.filter(x => x !== null && x !== undefined && x !== ''),
@@ -222,7 +225,7 @@ function onScroll(e) {
     const el = e.target;
     if (props.remote && hasMore.value && !loading.value && el.scrollTop + el.clientHeight >= el.scrollHeight - 40) fetchRows(false);
 }
-watch(q, () => {
+watch([q, qField], () => {
     active.value = -1;
     if (!props.remote) return;
     clearTimeout(timer);
@@ -268,6 +271,6 @@ function pick(m) {
 
 onMounted(() => {
     if (props.remote) fetchRows(true);
-    nextTick(() => searchInput.value?.$el?.focus?.() ?? searchInput.value?.focus?.());
+    nextTick(() => searchInput.value?.focus?.());
 });
 </script>

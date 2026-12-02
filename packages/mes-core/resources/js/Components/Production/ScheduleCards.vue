@@ -2,9 +2,9 @@
      - 숫자 : 생산( 생산 입고 ) · 지시 · 남은 수량 · 기한 D-day ( 3일↑ 회색 · 1~2일 주황 · 오늘 · 지남 빨강 )
      - 막대 둘 : 수량 진척( 입고 ÷ 지시 ) / 기간 경과( 착수 ~ 기한 중 오늘까지 ) → 수량이 늦으면 「n%p 늦음」 · 남은 날 하루 필요량
      - 공정 : 생산 공정마다 작은 막대( 공정 실적 ÷ 지시 ) · 상태 — 서버 ops ( 수량 공정만 )
-     - 완료 줄은 한 줄로 작게 · 카드를 누르면 실적 상세( open )
+     - 완료도 같은 큰 카드 ( 12-02 · 초록 테두리 · D-day · 기간 막대 · 하루 필요량 없이 ) · 카드를 누르면 실적 상세( open )
      - 위 칩 : 지연 · 오늘/내일 마감 · 진행 · 대기 · 완료 — 누르면 그 상태만 ( 다시 누르면 전체 )
-     - 완료 줄은 기본 숨김 ( 11-30 ) — [☐ 완료 보기] 를 켜거나 [완료] 칩을 누르면 보인다 · 줄이 모두 완료인 지시서도 숨김
+     - [☑ 완료 보기] 기본 켬 ( 12-02 · 11-30 에는 기본 숨김 ) — 끄면 완료 줄 · 줄이 모두 완료인 지시서를 숨긴다
      - 데이터 = opHistory.schedule 그대로 ( 서버 변경 없음 ) -->
 <template>
     <div class="p-4 space-y-5">
@@ -30,16 +30,8 @@
 
             <div class="space-y-3">
                 <template v-for="c in s.cards" :key="c.work_order_idx">
-                    <!-- 완료 : 한 줄 -->
-                    <button v-if="c.state === 'done'" type="button" class="w-full text-left px-4 py-2.5 rounded-lg border border-green-200 bg-green-50/40 hover:bg-green-50 flex items-center gap-3" @click="emit('open', c)">
-                        <span class="text-sm text-gray-500 tabular-nums">{{ c.wo_no }}</span>
-                        <span class="font-medium text-gray-700 truncate">{{ c.item_code }} {{ c.item_name }}</span>
-                        <span v-if="c.item_kind === 'SEMI'" class="text-xs text-gray-400">반제품</span>
-                        <span class="ml-auto text-sm text-green-700 font-semibold">완료 · 입고 {{ fmtNum(c.recv) }} / {{ fmtNum(c.target) }} {{ c.unit }}</span>
-                    </button>
-
-                    <!-- 진행 · 대기 · 지연 : 큰 카드 -->
-                    <button v-else type="button" class="w-full text-left rounded-xl border-2 bg-white px-5 py-4 hover:shadow-md transition-shadow" :class="CARD_BORDER[c.state]" @click="emit('open', c)">
+                    <!-- 큰 카드 ( 완료도 같은 모양 — 12-02 · 완료는 D-day · 기간 막대 · 하루 필요량 없이 ) -->
+                    <button type="button" class="w-full text-left rounded-xl border-2 bg-white px-5 py-4 hover:shadow-md transition-shadow" :class="CARD_BORDER[c.state]" @click="emit('open', c)">
                         <div class="flex items-center gap-3">
                             <span class="text-sm text-gray-500 tabular-nums">{{ c.wo_no }}</span>
                             <span class="text-lg font-semibold text-gray-900 truncate">{{ c.item_code }} {{ c.item_name }}</span>
@@ -75,7 +67,7 @@
                                 <span class="w-12 text-right text-sm tabular-nums text-gray-500">{{ c.pctTime }}%</span>
                             </div>
                             <p class="pl-11 text-sm text-gray-500">
-                                <template v-if="c.start && c.due">착수 {{ c.start.slice(5) }} ~ 기한 {{ c.due.slice(5) }} ( {{ c.totalDays }}일 중 {{ c.elapsed }}일 )</template>
+                                <template v-if="c.start && c.due">착수 {{ c.start.slice(5) }} ~ 기한 {{ c.due.slice(5) }} ( {{ c.totalDays }}일{{ c.elapsed !== null ? ` 중 ${c.elapsed}일` : '' }} )</template>
                                 <template v-if="c.gap >= 10"> · <b class="text-red-600">기간보다 수량이 {{ c.gap }}%p 늦음</b></template>
                                 <template v-else-if="c.pctTime !== null && c.left > 0 && c.gap <= -10"> · <b class="text-green-700">예정보다 {{ -c.gap }}%p 앞섬</b></template>
                                 <template v-if="c.perDay"> · 남은 {{ c.daysLeft }}일 동안 하루 <b class="text-gray-800">{{ fmtNum(c.perDay) }} {{ c.unit }}</b> 필요</template>
@@ -121,8 +113,8 @@ const CHIPS = [
     { key: 'done', label: '완료',          on: 'border-green-300 bg-green-50 text-green-700' },
 ];
 const STATE_LABEL = { late: '지연', soon: '마감 임박', run: '진행', wait: '대기', done: '완료' };
-const BADGE       = { late: 'bg-red-100 text-red-700', soon: 'bg-amber-100 text-amber-800', run: 'bg-blue-100 text-blue-700', wait: 'bg-gray-100 text-gray-600' };
-const CARD_BORDER = { late: 'border-red-300', soon: 'border-amber-300', run: 'border-blue-200', wait: 'border-gray-200' };
+const BADGE       = { late: 'bg-red-100 text-red-700', soon: 'bg-amber-100 text-amber-800', run: 'bg-blue-100 text-blue-700', wait: 'bg-gray-100 text-gray-600', done: 'bg-green-100 text-green-700' };
+const CARD_BORDER = { late: 'border-red-300', soon: 'border-amber-300', run: 'border-blue-200', wait: 'border-gray-200', done: 'border-green-200' };
 const DDAY_CLASS  = { red: 'text-red-600', amber: 'text-amber-600', gray: 'text-gray-500' };
 const OP_BOX      = { DONE: 'border-green-200 bg-green-50/50', RUN: 'border-blue-200 bg-blue-50/50', WAIT: 'border-gray-200 bg-gray-50' };
 
@@ -149,6 +141,7 @@ function card(l, s) {
         pctTime   = Math.round(elapsed / totalDays * 100);
     }
     const done  = l.status === 'DONE';
+    if (done) { elapsed = null; pctTime = null; }   // 끝난 품목 : 기간 경과 · 늦음 / 앞섬 은 뜻이 없다
     const state = done ? 'done' : dday !== null && dday < 0 ? 'late' : dday !== null && dday <= 1 ? 'soon' : l.status === 'RUN' ? 'run' : 'wait';
     const daysLeft = dday !== null && dday >= 0 ? dday + 1 : null;   // 오늘 포함
     return {
@@ -156,15 +149,15 @@ function card(l, s) {
         unit: l.spec_unit ?? '',
         gap: pctTime === null ? 0 : pctTime - pctQty,
         perDay: !done && left > 0 && daysLeft ? Math.ceil(left / daysLeft) : null,
-        ddayText: dday === null ? '' : dday === 0 ? 'D-day' : dday > 0 ? `D-${dday}` : `D+${-dday}`,
+        ddayText: dday === null || done ? '' : dday === 0 ? 'D-day' : dday > 0 ? `D-${dday}` : `D+${-dday}`,
         ddayTone: dday === null ? 'gray' : dday <= 0 ? 'red' : dday <= 2 ? 'amber' : 'gray',
-        ddayNote: dday === null ? '' : dday < 0 ? `${-dday}일 지남` : dday === 0 ? '⚠ 오늘 마감' : dday === 1 ? '⚠ 내일 마감' : '',
+        ddayNote: dday === null || done ? '' : dday < 0 ? `${-dday}일 지남` : dday === 0 ? '⚠ 오늘 마감' : dday === 1 ? '⚠ 내일 마감' : '',
         ops: (l.ops ?? []).map(o => ({ ...o, pct: target > 0 ? Math.min(100, Math.round((Number(o.qty) || 0) / target * 100)) : 0 })),
     };
 }
 
 const filter   = ref('');
-const showDone = ref(false);   // 완료 줄 보기 ( 기본 숨김 · 11-30 )
+const showDone = ref(true);    // 완료 보기 ( 12-02 · 기본 켬 — 끄면 진행 중인 것만 )
 const all = computed(() => props.sheets.map(s => {
     const cards = s.lines.map(l => card(l, s));
     const t = cards.reduce((a, c) => a + c.target, 0);

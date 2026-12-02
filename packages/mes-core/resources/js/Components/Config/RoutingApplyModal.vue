@@ -18,7 +18,7 @@
         </ul>
 
         <div class="flex items-center gap-2 mt-3 mb-1.5">
-            <BaseInput v-model="q" class="flex-1" size="md" placeholder="품번 · 품명 · 규격" />
+            <KeywordField v-model="q" v-model:field="qField" :fields="ITEM_FIELDS" class="flex-1" input-class="flex-1 min-w-0" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ checkedIds.size }} / {{ items.length }} 품목 선택</span>
         </div>
         <div class="border rounded overflow-auto max-h-[46vh]">
@@ -68,6 +68,8 @@
 import { ref, computed } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
+import { matchKeyword } from '@core/Utils/keyword';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { showAlert } from '@core/Utils/message';
 
@@ -81,14 +83,10 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const q = ref('');
-const shown = computed(() => {
-    const words = q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return props.items;
-    return props.items.filter(it => {
-        const hay = [it.item_code, it.item_name, it.spec].filter(Boolean).join(' ').toUpperCase();
-        return words.every(w => hay.includes(w));
-    });
-});
+const qField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const ITEM_FIELDS = [{ value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'spec', label: '규격' }];
+const ITEM_PICK = { item_code: it => it.item_code, item_name: it => it.item_name, spec: it => it.spec };
+const shown = computed(() => props.items.filter(it => matchKeyword(it, q.value, qField.value, ITEM_PICK)));
 
 // 기본 체크 : 틀과 다른 것 중 품목에서 고치지 않은 것 ( 따로 연 창은 고쳤는지 모르므로 다른 것 전부 )
 const checkedIds = ref(new Set(props.items.filter(it => it.differs && it.customized !== true).map(it => it.item_idx)));

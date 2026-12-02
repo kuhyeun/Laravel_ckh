@@ -4,7 +4,7 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
-            <BaseInput ref="searchInput" v-model="q" class="flex-1" placeholder="코드 · 공정명 · 구분 ( 띄어 쓰면 모두 포함 )"
+            <KeywordField ref="searchInput" v-model="q" v-model:field="qField" :fields="KEYWORD_FIELDS" class="flex-1 min-w-0" input-class="flex-1 min-w-0"
                 @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ results.length }}건</span>
         </div>
@@ -41,8 +41,8 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { processTypeLabel } from '@core/Components/Config/processCodes';
 
@@ -55,6 +55,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const q      = ref(props.initialQ ?? '');
+const qField = ref('');   // 검색 조건 ( '' = 통합 )
+const KEYWORD_FIELDS = [{ value: 'process_code', label: '코드' }, { value: 'process_name', label: '공정명' }, { value: 'type', label: '구분' }];
 const active = ref(-1);
 const searchInput = ref(null);
 const listEl = ref(null);
@@ -67,11 +69,12 @@ const iflText = (p) => [p.insp_first === 'Y' ? '초' : '', p.insp_middle === 'Y'
 const results = computed(() => {
     const words = q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);
     return props.processes.filter(p => {
-        const hay = `${p.process_code} ${p.process_name} ${typeText(p)}`.toUpperCase();
+        const f   = qField.value;
+        const hay = (f === 'type' ? typeText(p) : f ? String(p[f] ?? '') : `${p.process_code} ${p.process_name} ${typeText(p)}`).toUpperCase();
         return words.every(w => hay.includes(w));
     });
 });
-watch(q, () => { active.value = -1; });
+watch([q, qField], () => { active.value = -1; });
 
 function move(d) {
     const n = results.value.length;
@@ -87,5 +90,5 @@ function pick(p) {
     emit('close');
     props.onPick?.(p);
 }
-onMounted(() => nextTick(() => searchInput.value?.$el?.focus?.()));
+onMounted(() => nextTick(() => searchInput.value?.focus?.()));
 </script>

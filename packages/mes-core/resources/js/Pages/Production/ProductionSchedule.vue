@@ -33,7 +33,7 @@
             :rows="rows" :items="ganttItems" item-key="id" row-key="row_id"
             :from="range.from" :days="range.days" :day-width="view === 'week' ? 120 : 40" :label-width="170"
             :row-title="group === 'equipment' ? '설비' : '공정'"
-            :bar-style="barStyle" :bar-text="barText" :bar-title="barTitle" :flagged="isLate"
+            :bar-style="barStyle" :bar-text="barText" :bar-title="barTitle"
             @item-click="openWorkOrder" />
 
         <!-- 범례 -->
@@ -42,7 +42,7 @@
             <span class="inline-flex items-center gap-1"><span class="w-6 h-3 rounded-sm" :style="{ background: STATUS_COLOR.active }"></span><b class="font-semibold text-gray-600">실제</b> 실적을 등록한 날</span>
             <span class="text-gray-300">|</span>
             <span v-for="s in OP_STATUSES" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="{ background: s.bar }"></span>{{ s.label }}</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm ring-2 ring-red-500"></span>기한 지남</span>
+            <span class="inline-flex items-center gap-1"><span class="w-6 h-3 rounded-sm border-[1.5px]" :style="{ background: PLAN_BG, borderColor: COLORS.red500 }"></span>기한 지남</span>
             <span class="ml-2 text-gray-400">막대에 마우스를 올리면 자세히{{ canViewWo ? ' · 누르면 작업지시서' : '' }}</span>
         </div>
     </div>
@@ -80,10 +80,10 @@ const PLAN_BG = '#f8fafc';
 const barStyle = (o) => {
     const s = OP_STATUSES.find(x => x.value === o.status);
     return o.kind === 'PLAN'
-        ? { background: PLAN_BG, color: COLORS.gray700, border: `1.5px solid ${s?.bar}` }
+        ? { background: PLAN_BG, color: COLORS.gray700, border: `1.5px solid ${isLate(o) ? COLORS.red500 : s?.bar}` }   // 기한 지남 = 테두리 색만 빨강 ( 굵기 같게 — 12-02 · 바깥 링을 덧그리면 두꺼워 보였다 )
         : { background: s?.bar, color: s?.text };
 };
-// 기한 지남 = 계획 끝이 오늘보다 앞인데 미완료 ( 계획 막대만 빨간 테두리 )
+// 기한 지남 = 계획 끝이 오늘보다 앞인데 미완료 ( 계획 막대만 빨간 테두리 — barStyle )
 const isLate = (o) => o.kind === 'PLAN' && o.status !== 'DONE' && !!o.plan_end && o.plan_end < today;
 
 // ---- 검색 ( 서버 applyKeyword 의 키 ) ----

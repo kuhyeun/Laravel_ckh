@@ -26,6 +26,7 @@ class ItemSearchController extends Controller {
     public function search(Request $request) {
         $v = $request->validate([
             'q'                => 'nullable|string|max:100',
+            'search_field'     => 'nullable|in:item_code,item_name,spec',
             'code'             => 'nullable|string|max:40',
             'types'            => 'nullable|array',
             'types.*'          => 'in:MATERIAL,PRODUCT,SET,TOOL',
@@ -61,12 +62,18 @@ class ItemSearchController extends Controller {
             ->when(!in_array('TOOL', $v['types'] ?? [], true) && !in_array($v['use'] ?? null, ['PURCHASE', 'RECEIPT'], true), fn ($q) => $q->where('item_type', '!=', Item::TYPE_TOOL))
             ->when(isset($v['code']) && $v['code'] !== '', fn ($q) => $q->where('item_code', $v['code']))
             ->when(!empty($v['exclude']), fn ($q) => $q->whereNotIn('item_idx', $v['exclude']))
-            ->when($words, function ($q) use ($words) {
+            ->when($words, function ($q) use ($words, $v) {
+                $field = $v['search_field'] ?? null;   // 검색 조건 ( 12-02 · 비우면 통합 )
                 foreach ($words as $w) {
                     $like = '%' . addcslashes($w, '%_\\') . '%';
                     $key  = '%' . addcslashes(Item::specKey($w), '%_\\') . '%';
-                    $q->where(fn ($o) => $o->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)
-                        ->orWhere('spec', 'like', $like)->orWhere('spec_key', 'like', $key));
+                    $q->where(fn ($o) => match ($field) {
+                        'item_code' => $o->where('item_code', 'like', $like),
+                        'item_name' => $o->where('item_name', 'like', $like),
+                        'spec'      => $o->where('spec', 'like', $like)->orWhere('spec_key', 'like', $key),
+                        default     => $o->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)
+                            ->orWhere('spec', 'like', $like)->orWhere('spec_key', 'like', $key),
+                    });
                 }
             })
             ->orderByRaw("item_type = 'MATERIAL' DESC")   // 자재 · 제품이 섞이면 자재 먼저 ( 발주 · 입고 · BOM )

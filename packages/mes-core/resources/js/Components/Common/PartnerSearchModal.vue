@@ -4,7 +4,7 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
-            <BaseInput ref="searchInput" v-model="q" class="flex-1" placeholder="거래처명 · 코드 · 사업자번호 · 대표자 · 전화"
+            <KeywordField ref="searchInput" v-model="q" v-model:field="qField" :fields="KEYWORD_FIELDS" class="flex-1 min-w-0" input-class="flex-1 min-w-0"
                 @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ results.length }}건</span>
         </div>
@@ -45,8 +45,8 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 
 const props = defineProps({
@@ -57,6 +57,8 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const q      = ref('');
+const qField = ref('');   // 검색 조건 ( '' = 통합 )
+const KEYWORD_FIELDS = [{ value: 'partner_name', label: '거래처명' }, { value: 'partner_code', label: '코드' }, { value: 'biz_no', label: '사업자번호' }, { value: 'ceo_name', label: '대표자' }, { value: 'tel', label: '전화' }];
 const active = ref(-1);
 const searchInput = ref(null);
 const listEl = ref(null);
@@ -65,12 +67,12 @@ const roles = (p) => [p.is_customer === 'Y' ? '고객' : '', p.is_supplier === '
 const results = computed(() => {
     const words = q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);
     return props.options.filter(p => {
-        const hay = [p.partner_name, p.partner_code, p.biz_no, p.ceo_name, p.tel].filter(Boolean).join(' ').toUpperCase();
+        const hay = (qField.value ? [p[qField.value]] : [p.partner_name, p.partner_code, p.biz_no, p.ceo_name, p.tel]).filter(Boolean).join(' ').toUpperCase();
         const digits = hay.replace(/-/g, '');
         return words.every(w => hay.includes(w) || digits.includes(w.replace(/-/g, '')));
     });
 });
-watch(q, () => { active.value = -1; });
+watch([q, qField], () => { active.value = -1; });
 
 function move(d) {
     const n = results.value.length;
@@ -86,5 +88,5 @@ function pick(p) {
     emit('close');
     props.onPick?.(p);
 }
-onMounted(() => nextTick(() => searchInput.value?.$el?.focus?.()));
+onMounted(() => nextTick(() => searchInput.value?.focus?.()));
 </script>

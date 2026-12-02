@@ -42,6 +42,12 @@
                             :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'" @click="tab = t.key">
                             {{ t.label }} <span class="text-xs text-gray-400">{{ t.key === 'changes' ? detail.changes.length : detail.timeline.length }}</span>
                         </button>
+                        <!-- 흐름 정렬 ( 12-02 · LOT 입출고이력과 같은 단추 ) — 기본 오래된순 -->
+                        <button v-if="tab === 'timeline' && detail.timeline.length > 1" type="button"
+                            class="ml-auto self-center mb-1 shrink-0 inline-flex items-center gap-1 h-[26px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
+                            :title="flowDir === 'desc' ? '누르면 오래된 것부터' : '누르면 최신 것부터'" @click="flowDir = flowDir === 'desc' ? 'asc' : 'desc'">
+                            발생 시각 <b class="text-gray-800">{{ flowDir === 'desc' ? '최신순 ↓' : '오래된순 ↑' }}</b>
+                        </button>
                     </div>
 
                     <!-- 변경 이력 -->
@@ -79,7 +85,7 @@
                     <!-- 흐름 -->
                     <div v-else class="flex-1 min-h-0 overflow-y-auto p-3">
                         <ol class="relative ml-2 border-l-2 border-gray-200">
-                            <li v-for="(e, i) in detail.timeline" :key="i" class="relative pl-5 pb-4 last:pb-0">
+                            <li v-for="(e, i) in flowRows" :key="i" class="relative pl-5 pb-4 last:pb-0">
                                 <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full ring-2 ring-white" :style="{ background: KIND_COLOR[e.kind] ?? '#9ca3af' }"></span>
                                 <div class="flex items-baseline gap-2">
                                     <span class="text-xs tabular-nums text-gray-400 w-28 shrink-0">{{ e.at }}</span>
@@ -170,6 +176,12 @@ function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage();
 
 // ---- 상세 ----
 const TABS = [{ key: 'changes', label: '변경 이력' }, { key: 'timeline', label: '흐름' }];
+// 흐름 정렬 ( 12-02 ) — 서버는 오래된 것부터 · desc 면 뒤집어 보인다 ( 다른 수주를 골라도 고른 순서 그대로 )
+const flowDir  = ref('asc');
+const flowRows = computed(() => {
+    const list = detail.value?.timeline ?? [];
+    return flowDir.value === 'desc' ? [...list].reverse() : list;
+});
 const tab = ref('changes');
 const detail = ref(null);
 const detailLoading = ref(false);

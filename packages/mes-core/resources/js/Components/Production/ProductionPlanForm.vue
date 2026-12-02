@@ -76,7 +76,7 @@
                 <!-- 수주 품목 고르기 -->
                 <div v-if="picking" class="mt-2 border rounded border-blue-200">
                     <div class="flex items-center gap-2 p-2 border-b bg-blue-50/40">
-                        <BaseInput v-model="lineKeyword" size="md" class="w-64" placeholder="수주번호 · 고객 · 품번 · 품명" @keydown.enter.prevent="loadLines" />
+                        <KeywordField v-model="lineKeyword" v-model:field="lineKeywordField" :fields="LINE_FIELDS" @enter="loadLines" />
                         <BaseButton size="sm" variant="secondary" :disabled="linesLoading" @click="loadLines">찾기</BaseButton>
                         <span class="text-xs text-gray-400">{{ form.sources.length ? '같은 품목 · 같은 공정 · 자재인 수주 품목만 담을 수 있습니다' : '계획 안 잡힌 수량이 있는 확정 수주 품목' }}</span>
                     </div>
@@ -141,6 +141,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
@@ -195,6 +196,8 @@ function onStartChange(v) {
 const picking      = ref(false);
 const orderLines   = ref([]);
 const lineKeyword  = ref('');
+const lineKeywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const LINE_FIELDS  = [{ value: 'order_no', label: '수주번호' }, { value: 'partner_name', label: '고객사' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
 const linesLoading = ref(false);
 const firstKeys    = ref(null);   // 첫 줄의 공정 · 자재 열쇠 ( 같은 것만 담는다 — 모르면 서버가 검사 )
 async function loadLines() {
@@ -202,6 +205,7 @@ async function loadLines() {
     try {
         const { data } = await window.axios.get(route('production.plan.orderLines'), { params: {
             keyword: lineKeyword.value.trim() || undefined,
+            search_field: lineKeyword.value.trim() ? (lineKeywordField.value || undefined) : undefined,
             item_idx: item.value?.item_idx || undefined,
             exclude_plan_idx: form.production_plan_idx || undefined,
         } });

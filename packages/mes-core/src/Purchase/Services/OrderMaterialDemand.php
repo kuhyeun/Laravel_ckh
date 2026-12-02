@@ -31,7 +31,7 @@ class OrderMaterialDemand {
      * @param array<int, array{0:int,1:int}>|null $pairs 저장 검사 : 고른 ( 수주 줄 · 자재 ) 만 — 상태와 상관없이
      * @return array<int, array> 줄 ( 수주 · 품목 · 자재 · 소요 · 발주됨 · 남은 · 현재고 )
      */
-    public function rows(?string $keyword = null, ?int $exceptPoIdx = null, bool $includeDone = false, ?array $pairs = null): array {
+    public function rows(?string $keyword = null, ?int $exceptPoIdx = null, bool $includeDone = false, ?array $pairs = null, ?string $field = null): array {
         if ($pairs !== null && !$pairs) {
             return [];
         }
@@ -85,7 +85,7 @@ class OrderMaterialDemand {
             $want   = array_flip(array_map(fn ($p) => $p[0] . ':' . $p[1], $pairs));
             $merged = array_intersect_key($merged, $want);
         } else {
-            $merged = $this->filterKeyword($merged, $keyword);
+            $merged = $this->filterKeyword($merged, $keyword, $field);
         }
         if (!$merged) {
             return [];
@@ -154,19 +154,23 @@ class OrderMaterialDemand {
         return $out;
     }
 
+    public const KEYWORD_FIELDS = ['order_no', 'partner_name', 'product', 'item_code', 'item_name'];
+
     // 검색어 : 낱말마다 ( 수주번호 · 고객사 · 제품 · 자재 품번 · 품명 · 규격 · 거쳐 온 반제품 ) 중 하나에 들어 있어야 한다
-    private function filterKeyword(array $merged, ?string $keyword): array {
+    //   field ( 12-02 · 조건 + 검색어 ) : 그 조건만 — order_no · partner_name · product( 제품 품번 · 품명 ) · item_code · item_name( 자재 )
+    private function filterKeyword(array $merged, ?string $keyword, ?string $field = null): array {
         $words = array_filter(preg_split('/\s+/u', trim((string) $keyword)));
         if (!$words) {
             return $merged;
         }
-        return array_filter($merged, function ($m) use ($words) {
+        return array_filter($merged, function ($m) use ($words, $field) {
             $r    = $m['head'];
             $item = $this->bom->item($m['item_idx']);
-            $hay  = mb_strtolower(implode("\n", [
-                $r->order_no, $r->partner_name, $r->product_code, $r->product_name,
-                $item->item_code, $item->item_name, $item->spec, implode(' ', array_keys($m['via'])),
-            ]));
+            $parts = [
+                'order_no' => [$r->order_no], 'partner_name' => [$r->partner_name], 'product' => [$r->product_code, $r->product_name],
+                'item_code' => [$item->item_code], 'item_name' => [$item->item_name, $item->spec, implode(' ', array_keys($m['via']))],
+            ];
+            $hay  = mb_strtolower(implode("\n", $field && isset($parts[$field]) ? $parts[$field] : array_merge(...array_values($parts))));
             foreach ($words as $w) {
                 if (!str_contains($hay, mb_strtolower($w))) return false;
             }

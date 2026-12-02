@@ -14,8 +14,9 @@ class SubconMaterialController extends Controller {
     private const REF = ['kind' => 'required|in:ORDER,ISSUE', 'ref_idx' => 'required|integer'];
 
     public function cases(Request $request) {
-        $v = $request->validate(['keyword' => 'nullable|string|max:100']);
-        return response()->json(['rows' => $this->svc->cases($v['keyword'] ?? null)]);
+        $v = $request->validate(['keyword' => 'nullable|string|max:100',
+            'search_field' => ['nullable', \Illuminate\Validation\Rule::in(\MesCore\Production\Services\SubconMaterialService::KEYWORD_FIELDS)]]);
+        return response()->json(['rows' => $this->svc->cases($v['keyword'] ?? null, $v['search_field'] ?? null)]);
     }
 
     public function plan(Request $request) {

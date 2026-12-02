@@ -84,7 +84,7 @@
             </div>
             <div class="relative flex-1 min-h-0 flex">
                 <!-- 지시서별 : 왼쪽 목록 -->
-                <div v-if="viewMode === 'sheet'" class="w-64 shrink-0 border-r border-gray-200 overflow-y-auto">
+                <div v-if="viewMode === 'sheet'" class="w-[18rem] shrink-0 border-r border-gray-200 overflow-y-auto">
                     <button v-for="s in schedule.sheets" :key="s.sheet_idx" type="button" class="w-full text-left px-3 py-2 border-b border-gray-100 text-xs transition-colors"
                         :class="s.sheet_idx === selectedSheet ? 'bg-blue-50' : 'hover:bg-gray-50'" @click="selectedSheet = s.sheet_idx">
                         <div class="flex items-center gap-2">

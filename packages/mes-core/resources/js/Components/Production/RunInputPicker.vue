@@ -84,6 +84,7 @@ const props = defineProps({
     exclude:    { type: Array,  default: () => [] },   // 후보에서 뺄 LOT [ 'MATERIAL:12', 'RUN:34' ]
     autoPick:   { type: Boolean, default: false },     // 출고된 LOT 가 하나뿐인 자재는 골라 둔다 ( 11-23 )
     search:     { type: String,  default: '' },        // 보이는 줄 거르기 ( 11-23 )
+    searchField: { type: String, default: '' },        // 거르기 조건 ( 12-02 · '' · lot_no · item_code · item_name )
     types:      { type: Array,   default: () => ['MATERIAL', 'RUN'] },   // 보일 종류 ( 외주 출고의 「출고 제품 LOT」 = RUN 만 · 11-24 )
 });
 const emit = defineEmits(['update:modelValue', 'loaded']);
@@ -112,12 +113,25 @@ const groups = computed(() => {
 });
 
 // 찾기 ( 보이는 줄만 ) — LOT · 품번 · 품명 / 앞 공정 LOT
+//   searchField ( 12-02 · 조건 + 검색어 ) : '' = 모두 · lot_no · item_code · item_name
 const kw = computed(() => props.search.trim().toLowerCase());
 const hit = (...xs) => xs.some(x => String(x ?? '').toLowerCase().includes(kw.value));
-const shownGroups = computed(() => !kw.value ? groups.value : groups.value
-    .map(g => hit(g.item_code, g.item_name) ? g : { ...g, lots: g.lots.filter(m => hit(m.lot_no)) })
-    .filter(g => g.lots.length));
-const shownRuns = computed(() => !kw.value ? runs.value : runs.value.filter(r => hit(r.lot_no, cand.prev_op)));
+const shownGroups = computed(() => {
+    if (!kw.value) return groups.value;
+    const f = props.searchField;
+    return groups.value
+        .map(g => {
+            if (f === 'item_code') return hit(g.item_code) ? g : { ...g, lots: [] };
+            if (f === 'item_name') return hit(g.item_name) ? g : { ...g, lots: [] };
+            if (f === 'lot_no') return { ...g, lots: g.lots.filter(m => hit(m.lot_no)) };
+            return hit(g.item_code, g.item_name) ? g : { ...g, lots: g.lots.filter(m => hit(m.lot_no)) };
+        })
+        .filter(g => g.lots.length);
+});
+const shownRuns = computed(() => {
+    if (!kw.value || props.searchField === 'item_code' || props.searchField === 'item_name') return runs.value;   // 앞 공정 LOT 은 같은 품목
+    return runs.value.filter(r => props.searchField === 'lot_no' ? hit(r.lot_no) : hit(r.lot_no, cand.prev_op));
+});
 
 const key  = (type, lot) => `${type}:${lot}`;
 const row  = (type, lot) => (sel[key(type, lot)] ??= { checked: false, qty: '' });

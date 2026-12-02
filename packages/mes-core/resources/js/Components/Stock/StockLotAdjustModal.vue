@@ -21,7 +21,7 @@
             <div class="flex items-center gap-2 px-2.5 py-1.5 bg-gray-50 border-b border-gray-200">
                 <span class="text-xs font-semibold text-gray-600">LOT 재고 <span class="font-normal text-gray-400">· {{ shownBalances.length }}건 · 하나를 고르세요</span></span>
                 <div class="flex-1"></div>
-                <BaseInput v-model="filter" size="sm" class="w-52" :placeholder="isProduct ? 'LOT 찾기' : 'LOT · 공급처 LOT · Heat No'" />
+                <KeywordField v-model="filter" v-model:field="filterField" :fields="lotFields" size="sm" select-class="w-28 shrink-0" input-class="w-44" />
             </div>
             <div class="max-h-[200px] overflow-y-auto">
                 <table class="w-full text-[13px]">
@@ -124,6 +124,8 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
+import { matchKeyword } from '@core/Utils/keyword';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
@@ -166,6 +168,8 @@ const warehouses = ref([]);
 const lotEnabled = ref(true);
 const reasons    = ref([]);
 const filter     = ref('');
+const filterField = ref('');   // 검색 조건 ( 12-02 · KeywordField ) — 제품은 LOT 만
+const lotFields   = computed(() => isProduct ? [{ value: 'lot_no', label: 'LOT' }] : [{ value: 'lot_no', label: 'LOT' }, { value: 'external_lot_no', label: '공급처 LOT' }, { value: 'heat_no', label: 'Heat No' }]);
 const sel        = ref(null);
 const mode       = ref('ADJUST');
 const saving     = ref(false);
@@ -180,9 +184,7 @@ const warehouseOptions = computed(() => warehouses.value.map(w => ({ value: w.wa
 const mergeOptions = computed(() => lots.value.filter(l => l.lot_idx !== sel.value?.lot_idx)
     .map(l => ({ value: l.lot_idx, label: `${l.lot_no} · 재고 ${fmt(l.qty)}${l.in_at ? ` · ${l.in_at}` : ''}` })));
 const shownBalances = computed(() => {
-    const k = filter.value.trim().toLowerCase();
-    if (!k) return balances.value;
-    return balances.value.filter(b => [b.lot_no, b.external_lot_no, b.heat_no].some(v => String(v ?? '').toLowerCase().includes(k)));
+    return balances.value.filter(b => matchKeyword(b, filter.value, filterField.value, { lot_no: x => x.lot_no, external_lot_no: x => x.external_lot_no, heat_no: x => x.heat_no }));
 });
 
 onMounted(async () => {

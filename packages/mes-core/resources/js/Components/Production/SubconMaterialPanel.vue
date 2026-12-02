@@ -13,8 +13,8 @@
             <div class="flex items-center gap-2 px-3 py-2 bg-gray-50/70 shrink-0">
                 <span class="text-sm font-semibold text-gray-600 shrink-0">외주 건 · <span class="text-xs text-gray-400">{{ cases.length }} 건</span></span>
                 <div class="flex-1"></div>
-                <BaseInput v-model="keyword" size="md" class="w-48" placeholder="발주 · 출고 · 지시 · 품목 · 외주처" @keyup.enter="loadCases" />
-                <BaseButton size="sm" variant="secondary" :disabled="casesLoading" @click="loadCases">조회</BaseButton>
+                <KeywordField v-model="keyword" v-model:field="keywordField" :fields="CASE_FIELDS" class="min-w-0" select-class="w-[108px] shrink-0" input-class="w-[150px] min-w-0" @enter="loadCases" />
+                <BaseButton size="sm" variant="secondary" class="shrink-0 whitespace-nowrap" :disabled="casesLoading" @click="loadCases">조회</BaseButton>
             </div>
             <div class="flex-1 min-h-0 overflow-auto">
                 <table class="w-full text-xs">
@@ -162,6 +162,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
+import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
@@ -179,13 +180,15 @@ const ITEM_REMOTE = { types: ['MATERIAL'] };
 
 // ---- 외주 건 ----
 const keyword      = ref('');
+const keywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
+const CASE_FIELDS  = [{ value: 'ref_no', label: '발주 · 출고번호' }, { value: 'wo_no', label: '작업지시' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'partner_name', label: '외주처' }];
 const cases        = ref([]);
 const casesLoading = ref(false);
 const cur          = ref(null);
 async function loadCases() {
     casesLoading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.materialIssue.subconCases'), { params: { ...(keyword.value ? { keyword: keyword.value } : {}), _t: Date.now() } });
+        const { data } = await window.axios.get(route('production.materialIssue.subconCases'), { params: { ...(keyword.value ? { keyword: keyword.value, search_field: keywordField.value || undefined } : {}), _t: Date.now() } });
         cases.value = data.rows ?? [];
         if (cur.value) cur.value = cases.value.find(c => c.key === cur.value.key) ?? cur.value;
     } catch (e) {
