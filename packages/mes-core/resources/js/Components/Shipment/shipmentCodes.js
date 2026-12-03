@@ -18,6 +18,7 @@ export const INSPECT_STATUSES = [
     { value: 'NONE', label: '—',         color: STATUS_COLOR.off },
     { value: 'WAIT', label: '검사 대기', color: STATUS_COLOR.attention },
     { value: 'PASS', label: '합격',      color: STATUS_COLOR.done },
+    { value: 'PARTIAL', label: '부분 합격', color: STATUS_COLOR.attention },   // 일부 불량 — 불량은 폐기 · 합격분 출하 ( 12-03 · 검사 기록 result )
     { value: 'FAIL', label: '불합격',    color: STATUS_COLOR.bad },
 ];
 export const inspectLabel = (v) => INSPECT_STATUSES.find(s => s.value === v)?.label ?? '';

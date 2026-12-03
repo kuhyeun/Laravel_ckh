@@ -1,6 +1,7 @@
 <!-- 출하검사 창 ( 6003 · QUA-03 ) — 출하검사 · 출하 창( 7001 · 7002 ) 두 곳에서 연다. docs/screens/70-품질.md §2
-     - 검사대기 : [합격] / [불합격] 판정. 불합격이면 불량 수량( 기본 = 출하 수량 ) · 유형 · 상세 → 불량 기록 ( 재고는 그대로 )
-     - 판정 뒤 : 결과 + [검사 취소] ( 출하 전만 ). 불합격 줄은 출하 창에서 수량 · LOT 을 고쳐 저장하면 다시 검사대기
+     - 검사대기 : [합격] / [불합격] 판정. 불합격이면 불량 수량 · 유형 · 상세 → 불량 기록
+       부분 합격 ( 12-03 ) : 불량 수량은 재고에서 폐기 · 출하 수량은 합격분으로 줄어 바로 출하 가능 ( 전부 불량이면 출하 창에서 그 품목을 지우거나 고친다 )
+     - 판정 뒤 : 결과 + [검사 취소] ( 출하 전만 — 폐기를 되돌리고 출하 수량을 되살린다 )
      - 검사자 기본값 = 로그인 사용자 · 첨부( 성적서 )는 출하 품목에 붙는다
      - 판정 · 취소 권한은 서버가 출하검사 쓰기로 본다 ( can_write 를 서버가 같이 준다 )
      - [성적서] 탭 ( 11-23 · 설정 '출하검사 성적서 관리' 가 켜졌을 때 ) : 기준서 항목마다 측정값( 필수 ) → 판정과 같이 저장 · 판정 뒤 보기 · [인쇄]
@@ -21,7 +22,7 @@
                     <span class="text-xs text-gray-500">LOT</span>
                     <p>
                         <template v-if="line.lots.length">
-                            <span v-for="(l, i) in line.lots" :key="i" class="mr-3">{{ l.lot_no || '( LOT 미사용 )' }} <span class="text-xs text-gray-400">{{ l.warehouse_name }} · {{ fmtNum(l.qty) }}</span></span>
+                            <span v-for="(l, i) in line.lots" :key="i" class="mr-3">{{ l.lot_no || '( LOT 미사용 )' }} <span class="text-xs text-gray-400">{{ l.warehouse_name }}</span></span>
                         </template>
                         <span v-else class="text-gray-400">지정한 LOT 이 없습니다</span>
                     </p>
@@ -62,15 +63,26 @@
                 <FormField label="비고" class="col-span-4">
                     <BaseInput v-model="form.remark" class="w-full" :disabled="!canWrite" />
                 </FormField>
-                <p class="col-span-4 text-xs text-gray-400">
-                    불합격이면 이 출하는 나갈 수 없습니다. 출하 창에서 수량이나 LOT 을 고쳐 저장하면 다시 검사대기가 됩니다. 재고는 바뀌지 않습니다 ( 폐기는 재고조정 ).
+                <p class="col-span-4 text-xs" :class="form.result === 'FAIL' && num(form.fail_qty) > 0 ? 'text-red-600' : 'text-gray-400'">
+                    <template v-if="form.result === 'FAIL' && num(form.fail_qty) > 0 && num(form.fail_qty) < num(line.qty)">
+                        불량 {{ fmtNum(form.fail_qty) }} 은 재고에서 <b>폐기</b>되고, 출하 수량은 합격 {{ fmtNum(num(line.qty) - num(form.fail_qty)) }} 으로 줄어 남은 수량만 출하할 수 있습니다. ( 검사를 취소하면 되돌립니다 )
+                    </template>
+                    <template v-else-if="form.result === 'FAIL' && num(form.fail_qty) >= num(line.qty) && num(line.qty) > 0">
+                        전부 불량 — {{ fmtNum(form.fail_qty) }} 모두 재고에서 <b>폐기</b>되고 이 품목은 출하할 수 없습니다. 출하 창에서 품목을 지우거나 고치세요. ( 검사를 취소하면 되돌립니다 )
+                    </template>
+                    <template v-else>불합격 수량은 재고에서 폐기되고, 출하 수량은 합격분으로 줄어듭니다.</template>
                 </p>
             </div>
 
             <!-- 판정 뒤 → 결과 -->
-            <div v-else-if="inspection" class="mt-3 px-3 py-2.5 rounded border" :class="inspection.result === 'FAIL' ? 'border-red-200 bg-red-50' : 'border-green-200 bg-green-50'">
-                <p class="font-medium">{{ inspection.result === 'FAIL' ? '불합격' : '합격' }}<template v-if="inspection.fail_qty > 0"> — 불량 {{ fmtNum(inspection.fail_qty) }}</template></p>
-                <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('quality.shipping.editDate', lineIdx)" :can-edit="canWrite" class="ml-0.5" @saved="load()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
+            <div v-else-if="inspection" class="mt-3 px-3 py-2.5 rounded border" :class="inspection.result === 'FAIL' ? 'border-red-200 bg-red-50' : inspection.result === 'PARTIAL' ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
+                <p class="font-medium">{{ inspection.result === 'FAIL' ? '불합격' : inspection.result === 'PARTIAL' ? '부분 합격' : '합격' }}<template v-if="inspection.fail_qty > 0"> — 불량 {{ fmtNum(inspection.fail_qty) }} 폐기<template v-if="inspection.result === 'PARTIAL'"> · 합격 {{ fmtNum(inspection.pass_qty) }} 출하</template></template></p>
+                <!-- 한 줄 가운데 맞춤 ( 12-03 · 날짜 칸만 아래로 내려가 보이던 것 — flex · items-center ) -->
+                <p class="text-xs text-gray-600 mt-0.5 flex flex-wrap items-center gap-x-1">
+                    <span>검사자 {{ inspection.inspector_name }}</span><span>·</span>
+                    <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('quality.shipping.editDate', lineIdx)" :can-edit="canWrite" @saved="load()" />
+                    <template v-if="inspection.defect_type || inspection.reason"><span>·</span><span>불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</span></template>
+                </p>
                 <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
             </div>
 
@@ -126,6 +138,7 @@ import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 
 const props = defineProps({
     lineIdx: { type: Number,   required: true },
+    readonly: { type: Boolean, default: false },   // 조회만 ( 12-03 · 수주진행관리에서 열 때 — 판정 · 취소 · 날짜 수정 · 첨부 올리기 없음 )
     onDone:  { type: Function, default: null },   // 판정 · 취소 후 ( 목록 · 출하 창 새로고침 ) — ( '완료' | '취소', 결과 )
 });
 const emit = defineEmits(['close']);
@@ -149,6 +162,7 @@ const blocked    = ref(null);
 const canWrite   = ref(false);
 const inspectors = ref([]);
 
+const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
 const form = reactive({ result: '', fail_qty: '', defects: [], inspector_idx: '', inspected_at: '', remark: '' });
 const { options } = useCommonCode(['DEFECT_TYPE']);
 
@@ -176,7 +190,7 @@ async function load() {
         rep.spec_idx     = specs.value[0]?.inspection_spec_idx ?? '';
         rep.values       = blankValues(specs.value[0]);
         blocked.value    = data.blocked;
-        canWrite.value   = data.can_write === true;
+        canWrite.value   = !props.readonly && data.can_write === true;
         inspectors.value = data.inspectors ?? [];
         Object.assign(form, {
             result: '', fail_qty: '0', defects: [], remark: '',

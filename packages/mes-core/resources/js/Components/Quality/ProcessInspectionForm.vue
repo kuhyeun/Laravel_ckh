@@ -111,7 +111,7 @@
                                 <td class="px-2 py-1 truncate" :title="l.lot_no">{{ l.lot_no }} <span class="text-gray-400">{{ l.worked_at }}</span></td>
                                 <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.left) }} <button type="button" class="ml-1 text-blue-700 hover:underline" @click="l.qty = String(l.left)">전부</button></td>
                                 <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" min="0" size="sm" class="w-full text-right" /><p v-if="errors[`lots.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.qty`][0] }}</p></td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.fail_qty" type="number" min="0" size="sm" class="w-full text-right" /><p v-if="errors[`lots.${i}.fail_qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.fail_qty`][0] }}</p></td>
+                                <td class="px-1.5 py-1"><BaseInput v-model="l.fail_qty" type="number" min="0" size="sm" class="w-full text-right" :title="l._failTouched ? '직접 넣은 값 ( 불량 내역이 바뀌어도 그대로 )' : '불량 내역 합계가 위 LOT 부터 채워집니다 · 고칠 수 있습니다'" @input="l._failTouched = true" /><p v-if="errors[`lots.${i}.fail_qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.fail_qty`][0] }}</p></td>
                                 <td class="px-2 py-1 text-right font-semibold">{{ fmtNum(Math.max(0, num(l.qty) - num(l.fail_qty))) }}</td>
                             </tr>
                             <tr class="border-t bg-gray-50/70 font-semibold"><td class="px-2 py-1">합계</td><td></td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundFail) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty - roundFail) }}</td></tr>
@@ -348,10 +348,21 @@ const roundFail = computed(() => round.value?.run_lot ? lotForm.value.reduce((s,
 const roundOk   = computed(() => !!round.value && roundQty.value > 0.000001 && roundQty.value <= num(round.value.available) + 0.000001
     && (!round.value.run_lot || roundFail.value <= 0.000001 || Math.abs(defectTotal.value - roundFail.value) < 0.000001));   // 실적별 LOT : 불량 내역 합 = LOT 불합격 합
 
-// 불합격 = 불량 내역 합계 → 합격 = 검사 가능 − 불합격 ( 11-12 · 지시 LOT 지시 ) / 실적별 LOT 는 LOT 별 불합격이 기준
+// 불합격 = 불량 내역 합계 → 합격 = 검사 가능 − 불합격 ( 11-12 · 지시 LOT 지시 )
+//   실적별 LOT ( 12-03 ) : 불량 내역 합계를 LOT 불합격에 위에서부터 나눠 채운다( LOT 마다 이번 검사 수량까지 )
+//     직접 고친 LOT 불합격( _failTouched )은 건드리지 않고 그 값을 빼고 남은 만큼만 · 다 못 채우면 아래 「합계가 다릅니다」 안내
 function onDefects(t) {
     defectTotal.value = t;
-    if (round.value?.run_lot) return;
+    if (round.value?.run_lot) {
+        let left = +(t - lotForm.value.filter(l => l._failTouched).reduce((s, l) => s + num(l.fail_qty), 0)).toFixed(6);
+        for (const l of lotForm.value) {
+            if (l._failTouched) continue;
+            const put = Math.max(0, Math.min(num(l.qty), left));
+            l.fail_qty = put > 0 ? String(+put.toFixed(6)) : '';
+            left = +(left - put).toFixed(6);
+        }
+        return;
+    }
     form.fail_qty = String(t);
     const rest = +(num(round.value?.available) - t).toFixed(6);
     if (rest >= 0) form.pass_qty = String(rest);
@@ -372,7 +383,8 @@ async function load() {
         history.value    = data.history ?? [];
         round.value      = data.round ?? null;
         rounds.value     = data.rounds ?? [];
-        lotForm.value    = (data.round?.lots ?? []).map(l => ({ ...l, qty: '', fail_qty: '' }));
+        // 이번 검사 = 그 LOT 의 남은 수량( 앞 공정 실적 − 검사한 것 )으로 미리 채운다 ( 12-03 · 고치면 그대로 ) · 불합격은 불량 내역에서 채운다( onDefects )
+        lotForm.value    = (data.round?.lots ?? []).map(l => ({ ...l, qty: num(l.left) > 0 ? String(l.left) : '', fail_qty: '', _failTouched: false }));
         finishing.value  = false;
         block.value      = data.block;
         canWrite.value   = data.can_write === true;

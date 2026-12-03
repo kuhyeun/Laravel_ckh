@@ -304,11 +304,12 @@ class SalesProgressController extends Controller {
         ];
     }
 
-    // 출하 가능 ( 12-01 · [선택 품목 출하] ) = 생산 − 출하 − 출하대기 ( 수주 남은 수량까지 ) · 확정 수주의 진행 중 줄만 ( 출하 창의 수주 줄 고르기와 같은 조건 )
+    // 출하 가능 ( 12-01 · [선택 품목 출하] ) = 생산 − 출하검사 불량 폐기( 12-03 ) − 출하 − 출하대기 ( 수주 남은 수량까지 ) · 확정 수주의 진행 중 줄만 ( 출하 창의 수주 줄 고르기와 같은 조건 )
+    //   폐기한 것은 다시 생산해야 한다 → 생산 쪽에서만 뺀다 ( 수주 남은 수량은 그대로 )
     private function shipAvail(SalesOrder $o, SalesOrderLine $l, array $p): float {
         if ($o->status !== 'CONFIRMED' || $l->line_status !== 'OPEN') return 0.0;
         $shipped = (float) ($p['shipped_qty'] ?? 0) + (float) ($p['pending_ship_qty'] ?? 0);
-        $v = min((float) ($p['produced_qty'] ?? 0) - $shipped, (float) $l->qty - $shipped);
+        $v = min((float) ($p['produced_qty'] ?? 0) - (float) ($p['scrapped_qty'] ?? 0) - $shipped, (float) $l->qty - $shipped);
         return $v > 0.000001 ? round($v, 6) : 0.0;
     }
 }

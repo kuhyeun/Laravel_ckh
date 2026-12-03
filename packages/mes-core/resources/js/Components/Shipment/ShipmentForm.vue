@@ -460,11 +460,24 @@ async function load() {
     } finally {
         loading.value = false;
         await nextTick();
+        savedSnap = snapshot();
         dirty.value = false;
     }
 }
 
-watch([() => ({ ...form }), lines], () => { if (!loading.value) dirty.value = true; }, { deep: true });
+// 고쳤는가 ( 12-03 ) — 불러온 때( 저장된 값 )와 지금 보낼 값을 비교 · 고쳤다가 원래대로 돌리면 다시 「안 고침」
+//   ( 전에는 한 번이라도 바뀌면 고침으로 남아 「고친 내용을 저장해야 …」 가 계속 떴다 ) · 숫자는 값으로 비교( '8' · '8.0' 같게 )
+let savedSnap = null;
+function snapshot() {
+    try {
+        const p = payload();
+        return JSON.stringify({ ...p, lines: p.lines.map(l => ({ ...l, qty: num(l.qty), unit_price: l.unit_price === null ? null : num(l.unit_price),
+            picks: l.picks.map(k => ({ ...k, qty: num(k.qty) })) })) });
+    } catch (e) {
+        return '';
+    }
+}
+watch([() => ({ ...form }), lines], () => { if (!loading.value) dirty.value = savedSnap === null || snapshot() !== savedSnap; }, { deep: true });
 
 // ---- 저장 · 단계 ----
 function payload() {

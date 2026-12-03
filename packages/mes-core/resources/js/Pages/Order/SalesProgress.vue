@@ -77,6 +77,7 @@ import { woStatusLabel, woStatusColor } from '@core/Components/Production/produc
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ShipmentForm from '@core/Components/Shipment/ShipmentForm.vue';
+import ShippingInspectionForm from '@core/Components/Quality/ShippingInspectionForm.vue';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
@@ -167,8 +168,9 @@ const columns = [
     { header: '생산', name: 'produced_qty', width: 120, align: 'right', className: 'cursor-pointer',
       formatter: onLineOrWo(r => qtyOf(r.produced_qty, r.qty, r.produced_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit),
           r => qtyOf(r.wo_made, r.wo_qty, r.wo_made + 0.000001 >= r.wo_qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
-    { header: '출하검사', name: 'ship_insp', width: 110, align: 'center', className: 'cursor-pointer',
-      formatter: onLine(r => r.ship_insp === 'NONE' ? '' : tint(inspectColor(r.ship_insp), inspectLabel(r.ship_insp), true) + (r.ship_insp_at ? muted(` ${r.ship_insp_at.slice(5)}`) : '')) },
+    // 출하검사 ( 12-03 ) : 합격 · 부분 합격 · 불합격 · 검사 대기 ( 날짜 뺌 ) — 누르면 그 출하검사 창( 조회만 )
+    { header: '출하검사', name: 'ship_insp', width: 100, align: 'center', className: 'cursor-pointer',
+      formatter: onLine(r => r.ship_insp === 'NONE' ? '' : `<span style="text-decoration:underline;text-underline-offset:2px" title="누르면 출하검사 보기">${tint(inspectColor(r.ship_insp), inspectLabel(r.ship_insp), true)}</span>`) },
     { header: '출하', name: 'shipped_qty', width: 160, align: 'right', className: 'cursor-pointer',
       formatter: onLine(r => (r.pending_ship_qty > 0 ? tint(STATUS_COLOR.attention, `대기 ${fmtNum(r.pending_ship_qty)} · `) : '')
           + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
@@ -261,7 +263,12 @@ function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPag
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 
 // 줄 → 공정 상세 / 머리( 줄 여럿 ) → 펼침 · 접기
-function onRowClick(row) {
+function onRowClick(row, columnName) {
+    // 출하검사 칸 ( 12-03 ) → 그 출하검사 창 ( 조회만 )
+    if (columnName === 'ship_insp' && lineLike(row) && row.ship_insp_line_idx) {
+        modalStore.open(ShippingInspectionForm, { lineIdx: row.ship_insp_line_idx, readonly: true, modalTitle: `출하검사 [ ${row.order_no} - ${row.line_no} ]` }, { size: 'xl' });
+        return;
+    }
     if (lineLike(row) || row.is_wo) {
         modalStore.open(
             SalesProgressDetail,

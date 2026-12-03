@@ -80,8 +80,18 @@ class SalesProgressService {
             ->join('shipment as sh', 'sh.shipment_idx', '=', 'sl.shipment_idx')
             ->whereIn('sl.sales_order_line_idx', $lineIdxs)
             ->where('sh.status', '!=', 'CANCELED')
-            ->get(['sl.sales_order_line_idx', 'sl.qty', 'sl.inspect_status', 'sl.inspected_at', 'sh.status', 'sh.shipped_at'])
+            ->get(['sl.shipment_line_idx', 'sl.sales_order_line_idx', 'sl.qty', 'sl.inspect_status', 'sl.inspected_at', 'sh.status', 'sh.shipped_at'])
             ->groupBy('sales_order_line_idx');
+        // 출하검사 결과 ( 12-03 ) — 줄마다 지금 판정의 검사 기록( 취소 제외 · 마지막 ) : PASS · PARTIAL( 부분 합격 ) · FAIL
+        $slIdxs = $ships->flatten(1)->pluck('shipment_line_idx')->all();
+        $inspResult = $slIdxs ? DB::table('inspection')->where('insp_type', 'SHIPPING')->where('ref_type', 'shipment_line')->where('is_canceled', 'N')
+            ->whereIn('ref_idx', $slIdxs)->orderBy('inspection_idx')->pluck('result', 'ref_idx') : collect();   // 같은 줄은 마지막 것이 남는다
+        // 출하검사 불량 폐기 ( 12-03 · SCRAP_INSP ) — 수주 줄마다 폐기한 수량 → 출하 가능에서 뺀다
+        $scrapped = DB::table('stock_txn_line as l')->join('stock_txn as t', 't.stock_txn_idx', '=', 'l.stock_txn_idx')
+            ->join('shipment_line as sl', 'sl.shipment_line_idx', '=', 'l.shipment_line_idx')
+            ->where('t.txn_type', 'SCRAP_INSP')->where('t.status', 'DONE')->where('l.line_status', 'DONE')
+            ->whereIn('sl.sales_order_line_idx', $lineIdxs)
+            ->groupBy('sl.sales_order_line_idx')->selectRaw('sl.sales_order_line_idx, SUM(l.qty) as qty')->pluck('qty', 'sales_order_line_idx');
 
         $today = now()->toDateString();
         $out   = [];
@@ -101,10 +111,13 @@ class SalesProgressService {
             $opDone  = $allOps->where('status', 'DONE')->count();
             $current = $allOps->firstWhere('status', 'RUN') ?? $allOps->firstWhere('status', 'WAIT');
 
-            // 출하검사 : 불합격 > 대기 > 합격
+            // 출하검사 : 불합격 > 대기 > 부분 합격 > 합격 ( 12-03 · 판정은 검사 기록의 결과 — 부분 합격도 줄은 PASS 라 기록으로 본다 )
             $sl      = $ships->get($id, collect());
-            $insp    = $sl->pluck('inspect_status')->filter(fn ($s) => $s && $s !== 'NONE');
-            $shipInsp = $insp->contains('FAIL') ? 'FAIL' : ($insp->contains('WAIT') ? 'WAIT' : ($insp->contains('PASS') ? 'PASS' : 'NONE'));
+            $judged  = $sl->filter(fn ($x) => $x->inspect_status && $x->inspect_status !== 'NONE')
+                ->map(fn ($x) => ['idx' => (int) $x->shipment_line_idx, 'at' => (string) $x->inspected_at,
+                    'v' => $x->inspect_status === 'WAIT' ? 'WAIT' : ($inspResult[$x->shipment_line_idx] ?? $x->inspect_status)]);
+            $shipInsp = collect(['FAIL', 'WAIT', 'PARTIAL', 'PASS'])->first(fn ($v) => $judged->contains('v', $v)) ?? 'NONE';
+            $inspLine = $judged->where('v', $shipInsp)->sortByDesc('at')->first()['idx'] ?? null;   // 누르면 열 출하 줄
             $pending  = (float) $sl->where('status', 'WAIT')->sum('qty');
             $shippedAt = $sl->where('status', 'DONE')->pluck('shipped_at')->filter()->max();
 
@@ -125,6 +138,8 @@ class SalesProgressService {
                 'produced_qty'     => (float) $line->produced_qty,
                 'ship_insp'        => $shipInsp,
                 'ship_insp_at'     => $shipInsp === 'NONE' ? null : (substr((string) $sl->pluck('inspected_at')->filter()->max(), 0, 10) ?: null),
+                'ship_insp_line_idx' => $inspLine,
+                'scrapped_qty'     => (float) ($scrapped[$id] ?? 0),   // 출하검사 불량 폐기 ( 12-03 )
                 'pending_ship_qty' => $pending,
                 'shipped_qty'      => (float) $line->shipped_qty,
                 'shipped_at'       => $shippedAt ? substr($shippedAt, 0, 10) : null,
@@ -247,14 +262,18 @@ class SalesProgressService {
             ->where('sl.sales_order_line_idx', $line->sales_order_line_idx)
             ->where('sh.status', '!=', 'CANCELED')
             ->orderBy('sh.shipment_no')
-            ->get(['sh.shipment_no', 'sh.status', 'sh.plan_date', 'sh.shipped_at', 'sl.qty', 'sl.inspect_status', 'sl.inspected_at'])
+            ->get(['sh.shipment_no', 'sh.status', 'sh.plan_date', 'sh.shipped_at', 'sl.shipment_line_idx', 'sl.qty', 'sl.inspect_status', 'sl.inspected_at']);
+        $res = $shipments->isEmpty() ? collect() : DB::table('inspection')->where('insp_type', 'SHIPPING')->where('ref_type', 'shipment_line')->where('is_canceled', 'N')
+            ->whereIn('ref_idx', $shipments->pluck('shipment_line_idx'))->orderBy('inspection_idx')->pluck('result', 'ref_idx');
+        $shipments = $shipments
             ->map(fn ($s) => [
                 'shipment_no'    => $s->shipment_no,
                 'status'         => $s->status,
                 'plan_date'      => $s->plan_date ? substr($s->plan_date, 0, 10) : null,
                 'shipped_at'     => $fmt($s->shipped_at),
                 'qty'            => (float) $s->qty,
-                'inspect_status' => $s->inspect_status,
+                'shipment_line_idx' => (int) $s->shipment_line_idx,
+                'inspect_status' => in_array($s->inspect_status, ['PASS', 'FAIL'], true) ? ($res[$s->shipment_line_idx] ?? $s->inspect_status) : $s->inspect_status,   // 부분 합격 = PARTIAL ( 12-03 )
                 'inspected_at'   => $fmt($s->inspected_at),
             ])->all();
 

@@ -32,6 +32,7 @@ class StockTxn extends Model {
         'OUT_MISC'      => '기타출고',
         'OUT_SUBCON'    => '외주 출고',   // 품목 외주로 보낸 자재 ( 11-26 · SubconItemService )
         'IN_SUBCON'     => '외주 입고',   // 품목 외주에서 받은 새 LOT ( 11-26 )
+        'SCRAP_INSP'    => '검사 불량 폐기',   // 출하검사 불합격 수량을 재고에서 뺌 ( 12-03 · inspection_idx · 검사 취소하면 되돌림 )
     ];
 
     const STATUSES = [
@@ -41,7 +42,8 @@ class StockTxn extends Model {
     ];
 
     protected $fillable = ['txn_no', 'txn_type', 'occurred_at', 'recorded_at', 'partner_idx', 'status', 'remark',
-        'subcon_order_line_idx', 'subcon_issue_idx'];   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
+        'subcon_order_line_idx', 'subcon_issue_idx',
+        'inspection_idx'];   // 검사 불량 폐기의 검사 ( 12-03 )   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
 
     protected function casts(): array {
         return [
