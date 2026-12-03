@@ -7,6 +7,7 @@
 //   403 : errorMsg = forbidden ( 기본 '권한이 없습니다.' ) · 그 밖 : 서버 message 또는 fallback
 //   돌려주는 값 = 상태 코드 ( 422 면 탭을 옮기는 등 화면이 더 할 일이 있을 때 )
 import { ref } from 'vue';
+import { withErrorRef } from '@core/Utils/errorRef';
 
 export function useFormErrors(shown = []) {
     const errors   = ref({});
@@ -26,7 +27,7 @@ export function useFormErrors(shown = []) {
             errorMsg.value = Object.entries(errors.value).filter(([k]) => !isShown(k)).flatMap(([, v]) => v).join('\n');
         } else {
             errors.value   = {};
-            errorMsg.value = status === 403 ? forbidden : (e?.response?.data?.message || fallback);
+            errorMsg.value = status === 403 ? forbidden : withErrorRef(e?.response?.data?.message || fallback, e);   // 서버 오류면 오류 번호 ( 12-03 )
         }
         return status;
     }

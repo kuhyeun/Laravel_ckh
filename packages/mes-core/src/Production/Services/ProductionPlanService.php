@@ -137,6 +137,53 @@ class ProductionPlanService {
         return [$plan->fresh(), $warnings];
     }
 
+    /**
+     * 새 계획 여러 건 한 번에 ( 12-03 · 등록 창에서 여러 품목을 담았을 때 )
+     *   담긴 수주 줄을 품목 · 공정 순서 · 자재 구성이 같은 것끼리 묶어 묶음마다 save() — 계획 1건 = 품목 1개 규칙은 그대로
+     *   묶는 순서 = 처음 나온 순서 · 기간 · 비고는 모두 같게 · 하나라도 오류면 모두 저장하지 않는다( 한 트랜잭션 )
+     *   오류 줄 번호는 화면이 보낸 원래 순서로 돌려준다 ( sources.{i}.qty )
+     * @return array{0: ProductionPlan[], 1: string[]}
+     */
+    public function saveMany(array $data): array {
+        $sources  = array_values($data['sources'] ?? []);
+        $lineIdxs = array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources);
+        $items    = SalesOrderLine::whereIn('sales_order_line_idx', $lineIdxs)->pluck('item_idx', 'sales_order_line_idx');
+        $pk = $lineIdxs ? $this->routings->orderLineProcessKeys($lineIdxs) : [];
+        $mk = $lineIdxs ? $this->boms->orderLineMaterialKeys($lineIdxs) : [];
+
+        $groups = [];   // 열쇠 → [ 원래 순서 … ]
+        foreach ($sources as $i => $s) {
+            $id  = (int) $s['sales_order_line_idx'];
+            $key = ($items[$id] ?? 'x' . $id) . '|' . ($pk[$id] ?? '') . '|' . ($mk[$id] ?? '');
+            $groups[$key][] = $i;
+        }
+        if (count($groups) <= 1) {
+            [$plan, $warnings] = $this->save($data, null);
+            return [[$plan], $warnings];
+        }
+
+        return DB::transaction(function () use ($groups, $sources, $data) {
+            $plans = []; $warnings = []; $errors = [];
+            foreach ($groups as $idxs) {
+                $part = ['sources' => array_map(fn ($i) => $sources[$i], $idxs)] + $data;
+                try {
+                    [$plan, $w] = $this->save($part, null);
+                    $plans[] = $plan;
+                    array_push($warnings, ...$w);
+                } catch (ValidationException $e) {
+                    foreach ($e->errors() as $k => $msgs) {   // 묶음 안 순서 → 원래 순서
+                        $k = preg_replace_callback('/^sources\.(\d+)\./', fn ($m) => 'sources.' . $idxs[(int) $m[1]] . '.', $k);
+                        $errors[$k] = array_merge($errors[$k] ?? [], $msgs);
+                    }
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors);   // 트랜잭션 되돌림 — 만든 계획도 없던 일로
+            }
+            return [$plans, array_values(array_unique($warnings))];
+        });
+    }
+
     // 계획 출처 수주 줄별 지시된 수량 ( 이 계획에서 만든 작업지시의 그 줄 몫 ) [ 수주 줄 IDX => 수량 ]
     public function directedBySource(array $planIdxs): array {
         if (!$planIdxs) {

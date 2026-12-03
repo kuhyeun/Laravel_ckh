@@ -122,6 +122,10 @@ return [
         'approval'       => [ 'name' => '출하 전자결재 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
                               'remark' => '켜면 출하대기 건은 승인을 받아야 출하처리됩니다 ( 승인 = 출하관리 삭제 권한 )',
                               'depends_on' => [ 'feature.approval', 'Y' ] ],
+        // 바로 출하 ( 12-03 ) : 켜면 출하 창에서 [저장] 대신 [출하처리] — 저장과 출하처리를 한 번에( 출하대기를 거치지 않음 )
+        //   결재를 쓰면 쓸 수 없다( 승인을 받아야 하므로 ) · 출하검사 대상 품목이 있으면 그 출하는 출하대기로 저장하고 알린다
+        'direct'         => [ 'name' => '출하대기 없이 바로 출하', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                              'remark' => '켜면 출하 등록 때 출하대기를 거치지 않고 바로 출하처리합니다 ( 재고가 바로 빠집니다 ). 출하 전자결재를 쓰면 적용되지 않고, 출하검사 대상 품목이 있는 출하는 출하대기로 저장됩니다' ],
         'consume_source' => [ 'name' => '제품 차감 위치', 'value' => 'FIFO', 'category' => 'RULE', 'type' => 'ENUM', 'scopes' => 'TENANT,ITEM',
                               'options' => [ 'ORDER_LINKED' => '수주연동 생산품만', 'FIFO' => '재고 선입선출' ] ],
     ],

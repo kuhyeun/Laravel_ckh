@@ -41,7 +41,7 @@
                         :class="[i === active ? 'bg-blue-100' : 'hover:bg-blue-50', Number(m.item_idx) === Number(modelValue) ? 'text-blue-700 font-medium' : '']"
                         @mousemove="active = i" @click="pick(m)">
                         <span v-if="showType" class="shrink-0 text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
-                        <span class="truncate">{{ m.item_name }} <span class="text-gray-400">[{{ m.item_code }}]</span></span>
+                        <span class="truncate" :title="`${m.item_code} [${m.item_name}]`">{{ m.item_code }} <span class="text-gray-400">[{{ m.item_name }}]</span></span>
                         <span v-if="m.spec" class="ml-auto shrink-0 text-xs px-1 rounded bg-gray-100 text-gray-600">{{ m.spec }}</span>
                     </button>
                     <p v-if="loading" class="px-2.5 py-1.5 text-[11px] text-gray-400">불러오는 중…</p>
@@ -203,7 +203,7 @@ function closeAndFocus() {
 
 function place() {
     const r = root.value.getBoundingClientRect();
-    const width = Math.max(r.width, 340);
+    const width = Math.min(Math.max(r.width, 460), window.innerWidth - 16);   // 검색 결과 폭 ( 12-03 · 340 → 460 — 품번 [품명] · 규격이 잘려 보였다 )
     const below = window.innerHeight - r.bottom > 320;
     popStyle.value = {
         left: `${Math.min(r.left, window.innerWidth - width - 8)}px`,

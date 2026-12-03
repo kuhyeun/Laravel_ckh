@@ -209,10 +209,11 @@ async function onMove(p, start, end) {
 function openForm(p, presetDate = '') {
     modalStore.open(ProductionPlanForm, {
         plan: p, presetDate, canWrite: canWrite.value, canDelete: canDelete.value,
-        onSaved: (saved, warnings) => {
+        onSaved: (saved, warnings, list = []) => {
             load();
             if (saved) {
-                const base = `${saved.plan_no} 를 저장했습니다.`;
+                // 여러 품목을 한 번에 등록하면 계획 여러 건 ( 12-03 )
+                const base = list.length > 1 ? `계획 ${list.length}건( ${list.map(p => p.plan_no).join(' · ')} )을 등록했습니다.` : `${saved.plan_no} 를 저장했습니다.`;
                 showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
             } else {
                 showFlash('계획을 지웠습니다.');

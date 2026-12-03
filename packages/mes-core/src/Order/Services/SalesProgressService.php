@@ -195,6 +195,8 @@ class SalesProgressService {
             ->keyBy('work_order_material_idx');
 
         $fmt = fn ($dt) => $dt ? substr((string) $dt, 0, 16) : null;
+        // 공정 시작 · 완료 = 실적 · 기록에 넣은 시각 ( 12-03 · 전 : 버튼 누른 시각 started_at · done_at )
+        $spans = app(\MesCore\Production\Services\OpSpanService::class)->spans($wos->flatMap(fn ($w) => $w->ops));
 
         $workOrders = $wos->map(fn (WorkOrder $w) => [
             'work_order_idx' => $w->work_order_idx,
@@ -205,7 +207,7 @@ class SalesProgressService {
             'start_date'     => $w->start_date?->toDateString(),
             'due_date'       => $w->due_date?->toDateString(),
             'lot_no'         => $w->lot?->lot_no,
-            'ops'            => $w->ops->map(function ($o) use ($insps, $fmt) {
+            'ops'            => $w->ops->map(function ($o) use ($insps, $fmt, $spans) {
                 $list  = $insps->get($o->work_order_op_idx, collect());
                 $final = $list->where('insp_type', 'PROCESS')->last();
                 return [
@@ -214,8 +216,8 @@ class SalesProgressService {
                     'process_name'  => $o->process?->process_name,
                     'is_inspection' => $o->isInspectionOp() || $o->isIflOp(),
                     'status'        => $o->status,
-                    'started_at'    => $fmt($o->started_at),
-                    'done_at'       => $fmt($o->done_at),
+                    'started_at'    => $o->status === 'WAIT' ? null : $fmt($spans[$o->work_order_op_idx]['start'] ?? null),
+                    'done_at'       => $o->status === 'DONE' ? $fmt($spans[$o->work_order_op_idx]['end'] ?? $o->done_at) : null,
                     'qty'           => (float) $o->qty,
                     'short_qty'     => (float) $o->short_qty,
                     'short_reason'  => $o->short_reason,

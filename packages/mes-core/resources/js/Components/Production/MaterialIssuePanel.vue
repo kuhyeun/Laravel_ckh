@@ -91,7 +91,12 @@
 
                 <!-- 스캔한 LOT : 수량은 손으로 고칠 수 있다 -->
                 <div>
-                    <p class="mb-1 text-xs font-semibold text-gray-600">스캔한 LOT <span class="font-normal text-gray-400">{{ scannedRows.length }}건</span></p>
+                    <p class="mb-1 flex items-center gap-2 text-xs font-semibold text-gray-600">
+                        <span>스캔한 LOT <span class="font-normal text-gray-400">{{ scannedRows.length }}건</span></span>
+                        <span v-if="overScanned.length" class="ml-auto min-w-0 truncate text-red-600" :title="overScanned.map(o => `${o.code} +${fmtNum(o.over)}`).join(' · ')">
+                            필요 수량보다 더 많이 스캔되었습니다 ( {{ overScanned.map(o => `${o.code} +${fmtNum(o.over)}`).join(' · ') }} )
+                        </span>
+                    </p>
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[720px] table-fixed text-xs border">
                             <colgroup><col><col class="w-56"><col class="w-28"><col class="w-24"><col class="w-32"><col class="w-8"></colgroup>
@@ -125,7 +130,7 @@
                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-purple-50 text-purple-700 font-semibold" :title="m.extra_reason ? `BOM 에 없는 자재 — ${m.extra_reason}` : '이 작업지시의 BOM 에 없는 자재입니다 ( 출고 창에서 추가 )'">BOM 외</span>
                         <span class="text-sm font-semibold">{{ m.item_code }}</span>
                         <span class="text-sm text-gray-600 truncate">{{ m.item_name }}</span>
-                        <span v-if="!m.is_extra" class="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-700" :title="m.calc_code === 'YIELD' ? '자재 1개로 만드는 제품 수 기준 — 소요 = 올림( 지시 수량 ÷ 생산 가능 수량 )' : m.calc_name">{{ m.calc_code === 'YIELD' ? '생산 가능 수량' : m.calc_code }}</span>
+                        <!-- <span v-if="!m.is_extra" class="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-700" :title="m.calc_code === 'YIELD' ? '자재 1개로 만드는 제품 수 기준 — 소요 = 올림( 지시 수량 ÷ 생산 가능 수량 )' : m.calc_name">{{ m.calc_code === 'YIELD' ? '생산 가능 수량' : m.calc_code }}</span> -->
                         <span v-if="m.op_label && !m.is_extra" class="text-xs text-gray-400">투입 {{ m.op_label }}</span>
                         <span v-if="m.is_extra && m.extra_reason" class="text-xs text-gray-400 truncate">{{ m.extra_reason }}</span>
                         <div class="flex-1"></div>
@@ -161,7 +166,7 @@
                             <div class="overflow-x-auto">
                                 <table class="w-full min-w-[704px] table-fixed text-xs">
                                     <colgroup>
-                                        <col class="w-56"><col><col class="w-24"><col class="w-24"><col class="w-32">
+                                        <col><col class="w-40"><col class="w-24"><col class="w-24"><col class="w-32">
                                     </colgroup>
                                     <thead class="bg-gray-50 text-gray-500">
                                         <tr><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th><th class="text-center px-2 py-1.5">입고일</th><th class="text-right px-2 py-1.5">잔고</th><th class="text-right px-2 py-1.5">출고</th></tr>
@@ -229,7 +234,7 @@
                     <table class="w-full min-w-[1050px] table-fixed text-xs">
                         <colgroup>
                             <col class="w-8"><col class="w-32"><col class="w-48">
-                            <col><col class="w-48"><col class="w-28">
+                            <col><col class="w-64"><col class="w-28">
                             <col class="w-20"><col class="w-14"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
@@ -273,7 +278,8 @@
 import { ref, reactive, computed, watch, h, nextTick, onBeforeUnmount } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
-import { vScanInput } from '@core/Composables/scanInput';   // 스캔 칸 : 한글 → 영문 ( 11-26 )
+import { vScanInput } from '@core/Composables/scanInput';
+import { useScanFocusGuard } from '@core/Composables/useScanFocusGuard';   // 스캔 칸 : 한글 → 영문 ( 11-26 )
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
@@ -391,33 +397,15 @@ const focusScan = () => nextTick(() => { if (inputMode.value === 'scan') scanEl.
 //   되돌리는 때 : 포커스가 아무 데도 없거나( 빈 곳을 누름 ) 이 창 안의 입력 칸이 아닌 것( 단추 · ✕ 등 )에 있을 때
 //   그대로 두는 때 : 다른 입력 칸( 수량 · 비고 · 출고일시 … )에 있을 때 · 알림창이 떠 있을 때 · 이 창 밖의 것( 달력 펼침 등 )에 있을 때
 const rootEl = ref(null);
-const isEditable = (el) => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'
-    || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file'].includes(el.type)));
-function keepScanFocus() {
-    setTimeout(() => {   // 누른 것으로 포커스가 옮겨 간 뒤에 본다
-        const input = scanEl.value?.el;
-        if (inputMode.value !== 'scan' || mode.value !== 'issue' || !input || input.disabled || !input.offsetParent) return;
-        if (document.querySelector('.swal2-container')) return;   // 알림 · 확인창
-        const a = document.activeElement;
-        if (a === input || isEditable(a)) return;
-        if (a && a !== document.body && !rootEl.value?.contains(a)) return;
-        input.focus({ preventScroll: true });
-    }, 0);
-}
-const FOCUS_EVENTS = ['focusout', 'mouseup', 'touchend'];
-let   focusGuard   = false;
-function guardScanFocus(on) {
-    if (on === focusGuard) return;
-    focusGuard = on;
-    FOCUS_EVENTS.forEach(ev => document[on ? 'addEventListener' : 'removeEventListener'](ev, keepScanFocus, true));
-    window[on ? 'addEventListener' : 'removeEventListener']('focus', keepScanFocus);
-    if (on) keepScanFocus();
-}
-// ( 켜고 끄는 watch 는 맨 아래 — canScan 이 선언된 뒤 )
+// ( 켜는 곳은 맨 아래 — canScan · scanEl 이 선언된 뒤 · 12-03 공통 useScanFocusGuard )
 // [새로고침] / [계산 다시] : 스캔 방식은 찍어 둔 수량을 남긴다
 function reloadPlan() { return inputMode.value === 'scan' ? reloadKeeping() : loadPlan(); }
 const scannedRows = computed(() => materials.value.flatMap(m => m.groups.flatMap(g => g.lots.filter(l => l._scanned).map(l => ({ m, l })))));
 function unscan(l) { l.fill = ''; l._scanned = false; }
+// 필요( 남은 수량 )보다 많이 찍은 자재 ( 12-03 ) — 「스캔한 LOT」 머리 오른쪽 끝에 빨간 글로 표시만 ( 막지는 않는다 · BOM 외 자재는 필요가 없어 빼고 )
+const overScanned = computed(() => materials.value
+    .filter(m => !m.is_extra && filled(m) > m.need_qty + 1e-9)
+    .map(m => ({ code: m.item_code, over: filled(m) - m.need_qty })));
 
 // ---- 바코드 · QR 스캔 ( 11-18 ) — 찍을 때마다 그 LOT 의 출고 칸 + 1 ( 번호 = 라벨의 바코드 번호 = LOT 번호 ) ----
 const scanEl      = ref(null);
@@ -648,9 +636,8 @@ async function onDateSaved() { await loadPlan(); emit('changed'); }
 
 watch(() => props.woIdx, async () => { order.value = null; form.remark = ''; resetScan(); await loadPlan(); focusScan(); }, { immediate: true });
 
-// 스캔 칸 포커스 지키기 : 바코드 스캔 방식 + 출고 탭일 때만
-watch(() => inputMode.value === 'scan' && mode.value === 'issue', guardScanFocus, { immediate: true, flush: 'post' });
-onBeforeUnmount(() => guardScanFocus(false));
 
 defineExpose({ reload: loadPlan });
+// 스캔 칸 포커스 지키기 : 바코드 스캔 방식 + 출고 탭일 때만 ( 12-03 · 공통 useScanFocusGuard — 외주 출고 자재와 같이 )
+useScanFocusGuard(scanEl, () => rootEl.value, () => inputMode.value === 'scan' && mode.value === 'issue');
 </script>

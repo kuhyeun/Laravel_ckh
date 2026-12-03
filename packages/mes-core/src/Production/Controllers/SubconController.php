@@ -401,19 +401,25 @@ class SubconController extends Controller {
             'keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30',
             'partner_idx' => 'nullable|integer',
         ]);
+        // 외주 출고 ( 12-03 ) : 공정 외주 = 그 품목 −출고 수량 / 품목 외주 = 보낸 자재 LOT 줄마다 그 자재 −수량 ( 받을 품목은 출고되지 않는다 — 전에는 받을 품목이 − 로 보였다 )
+        //   품목 외주인데 보낸 자재가 없으면 받을 품목 줄 · 수량 0
         $out = $this->issueBase()->where('s.is_canceled', 'N')
-            ->addSelect(DB::raw("'ISSUE' as kind"), 's.issued_at as at', DB::raw('-s.qty as move_qty'), DB::raw('NULL as fail'), 's.issue_no as doc_no');
+            ->where(fn ($w) => $w->whereNotNull('s.work_order_op_idx')->orWhereNull('s.stock_txn_idx'))
+            ->addSelect(DB::raw("'ISSUE' as kind"), 's.issued_at as at', DB::raw('CASE WHEN s.work_order_op_idx IS NULL THEN 0 ELSE -s.qty END as move_qty'), DB::raw('NULL as fail'), 's.issue_no as doc_no');
+        $outMat = $this->issueBase(true)->where('s.is_canceled', 'N')->whereNull('s.work_order_op_idx')
+            ->addSelect(DB::raw("'ISSUE' as kind"), 's.issued_at as at', DB::raw('-ml.qty as move_qty'), DB::raw('NULL as fail'), 's.issue_no as doc_no');
         $in = $this->issueBase()->join('subcon_receipt as r', 'r.subcon_issue_idx', '=', 's.subcon_issue_idx')->where('r.status', 'DONE')
             ->addSelect(DB::raw("'RECEIPT' as kind"), 'r.done_at as at', DB::raw('r.pass_qty as move_qty'), DB::raw('r.fail_qty as fail'), 'r.receipt_no as doc_no');
-        foreach ([$out, $in] as $q) {
+        foreach ([$out, $outMat, $in] as $q) {
             if (!empty($v['partner_idx'])) $q->where('s.partner_idx', $v['partner_idx']);
             $this->keyword($q, $v);
         }
         $this->period($out, 's.issued_at', $v);
+        $this->period($outMat, 's.issued_at', $v);
         $this->period($in, 'r.done_at', $v);
 
         // 출고 · 입고를 한 쿼리로 합쳐( UNION ALL ) 서버에서 정렬 · 페이징 ( 전에는 둘 다 전부 읽어 PHP 에서 합쳤다 )
-        $q = DB::query()->fromSub($out->unionAll($in), 'h')->select('h.*')->orderBy('h.at')->orderByRaw("h.kind = 'RECEIPT'")->orderBy('h.doc_no');
+        $q = DB::query()->fromSub($out->unionAll($outMat)->unionAll($in), 'h')->select('h.*')->orderBy('h.at', 'desc')->orderByRaw("h.kind = 'RECEIPT'")->orderBy('h.doc_no');
         $this->tie = 'h.doc_no';
         return $this->listResponse($request, $q, self::HISTORY_SORTABLE, 'rows', fn ($r) => $this->issueRow($r) + [
             'kind'       => $r->kind,
@@ -428,15 +434,22 @@ class SubconController extends Controller {
     // ---- 내부 ----
 
     // 출고 + 지시 · 공정 · 품목 · 외주처
-    private function issueBase(): Builder {
-        return DB::table('subcon_issue as s')
+    //   materials ( 12-03 · 외주 이력 ) : 품목 외주의 보낸 자재 줄( 출고 전표 줄 ml )마다 · 품목 = 그 자재 · 외주 금액은 첫 줄에만
+    private function issueBase(bool $materials = false): Builder {
+        $q = DB::table('subcon_issue as s')
             ->leftJoin('work_order as wo', 'wo.work_order_idx', '=', 's.work_order_idx')   // 품목 외주면 없음 ( 11-26 )
             ->leftJoin('work_order_op as op', 'op.work_order_op_idx', '=', 's.work_order_op_idx')
-            ->leftJoin('process as p', 'p.process_idx', '=', 'op.process_idx')
-            ->join('item as i', 'i.item_idx', '=', DB::raw('COALESCE(s.item_idx, wo.item_idx)'))
+            ->leftJoin('process as p', 'p.process_idx', '=', 'op.process_idx');
+        if ($materials) {
+            $q->join('stock_txn_line as ml', 'ml.stock_txn_idx', '=', 's.stock_txn_idx')->where('ml.line_status', '!=', 'CANCELED');
+        }
+        return $q
+            ->join('item as i', 'i.item_idx', '=', DB::raw($materials ? 'ml.item_idx' : 'COALESCE(s.item_idx, wo.item_idx)'))
             ->join('partner as pt', 'pt.partner_idx', '=', 's.partner_idx')
             ->leftJoin('account_member as su', 'su.account_idx', '=', 's.create_account_idx')
-            ->select('s.subcon_issue_idx', 's.issue_no', 's.work_order_idx', 's.work_order_op_idx', 's.partner_idx', 's.qty', 's.amount', 's.issued_at', 's.remark', 's.is_canceled',
+            ->select('s.subcon_issue_idx', 's.issue_no', 's.work_order_idx', 's.work_order_op_idx', 's.partner_idx', 's.qty',
+                $materials ? DB::raw('CASE WHEN ml.stock_txn_line_idx = (SELECT MIN(x.stock_txn_line_idx) FROM stock_txn_line x WHERE x.stock_txn_idx = s.stock_txn_idx) THEN s.amount ELSE 0 END as amount') : 's.amount',
+                's.issued_at', 's.remark', 's.is_canceled',
                 'wo.wo_no', 'i.item_code', 'i.item_name', 'i.spec as item_spec', 'i.spec_unit', DB::raw('COALESCE(p.process_name, s.work_name) as process_name'), 'pt.partner_name',
                 's.item_idx as s_item_idx', 's.stock_txn_idx as s_txn_idx',
                 DB::raw("COALESCE(NULLIF(su.user_name, ''), su.user_id) as issuer_name"));

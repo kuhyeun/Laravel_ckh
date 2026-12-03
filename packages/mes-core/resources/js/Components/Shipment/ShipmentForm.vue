@@ -40,6 +40,11 @@
                 </span>
             </div>
 
+            <!-- 출하검사가 꺼져 있을 때 안내 ( 12-03 ) — 아직 안 나간 건만 · 품목별로 켠 줄이 있으면 띄우지 않는다 -->
+            <p v-if="pending && !ctx.inspection_on && !lines.some(l => l.inspect_required)" class="mb-3 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 text-xs text-gray-500 shrink-0">
+                출하검사를 사용하지 않아 검사 없이 출하합니다. 출하검사를 하려면 시스템 설정의 「출하검사 사용」을 켜세요.
+            </p>
+
             <!-- 머리 -->
             <div class="grid grid-cols-6 gap-x-4 gap-y-3 shrink-0">
                 <FormField label="출하번호">
@@ -226,7 +231,12 @@
                 <BaseButton variant="primary" :disabled="busy" @click="saveDateEdit">{{ busy ? '저장 중…' : '저장' }}</BaseButton>
             </template>
             <BaseButton v-else-if="canWrite && form.status === 'DONE'" variant="primary" :disabled="busy" @click="startDateEdit">수정</BaseButton>
-            <BaseButton v-if="editable" variant="primary" :disabled="busy || loading" @click="save">{{ busy ? '저장 중…' : (form.shipment_idx ? '저장' : '등록') }}</BaseButton>
+            <template v-if="directMode">
+                <label class="text-xs text-gray-500">출하일시</label>
+                <BaseDatePicker v-model="shippedAt" mode="datetime" size="md" class="w-44" />
+                <BaseButton variant="primary" :disabled="busy || loading" title="저장과 출하처리를 한 번에 합니다 ( 시스템 설정 : 출하대기 없이 바로 출하 )" @click="saveAndProcess">{{ busy ? '처리 중…' : '출하처리' }}</BaseButton>
+            </template>
+            <BaseButton v-else-if="editable" variant="primary" :disabled="busy || loading" @click="save">{{ busy ? '저장 중…' : '저장' }}</BaseButton>
         </ModalFooter>
     </div>
 </template>
@@ -275,7 +285,7 @@ const errorMsg = ref('');
 const { showFlash } = useToast();
 const errors   = ref({});
 const dirty    = ref(false);
-const ctx      = reactive({ partners: [], partner_addresses: {}, sites: {}, items: [], approval_required: false, today: '', now: '' });
+const ctx      = reactive({ partners: [], partner_addresses: {}, sites: {}, items: [], approval_required: false, direct: false, inspection_on: true, today: '', now: '' });
 const form     = reactive({ shipment_idx: null, shipment_no: '', partner_idx: '', plan_date: '', remark: '',
                             manager_name: '', site_idx: '', site_name: '', ship_address: '', status: 'WAIT', stage: '', approval_status: 'NONE',
                             approval_requested: null, approved: null, reject_reason: null, shipped_at: null, shipped_by: null, canceled: null });
@@ -307,10 +317,12 @@ function onSiteChange() {
 const editable = computed(() => props.canWrite && (!form.shipment_idx || (form.status === 'WAIT' && form.approval_status !== 'PENDING')));
 // 아직 나가지 않은 건 ( 신규 · 출하대기 ) — 가용 · 수주 남은 수량 경고는 여기서만 ( 완료 건은 이미 재고 · 출하 수량에 반영돼 0 과 비교하게 된다 )
 const pending  = computed(() => !form.shipment_idx || form.status === 'WAIT');
+// 바로 출하 ( 12-03 · 시스템 설정 shipment.direct — 결재를 쓰면 꺼짐 ) : 새 출하 · 고친 출하대기는 [저장] 대신 [출하처리]( 저장 + 출하처리 한 번에 )
+const directMode = computed(() => !!ctx.direct && editable.value && (!form.shipment_idx || dirty.value));
 
 // 단계 표시 : 출하대기 → ( 결재 ) → ( 검사 ) → 출하처리
 const steps = computed(() => {
-    const order = ['WAIT', ...(ctx.approval_required ? ['APPROVAL'] : []), ...(lines.value.some(l => l.inspect_required) ? ['INSPECT'] : []), 'DONE'];
+    const order = [...(ctx.direct && !form.shipment_idx ? [] : ['WAIT']), ...(ctx.approval_required ? ['APPROVAL'] : []), ...(lines.value.some(l => l.inspect_required) ? ['INSPECT'] : []), 'DONE'];
     const label = { WAIT: '출하대기', APPROVAL: '결재', INSPECT: '출하검사', DONE: '출하처리' };
     const nowKey = form.status === 'DONE' ? 'DONE'
         : ['APPROVAL_NEED', 'APPROVAL_PENDING', 'REJECTED'].includes(form.stage) ? (form.stage === 'APPROVAL_PENDING' ? 'APPROVAL' : 'WAIT')
@@ -498,6 +510,19 @@ const save = () => run(async () => {
     form.shipment_idx = res.data.shipment.shipment_idx;
     return res;
 }, (res) => `${res.data.shipment.shipment_no} ${props.shipmentIdx ? '저장' : '출하대기로 등록'}했습니다.`);
+
+// 바로 출하 ( 12-03 ) — 출하검사 대상 품목이 있으면 서버가 출하대기로만 저장하고 waited( 지금 단계 )를 돌려준다
+async function saveAndProcess() {
+    const r = await showAlert('출하처리', '저장하고 바로 출하합니다.\n지정한 LOT 의 재고가 빠지고 수주 출하 수량에 반영됩니다.', 'warning', 'confirm');
+    if (!r.isConfirmed) return;
+    run(async () => {
+        const res = await window.axios.post(route('shipment.manage.saveAndProcess'), { ...payload(), shipped_at: shippedAt.value });
+        form.shipment_idx = res.data.shipment.shipment_idx;
+        return res;
+    }, (res) => res.data.waited
+        ? `${res.data.shipment.shipment_no} 출하대기로 저장했습니다. ( ${res.data.waited} — 출하검사 뒤 출하처리하세요 )`
+        : `${res.data.shipment.shipment_no} 출하했습니다.`);
+}
 
 const act = (name, text) => run(() => window.axios.post(route(`shipment.manage.${name}`), { shipment_idx: form.shipment_idx }), () => `${form.shipment_no} ${text}`);
 

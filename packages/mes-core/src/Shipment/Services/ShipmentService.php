@@ -62,6 +62,11 @@ class ShipmentService {
         return (bool) $this->policy->get('feature.approval') && (bool) $this->policy->get('shipment.approval');
     }
 
+    // 바로 출하 ( 12-03 · shipment.direct ) — 결재를 쓰면 쓸 수 없다
+    public function directAllowed(): bool {
+        return (bool) $this->policy->get('shipment.direct') && !$this->approvalRequired();
+    }
+
     public function inspectRequired(int $itemIdx): bool {
         return (bool) $this->policy->get('quality.shipping_inspection', ['item' => $itemIdx]);
     }

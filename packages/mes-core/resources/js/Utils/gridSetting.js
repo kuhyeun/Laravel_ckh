@@ -28,17 +28,51 @@ export function applyGridSetting(base, saved) {
             ...c,
             _origHeader: c.header,
             _origWidth: c.width ?? null,
+            _origMinWidth: c.minWidth ?? null,
             header: s.header || c.header,
             hidden,
             _userHidden: hidden,
             _savedWidth: s.width ?? null,
-            // 저장한 너비 : 고정 열 = width / 남는 폭을 채우는 열( 코드에 width 없음 · minWidth ) = 최소 너비 ( 12-02 — 고정하면 다른 열을 줄였을 때 오른쪽이 비었다 )
-            ...(s.width ? (isFlex(c) ? { minWidth: s.width } : { width: s.width }) : {}),
         });
     }
-    for (const c of byName.values()) ordered.push({ ...c, _origHeader: c.header, _origWidth: c.width ?? null, _userHidden: false, _savedWidth: null });
+    for (const c of byName.values()) ordered.push({ ...c, _origHeader: c.header, _origWidth: c.width ?? null, _origMinWidth: c.minWidth ?? null, _userHidden: false, _savedWidth: null });
 
-    return [...ordered, ...fixed];
+    return [...fitFlex(ordered), ...fixed];
+}
+
+/**
+ * 저장한 너비 입히기 ( 12-03 — 끈 너비 그대로 · 코드 minWidth 까지만 줄어든다 )
+ *   고정 열 : width = 저장 너비 ( 코드 minWidth 밑으로는 안 줄인다 )
+ *   남는 폭을 채우는 열( 코드에 width 없음 ) : 저장 너비가 있으면 그 너비로 고정 — 남는 폭은 저장 너비가 없는 채우는 열들이 나눈다
+ *     채우는 열이 하나도 안 남으면( 다 끌었다 ) 보이는 마지막 열이 그 너비를 「최소 너비」로 두고 남는 폭을 받는다 ( 오른쪽이 비지 않게 )
+ *     — 방금 끈 열( keepName )이면 그 앞 열
+ *   ( 12-02 에는 채우는 열의 저장 너비를 최소 너비로만 썼다 → 채우는 열끼리 남는 폭을 똑같이 나눠 줄인 열이 다시 늘어났다 )
+ */
+export function fitFlex(cols, keepName = null) {
+    const out = cols.map(c => {
+        const o = { ...c };
+        const origMin = o._origMinWidth !== undefined ? o._origMinWidth : o.minWidth;
+        const w = o._savedWidth;
+        if (o._origHeader === undefined) return o;   // 설정 대상 아님
+        if (!w) {
+            if (isFlex(o)) delete o.width; else o.width = o._origWidth;   // 앞서 남는 폭을 받던 열이면 코드 너비로 되돌린다
+            if (origMin) o.minWidth = origMin; else delete o.minWidth;
+            return o;
+        }
+        o.width = origMin ? Math.max(w, origMin) : w;   // minWidth 밑으로는 안 줄인다 ( 12-03 )
+        if (origMin) o.minWidth = origMin; else delete o.minWidth;
+        return o;
+    });
+    const shown = out.filter(c => c._origHeader !== undefined && !c.hidden);
+    const flex = shown.filter(isFlex);
+    if (flex.length && !flex.some(c => !c._savedWidth)) {
+        // 채우는 열이 다 끈 너비로 고정되면 보이는 마지막 열이 남는 폭을 받는다 ( 방금 끈 열이면 그 앞 열 )
+        //   ( 12-03 · 전에는 채우는 열 중에서 골라 — 채우는 열이 하나뿐인 화면은 그 열이 다시 채워 줄여도 원복됐다 · 작업지시관리 품목 )
+        const filler = [...shown].reverse().find(c => c.name !== keepName) ?? flex[flex.length - 1];
+        filler.minWidth = filler.width ?? filler._savedWidth;
+        delete filler.width;
+    }
+    return out;
 }
 
 // 그리드 열 → 저장 형태 ( 설정 대상만, 현재 순서 )

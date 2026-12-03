@@ -6,7 +6,7 @@ use Illuminate\Log\Logger;
 use Illuminate\Support\Facades\Auth;
 use Monolog\LogRecord;
 
-// 로그 줄마다 요청 정보 — u=사용자 IDX( 로그인 전 - ) · 메서드 · 주소 · IP / 콘솔이면 cli
+// 로그 줄마다 요청 정보 — rid=요청 번호( 12-03 · RequestId ) · u=사용자 IDX( 로그인 전 - ) · 메서드 · 주소 · IP / 콘솔이면 cli
 //   사용자 IDX 는 DB 를 읽지 않고 얻는다 ( 11-11 고침 ) :
 //     전에는 Auth::id() → 아직 안 읽은 사용자를 DB 에서 읽음 → 그 쿼리가 sql.log 를 남기며 다시 이 처리기 → 또 Auth::id() …
 //     → Monolog 가 "infinite logging loop" 로 끊고 경고를 남겼다 ( 요청마다 2번 · 사용자 조회 쿼리도 겹쳐 남음 )
@@ -17,7 +17,7 @@ class RequestContextTap {
         /** @var \Monolog\Logger $monolog */
         $monolog = $logger->getLogger();
         $monolog->pushProcessor(function (LogRecord $record): LogRecord {
-            $extra = ['u' => self::userId()];
+            $extra = ['rid' => RequestId::get(), 'u' => self::userId()];
             if (app()->runningInConsole()) {
                 $extra['req'] = 'cli';
             } else {

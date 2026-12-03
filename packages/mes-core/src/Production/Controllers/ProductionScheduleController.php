@@ -37,7 +37,7 @@ class ProductionScheduleController extends Controller {
         //   실제로 한 일( 시작 · 실적 )이 걸치거나 · 계획( 지시 착수 ~ 납기 · 공정 시작 ~ 기한 · 11-27 )이 걸치는 것
         $fromAt = $v['from'] . ' 00:00:00';
         $toAt   = $v['to'] . ' 23:59:59';
-        $query = WorkOrder::with(['item:item_idx,item_code,item_name,spec,spec_unit', 'ops' => fn ($q) => $q->orderBy('seq'), 'ops.process:process_idx,is_system,system_key'])
+        $query = WorkOrder::with(['item:item_idx,item_code,item_name,spec,spec_unit', 'ops' => fn ($q) => $q->orderBy('seq'), 'ops.process:process_idx,process_type,is_system,system_key'])
             ->where('status', '!=', 'CANCELED')
             ->where(fn ($w) => $w
                 ->whereHas('ops', fn ($o) => $o
@@ -54,12 +54,8 @@ class ProductionScheduleController extends Controller {
         ]);
         $wos = $query->orderBy('start_date')->limit(self::LIMIT)->get();
 
-        // 공정별 실적 기간 ( 취소 제외 · 한 번에 )
-        $spans = DB::table('work_order_op_run')->where('is_canceled', 'N')
-            ->whereIn('work_order_op_idx', $wos->flatMap(fn ($wo) => $wo->ops->pluck('work_order_op_idx'))->all() ?: [0])
-            ->groupBy('work_order_op_idx')
-            ->selectRaw('work_order_op_idx, DATE(MIN(worked_at)) AS first_day, DATE(MAX(worked_at)) AS last_day')
-            ->get()->keyBy('work_order_op_idx');
+        // 공정별 실제 기간 = 실적 · 기록에 넣은 시각 ( 12-03 · OpSpanService — 전 : 시작도 작업( 끝 ) 일시 · 실적 없으면 버튼 누른 날 )
+        $spans = app(\MesCore\Production\Services\OpSpanService::class)->spans($wos->flatMap(fn ($wo) => $wo->ops));
 
         // 막대 두 가지 ( 11-27 ) — kind PLAN = 계획( 공정 시작 ~ 기한 · 테두리 ) / ACTUAL = 실제( 실적을 등록한 날 · 진한 색 )
         //   계획 기간 : 시작 = 공정 시작 → 앞 공정 중 가장 가까운 기한 → 지시 착수 / 끝 = 공정 기한 → 뒤 공정 중 가장 가까운 기한 → 지시 납기 ( 생산실적현황 [일정] 과 같은 규칙 )
@@ -68,6 +64,10 @@ class ProductionScheduleController extends Controller {
         foreach ($wos as $wo) {
             $list = $wo->ops->values();
             foreach ($list as $k => $op) {
+                // 생산 · 설비생산 공정만 ( 12-03 — 원자재출고 · 검사 · 외주 · 시스템 공정은 그리지 않는다 )
+                if (!$op->process?->isIfl()) {
+                    continue;
+                }
                 if (!empty($v['process_idx']) && (int) $op->process_idx !== (int) $v['process_idx']) {
                     continue;
                 }
@@ -91,10 +91,9 @@ class ProductionScheduleController extends Controller {
                     $bars['PLAN'] = [$ps, $pe];
                 }
                 // 실제
-                if ($span = $spans[$op->work_order_op_idx] ?? null) {
-                    $bars['ACTUAL'] = [$span->first_day, $span->last_day];
-                } elseif ($op->started_at) {
-                    $bars['ACTUAL'] = [$op->started_at->toDateString(), ($op->done_at ?? $op->started_at)->toDateString()];
+                $span = $spans[$op->work_order_op_idx] ?? null;
+                if ($op->status !== 'WAIT' && !empty($span['start'])) {
+                    $bars['ACTUAL'] = [substr($span['start'], 0, 10), substr($span['end'] ?: $span['start'], 0, 10)];
                 }
                 foreach ($bars as $kind => [$start, $end]) {
                     if ($end < $start) {
@@ -135,9 +134,11 @@ class ProductionScheduleController extends Controller {
         $usedProc  = array_values(array_unique(array_column($ops, 'process')));
         $usedEq    = array_values(array_filter(array_unique(array_column($ops, 'equipment'))));
         $processes = DB::table('process')->where(fn ($q) => $q->where('is_use', 'Y')->orWhereIn('process_idx', $usedProc ?: [0]))
+            ->whereIn('process_type', ['PRODUCTION', \MesCore\Config\Models\Process::TYPE_EQUIPMENT])->where(fn ($q) => $q->where('is_system', '!=', 'Y')->orWhereNull('is_system'))   // 생산 · 설비생산만 ( 12-03 )
             ->orderBy('process_code')->get(['process_idx', 'process_name']);
-        $links     = DB::table('process_equipment')->get(['process_idx', 'equipment_idx']);
+        $links     = DB::table('process_equipment')->whereIn('process_idx', $processes->pluck('process_idx')->all() ?: [0])->get(['process_idx', 'equipment_idx']);
         $equipment = DB::table('equipment')->where(fn ($q) => $q->where('is_use', 'Y')->orWhereIn('equipment_idx', $usedEq ?: [0]))
+            ->where(fn ($q) => $q->whereIn('equipment_idx', $links->pluck('equipment_idx')->all() ?: [0])->orWhereIn('equipment_idx', $usedEq ?: [0]))   // 생산 · 설비생산 공정을 맡는 설비 + 막대가 걸린 설비
             ->orderBy('equipment_code')->get(['equipment_idx', 'equipment_name']);
         $procName  = $processes->pluck('process_name', 'process_idx');
 

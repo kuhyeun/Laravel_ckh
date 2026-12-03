@@ -137,9 +137,15 @@ class ProductionPlanController extends Controller {
                 return response()->json(['message' => 'NotFound'], 404);
             }
         }
-        [$saved, $warnings] = $this->plans->save($data, $plan);
-        $saved->load(self::WITH);
-        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'plan' => $this->rows(collect([$saved]))->first()]);
+        if ($plan) {
+            [$saved, $warnings] = $this->plans->save($data, $plan);
+            $savedList = [$saved];
+        } else {
+            // 새 계획 : 여러 품목이면 품목 · 공정 · 자재별로 나눠 여러 건 ( 12-03 · saveMany )
+            [$savedList, $warnings] = $this->plans->saveMany($data);
+        }
+        $rows = $this->rows(collect($savedList)->each->load(self::WITH))->values();
+        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'plan' => $rows->first(), 'plans' => $rows]);
     }
 
     // 달력에서 끌어 옮기기

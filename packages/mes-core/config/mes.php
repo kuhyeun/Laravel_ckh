@@ -32,13 +32,25 @@ return [
     |--------------------------------------------------------------------------
     | 로그 ( 날짜별 폴더 — storage/logs/{YYYY-MM-DD}/ sql.log · error.log · app.log — Support/Logging/MesLogging )
     |--------------------------------------------------------------------------
-    | sql            : 실행한 쿼리를 sql.log 에 ( 값을 채운 SQL · 걸린 시간 ) — 실패한 쿼리는 이 값과 상관없이 늘 남긴다
+    | sql            : sql.log 에 남길 쿼리 ( 12-03 · 단계 ) — 실패한 쿼리는 이 값과 상관없이 늘 남긴다
+    |                    off   = 실패만
+    |                    write = 데이터를 바꾼 쿼리( INSERT · UPDATE · DELETE … ) 전부 + 느린 쿼리( slow_ms 넘는 SELECT ) — 운영 기본
+    |                    all   = 전부 ( 개발 기본 · 운영에서 깊게 볼 때 잠깐 )
+    |                    예전 값 true = all · false = off
+    | slow_ms        : 느린 쿼리 기준( ms ) — 넘으면 단계와 상관없이( off 빼고 ) SLOW 로 남긴다
     | days           : 보관 일수 ( 지난 날짜 폴더는 새 날 폴더를 만들 때 지운다 · 0 = 지우지 않음 )
     | sql_skip_tables: 남기지 않을 테이블 ( 요청마다 도는 캐시 · 세션 — 양만 많고 쓸모가 적다 )
     */
     'log' => [
-        // 기본 : 운영( APP_ENV=production )은 끔 · 그 밖은 켬 — 업체가 MES_SQL_LOG 로 바꾼다 ( 비밀번호 해시 · 토큰은 켜도 *** 로 가린다 )
-        'sql'             => env('MES_SQL_LOG', env('APP_ENV', 'production') !== 'production'),
+        // 기본 : 운영( APP_ENV=production ) = write · 그 밖 = all — 업체가 MES_SQL_LOG 로 바꾼다 ( 비밀번호 해시 · 토큰은 *** 로 가린다 )
+        'sql'             => (static function () {
+            $v = env('MES_SQL_LOG');
+            if ($v === true) return 'all';
+            if ($v === false) return 'off';
+            $v = strtolower(trim((string) $v));
+            return in_array($v, ['off', 'write', 'all'], true) ? $v : (env('APP_ENV', 'production') === 'production' ? 'write' : 'all');
+        })(),
+        'slow_ms'         => (int) env('MES_SQL_SLOW_MS', 500),
         'days'            => (int) env('MES_LOG_DAYS', 30),
         'sql_skip_tables' => ['cache', 'cache_locks', 'sessions', 'jobs', 'job_batches', 'failed_jobs'],
         'sql_max_length'  => 5000,

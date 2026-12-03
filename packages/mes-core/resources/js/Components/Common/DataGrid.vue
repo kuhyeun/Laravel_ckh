@@ -69,7 +69,7 @@ import { useGrid } from '@core/Composables/useGrid';
 import { useDelayedBusy } from '@core/Composables/useDelayedBusy';
 import { useModalStore } from '@core/Stores/modalStore';
 import GridColumnSettings from '@core/Components/Common/GridColumnSettings.vue';
-import { applyGridSetting, toSetting, isFlex } from '@core/Utils/gridSetting';
+import { applyGridSetting, toSetting, isFlex, fitFlex } from '@core/Utils/gridSetting';
 
 const PER_PAGE_OPTIONS = [20, 50, 100, 200];
 
@@ -164,27 +164,37 @@ function openSettings() {
 }
 
 // 끌어서 바꾼 너비 : 잠깐 모았다가 저장
-//   남는 폭을 채우는 열( 코드에 width 없음 · minWidth )은 끈 너비를 「최소 너비」로 — 고정하지 않는다 ( 12-02 )
-//   TUI 는 끈 열을 고정 너비로 바꿔 버려 그 열을 줄이면 오른쪽이 비었다 → 끌기가 끝나면 열을 다시 입혀 채우는 열이 남는 폭을 다시 나눈다
+//   남는 폭을 채우는 열( 코드에 width 없음 · minWidth )을 끌면 그 너비로 고정 · 남는 폭은 다른 채우는 열이 나눈다 ( 12-03 · fitFlex )
+//   채우는 열이 다 고정되면 하나는 다시 채우게 → 손잡이를 놓은 뒤에 열을 다시 입힌다 ( 오른쪽이 비지 않게 )
+//   minWidth 밑으로는 줄지 않는다 ( TUI 가 끄는 동안 막는다 )
+//   ( 12-03 고침 : 전에는 끄다가 200ms 멈추면 끄는 도중에 열을 다시 입혀 너비가 줄었다 늘었다 했다 → 놓을 때 한 번만 )
 let widthTimer = null;
-let relayoutTimer = null;
+let resizeDragging = false;
+let pendingRelayout = null;   // 놓으면 다시 입힐 끈 열 이름
 function onColumnResize(ev) {
-    let flex = false;
     (ev.resizedColumns ?? []).forEach(({ columnName, width }) => {
         const c = gridColumns.value.find(x => x.name === columnName && x._origHeader !== undefined);
         if (!c) return;
         c._savedWidth = Math.round(width);
-        if (isFlex(c)) { c.minWidth = Math.round(width); delete c.width; flex = true; }
-        else c.width = Math.round(width);
+        c.width = Math.round(width);
+        if (isFlex(c)) pendingRelayout = columnName;
     });
     clearTimeout(widthTimer);
     widthTimer = setTimeout(() => saveSetting(toSetting(gridColumns.value)).catch(() => {}), 800);
-    if (flex) {
-        clearTimeout(relayoutTimer);
-        relayoutTimer = setTimeout(() => applyColumns(gridColumns.value.map(c => ({ ...c }))), 200);   // 끄는 동안은 기다렸다가 한 번
-    }
+    if (!resizeDragging) flushRelayout();   // 손잡이 밖에서 바뀐 너비 ( 두 번 눌러 되돌리기 등 )
 }
-onBeforeUnmount(() => { clearTimeout(widthTimer); clearTimeout(relayoutTimer); });
+function flushRelayout() {
+    if (!pendingRelayout) return;
+    const keep = pendingRelayout;
+    pendingRelayout = null;
+    applyColumns(fitFlex(gridColumns.value, keep));
+}
+function onResizeHandleDown(ev) {
+    if (ev.button !== 0 || !ev.target?.closest?.('.tui-grid-column-resize-handle')) return;
+    resizeDragging = true;
+    document.addEventListener('mouseup', () => { resizeDragging = false; setTimeout(flushRelayout, 0); }, { once: true, capture: true });
+}
+onBeforeUnmount(() => { clearTimeout(widthTimer); });
 
 // 칸이 아닌 곳( 그리드 바깥 · 그리드 안 빈 곳 · 머리 )을 누르면 칸 포커스 · 선택 테두리를 뺀다
 //   오른쪽 클릭 메뉴( 복사는 포커스 칸을 쓴다 ) · 편집기 · 그리드 달력은 그대로 둔다
@@ -289,6 +299,7 @@ onMounted(async () => {
 
     ['check', 'uncheck', 'checkAll', 'uncheckAll'].forEach(ev => grid?.on(ev, emitSelect));
     if (props.settingKey) grid?.on('columnResize', onColumnResize);
+    gridContainer.value?.addEventListener('mousedown', onResizeHandleDown, true);
 
     // 서버 페이징이면 정렬도 서버가 한다 ( 그리드의 자체 정렬을 막고 알리기만 )
     //   막으면 그리드의 정렬 상태가 그대로라 ascending 이 늘 같은 값으로 온다 → 방향은 여기서 기억해 번갈아 보낸다

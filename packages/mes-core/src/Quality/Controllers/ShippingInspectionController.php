@@ -94,7 +94,7 @@ class ShippingInspectionController extends Controller {
             'shipment_line_idx' => $l->shipment_line_idx,
             'shipment_idx'      => $l->shipment_idx,
             'shipment_no'       => $l->shipment_no,
-            'line_label'        => "{$l->shipment_no} - {$l->line_no}",
+            'line_label'        => "{$l->shipment_no}",
             'plan_date'         => substr((string) $l->plan_date, 0, 10),
             'partner_name'      => $l->partner_name,
             'item_code'         => $l->item?->item_code,

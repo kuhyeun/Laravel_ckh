@@ -48,7 +48,7 @@
                                     <template v-if="o.is_qty || o.is_inspection">실적 <b class="text-gray-700">{{ fmtNum(o.qty) }}</b> / {{ o.base_qty === null ? '—' : fmtNum(o.base_qty) }}</template>
                                     <template v-if="o.due_date"> · {{ o.start_date && o.start_date !== o.due_date ? `기간 ${o.start_date.slice(5)} ~ ${o.due_date.slice(5)}` : `기한 ${o.due_date}` }}</template>
                                 </span>
-                                <span v-if="o.sessions?.length" class="mt-0.5 inline-block px-1 rounded text-[10px] bg-green-50 text-green-700 font-semibold">진행 중 {{ o.sessions.length }}</span>
+                                <span v-if="mySessions(o).length" class="mt-0.5 inline-block px-1 rounded text-[10px] bg-green-50 text-green-700 font-semibold">진행 중 {{ mySessions(o).length }}</span>
                                 <span v-if="o.ifl?.length" class="mt-0.5 inline-flex items-center gap-0.5">
                                     <span v-for="s in o.ifl" :key="s.stage" class="px-1 rounded text-[10px]" :class="IFL_CLASS[s.result] ?? 'bg-gray-100 text-gray-500'">{{ s.short }}</span>
                                 </span>
@@ -113,14 +113,14 @@
 
                             <!-- 진행 중 작업 ( 12-01 · 작업 시작 / 종료 ) — 카드마다 설비 · 경과 시간( 크게 ) · 작업자 · 시작 시각 · [작업 종료]( 실적 등록 창 · 시작 시각이 채워짐 ) · [취소]
                                  — 내 작업은 초록 테두리 · 종료 / 취소는 시작한 사람 · 그 작업자 · 관리자만 -->
-                            <section v-if="kind === 'RUN' && (op.sessions?.length || ctx.start_stop)">
+                            <section v-if="kind === 'RUN' && (mySessions(op).length || ctx.start_stop)">
                                 <div class="mb-1.5 flex items-center gap-2 text-xs font-semibold text-gray-500">
-                                    <span class="inline-block w-2 h-2 rounded-full" :class="op.sessions?.length ? 'bg-green-500 animate-pulse' : 'bg-gray-300'"></span>
-                                    진행 중 작업 <span class="font-normal text-gray-400">{{ op.sessions?.length ?? 0 }}건</span>
+                                    <span class="inline-block w-2 h-2 rounded-full" :class="mySessions(op).length ? 'bg-green-500 animate-pulse' : 'bg-gray-300'"></span>
+                                    진행 중 작업 <span class="font-normal text-gray-400">{{ mySessions(op).length }}건</span>
                                 </div>
-                                <p v-if="!op.sessions?.length" class="px-3 py-3 border border-dashed rounded text-center text-xs text-gray-400">진행 중인 작업이 없습니다. [작업 시작] 으로 시작하세요.</p>
+                                <p v-if="!mySessions(op).length" class="px-3 py-3 border border-dashed rounded text-center text-xs text-gray-400">진행 중인 작업이 없습니다. [작업 시작] 으로 시작하세요.</p>
                                 <div v-else class="grid grid-cols-3 gap-2">
-                                    <div v-for="sx in op.sessions" :key="sx.session_idx" class="rounded-lg border bg-white flex flex-col"
+                                    <div v-for="sx in mySessions(op)" :key="sx.session_idx" class="rounded-lg border bg-white flex flex-col"
                                         :class="sx.mine ? 'border-green-400 ring-1 ring-green-200' : 'border-gray-200'">
                                         <div class="px-3 pt-2.5 flex items-start gap-2">
                                             <div class="min-w-0 flex-1">
@@ -270,7 +270,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch, getCurrentInstance } from 'vue';
 import { route } from 'ziggy-js';
 import Swal from 'sweetalert2';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
@@ -283,6 +283,8 @@ import ProcessInspectionForm from '@core/Components/Quality/ProcessInspectionFor
 import OpRunFormModal from '@core/Components/Production/OpRunFormModal.vue';
 import OpRunSimpleModal from '@core/Components/Production/OpRunSimpleModal.vue';
 import OpSessionStartModal from '@core/Components/Production/OpSessionStartModal.vue';
+import OpSessionPickModal from '@core/Components/Production/OpSessionPickModal.vue';
+import { pushScanHandler } from '@core/Composables/useScanner';
 import RunIdleModal from '@core/Components/Production/RunIdleModal.vue';
 import SubconOpModal from '@core/Components/Production/SubconOpModal.vue';
 import { subconState, loadSubconIssues } from '@core/Components/Production/subconOpState';
@@ -332,6 +334,9 @@ const op      = computed(() => line.value?.ops.find(o => o.work_order_op_idx ===
 const kind    = computed(() => op.value ? kindOf(op.value) : '');
 const runLot  = computed(() => line.value?.lot_mode === 'RUN');
 const leftQty = computed(() => Math.max(0, Number(op.value?.base_qty ?? 0) - Number(op.value?.qty ?? 0)));
+// 진행 중 작업은 내 것만 ( 12-03 · 내가 시작했거나 작업자가 나 — 건수 · 카드 · 종료 코드 고르기 모두 )
+//   관리자는 다른 사람 작업도 ( 서버 can_handle = 시작한 사람 · 그 작업자 · 관리자 → 일반 사용자는 mine 과 같다 )
+const mySessions = (o) => (o?.sessions ?? []).filter(x => x.mine || x.can_handle);
 const canRun  = computed(() => !!op.value && props.canWrite && op.value.is_qty && !op.value.is_subcon && op.value.status !== 'DONE' && line.value?.status !== 'DONE' && !op.value.block);
 // ---- 실적 이력 줄 ( 11-30 ) — op.runs 는 작업 종료 순( 오래된 것부터 ) · 순번 · 누적 양품 · 기준 대비 % · 소요 시간 ----
 const runRows = computed(() => {
@@ -391,7 +396,7 @@ async function loadDetail() {
         }
         if (!focusDone && props.focusOpIdx) {
             focusDone = true;
-            if (props.openRun) openRunByScan();
+            if (props.openRun) openRunByScan(props.focusOpIdx, props.scanAct);
         }
     } catch (e) {
         showFlash(e.response?.status === 404 ? '작업지시를 찾을 수 없습니다.' : '작업지시를 불러오지 못했습니다.', true);
@@ -492,9 +497,9 @@ function openFlowSheet() {
 // 공정 QR 스캔 → 공정 종류에 맞는 창 ( 열 수 없으면 이유만 · 11-26 )
 //   생산 = 실적 등록 / 외주 = 외주 출고 · 입고 / 검사 = 공정검사 — 각 단추가 보이는 조건 그대로
 //   원자재출고 = 이 창 오른쪽이 곧 출고 화면 · 완료만 공정 = 안내만
-function openRunByScan() {
+function openRunByScan(opIdx, act = null) {
     const o = op.value;
-    if (!o || o.work_order_op_idx !== props.focusOpIdx) return;
+    if (!o || o.work_order_op_idx !== opIdx) return;
     if (kind.value === 'SUBCON') {
         if (urls.value.issue || urls.value.receipt) openSubcon();
         else showFlash(`${o.name} : 외주 출고 / 입고 권한이 없습니다. 외주관리에서 처리하세요.`, true);
@@ -509,16 +514,16 @@ function openRunByScan() {
     if (canRun.value) {
         // 작업 시작 / 종료 ( 12-01 )
         //   시작 코드( -S ) : 작업 시작 창 · 설정 production.op_scan_start_instant 켜면 창 없이 바로
-        //   종료 코드( -E ) : 내 진행 중 1 = 종료 창 · 여럿 = 목록에서 · 0 = 안내만 ( 절대 시작하지 않음 )
-        //   예전 코드( OP-{idx} ) : 내 진행 중 1 = 종료 · 여럿 = 목록 · 0 = 시작
+        //   종료 코드( -E ) : 진행 중 작업( 내 것 · 관리자는 전부 ) 1 = 바로 종료 창 · 여럿 = 고르는 창( 12-03 ) · 0 = 안내만 ( 절대 시작하지 않음 )
+        //   예전 코드( OP-{idx} ) : 내 진행 중이 없으면 시작 · 있으면 종료 코드와 같게
         //   설정이 꺼져 있으면 어느 코드든 실적 등록 창
         if (props.ctx.start_stop) {
-            const mine = (o.sessions ?? []).filter(x => x.mine && x.can_handle);
-            if (props.scanAct === 'start') { props.ctx.scan_start_instant ? startInstant() : openStart(); return; }
-            if (mine.length === 1) openRunForm(mine[0]);
-            else if (mine.length > 1) showFlash('진행 중인 내 작업이 여러 개입니다. 아래 목록에서 종료할 작업을 고르세요.');
-            else if (props.scanAct === 'end') showFlash(`${o.name} : 종료할 진행 중 작업이 없습니다. 먼저 시작 코드를 찍으세요.`, true);
-            else openStart();
+            if (act === 'start') { props.ctx.scan_start_instant ? startInstant() : openStart(); return; }
+            const can = mySessions(o).filter(x => x.can_handle);
+            if (act !== 'end' && !can.some(x => x.mine)) { openStart(); return; }
+            if (can.length === 1) openRunForm(can[0]);
+            else if (can.length > 1) pickSessionToEnd(can);
+            else showFlash(`${o.name} : 종료할 진행 중 작업이 없습니다. 먼저 시작 코드를 찍으세요.`, true);
             return;
         }
         openRunForm();
@@ -528,6 +533,48 @@ function openRunByScan() {
         : o.status === 'DONE' || line.value?.status === 'DONE' ? `${o.name} 은( 는 ) 완료된 공정입니다.`
         : o.block ? `${o.name} : ${o.block}` : `${o.name} 은( 는 ) 지금 실적을 넣을 수 없습니다.`, true);
 }
+// 종료할 작업 고르기 ( 12-03 ) — 종료 코드를 찍었는데 종료할 수 있는 진행 중 작업이 여럿일 때
+function pickSessionToEnd(list) {
+    modalStore.open(OpSessionPickModal, {
+        modalTitle: `종료할 작업 [ ${line.value.wo_no} · ${op.value.name} ]`, sessions: list,
+        onPick: (sx) => openRunForm(sx),
+    }, { size: 'md' });
+}
+
+// 이 창이 떠 있을 때 찍은 공정흐름표 코드 ( 12-03 ) — 화면을 다시 열지 않고 이 창에서 바로 시작 · 종료
+//   이 지시의 공정 코드( OP-{idx} · -S · -E · …/go/op/… )만 · 다른 지시 · 다른 코드는 원래대로( 서버 풀이 → 이동 )
+//   이 지시 번호를 찍으면 「이미 열려 있음」 안내만
+//   위에 다른 창( 실적 등록 · 작업 시작 … )이 떠 있으면 막고 안내 ( 쓰던 내용이 날아가지 않게 )
+const selfType = getCurrentInstance()?.type;
+const isTopModal = () => {
+    const top = modalStore.modals.filter(m => !m.closing).at(-1);
+    return !!top && (top.component?.value ?? top.component) === selfType && top.props?.woIdx === props.woIdx;
+};
+const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+let lastScan = { code: '', at: 0 };
+async function onScan(raw) {
+    if (!line.value) return false;
+    let code = raw;
+    const url = raw.match(/\/go\/op\/([^/?#\s]+)/i);
+    if (url) code = `OP-${decode(url[1])}`;
+    const m = code.match(/^OP-(\d+)(?:-([SE]))?$/i);
+    const mineWo = !m && (code === line.value.wo_no || decode(raw.match(/\/go\/wo\/([^/?#\s]+)/i)?.[1] ?? '') === line.value.wo_no);
+    if (!mineWo && !(m && line.value.ops.some(o => o.work_order_op_idx === Number(m[1])))) return false;
+    if (lastScan.code === code && Date.now() - lastScan.at < 2000) return true;   // 같은 코드 연달아
+    lastScan = { code, at: Date.now() };
+    if (!isTopModal()) { showFlash('열려 있는 창을 먼저 닫고 찍으세요.', true); return true; }
+    if (mineWo) { showFlash(`${line.value.wo_no} : 이미 열려 있습니다.`); return true; }
+    if (busy.value || loading.value) return true;
+    const opIdx = Number(m[1]);
+    const act = { S: 'start', E: 'end' }[(m[2] ?? '').toUpperCase()] ?? null;
+    selectedIdx.value = opIdx;
+    await loadDetail();   // 진행 중 작업 · 실적을 새로 ( 다른 사람이 그 사이 시작 · 종료했을 수 있다 )
+    if (op.value?.work_order_op_idx === opIdx && isTopModal()) openRunByScan(opIdx, act);
+    return true;
+}
+const offScan = pushScanHandler(onScan);
+onUnmounted(offScan);
+
 function openInspection(o) {
     modalStore.open(ProcessInspectionForm, {
         opIdx: o.work_order_op_idx,

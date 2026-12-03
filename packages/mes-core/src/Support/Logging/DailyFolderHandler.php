@@ -13,6 +13,10 @@ use Monolog\LogRecord;
  *   파일 · 폴더 권한은 그룹 쓰기( 0664 · 0775 ) — 웹( www-data ) · 콘솔( artisan ) 어느 쪽이 먼저 만들어도 서로 쓸 수 있게
  *   root 로 돌던 명령( 컨테이너 시작 등 )이 먼저 만들면 소유자를 logs 폴더 주인( www-data )으로 넘긴다 ( 11-09 — 웹 로그가 안 남던 것 )
  *   그래도 쓸 수 없으면 logs 바로 아래 {날짜}-{이름}.log 에 남긴다 ( 로그를 잃지 않게 )
+ *   모아 쓰기 ( 12-03 ) : 웹 요청은 줄을 모았다가 요청이 끝날 때( 처리기 close · 종료 함수 ) 파일마다 한 번에 쓴다
+ *     — 전에는 줄마다 파일을 열고 · 잠그고 · 쓰고 · 닫았다 → Windows 폴더를 연결한 개발 환경에서 줄당 약 12ms ( SQL 로그 all 이면 요청마다 수백 ms )
+ *     오류( error 이상 ) 줄 · 모은 양이 256KB 를 넘으면 그 자리에서 쓴다 · 콘솔( artisan · 스케줄 · 큐 )은 전처럼 바로 쓴다
+ *     날짜 폴더 · 쓸 파일 확인도 날짜마다 한 번만
  */
 class DailyFolderHandler extends AbstractProcessingHandler {
 
@@ -28,8 +32,54 @@ class DailyFolderHandler extends AbstractProcessingHandler {
         $this->setFormatter($f);
     }
 
+    private array  $buf     = [];      // 파일 → 모은 글
+    private int    $bufLen  = 0;
+    private array  $fresh   = [];      // 새로 만들 파일 ( 처음 쓴 뒤 권한 · 주인 )
+    private ?string $day    = null;    // 쓸 파일을 정한 날짜
+    private ?string $file   = null;
+    private bool   $hooked  = false;   // 종료 함수 걸었는가
+
     protected function write(LogRecord $record): void {
-        $day = $record->datetime->format('Y-m-d');
+        $file = $this->target($record->datetime->format('Y-m-d'));
+        $line = (string) $record->formatted;
+        $this->buf[$file] = ($this->buf[$file] ?? '') . $line;
+        $this->bufLen += strlen($line);
+        if (PHP_SAPI === 'cli' || $record->level->value >= Level::Error->value || $this->bufLen > 262144) {
+            $this->flush();
+            return;
+        }
+        if (!$this->hooked) {   // 처리기를 닫지 못하고 끝나도( 치명 오류 등 ) 남게
+            $this->hooked = true;
+            register_shutdown_function(fn () => $this->flush());
+        }
+    }
+
+    // 모은 줄 쓰기
+    public function flush(): void {
+        if (!$this->buf) return;
+        $buf = $this->buf;
+        $this->buf = [];
+        $this->bufLen = 0;
+        foreach ($buf as $file => $text) {
+            @file_put_contents($file, $text, FILE_APPEND | LOCK_EX);
+            if (isset($this->fresh[$file])) {
+                unset($this->fresh[$file]);
+                @chmod($file, 0664);
+                $this->giveToOwner($file);
+            }
+        }
+    }
+
+    public function close(): void {
+        $this->flush();
+        parent::close();
+    }
+
+    // 쓸 파일 — 날짜가 바뀔 때만 폴더 · 권한을 본다
+    private function target(string $day): string {
+        if ($this->day === $day && $this->file !== null) {
+            return $this->file;
+        }
         $dir = rtrim($this->root, '/\\') . DIRECTORY_SEPARATOR . $day;
         if (!is_dir($dir)) {
             $old = umask(0002);
@@ -44,11 +94,10 @@ class DailyFolderHandler extends AbstractProcessingHandler {
             $file  = rtrim($this->root, '/\\') . DIRECTORY_SEPARATOR . "{$day}-{$this->name}.log";   // 날짜 폴더를 못 쓰면
             $fresh = !is_file($file);
         }
-        @file_put_contents($file, (string) $record->formatted, FILE_APPEND | LOCK_EX);
-        if ($fresh) {
-            @chmod($file, 0664);
-            $this->giveToOwner($file);
-        }
+        if ($fresh) $this->fresh[$file] = true;
+        $this->day  = $day;
+        $this->file = $file;
+        return $file;
     }
 
     // root 로 만들었으면 logs 폴더 주인( 보통 www-data )에게 넘긴다

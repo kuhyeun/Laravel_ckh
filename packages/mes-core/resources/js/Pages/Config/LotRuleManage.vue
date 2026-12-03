@@ -25,7 +25,7 @@
                         <BaseInput v-model="search.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadRules" />
                     </div>
                     <div class="flex items-center gap-2 mt-2">
-                        <BaseSelect v-model="search.rule_type" :options="TYPE_FILTER_OPTIONS" size="md" class="w-28" @update:model-value="onTypeFilter" />
+                        <BaseSelect v-model="search.rule_type" :options="typeFilterOptions" size="md" class="w-28" @update:model-value="onTypeFilter" />
                         <label class="inline-flex items-center gap-1 text-xs text-gray-500 cursor-pointer select-none">
                             <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="showInactive" @change="loadRules" />
                             미사용 포함
@@ -77,7 +77,7 @@
                         <div class="col-span-3">
                             <label class="block text-gray-500 font-medium mb-1">기준 <span class="text-red-400">*</span></label>
                             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-[30px]">
-                                <label v-for="t in TYPE_OPTIONS" :key="t.value" class="inline-flex items-center gap-1.5" :class="!canWrite ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'">
+                                <label v-for="t in typeOptions" :key="t.value" class="inline-flex items-center gap-1.5" :class="!canWrite ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'">
                                     <input type="radio" class="accent-blue-600" :value="t.value" v-model="form.rule_type" :disabled="!canWrite" />
                                     <span>{{ t.label }}</span>
                                     <span class="text-xs text-gray-400">{{ t.hint }}</span>
@@ -102,7 +102,7 @@
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <span class="text-xs text-gray-500">구분자</span>
-                            <BaseSelect v-model="form.separator" :options="SEPARATOR_OPTIONS" size="md" class="w-28" :disabled="!canWrite" />
+                            <BaseSelect v-model="form.separator" :options="SEPARATOR_OPTIONS" size="md" class="w-32" :disabled="!canWrite" />
                             <!-- 11-24 : 고르기 → [추가] ( UI 통일 ) -->
                             <template v-if="canWrite">
                                 <BaseSelect v-model="elementPick" :options="addableOptions" size="md" class="w-40" placeholder="요소 선택" />
@@ -243,20 +243,27 @@ const TYPE_BADGE = {
     SERIAL:        'bg-purple-50 text-purple-700',
 };
 const TYPE_FILTER_OPTIONS = [{ value: '', label: '기준 전체' }, ...TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label }))];
+// 출하 LOT 이 「제품 LOT 그대로」( 시스템설정 lot.shipment_lot = NONE )면 기준 「출하일」 을 숨긴다 ( 12-03 — 그때는 출하일 규칙을 쓰지 않는다 )
+//   이미 있는 출하일 규칙을 열었거나 목록에 있으면 그대로 보인다 ( 고치거나 끌 수 있게 )
+const shipmentLot = ref('NONE');
+const showShipping = computed(() => shipmentLot.value !== 'NONE' || form.rule_type === 'SHIPPING' || rules.value.some(r => r.rule_type === 'SHIPPING'));
+const typeOptions = computed(() => TYPE_OPTIONS.filter(t => t.value !== 'SHIPPING' || showShipping.value));
+const typeFilterOptions = computed(() => TYPE_FILTER_OPTIONS.filter(t => t.value !== 'SHIPPING' || showShipping.value));
 
 const ELEMENT_LABEL = {
-    TEXT: '고정 문자', ITEM_CD: '품목코드', SPEC: '규격', DATE: '날짜', SEQ: '순번', LOT_NO: 'LOT번호',
+    TEXT: '고정 문자', ITEM_CD: '품목코드', ITEM_IDX: '품목 IDX', SPEC: '규격', DATE: '날짜', SEQ: '순번', LOT_NO: 'LOT번호',
     PARTNER: '거래처', PLANT: '생산공장', LINE: '생산라인', SHIFT: '교대조',
 };
 const ELEMENT_HINT = {
     ITEM_CD: '발행하는 품목의 품번',
+    ITEM_IDX: '발행하는 품목의 DB 번호( item_idx ) — 품번이 바뀌어도 그대로인 숫자',
     SPEC:    '품목 규격 ( 바코드에 맞게 글자 · 숫자 · . · - 만 — Φ10×1000 → 10X1000 · 규격 없으면 빠짐 )',
     LOT_NO:  '출하 : 제품 LOT / 시리얼 : 생산 LOT',
     PLANT:   '발행 시점의 생산공장',
     LINE:    '발행 시점의 생산라인',
     SHIFT:   '발행 시점의 교대조',
 };
-const SINGLE_ELEMENTS = ['ITEM_CD', 'SPEC', 'DATE', 'SEQ', 'LOT_NO', 'PARTNER', 'PLANT', 'LINE', 'SHIFT'];
+const SINGLE_ELEMENTS = ['ITEM_CD', 'ITEM_IDX', 'SPEC', 'DATE', 'SEQ', 'LOT_NO', 'PARTNER', 'PLANT', 'LINE', 'SHIFT'];
 const PARTNER_TYPES   = ['MATERIAL', 'SHIPPING'];
 const LOT_NO_TYPES    = ['SHIPPING', 'SERIAL'];
 const MIN_SEQ_DIGITS  = { YY: 4, YYMM: 3, YYMMDD: 2, NONE: 6 };
@@ -275,7 +282,7 @@ const SEPARATOR_OPTIONS = [
     { value: '_', label: '_  밑줄' },
     { value: '.', label: '.  점' },
     { value: '/', label: '/  슬래시' },
-    { value: '',  label: '없음 ( 붙여 씀 )' },
+    { value: '',  label: '없음' },
 ];
 
 // ---- 상태 ----
@@ -309,12 +316,13 @@ const { showFlash } = useToast();   // 화면 알림 = Toast ( style-guide §7 )
 const now = new Date();
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const YY = pad(now.getFullYear() % 100), MM = pad(now.getMonth() + 1), DD = pad(now.getDate());
-const SAMPLE = { item_code: 'PN-A', spec: '10X1000', lot_no: `L-${YY}${MM}-001`, partner_code: 'PT0012', plant: 'P1', line: 'L01', shift: 'A' };
+const SAMPLE = { item_code: 'PN-A', item_idx: '123', spec: '10X1000', lot_no: `L-${YY}${MM}-001`, partner_code: 'PT0012', plant: 'P1', line: 'L01', shift: 'A' };
 
 function renderElement(el, withPartner) {
     switch (el.type) {
         case 'TEXT':    return String(el.value ?? '').trim().toUpperCase();
         case 'ITEM_CD': return SAMPLE.item_code;
+        case 'ITEM_IDX': return SAMPLE.item_idx;
         case 'SPEC':    return SAMPLE.spec;
         case 'DATE':    return { YY, YYMM: YY + MM, YYMMDD: YY + MM + DD }[el.unit] ?? '';
         case 'SEQ':     return '1'.padStart(Math.max(1, Number(el.digits) || 1), '0');
@@ -424,6 +432,7 @@ async function loadRules() {
         const { data } = await window.axios.get(route('config.lot_rule.list'), { params });
         rules.value = data.lot_rules ?? [];
         notices.value = data.notices ?? [];
+        shipmentLot.value = data.shipment_lot ?? 'NONE';
     } catch (e) {
         showFlash('LOT 규칙 목록을 불러오지 못했습니다', true);
     }

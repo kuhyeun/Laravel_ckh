@@ -53,6 +53,8 @@ class LotRuleController extends Controller {
             'lot_rules' => $rules,
             // W_LOT_NO_SHIP_RULE : 출하 LOT 자동 채번인데 사용 중인 출하일 기준 규칙이 없음 ( 정책 lot.shipment_lot )
             'notices'   => array_values(array_filter([LotRule::shippingRuleWarning()])),
+            // 출하 LOT 설정 ( 12-03 ) — 「제품 LOT 그대로( NONE )」 면 화면이 기준 「출하일」 을 숨긴다
+            'shipment_lot' => app(\MesCore\Basic\Services\PolicyService::class)->get('lot.shipment_lot') ?? 'NONE',
         ]);
     }
 

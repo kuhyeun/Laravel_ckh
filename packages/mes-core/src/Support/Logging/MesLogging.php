@@ -12,10 +12,10 @@ use Monolog\Logger;
 
 /**
  * MES 로그 ( 날짜별 폴더 — storage/logs/{YYYY-MM-DD}/ ) — config/mes.php 'log'
- *   sql.log   : 실행한 쿼리 전부( 값을 채운 SQL · 걸린 시간 ) + 실패한 쿼리( SQL · 오류 )      — mes_sql
+ *   sql.log   : 쿼리( 값을 채운 SQL · 걸린 시간 · 단계 mes.log.sql — off / write / all · 느린 쿼리는 SLOW ) + 실패한 쿼리( SQL · 오류 ) — mes_sql
  *   error.log : 모든 오류( 예외 · 스택 · 쿼리 오류 포함 · Log::error 이상 )                    — mes_error ( 기본 stack 에 늘 붙인다 )
  *   app.log   : 그 밖의 일반 로그 ( LOG_STACK=mes_app 로 쓸 때 — laravel.log 대신 )            — mes_app
- *   줄마다 요청 정보( 사용자 · 메서드 · 주소 · IP )를 붙인다
+ *   줄마다 요청 정보( 요청 번호 rid · 사용자 · 메서드 · 주소 · IP )를 붙인다 — 요청 번호는 응답 머리 X-Request-Id · 화면 오류 알림의 「오류 번호」( 12-03 )
  */
 class MesLogging {
 
@@ -34,7 +34,8 @@ class MesLogging {
                 'name'   => $file,
                 'root'   => $root,
                 'days'   => $days,
-                'level'  => $level === 'debug' ? env('LOG_LEVEL', 'debug') : $level,
+                // sql.log 는 단계( mes.log.sql )로 거른다 — LOG_LEVEL 을 높여도 빠지지 않게 debug 고정 ( 12-03 )
+                'level'  => $ch === 'mes_sql' ? 'debug' : ($level === 'debug' ? env('LOG_LEVEL', 'debug') : $level),
                 'tap'    => $tap,
             ]]);
         }
@@ -47,11 +48,18 @@ class MesLogging {
 
     // 쿼리 듣기 · 쿼리 오류 ( ServiceProvider::boot )
     public static function boot($app): void {
-        if (config('mes.log.sql', true)) {
+        $mode = self::mode();
+        if ($mode !== 'off') {
             $skip = config('mes.log.sql_skip_tables', []);
-            DB::listen(function (QueryExecuted $q) use ($skip) {
+            $slowMs = (int) config('mes.log.slow_ms', 500);
+            DB::listen(function (QueryExecuted $q) use ($skip, $mode, $slowMs) {
                 // 로그를 남기는 도중에 생긴 쿼리는 남기지 않는다 ( 되돌아 들어와 끝없이 도는 것 방지 — 11-11 )
                 if (self::$writing) {
+                    return;
+                }
+                $slow = $slowMs > 0 && $q->time >= $slowMs;
+                // write : 데이터를 바꾼 쿼리 + 느린 쿼리만 ( 12-03 · 운영 기본 )
+                if ($mode === 'write' && !$slow && !preg_match('/^\s*(insert|update|delete|replace|truncate|create|alter|drop)\b/i', $q->sql)) {
                     return;
                 }
                 if ($skip && preg_match('/\b(?:from|into|update|join)\s+`?(' . implode('|', array_map('preg_quote', $skip)) . ')`?\b/i', $q->sql)) {
@@ -59,7 +67,8 @@ class MesLogging {
                 }
                 self::$writing = true;
                 try {
-                    Log::channel('mes_sql')->info(sprintf('(%.2fms) %s', $q->time, self::interpolate($q->sql, $q->bindings, $q->connection->getPdo())));
+                    $line = sprintf('(%.2fms) %s', $q->time, self::interpolate($q->sql, $q->bindings, $q->connection->getPdo()));
+                    $slow ? Log::channel('mes_sql')->warning('SLOW ' . $line) : Log::channel('mes_sql')->info($line);
                 } finally {
                     self::$writing = false;
                 }
@@ -75,6 +84,15 @@ class MesLogging {
                 // 로그를 못 남겨도 원래 오류 처리는 그대로
             }
         });
+    }
+
+    // SQL 로그 단계 ( 12-03 ) — off / write / all ( 예전 true / false 도 받는다 )
+    public static function mode(): string {
+        $v = config('mes.log.sql', 'all');
+        if ($v === true || $v === 1 || $v === '1') return 'all';
+        if ($v === false || $v === 0 || $v === '0' || $v === null) return 'off';
+        $v = strtolower((string) $v);
+        return in_array($v, ['off', 'write', 'all'], true) ? $v : 'all';
     }
 
     // 값을 채운 SQL ( 읽기용 — 실행하지 않는다 )

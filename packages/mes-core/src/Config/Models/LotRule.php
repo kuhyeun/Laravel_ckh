@@ -33,6 +33,7 @@ class LotRule extends Model {
     const ELEMENTS = [
         'TEXT'    => '고정 문자',
         'ITEM_CD' => '품목코드',
+        'ITEM_IDX' => '품목 IDX',   // 12-03 · DB 의 품목 번호( item.item_idx )
         'SPEC'    => '규격',
         'DATE'    => '날짜',
         'SEQ'     => '순번',
@@ -52,7 +53,7 @@ class LotRule extends Model {
     const LOT_NO_TYPES  = ['SHIPPING', 'SERIAL'];
 
     // 한 규칙에 한 번만 넣을 수 있는 요소 ( TEXT 는 여러 번 가능 )
-    const SINGLE_ELEMENTS = ['ITEM_CD', 'SPEC', 'DATE', 'SEQ', 'LOT_NO', 'PARTNER', 'PLANT', 'LINE', 'SHIFT'];
+    const SINGLE_ELEMENTS = ['ITEM_CD', 'ITEM_IDX', 'SPEC', 'DATE', 'SEQ', 'LOT_NO', 'PARTNER', 'PLANT', 'LINE', 'SHIFT'];
 
     // 순번 자릿수가 이보다 작으면 경고 ( W_LOT_SEQ_CAPACITY ) — 날짜 세밀도 = 리셋 주기
     const MIN_SEQ_DIGITS = [
@@ -96,7 +97,7 @@ class LotRule extends Model {
     }
 
     // 번호 조립
-    //   $ctx : item_code · date( Y-m-d ) · seq · lot_no · partner_code · plant · line · shift · with_partner( ASK 일 때 )
+    //   $ctx : item_code · item_idx( 12-03 ) · date( Y-m-d ) · seq · lot_no · partner_code · plant · line · shift · with_partner( ASK 일 때 )
     //   거래처를 빼면 구분자까지 함께 빠진다 ( 빈 요소는 건너뜀 )
     public static function render(array $spec, string $separator, array $ctx): string {
         $date  = isset($ctx['date']) ? strtotime($ctx['date']) : time();
@@ -106,6 +107,7 @@ class LotRule extends Model {
             $parts[] = match ($el['type'] ?? '') {
                 'TEXT'    => (string) ($el['value'] ?? ''),
                 'ITEM_CD' => (string) ($ctx['item_code'] ?? ''),
+                'ITEM_IDX' => (string) ($ctx['item_idx'] ?? ''),
                 'SPEC'    => self::specPart($ctx['item_spec'] ?? null),
                 'DATE'    => match ($el['unit'] ?? '') {
                     'YY'     => date('y', $date),
@@ -148,6 +150,7 @@ class LotRule extends Model {
     public static function sampleContext(array $overrides = []): array {
         return array_merge([
             'item_code'    => 'PN-A',
+            'item_idx'     => 123,
             'item_spec'    => 'Φ10×1000',
             'date'         => date('Y-m-d'),
             'seq'          => 1,

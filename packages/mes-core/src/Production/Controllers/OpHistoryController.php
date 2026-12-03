@@ -187,6 +187,7 @@ class OpHistoryController extends Controller {
         $runs = DB::table('work_order_op_run')->where('is_canceled', 'N')
             ->whereIn('work_order_op_idx', $ops->flatten()->pluck('work_order_op_idx'))->groupBy('work_order_op_idx')
             ->selectRaw('work_order_op_idx, MIN(COALESCE(started_at, worked_at)) as first_at, MAX(worked_at) as last_at, SUM(qty) as qty')->get()->keyBy('work_order_op_idx');
+        $spans = app(\MesCore\Production\Services\OpSpanService::class)->spans($ops->flatten());   // 실제 기간 = 실적에 넣은 시각 ( 12-03 )
         $received = DB::table('stock_txn_line as l')->join('stock_txn as x', 'x.stock_txn_idx', '=', 'l.stock_txn_idx')
             ->where('x.txn_type', OpResultService::TXN_TYPE)->where('l.line_status', 'DONE')->whereIn('l.work_order_idx', $woIds)
             ->groupBy('l.work_order_idx')->selectRaw('l.work_order_idx, SUM(l.qty) as n')->pluck('n', 'work_order_idx');
@@ -195,9 +196,9 @@ class OpHistoryController extends Controller {
         $min = fn (array $xs) => ($xs = array_filter($xs)) ? min($xs) : null;
         $max = fn (array $xs) => ($xs = array_filter($xs)) ? max($xs) : null;
 
-        $lineRows = $lines->groupBy('sheet_idx')->map(fn ($ls) => $ls->map(function (WorkOrder $w) use ($ops, $runs, $received, $day, $min, $max) {
+        $lineRows = $lines->groupBy('sheet_idx')->map(fn ($ls) => $ls->map(function (WorkOrder $w) use ($ops, $runs, $spans, $received, $day, $min, $max) {
             // 생산 공정만 ( 수량 공정 — 원자재출고 · 검사 빼고 · 11-23 ) — 실제 기간도 생산 공정 기준
-            $opRows = ($ops[$w->work_order_idx] ?? collect())->filter(fn (WorkOrderOp $o) => $o->isQtyOp())->map(function (WorkOrderOp $o) use ($runs, $day, $min, $max) {
+            $opRows = ($ops[$w->work_order_idx] ?? collect())->filter(fn (WorkOrderOp $o) => $o->isQtyOp())->map(function (WorkOrderOp $o) use ($runs, $spans, $day, $min, $max) {
                 $r = $runs[$o->work_order_op_idx] ?? null;
                 return [
                     'label'     => \MesCore\Support\OpSeq::name($o->seq, $o->isRmOut(), $o->process?->process_name),
@@ -206,8 +207,8 @@ class OpHistoryController extends Controller {
                     'qty'       => (float) $o->qty,
                     'start_date' => $day($o->start_date),   // 공정 시작 기한 ( 11-27 — 있으면 간트 계획 시작 )
                     'due_date'  => $day($o->due_date),
-                    'act_start' => $day($min([$o->started_at?->format('Y-m-d H:i:s'), $r?->first_at])),
-                    'act_end'   => $day($max([$o->done_at?->format('Y-m-d H:i:s'), $r?->last_at])),
+                    'act_start' => $o->status === 'WAIT' ? null : $day($spans[$o->work_order_op_idx]['start'] ?? null),
+                    'act_end'   => $o->status === 'WAIT' ? null : $day($spans[$o->work_order_op_idx]['end'] ?? null),
                 ];
             })->values();
             $recv = (float) ($received[$w->work_order_idx] ?? 0);

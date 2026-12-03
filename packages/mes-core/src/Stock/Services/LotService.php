@@ -92,6 +92,7 @@ class LotService {
             $partnerCode = $src?->partner_idx ? (string) DB::table('partner')->where('partner_idx', $src->partner_idx)->value('partner_code') : '';
             $lotNo = LotRule::render($rule->format_spec ?? [], (string) $rule->separator, [
                 'item_code'    => $item->item_code,
+                'item_idx'   => $item->item_idx,   // 12-03 · LOT 규칙 「품목 IDX」
                 'item_spec'    => $item->spec,
                 'date'         => $date,
                 'seq'          => $this->nextSeq($rule, $date),
@@ -178,6 +179,7 @@ class LotService {
             }
             $lotNo = LotRule::render($rule->format_spec ?? [], (string) $rule->separator, [
                 'item_code'    => $item->item_code,
+                'item_idx'   => $item->item_idx,   // 12-03 · LOT 규칙 「품목 IDX」
                 'item_spec'    => $item->spec,
                 'date'         => $ctx['date'],
                 'seq'          => $this->nextSeq($rule, $ctx['date']),
@@ -220,6 +222,7 @@ class LotService {
 
         $lotNo = LotRule::render($rule->format_spec ?? [], (string) $rule->separator, [
             'item_code' => $item->item_code,
+            'item_idx' => $item->item_idx,   // 12-03 · LOT 규칙 「품목 IDX」
             'item_spec' => $item->spec,
             'date'      => $date,
             'seq'       => $this->nextSeq($rule, $date),

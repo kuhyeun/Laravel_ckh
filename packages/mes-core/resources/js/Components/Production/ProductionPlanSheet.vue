@@ -1,6 +1,6 @@
 <!-- 생산계획표 ( 작업지시관리 [생산계획표] · 11-19 ) — 모달 본체 · 보기 + 인쇄 ( A4 가로 )
      - 모양 : 피엔텍 생산계획표 예시( 엑셀 ) — 장 그리기는 PlanSheetPage ( 머리 = 팀 → 설비 담당자 → 설비 · 설비마다 도번 · 수량 · 작업자 · 날짜마다 한 줄 )
-     - 거르기 ( 11-20 ) : 한 장에는 한 팀 — 팀 = 사용자 부서( 공통코드 DEPT ) · 기본 = 로그인한 사람의 부서( 없으면 첫 팀 )
+     - 거르기 ( 11-20 ) : 한 장에는 한 팀 — 팀 = 사용자 부서( 공통코드 DEPT ) · 기본 = 마지막으로 고른 팀( 12-03 · 이 브라우저 · 사용자별 ) → 로그인한 사람의 부서 → 첫 팀
          팀을 고르면 그 부서 사용자가 담당자로 나온다( 체크 · 처음엔 모두 ) · 설비 = 체크한 담당자가 담당자(정)인 설비 ( 부 는 보지 않는다 · 설비는 따로 거르지 않음 )
      - 기간 : 2주 고정 ( 시작일만 고른다 )
      - 장 나누기 : 설비 6대씩 묶음( 7대째부터 다음 장 · 같은 양식 · 같은 열 너비 ) → 묶음마다 줄 높이를 더해 A4 가로 안쪽을 넘기 전까지 ( planSheet.js paginate ) · 머리는 장마다
@@ -51,6 +51,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
@@ -85,15 +86,26 @@ function toggle(idx, on) {
     on ? s.add(idx) : s.delete(idx);
     checked.value = s;
 }
-// 팀을 바꾸면 그 팀 담당자 모두 체크
-watch(team, () => { checked.value = new Set(teamMembers.value.map(m => m.idx)); });
+// 팀을 바꾸면 그 팀 담당자 모두 체크 · 고른 팀을 기억 ( 12-03 — 다음에 열면 그 팀으로 )
+watch(team, (v) => {
+    checked.value = new Set(teamMembers.value.map(m => m.idx));
+    if (loaded.value && v) { try { localStorage.setItem(TEAM_KEY, v); } catch (e) { /* 저장 못 해도 그만 */ } }
+});
+
+// 마지막으로 고른 팀 ( 이 브라우저 · 로그인한 사용자별 — 같은 PC 를 여럿이 써도 섞이지 않게 )
+const page = usePage();
+const TEAM_KEY = `mes.planSheet.team.${page.props.auth?.user?.account_idx ?? 'x'}`;
+const savedTeam = () => { try { return localStorage.getItem(TEAM_KEY) ?? ''; } catch (e) { return ''; } };
 
 onMounted(async () => {
     try {
         const { data } = await window.axios.get(route('production.workOrder.planSheetData'));
         teams.value   = data.teams ?? [];
         members.value = data.members ?? [];
-        team.value    = teams.value.some(t => t.value === data.team) ? data.team : (teams.value[0]?.value ?? '');
+        // 기본 팀 : 마지막으로 고른 팀 → 내 부서 → 첫 팀 ( 없어진 팀이면 다음 순서로 )
+        const has = (v) => !!v && teams.value.some(t => t.value === v);
+        const last = savedTeam();
+        team.value = has(last) ? last : (has(data.team) ? data.team : (teams.value[0]?.value ?? ''));
     } finally {
         loaded.value = true;
     }

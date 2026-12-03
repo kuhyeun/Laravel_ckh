@@ -441,6 +441,7 @@ class OpResultService {
             }
             $done = $warnings = [];
             $stopped = null;
+            $openIdx = $ops->filter(fn (WorkOrderOp $o) => $o->status !== 'DONE')->pluck('work_order_op_idx');
             foreach ($ops as $op) {
                 if ($op->status === 'DONE' || WorkOrderOp::whereKey($op->work_order_op_idx)->value('status') === 'DONE') continue;   // 앞 공정 완료로 자동 완료된 검사 공정
                 if ($op->isInspectionOp() && $this->qualityOn()) {
@@ -450,6 +451,9 @@ class OpResultService {
                 $warnings = array_merge($warnings, $this->completeOp($op, ['_bulk' => true, 'force_issue' => true, 'warehouse_idx' => $data['warehouse_idx'] ?? null]));
                 $done[]   = $this->opName($op);
             }
+            // 완료된 공정 = 처음에 남아 있던 것 중 지금 완료 ( 앞 공정 완료로 자동 완료된 검사 공정도 센다 · 12-03 )
+            $done = $ops->filter(fn (WorkOrderOp $o) => $openIdx->contains($o->work_order_op_idx)
+                && WorkOrderOp::whereKey($o->work_order_op_idx)->value('status') === 'DONE')->map(fn (WorkOrderOp $o) => $this->opName($o))->values()->all();
             return ['done' => $done, 'stopped' => $stopped, 'warnings' => array_values(array_unique($warnings)),
                 'line_status' => WorkOrder::whereKey($wo->work_order_idx)->value('status')];
         });
@@ -915,7 +919,7 @@ class OpResultService {
         if ($this->inspectedQty($op) <= self::EPS || $this->inspectAvailable($wo, $ops, $op) > self::EPS) return [];
         if ($ops->last()?->work_order_op_idx === $op->work_order_op_idx && $this->receiveLeft($wo, $ops) > self::EPS) return [];
         $op->fill(['status' => 'DONE', 'done_at' => now(), 'short_qty' => null, 'short_reason' => null])->save();
-        return ["{$this->opName($op)} : 남은 검사가 없어 검사 공정을 완료했습니다."];
+        return [];   // 정상 흐름이라 경고( 노란 알림 )로 알리지 않는다 ( 12-03 · 전 : 「남은 검사가 없어 검사 공정을 완료했습니다」 — 놓친 게 있는 것처럼 보였다 )
     }
 
     // 회차 취소 — 검사 공정이 완료 전 · 그 합격분을 뒤 공정이 쓰지 않았을 때 · 입고분은 되돌림( 나갔으면 막음 )

@@ -1,17 +1,18 @@
 <!-- 품목 외주 출고 — 보낼 자재 LOT 고르기 ( 11-26 · SubconIssueForm 안 ) — BOM 없이 재고에서 직접
      - [자재 품목] 고르기 → 그 품목의 재고 LOT( 사용 중 창고 · 잔고 > 0 )이 줄로 들어온다 · 수량은 비어 있다( 넣은 줄만 출고 )
      - 바코드 · LOT 번호 + Enter → 그 LOT 줄 · 수량 = 그 LOT 재고 전량 ( 이미 있으면 그 줄에 맞춘다 )
+     - 스캔 칸 포커스 늘 ( 12-03 · useScanFocusGuard — 원자재출고와 같이 ) · 자재 품목 칸은 남는 폭( 최대 xl )
      - v-model = [ { stock_balance_idx, item_idx, item_code, item_name, spec_unit, lot_no, warehouse_name, stock, qty } ] — 출고할 때 수량이 있는 줄만 보낸다
      - 출고하면 그 자리에서 재고가 빠진다 ( 전표 OUT_SUBCON ) -->
 <template>
-    <div>
+    <div ref="rootEl">
         <div class="flex items-center gap-2 mb-1.5">
             <span class="text-sm font-semibold text-gray-700">출고 자재 LOT</span>
             <span class="text-xs text-gray-400">외주처로 보내는 자재 — 출고하면 바로 재고에서 빠집니다</span>
         </div>
         <div class="flex items-center gap-2 mb-2">
             <BaseInput ref="scanEl" v-scan-input v-model="scanText" size="md" class="w-64" placeholder="바코드를 찍거나 LOT 번호 + Enter" :select-on-focus="true" @keydown.enter.prevent="onScan" />
-            <ItemPicker v-model="pickIdx" :remote="{}" show-type class="w-72" placeholder="자재 품목 고르기" @select="onItem" />
+            <ItemPicker v-model="pickIdx" :remote="{}" show-type class="flex-1 min-w-0 max-w-xl" placeholder="자재 품목 고르기" @select="onItem" />
             <span v-if="busy" class="text-xs text-gray-400">불러오는 중…</span>
             <span v-if="scanMsg" class="text-xs" :class="scanMsg.error ? 'text-red-500' : 'text-green-700'">{{ scanMsg.text }}</span>
         </div>
@@ -61,6 +62,7 @@ import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import { vScanInput } from '@core/Composables/scanInput';
+import { useScanFocusGuard } from '@core/Composables/useScanFocusGuard';
 import { failMsg } from '@core/Composables/useToast';
 import { fmtQty } from '@core/Utils/format';
 
@@ -71,6 +73,9 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 
 const scanEl   = ref(null);
+const rootEl   = ref(null);
+// 스캔 칸 포커스 늘 ( 12-03 · 원자재출고와 같이 ) — 지키는 영역 = 외주 출고 창 전체( 이 부품의 부모 ) · 수량 · 비고 같은 입력 칸에 있으면 그대로
+useScanFocusGuard(scanEl, () => rootEl.value?.parentElement ?? rootEl.value);
 const scanText = ref('');
 const scanMsg  = ref(null);
 const pickIdx  = ref('');

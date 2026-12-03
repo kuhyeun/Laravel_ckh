@@ -158,6 +158,9 @@ class ShipmentController extends Controller {
                 ->get(['site_idx', 'partner_idx', 'site_name', 'address'])->groupBy('partner_idx'),
             // 품목 선택지는 보내지 않는다 — 화면의 ItemPicker 가 공용 검색( common.items.search )에서 30개씩
             'approval_required' => $this->shipments->approvalRequired(),
+            // 12-03 : 바로 출하( shipment.direct — 결재를 쓰면 꺼짐 ) · 출하검사 사용( 회사 기본값 — 꺼져 있으면 출하 창에 안내 )
+            'direct'            => $this->shipments->directAllowed(),
+            'inspection_on'     => (bool) app(\MesCore\Basic\Services\PolicyService::class)->get('quality.shipping_inspection'),
             'today'             => now()->toDateString(),
             'now'               => now()->format('Y-m-d\TH:i'),
         ]);
@@ -244,7 +247,37 @@ class ShipmentController extends Controller {
         if ($idx && !$s) {
             return response()->json(['message' => 'NotFound'], 404);
         }
-        $data = $request->validate([
+        $data = $this->validated($request);
+        [$saved, $warnings] = $this->shipments->save($data, $s);
+        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'shipment' => ['shipment_idx' => $saved->shipment_idx, 'shipment_no' => $saved->shipment_no]]);
+    }
+
+    // 바로 출하 ( 12-03 · 설정 shipment.direct ) — 저장 + 출하처리를 한 트랜잭션으로 ( 출하처리가 막히면 저장도 되돌린다 )
+    //   출하검사 대상 품목이 있어 바로 나갈 수 없으면 출하대기로만 저장하고 { waited: 이유 } 를 돌려준다
+    public function saveAndProcess(Request $request) {
+        abort_unless($this->shipments->directAllowed(), 422, '바로 출하를 쓸 수 없습니다.');
+        $idx = $request->input('shipment_idx');
+        $s   = $idx ? Shipment::find($idx) : null;
+        if ($idx && !$s) {
+            return response()->json(['message' => 'NotFound'], 404);
+        }
+        $at   = $request->validate(['shipped_at' => 'required|date_format:Y-m-d\TH:i'], [], ['shipped_at' => '출하일시'])['shipped_at'];
+        $data = $this->validated($request);
+        return DB::transaction(function () use ($data, $s, $at) {
+            [$saved, $warnings] = $this->shipments->save($data, $s);
+            $saved = Shipment::with('lines')->find($saved->shipment_idx);
+            $out   = ['shipment_idx' => $saved->shipment_idx, 'shipment_no' => $saved->shipment_no];
+            $stage = $this->shipments->stage($saved);
+            if ($stage !== 'READY') {
+                return response()->json(['message' => 'Success', 'warnings' => $warnings, 'shipment' => $out, 'waited' => ShipmentService::STAGES[$stage] ?? $stage]);
+            }
+            $warnings = array_merge($warnings, $this->shipments->process($saved, $at));
+            return response()->json(['message' => 'Success', 'warnings' => array_values(array_unique($warnings)), 'shipment' => $out, 'waited' => null]);
+        });
+    }
+
+    private function validated(Request $request): array {
+        return $request->validate([
             'partner_idx'                   => 'required|integer|exists:partner,partner_idx',
             'plan_date'                     => 'required|date_format:Y-m-d',
             'remark'                        => 'nullable|string|max:1000',
@@ -265,8 +298,6 @@ class ShipmentController extends Controller {
         ], ['lines.*.qty.gt' => '출하 수량은 0보다 커야 합니다.'], [
             'partner_idx' => '고객사', 'manager_name' => '출하 담당자', 'site_idx' => '출고지', 'ship_address' => '주소', 'plan_date' => '출하 예정일', 'lines' => '출하 품목', 'lines.*.item_idx' => '품목', 'lines.*.qty' => '출하 수량', 'lines.*.unit_price' => '단가',
         ]);
-        [$saved, $warnings] = $this->shipments->save($data, $s);
-        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'shipment' => ['shipment_idx' => $saved->shipment_idx, 'shipment_no' => $saved->shipment_no]]);
     }
 
     public function requestApproval(Request $request) {
