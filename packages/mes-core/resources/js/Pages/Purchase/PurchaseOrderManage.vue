@@ -28,7 +28,7 @@
                 <BaseButton size="sm" variant="secondary" :disabled="!reqChecked.length || reqBusy" @click="closeRequests">완료 처리</BaseButton>
                 <span class="text-xs text-gray-400 ml-1">행을 누르거나 체크해 [발주 내리기] — 남은 수량이 담긴 발주 창이 열립니다.</span>
             </div>
-            <SearchBar v-model="reqSearch" :date-bases="REQ_DATE_BASES" :fields="REQ_FIELDS" :loading="reqLoading" :blank="reqBlank" @search="loadReqFirst">
+            <SearchBar :model-value="reqSearch" :date-bases="REQ_DATE_BASES" :fields="REQ_FIELDS" :loading="reqLoading" :blank="reqBlank" @search="loadReqFirst">
                 <BaseSelect v-model="reqSearch.status" :options="REQ_STATUS_OPTIONS" class="w-32" />
             </SearchBar>
             <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
@@ -56,7 +56,7 @@
 
         <!-- 검색바 ( CMP-02 ) -->
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="DATE_BASES"
             :fields="SEARCH_FIELDS"
             :loading="loading"

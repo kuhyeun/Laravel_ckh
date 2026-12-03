@@ -10,7 +10,7 @@
             <BaseButton v-if="canWrite" size="sm" variant="secondary" :disabled="!editTarget || busy" title="하나만 체크" @click="editDate">출고 일시 수정</BaseButton>
         </div>
 
-        <SearchBar v-model="search" :date-bases="tab === 'issues' ? DATE_BASES : []" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="tab === 'issues' ? DATE_BASES : []" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <PartnerSelect v-if="tab === 'issues'" v-model="search.partner_idx" :options="partners" all-label="외주처 전체" class="w-40" />
             <BaseCheckbox v-if="tab === 'issues'" v-model="search.include_canceled" variant="checkbox" true-value="Y" false-value="N">취소 포함</BaseCheckbox>
         </SearchBar>

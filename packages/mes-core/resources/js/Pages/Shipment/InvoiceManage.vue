@@ -11,7 +11,7 @@
         </div>
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'trade', label: '거래일자' }]"
             :fields="SEARCH_FIELDS"
             :loading="loading"

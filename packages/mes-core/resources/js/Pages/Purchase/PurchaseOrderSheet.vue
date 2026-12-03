@@ -10,7 +10,7 @@
             <span class="text-xs text-gray-400">행을 누르면 그 발주서를 바로 미리봅니다 · 발주 등록 · 수정은 구매관리에서</span>
         </div>
 
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <PartnerSelect v-model="search.partner_idx" :options="partners" all-label="구매처 전체" class="w-40" />
             <BaseSelect v-model="search.status" :options="STATUS_FILTER_OPTIONS" class="w-32" />
         </SearchBar>

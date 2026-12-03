@@ -107,9 +107,9 @@
                                 <col class="w-32">
                                 <col class="w-32">
                                 <col class="w-40">
-                                <col class="w-20">
-                                <col class="w-20">
-                                <col class="w-20">
+                                <col class="w-24">
+                                <col class="w-24">
+                                <col class="w-24">
                                 <!-- <col class="w-48"> -->
                                 <col v-if="isEdit" class="w-32">
                                 <col v-if="!readonly" class="w-10">

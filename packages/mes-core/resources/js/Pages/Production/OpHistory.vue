@@ -9,7 +9,7 @@
 
         <!-- 검색바 -->
         <SearchBar
-            v-model="search"
+            :model-value="search"
             stacked
             :date-bases="DATE_BASES"
             :fields="SEARCH_FIELDS"

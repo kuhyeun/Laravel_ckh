@@ -18,11 +18,13 @@
             <!-- 머리 ( 2열 ) -->
             <table ref="headEl" class="wf-head">
                 <colgroup><col style="width: var(--wf-label-w)"><col></colgroup>
+                <tbody>
                 <tr><th>지시 번호</th><td class="strong">{{ doc.wo_no }}</td></tr>
                 <tr><th>품 목</th><td class="strong">{{ join(doc.item_code, doc.item_name) }}</td></tr>
                 <tr><th>규격 / 재질</th><td>{{ join(doc.item_spec, doc.item_material) }}</td></tr>
                 <tr><th>지시 수량</th><td class="strong">{{ num(doc.qty) }} {{ doc.unit || '' }}</td></tr>
                 <tr><th>착수일 / 기한</th><td>{{ join(doc.start_date, doc.due_date) }}</td></tr>
+                </tbody>
             </table>
 
             <!-- 공정 표 -->
@@ -75,7 +77,7 @@
                 <!-- 남는 자리 : 칸선만 이어 그린다 ( 줄 높이는 그대로 — 표에 빈 줄을 넣으면 위 줄들이 같이 늘어난다 ) -->
                 <div v-if="!measure" class="wf-fill">
                     <table class="wf-ops"><colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 26mm"><col style="width: 34mm"><col v-if="doc.start_stop" style="width: var(--wf-label-w)"></colgroup>
-                        <tr><td></td><td></td><td></td><td></td><td v-if="doc.start_stop"></td></tr>
+                        <tbody><tr><td></td><td></td><td></td><td></td><td v-if="doc.start_stop"></td></tr></tbody>
                     </table>
                 </div>
             </div>
@@ -84,7 +86,7 @@
             <div ref="footEl" class="wf-foot">
                 <table class="wf-remark">
                     <colgroup><col style="width: var(--wf-label-w)"><col><col style="width: 16mm"></colgroup>
-                    <tr><th>비 고</th><td>{{ doc.remark }}</td><td class="pg">{{ page.total ? `${page.no} / ${page.total}` : '' }}</td></tr>
+                    <tbody><tr><th>비 고</th><td>{{ doc.remark }}</td><td class="pg">{{ page.total ? `${page.no} / ${page.total}` : '' }}</td></tr></tbody>
                 </table>
                 <div class="wf-sheet">
                     <div class="lbl"><em>작업지시서</em>{{ doc.sheet_no || doc.wo_no }}</div>

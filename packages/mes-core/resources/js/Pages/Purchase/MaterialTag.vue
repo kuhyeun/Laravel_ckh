@@ -17,7 +17,7 @@
             <span v-else class="text-xs text-gray-400">행을 누르면 그 LOT 라벨을 바로 미리봅니다 · 라벨이 없으면 기본 양식으로 발행합니다</span>
         </div>
 
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="load">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="load">
             <PartnerSelect v-model="search.partner_idx" :options="partners" all-label="구매처 전체" class="w-40" />
             <BaseSelect v-model="search.stock" :options="STOCK_OPTIONS" class="w-28" />
             <BaseSelect v-model="search.printed" :options="PRINTED_OPTIONS" class="w-28" />

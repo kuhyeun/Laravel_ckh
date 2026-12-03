@@ -77,19 +77,19 @@
                         <td class="px-1.5 py-1">
                             <div class="flex items-start gap-1.5 min-h-[30px]">
                                 <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1 py-1">
-                                    <template v-if="(l.equipment_idxs ?? []).length">
-                                        <span v-for="(eq, k) in equipList(l)" :key="eq.equipment_idx" class="inline-flex items-center gap-1 h-[22px] px-1.5 rounded text-xs"
-                                            :class="k === 0 ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-gray-50 text-gray-700 border border-gray-200'" :title="`${k + 1}순위`">
-                                            <b class="text-[11px]" :class="k === 0 ? 'text-blue-700' : 'text-gray-500'">{{ k + 1 }}</b>{{ eq.equipment_name }}
-                                        </span>
-                                    </template>
+                                    <!-- 기본 설비( 1순위 ) 하나만 · 나머지 순서는 마우스를 올리면 ( 12-03 · 개수는 [설비 지정] 배지 ) -->
+                                    <span v-if="(l.equipment_idxs ?? []).length" class="inline-flex items-center gap-1 h-[22px] px-1.5 rounded text-xs bg-blue-50 text-blue-800 border border-blue-200 max-w-full"
+                                        :title="equipList(l).map((e, k) => `${k + 1}순위 ${e.equipment_name}`).join('\n')">
+                                        <b class="text-[11px] text-blue-700 shrink-0">기본</b><span class="truncate">{{ equipList(l)[0]?.equipment_name }}</span>
+                                    </span>
                                     <span v-else-if="defaultEquipName(l)" class="text-xs text-gray-400">( 공정 기본 : {{ defaultEquipName(l) }} )</span>
                                     <span v-else-if="!(processOf(l)?.equipments ?? []).length" class="text-xs text-gray-300">설비 없음</span>
                                     <span v-else class="text-xs text-gray-400">( 미지정 )</span>
                                 </div>
                                 <button v-if="!readonly && (processOf(l)?.equipments ?? []).length" type="button"
-                                    class="shrink-0 h-[30px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
-                                    @click="openEquip(l)">설비 지정</button>
+                                    class="shrink-0 inline-flex items-center gap-1 h-[30px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
+                                    :title="(l.equipment_idxs ?? []).length ? `지정한 설비 ${(l.equipment_idxs ?? []).length}대 — 눌러서 순서 · 추가 · 빼기` : '설비 지정'"
+                                    @click="openEquip(l)">설비 지정<span v-if="(l.equipment_idxs ?? []).length" class="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-blue-600 text-white text-[11px] font-semibold leading-none">{{ (l.equipment_idxs ?? []).length }}</span></button>
                             </div>
                             <p v-if="rowError(i, 'equipment_idxs')" class="text-[11px] text-red-500">{{ rowError(i, 'equipment_idxs') }}</p>
                         </td>

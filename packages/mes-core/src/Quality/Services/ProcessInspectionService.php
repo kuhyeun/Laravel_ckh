@@ -275,9 +275,6 @@ class ProcessInspectionService {
 
     private function at(string $v): Carbon {
         $at = Carbon::parse($v);
-        if ($at->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages(['inspected_at' => ['아직 오지 않은 시각입니다.']]);
-        }
         return $at;
     }
 }

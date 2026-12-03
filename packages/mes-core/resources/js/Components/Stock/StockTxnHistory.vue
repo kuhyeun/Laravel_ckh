@@ -18,7 +18,7 @@
         </div>
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'occurred_at', label: cfg.dateLabel }]"
             :fields="searchFields"
             :loading="loading"

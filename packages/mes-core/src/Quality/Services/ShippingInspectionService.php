@@ -38,9 +38,6 @@ class ShippingInspectionService {
      */
     public function complete(ShipmentLine $line, array $data): Inspection {
         $at = Carbon::parse($data['inspected_at']);
-        if ($at->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages(['inspected_at' => ['아직 오지 않은 시각입니다.']]);
-        }
         $qty  = (float) $line->qty;
         $fail = $data['result'] === 'FAIL' ? (float) ($data['fail_qty'] ?? $qty) : 0.0;
         if ($data['result'] === 'FAIL' && ($fail <= 0 || $fail > $qty + 0.000001)) {

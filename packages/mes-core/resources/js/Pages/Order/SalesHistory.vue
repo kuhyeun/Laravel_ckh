@@ -6,7 +6,7 @@
      - 서버 SalesHistoryController · 기록 SalesOrderHistory -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <BaseSelect v-model="search.partner_idx" :options="partnerFilterOptions" class="w-44" />
             <BaseSelect v-model="search.status" :options="STATUS_FILTER_OPTIONS" class="w-32" />
             <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">

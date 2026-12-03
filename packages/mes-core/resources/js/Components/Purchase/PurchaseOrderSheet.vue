@@ -17,6 +17,7 @@
                 <col style="width: 13%"><col style="width: 15%"><col style="width: 8%"><col style="width: 10%">
                 <col style="width: 4%"><col style="width: 11%"><col style="width: 17%"><col style="width: 8%"><col style="width: 14%">
             </colgroup>
+            <tbody>
             <tr class="h-info">
                 <td class="lbl">발주번호</td>
                 <td colspan="3" class="val strong">{{ page.doc.order_no }}</td>
@@ -54,6 +55,7 @@
                 <td class="lbl">발 주 자</td>
                 <td colspan="3" class="val c">{{ writer }}</td>
             </tr>
+            </tbody>
         </table>
 
         <p class="lead">아래와 같이 발주합니다.<span v-if="page.doc.order_name" class="order-name"> — {{ page.doc.order_name }}</span></p>
@@ -61,10 +63,12 @@
         <!-- 합계 -->
         <table class="po">
             <colgroup><col style="width: 20%"><col style="width: 80%"></colgroup>
+            <tbody>
             <tr class="total-row">
                 <td class="lbl">합계금액<br><span class="lbl-sm">( 부가세 별도 )</span></td>
                 <td class="val big total">₩ {{ won(page.doc.total) }}</td>
             </tr>
+            </tbody>
         </table>
 
         <!-- 품목 -->
@@ -74,6 +78,7 @@
                 <col style="width: 5%"><col style="width: 14%"><col style="width: 24%"><col style="width: 5%"><col style="width: 9%">
                 <col style="width: 10%"><col style="width: 11%"><col style="width: 13%"><col style="width: 9%">
             </colgroup>
+            <tbody>
             <tr class="head">
                 <td>No.</td><td>품번</td><td>품명 / 규격</td><td>단위</td><td>수량</td>
                 <td>단가</td><td>금액</td><td>납기일</td><td>비고</td>
@@ -94,13 +99,16 @@
                 <td class="r strong">{{ won(page.doc.total) }}</td>
                 <td colspan="2"></td>
             </tr>
+            </tbody>
         </table>
 
         <!-- 비고 -->
         <table class="po">
+            <tbody>
             <tr class="remark-row">
                 <td class="remark"><span class="lbl">비 고</span><div class="remark-text">{{ page.doc.remark || '' }}</div></td>
             </tr>
+            </tbody>
         </table>
     </div>
 </template>

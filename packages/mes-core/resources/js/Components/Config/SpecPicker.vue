@@ -39,7 +39,7 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import { route } from 'ziggy-js';
 import { specKey } from '@core/Utils/format';
-import { useCommonCode, clearCommonCodeCache } from '@core/Composables/useCommonCode';
+import { useCommonCode, clearCommonCodeCache, expireCommonCodes } from '@core/Composables/useCommonCode';
 
 const props = defineProps({
     modelValue:  { type: String,  default: '' },
@@ -55,7 +55,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'commit', 'open']);
 
 const LIMIT = 50;
-const { codes } = useCommonCode([props.group]);   // codes[group] = [{ key, name, value, is_use }] ( 사용 중만 )
+const { codes, reload } = useCommonCode([props.group]);   // codes[group] = [{ key, name, value, is_use }] ( 사용 중만 )
 const added = ref([]);   // 이 화면에서 새로 더한 규격 ( 캐시를 다시 부르지 않고 바로 보이게 )
 const specs = computed(() => {
     if (props.options) return props.options.filter(Boolean).map(name => ({ key: specKey(name), name }));
@@ -121,6 +121,9 @@ function openList() {
     active.value = -1;
     open.value = true;
     emit('open');
+    // 펼칠 때 목록이 3초 넘게 묵었으면 새로 받는다 ( 12-03 — 품목을 저장하며 서버에 새 규격이 생겨도 이 페이지 캐시엔 없어
+    //   등록 창을 다시 열어 찾으면 안 보였다 · options 모드는 서버 목록이 아니라 그대로 )
+    if (!props.options && expireCommonCodes([props.group])) reload();
     document.addEventListener('pointerdown', onOutside, true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', close);

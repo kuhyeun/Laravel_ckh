@@ -14,7 +14,7 @@
             <BaseButton size="sm" variant="secondary" :disabled="!checked.length" @click="openPrint">인쇄</BaseButton>
         </div>
 
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <PartnerSelect v-model="search.partner_idx" :options="partners" all-label="외주처 전체" class="w-40" />
             <BaseSelect v-model="search.status" :options="STATUS_FILTER_OPTIONS" class="w-44" />
         </SearchBar>

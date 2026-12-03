@@ -4,7 +4,7 @@
      - 체크 → select( 출하 가능한 행 ) — 부모가 [선택 품목 출하 ( N )] 를 그린다 / 다시 읽으면 체크는 풀린다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0">
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" :url-keyword="false" @search="load">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" :url-keyword="false" @search="load">
             <BaseSelect v-model="search.stock" :options="STOCK_OPTIONS" class="w-28" />
         </SearchBar>
 

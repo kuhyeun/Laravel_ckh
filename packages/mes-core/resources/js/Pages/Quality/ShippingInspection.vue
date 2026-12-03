@@ -5,7 +5,7 @@
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'plan_date', label: '출하 예정' }]"
             :fields="SEARCH_FIELDS"
             :loading="loading"

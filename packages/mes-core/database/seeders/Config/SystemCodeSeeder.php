@@ -46,7 +46,7 @@ class SystemCodeSeeder extends Seeder {
         // 공구 분류 ( 11-30 ) — 공구 관리의 분류 고르기
         'TOOL_GROUP' => [
             'name'  => '공구 분류',
-            'desc'  => '공구 관리의 분류 ( 절삭공구 · 지그 · 측정구 … )',
+            'desc'  => '공구 관리의 분류',
             'codes' => [
                 'CUTTING' => '절삭공구',
                 'JIG'     => '지그',

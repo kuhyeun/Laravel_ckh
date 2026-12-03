@@ -12,6 +12,7 @@
                         <col style="width: 4%"><col style="width: 10%"><col style="width: 15%"><col style="width: 6%"><col style="width: 8%">
                         <col style="width: 4%"><col style="width: 10%"><col style="width: 20%"><col style="width: 8%"><col style="width: 15%">
                     </colgroup>
+                    <tbody>
                     <tr class="h-title">
                         <td colspan="2" class="c lbl-sm">거 래 일 자<br><span class="val">{{ page.doc.date }}</span></td>
                         <td colspan="8" class="title"><img v-if="images.logo" :src="images.logo" alt="" class="logo">거 래 명 세 서 <span class="sub">( {{ copy.label }} )</span>
@@ -49,6 +50,7 @@
                         <td class="c lbl">팩 스</td>
                         <td class="c val small">{{ page.doc.supplier.fax }}</td>
                     </tr>
+                    </tbody>
                 </table>
 
                 <!-- 품목 -->
@@ -58,6 +60,7 @@
                         <col style="width: 6%"><col style="width: 30%"><col style="width: 17%"><col style="width: 9%">
                         <col style="width: 12%"><col style="width: 14%"><col style="width: 12%">
                     </colgroup>
+                    <tbody>
                     <tr class="head">
                         <td class="c">No.</td><td class="c">제품명</td><td class="c">품목코드</td>
                         <td class="c">수량</td><td class="c">단가</td><td class="c">공급가액</td><td class="c">세액</td>
@@ -74,6 +77,7 @@
                     <tr class="remark-row">
                         <td colspan="7" class="remark">비고 : {{ page.doc.remark || '' }}</td>
                     </tr>
+                    </tbody>
                 </table>
 
                 <!-- 아래 : 인수자 · 납품자 · 미수금 -->
@@ -81,6 +85,7 @@
                     <colgroup>
                         <col style="width: 12%"><col style="width: 21%"><col style="width: 12%"><col style="width: 21%"><col style="width: 12%"><col style="width: 22%">
                     </colgroup>
+                    <tbody>
                     <tr class="foot">
                         <td class="c lbl">인 수 자</td>
                         <td class="r">인</td>
@@ -89,6 +94,7 @@
                         <td class="c lbl">미 수 금</td>
                         <td class="r">원</td>
                     </tr>
+                    </tbody>
                 </table>
             </div>
             <div v-if="copy.key === 'receiver'" class="cut"></div>

@@ -251,9 +251,6 @@ class SubconService {
             }
             $this->defects->validateRows($fail, $d);   // 불량 여러 줄 ( 11-12 )
             $at = Carbon::parse($d['inspected_at']);
-            if ($at->gt(now()->addMinutes(10))) {
-                throw ValidationException::withMessages(['inspected_at' => ['아직 오지 않은 시각입니다.']]);
-            }
             $issue = DB::table('subcon_issue')->where('subcon_issue_idx', $rc->subcon_issue_idx)->first();
             $wo    = $issue->work_order_idx ? WorkOrder::find($issue->work_order_idx) : null;   // 품목 외주면 없음
 
@@ -390,10 +387,8 @@ class SubconService {
         });
     }
 
+    // 미래 시각도 받는다 ( 12-03 — 전에는 「아직 오지 않은 시각」 으로 막았다 · 부르는 곳은 그대로 두고 검사만 뺐다 )
     private function notFuture(Carbon $at, string $field): void {
-        if ($at->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages([$field => ['아직 오지 않은 시각입니다. 실제로 일어난 시각을 넣으세요.']]);
-        }
     }
 
     // ---- 내부 ----

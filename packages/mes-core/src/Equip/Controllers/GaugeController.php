@@ -110,7 +110,7 @@ class GaugeController extends Controller {
     public function checkAdd(Request $request) {
         $v = $request->validate([
             'gauge_idx'  => 'required|integer|exists:gauge,gauge_idx',
-            'check_date' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'check_date' => 'required|date_format:Y-m-d'   /* 미래 날짜도 ( 12-03 ) */,
             'check_type' => ['required', Rule::in(array_keys(GaugeCheck::TYPES))],
             'result'     => ['required', Rule::in(array_keys(GaugeCheck::RESULTS))],
             'checker'    => 'nullable|string|max:100',

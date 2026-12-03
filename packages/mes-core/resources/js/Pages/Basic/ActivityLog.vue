@@ -4,7 +4,7 @@
      - 행을 누르면 그 요청의 보낸 값( 비밀번호 등은 가림 ) · 주소 · 브라우저 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <SearchBar v-model="search" :date-bases="[{ value: 'logged', label: '일시' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="[{ value: 'logged', label: '일시' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <BaseSelect v-model="search.account_idx" :options="userOptions" class="w-44" />
             <BaseSelect v-model="search.action" :options="actionOptions" class="w-36" />
             <BaseSelect v-model="search.is_success" :options="RESULT_OPTIONS" class="w-28" />

@@ -13,7 +13,7 @@
             </button>
         </div>
 
-        <SearchBar v-model="search" :date-bases="[{ value: 'occurred_at', label: '발생일' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirst">
+        <SearchBar :model-value="search" :date-bases="[{ value: 'occurred_at', label: '발생일' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirst">
             <BaseSelect v-model="search.defect_type" :options="typeFilter" class="w-36" />
             <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
                 <input type="checkbox" class="accent-blue-600" v-model="search.with_canceled" true-value="1" false-value="" /> 취소 포함

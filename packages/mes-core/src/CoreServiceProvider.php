@@ -90,6 +90,9 @@ class CoreServiceProvider extends ServiceProvider {
     }
 
     public function boot(): void {
+        // 개발 서버가 꺼졌는데 public/hot 이 남았으면 빌드 결과물로 ( 하얀 화면 방지 · 개발 환경만 · 12-03 )
+        \MesCore\Support\ViteHotGuard::apply();
+
         // Config 퍼블리시 (업체에서 config/mes.php 커스텀 가능)
         $this->publishes([
             __DIR__ . '/../config/mes.php' => config_path('mes.php'),

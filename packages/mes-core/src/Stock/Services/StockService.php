@@ -98,12 +98,9 @@ class StockService {
 
     /**
      * 소급 입력 — 경고 문구( 없으면 null ). 차단 일수를 넘으면 422
-     *   미래 시각은 막는다 ( 아직 일어나지 않은 입고 )
+     *   미래 시각도 받는다 ( 12-03 — 전에는 「아직 오지 않은 시각」 으로 막았다 · 소급 경고 · 차단만 본다 )
      */
     public function checkBackdate(Carbon $occurredAt, string $field = 'occurred_at'): ?string {
-        if ($occurredAt->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages([$field => ['아직 오지 않은 시각입니다. 실제로 일어난 시각을 넣으세요.']]);
-        }
 
         $age   = (int) $occurredAt->copy()->startOfDay()->diffInDays(now()->startOfDay());
         $block = $this->policy->get('stock.backdate_block_days');

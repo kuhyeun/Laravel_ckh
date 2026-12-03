@@ -22,7 +22,7 @@
                 <BaseButton size="sm" variant="primary" :disabled="!pendChecked.length" @click="receiveLines(pendChecked)">입고</BaseButton>
                 <span class="text-xs text-gray-400 ml-1">행을 누르거나 체크해 [입고] — 그 품목이 담긴 입고 등록 창이 열립니다. ( 같은 구매처끼리 )</span>
             </div>
-            <SearchBar v-model="pend" :fields="PEND_FIELDS" :loading="pendLoading" :blank="pendBlank" @search="loadPending">
+            <SearchBar :model-value="pend" :fields="PEND_FIELDS" :loading="pendLoading" :blank="pendBlank" @search="loadPending">
                 <BaseSelect v-model="pend.partner_idx" :options="partnerFilterOptions" class="w-44" />
                 <BaseSelect v-model="pend.item_type" :options="ITEM_TYPE_OPTIONS" class="w-28" />
                 <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
@@ -51,7 +51,7 @@
             </div>
 
             <SearchBar
-                v-model="search"
+                :model-value="search"
                 :date-bases="[{ value: 'occurred_at', label: '입고일' }]"
                 :fields="SEARCH_FIELDS"
                 :loading="loading"

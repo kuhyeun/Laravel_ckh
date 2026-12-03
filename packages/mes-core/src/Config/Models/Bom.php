@@ -82,6 +82,19 @@ class Bom extends Model {
     }
 
     // 승인 사용 ( 정책 bom.approval · 11-25 · 기본 끔 ) — 끄면 승인 해제도 없다 ( 저장한 버전이 바로 활성 )
+    // 다음 버전 이름 ( 12-03 · 버전을 비우고 저장 · [버전 추가] ) — 그 품목 BOM 의 「V + 숫자」 중 가장 큰 수 + 1 · 없으면 V1
+    //   V 숫자가 아닌 이름( 예 : 2024A )만 있으면 그 개수 + 1 부터 · 이미 있는 이름이면 다음 수로
+    public static function nextVersion(int $itemIdx): string {
+        $names = self::itemBoms()->where('item_idx', $itemIdx)->pluck('version')->map(fn ($v) => strtoupper(trim((string) $v)))->all();
+        $max = 0;
+        foreach ($names as $v) {
+            if (preg_match('/^V(\d+)$/', $v, $m)) $max = max($max, (int) $m[1]);
+        }
+        $n = $max > 0 ? $max + 1 : count($names) + 1;
+        while (in_array('V' . $n, $names, true)) $n++;
+        return 'V' . $n;
+    }
+
     public static function approvalOn(): bool {
         return app(\MesCore\Basic\Services\PolicyService::class)->isEnabled('bom.approval');
     }

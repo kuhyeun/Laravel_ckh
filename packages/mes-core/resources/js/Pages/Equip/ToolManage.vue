@@ -62,7 +62,7 @@
                 <BaseButton size="sm" variant="danger" :disabled="!checkedHist.length || busy" @click="cancelChecked">취소</BaseButton>
                 <span class="text-xs text-gray-400 ml-1">공구 관리의 입고 · 출고만 취소할 수 있습니다. ( 구매 입고는 입고관리에서 )</span>
             </div>
-            <SearchBar v-model="hist" :date-bases="HIST_DATE_BASES" :fields="HIST_FIELDS" :loading="histLoading" :blank="histBlank" @search="loadHistFirst">
+            <SearchBar :model-value="hist" :date-bases="HIST_DATE_BASES" :fields="HIST_FIELDS" :loading="histLoading" :blank="histBlank" @search="loadHistFirst">
                 <BaseSelect v-model="hist.kind" :options="KIND_OPTIONS" class="w-32" />
                 <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
                     <input type="checkbox" class="accent-blue-600" v-model="hist.with_canceled" true-value="1" false-value="" /> 취소 포함
@@ -90,7 +90,7 @@
                 <BaseButton size="sm" variant="danger" :disabled="!checkedReq.length || busy" @click="cancelRequests">요청 취소</BaseButton>
                 <span class="text-xs text-gray-400 ml-1">발주 전( 「요청」 상태 )인 내 요청만 취소할 수 있습니다.</span>
             </div>
-            <SearchBar v-model="req" :date-bases="REQ_DATE_BASES" :fields="REQ_FIELDS" :loading="reqLoading" :blank="reqBlank" @search="loadReqFirst">
+            <SearchBar :model-value="req" :date-bases="REQ_DATE_BASES" :fields="REQ_FIELDS" :loading="reqLoading" :blank="reqBlank" @search="loadReqFirst">
                 <BaseSelect v-model="req.status" :options="REQ_STATUS_OPTIONS" class="w-32" />
                 <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
                     <input type="checkbox" class="accent-blue-600" v-model="req.mine" true-value="1" false-value="" /> 내 요청만

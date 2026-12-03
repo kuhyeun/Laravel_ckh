@@ -10,8 +10,9 @@
         <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
-            <FormField label="설비코드" required :error="errors.equipment_code">
-                <BaseInput v-model="form.equipment_code" class="w-full" placeholder="예: EQ-003" :disabled="!canWrite" />
+            <!-- 새 설비는 비우면 자동( EQ-001 … · 12-03 ) · 수정은 필수 -->
+            <FormField label="설비코드" :required="isEdit" :hint="isEdit ? '' : '비우면 자동'" :error="errors.equipment_code">
+                <BaseInput v-model="form.equipment_code" class="w-full" :placeholder="isEdit ? '예: EQ-003' : '비우면 자동 ( 예: EQ-007 )'" :disabled="!canWrite" />
             </FormField>
             <FormField label="설비명" required :error="errors.equipment_name">
                 <BaseInput v-model="form.equipment_name" class="w-full" :disabled="!canWrite" />

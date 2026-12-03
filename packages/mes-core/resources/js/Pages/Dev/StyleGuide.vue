@@ -25,7 +25,7 @@
                             <BaseButton variant="danger" :disabled="!checked.length" @click="showFlash(`${checked.length}건을 미사용 처리했습니다. ( 예시 )`)">삭제</BaseButton>
                         </div>
 
-                        <SearchBar v-model="search" :fields="DEMO_FIELDS" :date-bases="[{ value: 'created', label: '등록일' }]" :blank="() => ({ kind: '' })" @search="runSearch">
+                        <SearchBar :model-value="search" :fields="DEMO_FIELDS" :date-bases="[{ value: 'created', label: '등록일' }]" :blank="() => ({ kind: '' })" @search="runSearch">
                             <BaseSelect v-model="search.kind" :options="KIND_FILTER" class="w-32" />
                         </SearchBar>
 
@@ -713,7 +713,7 @@ modalStore.open(ProcessSearchModal, { modalTitle: '공정 찾기', processes: ct
         </div>
 
         <!-- ② 검색바 -->
-        <SearchBar v-model="search" :fields="SEARCH_FIELDS" :loading="loading" @search="loadFirstPage">
+        <SearchBar :model-value="search" :fields="SEARCH_FIELDS" :loading="loading" @search="loadFirstPage">
             <BaseSelect v-model="search.kind" :options="KIND_FILTER" class="w-32" />
         </SearchBar>
 

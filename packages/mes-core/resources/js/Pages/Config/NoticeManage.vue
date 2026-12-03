@@ -22,6 +22,11 @@
                 <div class="px-4 py-2 border-b flex items-center gap-2" :class="urgent ? 'bg-red-50 border-red-200' : 'bg-gray-50/70 border-gray-200'">
                     <span class="text-sm font-semibold" :class="urgent ? 'text-red-700' : 'text-gray-700'">⚠ 긴급 공지</span>
                     <!-- <span class="text-xs text-gray-400">모니터링 화면 가운데에 10초 동안 크게 → 끝날 때까지 위쪽 띠 · 모니터에는 10초 안에 뜹니다</span> -->
+                    <div class="flex-1"></div>
+                    <!-- 지난 긴급 공지 ( 12-03 · 전에는 아래에 최근 5건을 한 줄로 늘어놓아 읽기 어려웠다 → 작은 목록 창 · 날짜 정렬 ) -->
+                    <button v-if="urgentCount" type="button" class="inline-flex items-center gap-1 h-[26px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700" @click="openUrgentHistory">
+                        지난 긴급 공지 <b class="text-gray-800">{{ urgentCount }}</b>건
+                    </button>
                 </div>
                 <div class="p-4 space-y-3">
                     <!-- 띄우는 중 -->
@@ -52,10 +57,6 @@
                         </div>
                         <p v-if="urgentErrors.minutes" class="err pl-[5.75rem]">{{ urgentErrors.minutes[0] }}</p>
                     </template>
-                    <div v-if="urgentRecent.length" class="text-xs text-gray-500">
-                        <span class="font-semibold text-gray-600 mr-1">최근</span>
-                        <span v-for="(u, k) in urgentRecent" :key="k" class="mr-3">{{ u.start }} ~ {{ u.end }} · {{ u.content }}</span>
-                    </div>
                 </div>
             </section>
 
@@ -148,6 +149,10 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { NOTICE_DEFAULT_SEC } from '@core/Components/Monitor/monitorNotice';
+import UrgentHistoryModal from '@core/Components/Config/UrgentHistoryModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
+
+const modalStore = useModalStore();
 
 defineOptions({ layout: AppLayout });
 
@@ -184,7 +189,7 @@ const URGENT_MINUTES = [5, 10, 30, 60];
 const URGENT_MAX     = 1440;
 const urgent       = ref(null);     // 띄우는 중 { content, start, end, remain_sec, … }
 const urgentAt     = ref(0);
-const urgentRecent = ref([]);
+const urgentCount  = ref(0);   // 지난 긴급 공지 건수 ( 12-03 · 목록은 UrgentHistoryModal )
 const urgentBusy   = ref(false);
 const urgentErrors = ref({});
 const urgentForm   = reactive({ content: '', minutes: 10, custom: '' });
@@ -201,7 +206,7 @@ const urgentLeftText = computed(() => {
 function applyUrgent(data) {
     urgent.value = data.urgent ?? null;
     urgentAt.value = Date.now();
-    urgentRecent.value = data.urgent_recent ?? [];
+    urgentCount.value = data.urgent_count ?? 0;
 }
 async function sendUrgent() {
     if (urgentBusy.value || !urgentForm.content.trim()) return;
@@ -223,6 +228,13 @@ async function sendUrgent() {
     } finally {
         urgentBusy.value = false;
     }
+}
+// 지난 긴급 공지 창 — 줄을 누르면 그 내용을 입력 칸에 ( 쓰기 권한일 때 )
+function openUrgentHistory() {
+    modalStore.open(UrgentHistoryModal, {
+        modalTitle: '지난 긴급 공지',
+        onReuse: canWrite.value ? (content) => { urgentForm.content = content; } : null,
+    }, { size: 'lg' });
 }
 async function stopUrgent() {
     const r = await showAlert('긴급 공지', '띄우는 중인 긴급 공지를 내립니다.', 'warning', 'confirm');

@@ -6,7 +6,7 @@
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'occurred_at', label: '입고일' }]"
             :fields="SEARCH_FIELDS"
             :loading="loading"

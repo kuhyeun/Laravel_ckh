@@ -33,6 +33,21 @@ class CodeGenerator {
         return self::next('process', 'process_code', 'PR', [], 2);
     }
 
+    // 설비코드 EQ-001 ( 12-03 · 지금 쓰는 코드와 같이 3 자리 — 999 를 넘으면 EQ-1000 )
+    public static function equipment(): string {
+        return self::next('equipment', 'equipment_code', 'EQ', [], 3);
+    }
+
+    // 창고코드 WH-01 ( 12-03 · 지금 코드 WH-01 과 같이 2 자리 — 99 를 넘으면 WH-100 )
+    public static function warehouse(): string {
+        return self::next('warehouse', 'warehouse_code', 'WH', [], 2);
+    }
+
+    // 라우팅코드 RT-01 ( 12-03 · 공정코드와 같이 2 자리 — 99 를 넘으면 RT-100 )
+    public static function routing(): string {
+        return self::next('routing', 'routing_code', 'RT', [], 2);
+    }
+
     /** @param array{is_customer?:?string, is_supplier?:?string, is_subcon?:?string} $roles Y / N */
     public static function partner(array $roles, array $reserved = []): string {
         $prefix = ($roles['is_customer'] ?? 'N') === 'Y' ? 'CU'

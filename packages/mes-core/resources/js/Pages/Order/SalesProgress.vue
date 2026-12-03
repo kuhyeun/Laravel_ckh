@@ -9,7 +9,7 @@
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="DATE_BASES"
             :fields="SEARCH_FIELDS"
             :loading="loading"

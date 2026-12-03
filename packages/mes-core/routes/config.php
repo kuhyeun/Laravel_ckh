@@ -309,6 +309,7 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         // 긴급 공지 ( 11-27 ) — 띄우기 · 내리기
         Route::post('/urgent', [NoticeController::class, 'urgent'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('urgent');
         Route::post('/urgent/stop', [NoticeController::class, 'urgentStop'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_write')->name('urgentStop');
+        Route::get('/urgent/history', [NoticeController::class, 'urgentHistory'])->middleware(MenuAuth::class . ':Config/NoticeManage,can_read')->name('urgentHistory');   // 지난 긴급 공지 창 ( 12-03 )
     });
 
     // 알림관리 ( Config/NotificationManage · 11-23 ) — 사용자 × 알림 종류 받기 설정 ( 내 알림 목록은 common.notifications.* )

@@ -54,7 +54,7 @@ return new class extends Migration {
             DB::table('system_code_group')->insert([
                 'system_code_group_key'  => 'TOOL_GROUP',
                 'system_code_group_name' => '공구 분류',
-                'system_code_group_desc' => '공구 관리의 분류 ( 절삭공구 · 지그 · 측정구 … )',
+                'system_code_group_desc' => '공구 관리의 분류',
                 'create_account_idx'     => 0,
             ]);
             $sort = 0;

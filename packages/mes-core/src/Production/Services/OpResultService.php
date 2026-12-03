@@ -245,9 +245,6 @@ class OpResultService {
                 throw ValidationException::withMessages(['worked_at' => ['외주 입고로 들어온 실적입니다. 외주관리 > 외주 입고에서 입고 일시를 고치세요.']]);
             }
             DateEdit::order($startedAt, $workedAt, 'started_at', '작업 시작이 작업 종료보다 늦습니다.');
-            if ($workedAt->gt(now()->addMinutes(10))) {
-                throw ValidationException::withMessages(['worked_at' => ['아직 오지 않은 시각입니다. 실제로 일어난 시각을 넣으세요.']]);
-            }
 
             $old      = $run->worked_at->copy();
             $before   = ['run_idx' => $run->run_idx, 'started_at' => $run->started_at?->format('Y-m-d H:i'), 'worked_at' => $old->format('Y-m-d H:i')];

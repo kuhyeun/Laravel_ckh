@@ -30,8 +30,7 @@ class NoticeController extends Controller {
         return response()->json([
             'notices'    => Notice::regular()->orderBy('sort_order')->orderBy('notice_idx')->get()->map(fn (Notice $n) => $this->row($n))->values(),
             'urgent'     => $this->urgentRow(Notice::urgentNow()->first()),
-            'urgent_recent' => Notice::where('is_urgent', 'Y')->orderByDesc('notice_idx')->limit(5)->get()
-                ->map(fn (Notice $n) => ['content' => $n->content, 'start' => $n->start_date?->format('m-d H:i'), 'end' => $n->end_date?->format('m-d H:i')])->values(),
+            'urgent_count' => Notice::where('is_urgent', 'Y')->count(),   // [지난 긴급 공지 n건] 단추 ( 12-03 · 목록은 urgentHistory 창 )
             'notice_sec' => $this->noticeSec(),
         ]);
     }
@@ -109,6 +108,43 @@ class NoticeController extends Controller {
     public function urgentStop() {
         Notice::urgentNow()->update(['end_date' => now()->format('Y-m-d H:i:s'), 'update_account_idx' => \Illuminate\Support\Facades\Auth::id()]);
         return response()->json(['message' => 'Success'] + $this->data()->getData(true));
+    }
+
+    // 지난 긴급 공지 ( 12-03 · [지난 긴급 공지] 창 ) — 10건씩 · 내용으로 찾기 · 띄운 일시 최신순 / 오래된순
+    //   줄 : 띄운 일시 · 끝난 일시( 내렸으면 내린 때 ) · 띄운 시간( 분 ) · 띄운 사람 · 지금 띄우는 중인지
+    public function urgentHistory(Request $request) {
+        $v = $request->validate([
+            'page'    => 'nullable|integer|min:1',
+            'keyword' => 'nullable|string|max:100',
+            'dir'     => 'nullable|in:asc,desc',
+        ]);
+        $per  = 10;
+        $dir  = $v['dir'] ?? 'desc';
+        $now  = now();
+        $q = Notice::query()->from('notice as n')->leftJoin('account_member as a', 'a.account_idx', '=', 'n.create_account_idx')
+            ->where('n.is_urgent', 'Y')
+            ->when(filled($v['keyword'] ?? null), function ($q) use ($v) {
+                foreach (preg_split('/\s+/u', trim($v['keyword'])) as $w) {   // 띄어 쓴 낱말이 모두 내용에
+                    $q->where('n.content', 'like', '%' . addcslashes($w, '%_\\') . '%');
+                }
+            });
+        $total = (clone $q)->count();
+        $last  = max(1, (int) ceil($total / $per));
+        $page  = min((int) ($v['page'] ?? 1), $last);
+        $rows  = $q->orderBy('n.start_date', $dir)->orderBy('n.notice_idx', $dir)->forPage($page, $per)
+            ->get(['n.notice_idx', 'n.content', 'n.start_date', 'n.end_date', 'n.is_use', 'a.user_name']);
+        return response()->json([
+            'rows' => $rows->map(fn ($n) => [
+                'notice_idx' => $n->notice_idx,
+                'content'    => $n->content,
+                'start'      => $n->start_date?->format('Y-m-d H:i'),
+                'end'        => $n->end_date?->format('Y-m-d H:i'),
+                'minutes'    => $n->start_date && $n->end_date ? (int) round($n->start_date->diffInSeconds($n->end_date) / 60) : null,
+                'user_name'  => $n->user_name,
+                'live'       => $n->is_use === 'Y' && $n->start_date && $n->end_date && $n->start_date <= $now && $n->end_date > $now,
+            ])->values(),
+            'pagination' => ['page' => $page, 'per_page' => $per, 'total' => $total, 'last_page' => $last],
+        ]);
     }
 
     // 모니터링 화면 ( 10초마다 ) — 지금 띄우는 긴급 공지 하나 ( 없으면 null )

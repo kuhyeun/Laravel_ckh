@@ -64,8 +64,9 @@
                 <div class="flex-1 min-h-0 overflow-y-auto p-4">
                     <div class="grid grid-cols-2 gap-x-4 gap-y-3 max-w-2xl text-sm">
                         <div>
-                            <label class="block text-gray-500 font-medium mb-1">창고코드 <span class="text-red-400">*</span></label>
-                            <BaseInput v-model="form.warehouse_code" class="w-full" placeholder="예: WH-A-01" :disabled="!canWrite" />
+                            <!-- 새 창고는 비우면 자동( WH-01 … · 12-03 ) · 수정은 필수 -->
+                            <label class="block text-gray-500 font-medium mb-1">창고코드 <span v-if="form.warehouse_idx" class="text-red-400">*</span><span v-else class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
+                            <BaseInput v-model="form.warehouse_code" class="w-full" :placeholder="form.warehouse_idx ? '예: WH-A-01' : '비우면 자동 ( 예: WH-02 )'" :disabled="!canWrite" />
                             <p v-if="errors.warehouse_code" class="text-xs text-red-500 mt-0.5">{{ errors.warehouse_code[0] }}</p>
                         </div>
                         <div>

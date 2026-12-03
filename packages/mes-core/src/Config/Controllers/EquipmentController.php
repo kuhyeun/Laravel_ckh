@@ -138,6 +138,10 @@ class EquipmentController extends Controller {
             return response()->json(['message' => 'NotFound'], 404);
         }
 
+        // 새 설비인데 코드를 비웠으면 자동으로 ( EQ-001 … · CodeGenerator · 12-03 ) — 수정은 지금처럼 필수
+        if (!$idx && trim((string) $request->input('equipment_code')) === '') {
+            $request->merge(['equipment_code' => \MesCore\Config\Services\CodeGenerator::equipment()]);
+        }
         $validated = $request->validate([
             'equipment_code' => ['required', 'string', 'max:30', Rule::unique('equipment', 'equipment_code')->ignore($idx, 'equipment_idx')],
             'equipment_name' => 'required|string|max:60',

@@ -27,8 +27,8 @@
                         :class="selectedItem?.item_idx === it.item_idx ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-50 text-gray-700'"
                         @click="selectItem(it)"
                     >
-                        <span class="truncate">{{ it.item_name }}</span>
-                        <span class="text-[11px] text-gray-400 shrink-0">[{{ it.item_code }}]</span>
+                        <span class="truncate">{{ it.item_code }}</span>
+                        <span class="text-[11px] text-gray-400 shrink-0">[{{ it.item_name }}]</span>
                         <span class="flex-1"></span>
                         <span v-if="it.active_version" class="whitespace-nowrap text-[10px] px-1 rounded bg-blue-50 text-blue-600 shrink-0">{{ it.active_version }}</span>
                         <span v-else-if="it.bom_count" class="text-[10px] text-gray-400 shrink-0">{{ it.bom_count }}버전</span>
@@ -73,8 +73,9 @@
                         <!-- 버전 머리 -->
                         <div class="grid grid-cols-3 gap-x-4 gap-y-3 text-sm mb-4">
                             <div>
-                                <label class="block text-gray-500 font-medium mb-1">버전 <span class="text-red-400">*</span></label>
-                                <BaseInput v-model="form.version" class="w-full" placeholder="예: V1" :disabled="!canWrite" />
+                                <label class="block text-gray-500 font-medium mb-1">버전 <span class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
+                                <!-- 비우고 저장하면 서버가 다음 번호( V1 · V2 … · Bom::nextVersion · 12-03 ) -->
+                                <BaseInput v-model="form.version" class="w-full" :placeholder="form.bom_idx ? '' : `비우면 ${nextVersion()}`" :disabled="!canWrite" />
                                 <p v-if="errors.version" class="text-xs text-red-500 mt-0.5">{{ errors.version[0] }}</p>
                             </div>
                             <div>
@@ -85,7 +86,7 @@
                                 <p v-if="errors.changed_at" class="text-xs text-red-500 mt-0.5">{{ errors.changed_at[0] }}</p>
                             </div>
                             <FormField label="변경 사유">
-                                <BaseInput v-model="form.remark" class="w-full" placeholder="예: 볼트 규격 M6 → M8" :disabled="!canWrite" />
+                                <BaseInput v-model="form.remark" class="w-full" placeholder="BOM 변경 사유 입력란" :disabled="!canWrite" />
                             </FormField>
                         </div>
 
@@ -327,6 +328,14 @@ const hasRouting = computed(() => !!routingLines.value.length);
 const { showFlash } = useToast();   // 화면 알림 = Toast ( style-guide §7 )
 
 // ---- 선택지 ----
+// 다음 버전 이름 미리 보기 ( 서버 Bom::nextVersion 과 같은 규칙 — V 숫자 중 가장 큰 수 + 1 · 없으면 개수 + 1 )
+function nextVersion() {
+    const names = versions.value.map(v => String(v.version ?? '').trim().toUpperCase());
+    const max = Math.max(0, ...names.map(v => { const m = /^V(\d+)$/.exec(v); return m ? Number(m[1]) : 0; }));
+    let n = max > 0 ? max + 1 : names.length + 1;
+    while (names.includes(`V${n}`)) n++;
+    return `V${n}`;
+}
 const versionOptions = computed(() => [
     ...versions.value.map(v => ({ value: v.bom_idx, label: `${v.version}${v.is_active === 'Y' ? ' · 활성' : ''}` })),
     ...(form.bom_idx ? [] : [{ value: '', label: '( 새 BOM )' }]),
@@ -451,15 +460,16 @@ async function newVersion() {
         return;
     }
 
-    const result = await showAlert('버전 추가', '현재 버전을 복사해 새 버전을 만듭니다. 새 버전명을 입력하세요.', 'question', 'prompt');
+    // 다음 번호를 미리 채운다 ( 12-03 · 그대로 · 고쳐서 · 비워도 됨 — 비우면 서버가 다음 번호 )
+    const result = await showAlert('버전 추가', '현재 버전을 복사해 새 버전을 만듭니다. 새 버전명을 확인하세요. ( 비우면 자동 )', 'question', 'prompt', { inputValue: nextVersion() });
+    if (!result.isConfirmed) return;
     const version = (result.value ?? '').trim();
-    if (!result.isConfirmed || !version) return;
 
     try {
-        const { data } = await window.axios.post(route('config.bom.copyVersion'), { bom_idx: form.bom_idx, version });
+        const { data } = await window.axios.post(route('config.bom.copyVersion'), { bom_idx: form.bom_idx, version: version || null });
         await refreshVersions();
         await loadBom(data.bom_idx);
-        showFlash(`${version} 버전을 만들었습니다. ( 승인 정보는 복사되지 않습니다 )`);
+        showFlash(`${data.version ?? version} 버전을 만들었습니다. ( 승인 정보는 복사되지 않습니다 )`);
     } catch (e) {
         if (e.response?.status === 422) showFlash(Object.values(e.response.data.errors ?? {})[0]?.[0] ?? '입력값을 확인하세요', true);
         else                            showFlash('버전 추가에 실패했습니다', true);

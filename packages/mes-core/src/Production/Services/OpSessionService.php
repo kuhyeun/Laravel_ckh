@@ -35,7 +35,6 @@ class OpSessionService {
                 throw ValidationException::withMessages(['op' => [$block]]);
             }
             $at = !empty($d['started_at']) ? Carbon::parse($d['started_at']) : now();
-            if ($at->gt(now()->addMinutes(10))) throw ValidationException::withMessages(['started_at' => ['아직 오지 않은 시각입니다.']]);
             $dup = DB::table('work_order_op_session')->where('work_order_op_idx', $op->work_order_op_idx)->where('status', 'OPEN')
                 ->where('operator_idx', $d['operator_idx'])
                 ->where(fn ($q) => empty($d['equipment_idx']) ? $q->whereNull('equipment_idx') : $q->where('equipment_idx', $d['equipment_idx']))

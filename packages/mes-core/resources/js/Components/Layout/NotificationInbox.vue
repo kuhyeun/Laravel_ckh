@@ -4,7 +4,7 @@
      - 상단 종과 같은 알림 ( 'mes:notifications' 로 종 숫자를 맞춘다 ) · 주소의 ?kw= 는 쓰지 않는다( 지금 화면의 검색어 ) -->
 <template>
     <div class="mt-2 flex flex-col h-[70vh] min-h-0 text-gray-800 antialiased">
-        <SearchBar v-model="search" :url-keyword="false" :date-bases="[{ value: 'created', label: '알림 일시' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :url-keyword="false" :date-bases="[{ value: 'created', label: '알림 일시' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <BaseSelect v-model="search.kind" :options="kindOptions" class="w-36" />
             <BaseSelect v-model="search.read" :options="READ_OPTIONS" class="w-28" />
         </SearchBar>

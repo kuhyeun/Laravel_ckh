@@ -47,6 +47,10 @@ class WarehouseController extends Controller {
             return response()->json(['message' => 'NotFound'], 404);
         }
 
+        // 새 창고인데 코드를 비웠으면 자동으로 ( WH-01 … · CodeGenerator · 12-03 ) — 수정은 지금처럼 필수
+        if (!$idx && trim((string) $request->input('warehouse_code')) === '') {
+            $request->merge(['warehouse_code' => \MesCore\Config\Services\CodeGenerator::warehouse()]);
+        }
         $validated = $request->validate([
             'warehouse_code' => ['required', 'string', 'max:30', Rule::unique('warehouse', 'warehouse_code')->ignore($idx, 'warehouse_idx')],
             'warehouse_name' => 'required|string|max:60',

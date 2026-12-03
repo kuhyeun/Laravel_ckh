@@ -74,7 +74,7 @@ const props = defineProps({
     errors:      { type: Object,  default: () => ({}) },
     note:        { type: String,  default: '' },
     checkerLabel:       { type: String, default: '점검자 · 기관' },
-    checkerPlaceholder: { type: String, default: '예: 홍길동 / OO교정원' },
+    checkerPlaceholder: { type: String, default: '' },
     onAdd:       { type: Function, default: null },     // ( row ) => Promise<boolean> — true 면 입력 줄을 비운다
 });
 const emit = defineEmits(['remove']);
@@ -87,7 +87,7 @@ const adding  = ref(false);
 const editing = ref(false);   // 입력 줄 보이기 ( [+ 추가] )
 
 function startAdd() {
-    Object.assign(row, blank(), { checker: row.checker });   // 점검자는 이어서 같은 사람이 많다
+    Object.assign(row, blank(), { checker: row.checker });
     editing.value = true;
 }
 

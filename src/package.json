@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "dev:off": "node -e \"require('fs').rmSync('public/hot',{force:true});console.log('public/hot 지움 - 빌드 결과물(public/build)로 뜹니다')\""
     },
     "devDependencies": {
         "autoprefixer": "^10.4.20",

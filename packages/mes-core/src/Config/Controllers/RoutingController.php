@@ -87,6 +87,10 @@ class RoutingController extends Controller {
             return response()->json(['message' => 'NotFound'], 404);
         }
 
+        // 새 라우팅인데 코드를 비웠으면 자동으로 ( RT-01 … · CodeGenerator · 12-03 ) — 수정은 지금처럼 필수
+        if (!$idx && trim((string) $request->input('routing_code')) === '') {
+            $request->merge(['routing_code' => \MesCore\Config\Services\CodeGenerator::routing()]);
+        }
         $validated = $request->validate([
             'routing_code' => ['required', 'string', 'max:30', Rule::unique('routing', 'routing_code')->ignore($idx, 'routing_idx')],
             'routing_name' => 'required|string|max:60',

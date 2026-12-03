@@ -55,6 +55,14 @@ export default defineConfig(({ mode }) => {
                 '@dagrejs/dagre': path.resolve(nodeModulesPath, '@dagrejs/dagre'),
             },
         },
+        build: {
+            // CommonJS 변환 대상에 vendor-stubs 도 ( 12-03 ) — node_modules/xlsx 는 vendor-stubs/xlsx 로 가는 링크( package.json overrides )라
+            //   빌드가 링크를 따라가 node_modules 밖으로 보고 변환을 건너뛰어 「module.exports = {}」 가 그대로 남았다
+            //   → 로그인 뒤 AppLayout 에서 「module is not defined」 로 화면이 하얗게 ( 개발 서버는 esbuild 가 따로 변환해 몰랐다 )
+            commonjsOptions: {
+                include: [/node_modules/, /vendor-stubs/],
+            },
+        },
         server: {
             host: '0.0.0.0',
             cors: true,

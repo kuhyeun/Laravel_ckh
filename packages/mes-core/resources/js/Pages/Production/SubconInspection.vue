@@ -3,7 +3,7 @@
      - 시스템설정 > 품질 "외주 검사 사용" 이 꺼져 있으면 입고가 바로 완료되어 검사대기가 생기지 않는다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <PartnerSelect v-model="search.partner_idx" :options="partners" all-label="외주처 전체" class="w-40" />
             <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-32" />
         </SearchBar>

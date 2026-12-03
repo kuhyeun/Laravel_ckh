@@ -13,7 +13,7 @@
 
         <!-- [수주] -->
         <template v-if="tab === 'ORDER'">
-            <SearchBar v-model="os" :date-bases="[{ value: 'order_date', label: '수주일' }]" :fields="ORDER_FIELDS" :loading="oLoading" :blank="oBlank" :url-keyword="false" @search="oFirst">
+            <SearchBar :model-value="os" :date-bases="[{ value: 'order_date', label: '수주일' }]" :fields="ORDER_FIELDS" :loading="oLoading" :blank="oBlank" :url-keyword="false" @search="oFirst">
                 <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
                     <input type="checkbox" class="accent-blue-600" v-model="os.certs_only" true-value="1" false-value="" /> 성적서 있는 것만
                 </label>
@@ -49,7 +49,7 @@
 
         <!-- [LOT] -->
         <template v-else>
-            <SearchBar v-model="ls" :date-bases="[{ value: 'created_at', label: '올린 날' }]" :fields="LOT_FIELDS" :loading="lLoading" :blank="lBlank" :url-keyword="false" @search="lFirst">
+            <SearchBar :model-value="ls" :date-bases="[{ value: 'created_at', label: '올린 날' }]" :fields="LOT_FIELDS" :loading="lLoading" :blank="lBlank" :url-keyword="false" @search="lFirst">
                 <BaseSelect v-model="ls.insp_type" :options="INSP_OPTIONS" class="w-28" />
                 <BaseSelect v-model="ls.category" :options="categoryFilter" class="w-28" />
             </SearchBar>

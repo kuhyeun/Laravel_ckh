@@ -15,7 +15,7 @@
 
         <!-- 검색바 ( CMP-02 ) -->
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="DATE_BASES"
             :fields="SEARCH_FIELDS"
             :loading="loading"

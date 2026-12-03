@@ -15,7 +15,7 @@
         </div>
 
         <!-- 공통 검색바 ( 기간은 아래 달 이동 — 기간 칸 없음 ) : [ 상태 ] [ 검색 조건 ] [ 검색어 ] [ 조회 ] [ 초기화 ] -->
-        <SearchBar v-model="search" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="load">
+        <SearchBar :model-value="search" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="load">
             <BaseSelect v-model="search.status" :options="PLAN_STATUS_FILTER" class="w-40" />
         </SearchBar>
 

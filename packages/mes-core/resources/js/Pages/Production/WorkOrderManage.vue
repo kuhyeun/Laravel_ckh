@@ -15,7 +15,7 @@
         </div>
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="DATE_BASES"
             :fields="SEARCH_FIELDS"
             :loading="loading"

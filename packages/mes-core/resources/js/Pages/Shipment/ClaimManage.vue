@@ -7,7 +7,7 @@
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm(null)">+ 등록</BaseButton>
         </div>
 
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <PartnerSelect v-model="search.partner_idx" :options="partners" all-label="고객사 전체" class="w-40" />
         </SearchBar>
 

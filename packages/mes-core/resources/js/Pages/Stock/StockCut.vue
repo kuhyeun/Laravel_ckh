@@ -9,7 +9,7 @@
             <span class="text-xs text-gray-400">자재 LOT 을 잘라 결과 품목마다 새 LOT 으로 남깁니다{{ canDelete ? ' · 행을 누르면 취소할 수 있습니다' : '' }} · 결과 LOT 라벨은 물품표에서</span>
         </div>
 
-        <SearchBar v-model="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-28" />
         </SearchBar>
 

@@ -26,9 +26,6 @@ class InspectionDateService {
     // 보낸 검사일시 ( 'inspected_at' 칸 ) — 형식 · 미래 차단
     public function read(mixed $value): Carbon {
         $at = DateEdit::dateTime($value, 'inspected_at', '검사일시');
-        if ($at->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages(['inspected_at' => ['아직 오지 않은 시각입니다.']]);
-        }
         return $at;
     }
 

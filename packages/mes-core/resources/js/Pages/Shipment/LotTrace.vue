@@ -11,7 +11,7 @@
         </div>
         <p v-if="!lotEnabled" class="mb-2 text-xs text-amber-700">LOT 기능이 꺼져 있습니다 ( 시스템설정 ) — LOT 이 만들어지지 않아 추적할 수 없습니다.</p>
 
-        <SearchBar v-model="search" :date-bases="dateBases" :fields="fields" :loading="loading" :blank="blankFilters" @search="loadFirstPage" />
+        <SearchBar :model-value="search" :date-bases="dateBases" :fields="fields" :loading="loading" :blank="blankFilters" @search="loadFirstPage" />
 
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">

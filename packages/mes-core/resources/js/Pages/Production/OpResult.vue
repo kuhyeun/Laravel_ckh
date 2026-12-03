@@ -7,7 +7,7 @@
      - 처리 로직 · API 는 전과 같다 ( production.opResult.* ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <SearchBar v-model="search" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
+        <SearchBar :model-value="search" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
             <BaseSelect v-model="search.status" :options="STATUS_FILTER" class="w-32" />
         </SearchBar>
 

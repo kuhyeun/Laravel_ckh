@@ -12,7 +12,7 @@
         </div>
 
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'created', label: '발행일' }]"
             :fields="SEARCH_FIELDS"
             :loading="loading"

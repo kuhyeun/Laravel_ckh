@@ -39,9 +39,6 @@ class IncomingInspectionService {
         $this->defects->validateRows($fail, $data);   // 불량 여러 줄 ( 11-12 )
 
         $at = Carbon::parse($data['inspected_at']);
-        if ($at->gt(now()->addMinutes(10))) {
-            throw ValidationException::withMessages(['inspected_at' => ['아직 오지 않은 시각입니다.']]);
-        }
 
         return DB::transaction(function () use ($line, $data, $pass, $fail, $at) {
             $line = StockTxnLine::whereKey($line->stock_txn_line_idx)->lockForUpdate()->first();

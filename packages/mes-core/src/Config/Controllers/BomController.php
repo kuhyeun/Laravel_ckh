@@ -164,6 +164,10 @@ class BomController extends Controller {
         }
 
         $itemIdx = $idx ? $bom->item_idx : $request->input('item_idx');
+        // 버전을 비우면 다음 번호 ( V1 · V2 … · 12-03 — 전에는 필수 )
+        if (blank($request->input('version')) && $itemIdx) {
+            $request->merge(['version' => $idx ? $bom->version : Bom::nextVersion((int) $itemIdx)]);
+        }
 
         $validated = $request->validate([
             'item_idx'   => ['required', 'integer', 'exists:item,item_idx'],
@@ -286,10 +290,11 @@ class BomController extends Controller {
     public function copyVersion(Request $request) {
         $validated = $request->validate([
             'bom_idx' => 'required|integer|exists:bom,bom_idx',
-            'version' => 'required|string|max:20',
+            'version' => 'nullable|string|max:20',   // 비우면 다음 번호 ( 12-03 )
         ], [], self::ATTRIBUTES);
 
         $source = Bom::itemBoms()->with('lines')->findOrFail($validated['bom_idx']);
+        $validated['version'] = filled($validated['version'] ?? null) ? trim($validated['version']) : Bom::nextVersion((int) $source->item_idx);
 
         if (Bom::itemBoms()->where('item_idx', $source->item_idx)->where('version', $validated['version'])->exists()) {
             throw ValidationException::withMessages(['version' => ['이미 있는 버전입니다.']]);
@@ -310,7 +315,7 @@ class BomController extends Controller {
                 return $copy;
             });
 
-            return response()->json(['message' => 'Success', 'bom_idx' => $copy->bom_idx], 200);
+            return response()->json(['message' => 'Success', 'bom_idx' => $copy->bom_idx, 'version' => $copy->version], 200);
         } catch (\Throwable $e) {
             Log::error('BOM 버전 복사 실패 : ' . $e->getMessage());
 

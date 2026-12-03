@@ -25,7 +25,7 @@
         <SubconMaterialPanel v-if="tab === 'subcon'" :can-write="canWrite" />
         <template v-else>
         <SearchBar
-            v-model="search"
+            :model-value="search"
             :date-bases="[{ value: 'start_date', label: '착수 예정' }]"
             :fields="SEARCH_FIELDS"
             :loading="loading"

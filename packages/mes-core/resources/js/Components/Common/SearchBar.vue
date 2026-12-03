@@ -1,5 +1,7 @@
 <!-- 공통 검색바 — 화면정의 CMP-02 MesSearchBar
-     - v-model : { date_basis, from, to, keyword } ( 화면이 칸을 더 넣어도 된다 — 슬롯의 칸은 같은 객체에 v-model )
+     - :model-value="search" : { date_basis, from, to, keyword } ( 화면이 칸을 더 넣어도 된다 — 슬롯의 칸은 같은 객체에 v-model )
+       객체 안의 칸만 바꾸고 객체를 갈아 끼우지 않는다 → v-model 이 아니라 :model-value 로 넘긴다
+       ( 12-03 · v-model="search" 로 묶으면 const reactive 라 컴파일러가 「v-model cannot update a const」 경고 — 동작은 같다 )
      - date-bases : 기간 기준 [{ value, label }] — 비우면 기간 칸이 없다. 하나면 고르는 칸 없이 이름만
      - 기간 기본값은 화면이 정하지 않는다 : 정책 ui.search_range_* ( GET /common/search-defaults )
        처음 열릴 때 from · to 가 비어 있으면 기본값을 채우고 search 를 한 번 쏜다 ( auto-search )

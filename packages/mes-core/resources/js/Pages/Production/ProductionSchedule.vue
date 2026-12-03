@@ -8,7 +8,7 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 공통 검색바 ( 기간은 아래 기간 이동 ) -->
-        <SearchBar v-model="search" :fields="SEARCH_FIELDS" :blank="blankFilters" :loading="loading" @search="load">
+        <SearchBar :model-value="search" :fields="SEARCH_FIELDS" :blank="blankFilters" :loading="loading" @search="load">
             <BaseSelect v-model="search.process_idx" :options="processFilter" class="w-32" />
             <BaseSelect v-model="search.status" :options="STATUS_FILTER" class="w-32" />
         </SearchBar>

@@ -14,6 +14,7 @@
         <div class="ds-zone ds-table-zone" :class="{ 'ds-active': editable && active === 'table', 'ds-click': editable }" :style="{ height: `${zoneH}mm` }" @click="editable && $emit('pick', 'table')">
             <table class="ds-table" :style="{ fontSize: `${design.table.size}pt` }">
                 <colgroup><col v-for="(c, i) in design.table.columns" :key="i" :style="{ width: `${widths[i]}%` }"></colgroup>
+                <tbody>
                 <tr class="ds-head" :style="{ height: `${design.table.head_h_mm}mm` }">
                     <td v-for="(c, i) in design.table.columns" :key="i">{{ c.label }}</td>
                 </tr>
@@ -36,6 +37,7 @@
                 <tr v-if="design.table.sum === 'Y'" class="ds-sum" :style="{ height: `${design.table.row_h_mm}mm` }">
                     <td v-for="(c, i) in design.table.columns" :key="i" :style="{ textAlign: i === 0 ? 'center' : c.align }">{{ i === 0 ? '합계' : sumValue(docType, page.doc.lines, c.field) }}</td>
                 </tr>
+                </tbody>
             </table>
         </div>
 
