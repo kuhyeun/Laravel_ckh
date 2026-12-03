@@ -22,7 +22,7 @@ use MesCore\Basic\Models\Attachment;
  */
 class AttachmentService {
 
-    // 파일당 최대 크기 ( KB ) — nginx client_max_body_size · PHP upload_max_filesize 와 맞출 것
+    // 파일당 최대 크기 ( KB ) — Apache LimitRequestBody( apache/000-default.conf ) · PHP upload_max_filesize 와 맞출 것
     public const MAX_KB = 51200;
 
     // 한 번에 올릴 수 있는 파일 수

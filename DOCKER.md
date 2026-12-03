@@ -2,6 +2,10 @@
 
 협력개발용 로컬 개발 환경입니다. 아래 한 번이면 셋업이 끝납니다.
 
+> **2026-12-03 웹 서버가 nginx → Apache 로 바뀌었습니다.** 이미 받아서 쓰던 PC 는 `git pull` 뒤 한 번만 : `docker compose down --remove-orphans` → `docker compose up -d --build --remove-orphans` ( 자세히 : [docs/개발환경-Apache-전환-가이드.md](docs/개발환경-Apache-전환-가이드.md) 4절 · 접속 주소 8080 · DB 3305 그대로 )
+>
+> `localhost:8080` 이 계속 로딩만 되면 `127.0.0.1:8080` 으로 열어 보세요. 그건 열린다면 Windows 의 WSL 포워더가 멈춘 것입니다 → PowerShell `wsl --shutdown` → Docker Desktop 재시작( 트레이 → Restart 또는 `docker desktop restart` ) → 프로젝트 폴더에서 `docker compose up -d` ( PC 재부팅도 같음 · 컨테이너를 짧은 간격으로 여러 번 다시 만들 때 가끔 생김 )
+
 ## 처음 시작 (새 PC)
 
 ```bash
@@ -36,7 +40,7 @@ npm run dev
 
 | 주소 | 용도 |
 |------|------|
-| http://localhost:8080 | 앱 (nginx) |
+| http://localhost:8080 | 앱 ( php 컨테이너 안의 Apache — 내 PC 8080 → 컨테이너 80 ) |
 | localhost:3305 | MySQL (호스트에서 접속 시) |
 | localhost:5173 | Vite dev 서버 (호스트에서 `npm run dev` 실행 시) |
 

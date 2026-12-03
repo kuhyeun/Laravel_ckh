@@ -1,0 +1,6 @@
+# 이미지 빌드에 보낼 파일 ( 12-03 ) — 개발 이미지는 아래 둘만 쓴다 ( 코드 · DB 는 docker-compose.yml 이 폴더로 연결 )
+#   전에는 이 파일이 없어 빌드할 때마다 프로젝트 전체( mysql-data · node_modules … 수백 MB )를 Docker 로 보냈다
+#   운영 이미지( 코드를 안에 넣는 방식 )를 만들 때 src · packages 를 여기서 풀어 준다
+*
+!apache/
+!docker-entrypoint.sh

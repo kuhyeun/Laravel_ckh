@@ -71,11 +71,12 @@
   3-2. 현재 src/ 폴더 + Docker 설정을 복사하여 새 프로젝트 생성
 
        - src/ 폴더 내용을 새 repo 루트로 복사
-       - 프로젝트 루트의 Docker/Nginx 파일도 함께 복사:
+       - 프로젝트 루트의 Docker/Apache 파일도 함께 복사:
            Dockerfile           → company-a-mes/Dockerfile
            docker-compose.yml   → company-a-mes/docker-compose.yml
            docker-entrypoint.sh → company-a-mes/docker-entrypoint.sh
-           nginx/               → company-a-mes/nginx/
+           apache/              → company-a-mes/apache/
+           .dockerignore        → company-a-mes/.dockerignore
        - vendor/, node_modules/ 제외
        - .env는 업체에 맞게 수정
 

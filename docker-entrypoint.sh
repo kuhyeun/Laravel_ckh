@@ -47,7 +47,7 @@ else
     php artisan db:seed --force || echo "[entrypoint] 시드 실패 ( DB 미준비 등, 무시 )"
 fi
 
-echo "[entrypoint] 준비 완료. php-fpm 시작."
+echo "[entrypoint] 준비 완료. 웹 서버( Apache ) 시작."
 
-# 기본 명령 실행 (php-fpm)
+# 기본 명령 실행 ( apache2-foreground — Dockerfile CMD · 12-03 nginx + php-fpm 에서 바꿈 )
 exec "$@"

@@ -20,11 +20,16 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: laravel_php
+    # 웹 서버 = 이 컨테이너 안의 Apache ( 12-03 · 전에는 nginx 컨테이너 따로 — docs/개발환경-Apache-전환-가이드.md )
+    #   내 PC 8080 → 컨테이너 80 ( 접속 주소는 전과 같은 http://localhost:8080 )
+    ports:
+      - "8080:80"
     volumes:
       - ./src:/var/www/html:cached
       - ./packages:/var/www/packages
       - ./php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
       - ./php/security.ini:/usr/local/etc/php/conf.d/zz-security.ini:ro
+      - ./apache/000-default.conf:/etc/apache2/sites-available/000-default.conf:ro   # Apache 사이트 설정 ( 고치면 docker compose restart php )
       - /var/www/html/node_modules
       - /var/www/html/vendor
     working_dir: /var/www/html
@@ -33,14 +38,3 @@ services:
       - TZ=Asia/Seoul   # 컨테이너 시계 KST ( 12-02 · 앱 시간대는 .env APP_TIMEZONE )
     depends_on:
       - mysql
-
-  nginx:
-    image: nginx:1.31.9
-    container_name: laravel_nginx
-    ports:
-      - "8080:80"
-    volumes:
-      - ./src:/var/www/html
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-    depends_on:
-      - php
