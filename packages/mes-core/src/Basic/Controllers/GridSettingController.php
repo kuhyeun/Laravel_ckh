@@ -15,6 +15,11 @@ class GridSettingController extends Controller {
     private const KEY_RULE  = ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_.-]+$/'];
 
     public function show(Request $request) {
+        // all=1 ( 12-04 ) : 내 열 설정 전부를 한 번에 { "화면|키": 열 } — 화면마다 · 그리드마다 따로 묻던 요청을 세션에 한 번으로 ( DataGrid )
+        if ($request->boolean('all')) {
+            $rows = DB::table('user_grid_setting')->where('account_idx', Auth::id())->get(['page_component', 'grid_key', 'columns']);
+            return response()->json(['settings' => (object) $rows->mapWithKeys(fn ($r) => ["{$r->page_component}|{$r->grid_key}" => json_decode($r->columns, true)])->all()]);
+        }
         $v = $request->validate(['page' => self::PAGE_RULE, 'key' => self::KEY_RULE]);
         $row = $this->query($v['page'], $v['key'])->first(['columns']);
         return response()->json(['columns' => $row ? json_decode($row->columns, true) : null]);

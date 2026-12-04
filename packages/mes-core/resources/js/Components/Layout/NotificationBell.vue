@@ -1,7 +1,10 @@
 <!-- 상단 종 ( 내 알림 · 11-13 ) — 안 읽은 수 뱃지 · 누르면 최근 10건
      - 알림을 누르면 읽음 표시 후 그 화면으로 ( 주소 ?kw=문서번호 — SearchBar 가 검색어로 받는다 )
      - [전체 보기] ( 11-23 ) : 내 알림 전체 창( NotificationInbox — 기간 · 종류 · 검색 · 페이지 ) · 알림관리 메뉴는 받기 설정( 관리자 )
-     - 새로 고침 : 1분마다( 탭이 보일 때만 ) · 화면을 옮길 때 · 알림관리 화면이 'mes:notifications' 를 쏠 때 -->
+     - 새로 고침 : 1분마다( 탭이 보일 때만 ) · 화면을 옮길 때 · 알림관리 화면이 'mes:notifications' 를 쏠 때
+       ( 12-04 · 가볍게 ) ① 지난 응답의 버전( v )을 보내 바뀐 게 없으면 서버가 빈 응답( 204 ) — 쿼리 한 번
+                         ② 탭으로 돌아오거나 창을 다시 볼 때 바로 한 번 → 간격은 2분
+                         ③ 키보드 · 마우스 입력이 10분 넘게 없으면 5분 간격 ( 입력이 생기면 바로 2분으로 · 이 탭의 입력만 본다 — 세션 만료 기준과는 따로 ) -->
 <template>
     <div ref="root" class="relative mr-3">
         <button id="alarm" type="button" class="relative flex items-center text-gray-700 hover:text-blue-500" title="알림" @click="toggle">
@@ -49,7 +52,12 @@ import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import NotificationInbox from '@core/Components/Layout/NotificationInbox.vue';
 
-const POLL_MS = 60_000;
+const POLL_MS      = 120_000;   // 평소 2분 ( 탭으로 돌아올 때 바로 한 번 묻는다 )
+const IDLE_POLL_MS = 300_000;   // 입력이 없을 때 5분
+const IDLE_AFTER   = 600_000;   // 10분 입력 없으면 「쉬는 중」
+const TICK_MS      = 15_000;    // 이 간격으로 묻을 때가 됐는지 본다
+let ver = '';                   // 지난 응답의 버전 ( 서버 v )
+let lastInput = Date.now();     // 이 탭의 마지막 키보드 · 마우스 입력
 // 종류 색 : 끝말로 ( 출하 결재 · 나중의 다른 결재 같이 — NotificationService::KINDS )
 const KIND_CLASS = {
     _REQUEST:  'bg-amber-100 text-amber-800',
@@ -73,12 +81,16 @@ const rows    = ref([]);
 const loading = ref(false);
 
 
+let lastAt = 0;   // 마지막으로 물은 때
 async function refresh() {
+    lastAt = Date.now();
     loading.value = true;
     try {
-        const { data } = await window.axios.get(route('common.notifications.summary'));
-        unread.value = data.unread ?? 0;
-        rows.value   = data.rows ?? [];
+        const res = await window.axios.get(route('common.notifications.summary'), { params: ver ? { v: ver } : {} });
+        if (res.status === 204 || !res.data) return;   // 바뀐 것 없음
+        unread.value = res.data.unread ?? 0;
+        rows.value   = res.data.rows ?? [];
+        ver          = res.data.v ?? '';
     } catch (e) {
         /* 세션이 끊긴 경우 등 — 종만 조용히 */
     } finally {
@@ -88,7 +100,7 @@ async function refresh() {
 
 function toggle() {
     open.value = !open.value;
-    if (open.value) refresh();
+    if (open.value) { ver = ''; refresh(); }   // 펼칠 때는 늘 새로 ( 지난 몇 분 전 · 읽음 표시 )
 }
 
 async function go(n) {
@@ -110,6 +122,7 @@ async function readAll() {
         unread.value = data.unread ?? 0;
         rows.value.forEach(n => { n.read_at ??= 'Y'; });
         window.dispatchEvent(new CustomEvent('mes:notifications', { detail: { unread: unread.value, from: 'bell' } }));
+        ver = '';
     } catch (e) {
         showFlash('읽음 표시를 하지 못했습니다.', true);
     }
@@ -140,21 +153,51 @@ function onKey(e) {
 function onChanged(e) {
     if (e.detail?.from === 'bell') return;
     if (typeof e.detail?.unread === 'number') unread.value = e.detail.unread;
+    ver = '';   // 다른 화면에서 읽음 · 지움 — 다음엔 새로 받는다
     if (open.value) refresh();
 }
 
 let timer = null;
 let offNavigate = null;
+// 묻을 때가 됐나 ( TICK_MS 마다 ) — 탭이 보일 때만 · 입력이 오래 없으면 간격을 늘린다
+function tick() {
+    if (document.visibilityState !== 'visible' || loading.value) return;
+    const gap = Date.now() - lastInput > IDLE_AFTER ? IDLE_POLL_MS : POLL_MS;
+    if (Date.now() - lastAt >= gap) refresh();
+}
+// 탭으로 돌아오거나 창을 다시 볼 때 — 바로 한 번 ( 방금 물었으면 건너뜀 )
+function onVisible() {
+    if (document.visibilityState === 'visible' && !loading.value && Date.now() - lastAt > 3000) refresh();
+}
+// 이 탭의 입력 — 쉬다가 다시 움직이면 늦게 물은 만큼 바로 확인
+let inputThrottle = 0;
+function onInput() {
+    const now = Date.now();
+    if (now - inputThrottle < 5000) return;
+    inputThrottle = now;
+    const wasIdle = now - lastInput > IDLE_AFTER;
+    lastInput = now;
+    if (wasIdle && now - lastAt > POLL_MS) refresh();
+}
+const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel'];
+
 onMounted(() => {
     refresh();
-    timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, POLL_MS);
-    offNavigate = router.on('navigate', () => refresh());
+    timer = setInterval(tick, TICK_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    INPUT_EVENTS.forEach(ev => window.addEventListener(ev, onInput, { passive: true, capture: true }));
+    // 화면을 옮길 때 — 방금( 3초 안 ) 물었거나 묻는 중이면 건너뛴다 ( 12-04 · 처음 열 때 mounted 와 navigate 가 같이 와 두 번 물었다 )
+    offNavigate = router.on('navigate', () => { if (!loading.value && Date.now() - lastAt > 3000) refresh(); });
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
     window.addEventListener('mes:notifications', onChanged);
 });
 onBeforeUnmount(() => {
     clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('focus', onVisible);
+    INPUT_EVENTS.forEach(ev => window.removeEventListener(ev, onInput, { capture: true }));
     offNavigate?.();
     document.removeEventListener('mousedown', onDocClick);
     document.removeEventListener('keydown', onKey);

@@ -58,6 +58,14 @@
 <script>
 // 열 설정 기억 ( 화면 · 키 → 설정 ) — 모든 DataGrid 가 같이 쓴다( 모듈 하나 ) · 브라우저를 새로 고치면 다시 읽는다 ( 12-01 )
 const SETTING_CACHE = new Map();
+// 내 열 설정 전부 ( 12-04 ) — 세션에 한 번 · 같이 뜨는 그리드들은 같은 요청을 기다린다 · 실패하면 다음에 다시
+let ALL_SETTINGS = null;
+function loadAllSettings() {
+    ALL_SETTINGS ??= window.axios.get(route('common.gridSetting.show'), { params: { all: 1 } })
+        .then(({ data }) => data.settings ?? {})
+        .catch((e) => { ALL_SETTINGS = null; throw e; });
+    return ALL_SETTINGS;
+}
 </script>
 
 <script setup>
@@ -125,9 +133,11 @@ const cacheKey = () => `${settingParams().page}|${settingParams().key}`;
 async function loadSetting() {
     if (SETTING_CACHE.has(cacheKey())) return savedSetting = SETTING_CACHE.get(cacheKey());
     try {
-        const { data } = await window.axios.get(route('common.gridSetting.show'), { params: settingParams() });
-        SETTING_CACHE.set(cacheKey(), data.columns ?? null);
-        return savedSetting = data.columns ?? null;
+        // 처음 한 번 내 열 설정 전부를 받아 둔다 ( 12-04 · 전 : 화면 · 그리드마다 한 번씩 요청 ) — 없는 화면 · 키는 「설정 없음」
+        const all = await loadAllSettings();
+        const v = all[cacheKey()] ?? null;
+        SETTING_CACHE.set(cacheKey(), v);
+        return savedSetting = v;
     } catch (e) {
         return null;   // 못 읽으면 기본 구성
     }

@@ -27,11 +27,19 @@ class NotificationController extends Controller {
         return 'notification_idx';
     }
 
-    public function summary() {
+    // 종 요약 — v( 버전 ) : 내 알림의 「마지막 번호 . 안 읽은 수 . 전체 수」 ( 12-04 · 폴링 가볍게 )
+    //   화면이 지난 응답의 v 를 보내고 그대로면 204( 내용 없음 ) — 쿼리 한 번으로 끝 · 바뀌었으면 전처럼 요약 + v
+    public function summary(Request $request) {
+        $s = $this->mine()->selectRaw('COALESCE(MAX(notification_idx), 0) AS m, COALESCE(SUM(read_at IS NULL), 0) AS u, COUNT(*) AS c')->first();
+        $ver = "{$s->m}.{$s->u}.{$s->c}";
+        if ($request->query('v') === $ver) {
+            return response()->noContent();
+        }
         $rows = $this->base()->orderByDesc('n.created_at')->orderByDesc('n.notification_idx')->limit(10)->get();
         return response()->json([
-            'unread' => $this->unreadCount(),
+            'unread' => (int) $s->u,
             'rows'   => $this->mapRows($rows),
+            'v'      => $ver,
         ]);
     }
 

@@ -40,6 +40,8 @@ class HandleInertiaRequests extends Middleware {
             'company'     => Auth::check() ? $this->company() : null,
             // 삭제한 사용자 이름( 「홍길동 (삭제)」 ) — 화면 어디서든 이 글자를 빨간색으로 ( useDeletedUserMark · 12-01 )
             'deletedUserNames' => Auth::check() ? \MesCore\Auth\Models\User::deletedNames() : [],
+            // 검색바 기간 기본값 ( 12-04 · 전에는 검색바가 처음 뜰 때 /common/search-defaults 를 따로 물었고 목록 조회가 그걸 기다렸다 )
+            'searchDefaults' => Auth::check() ? \MesCore\Basic\Controllers\SearchDefaultsController::values(app(\MesCore\Basic\Services\PolicyService::class)) : null,
         ]);
     }
 

@@ -48,6 +48,7 @@ let defaultsPromise = null;
 import { ymd } from '@core/Utils/calendar';
 import { computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
+import { usePage } from '@inertiajs/vue3';
 import { useDelayedBusy } from '@core/Composables/useDelayedBusy';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
@@ -77,12 +78,16 @@ const fieldOptions = computed(() => [{ value: '', label: '통합검색' }, ...pr
 if (model.value.search_field === undefined) model.value.search_field = '';
 
 let today = null;   // 서버 기준 오늘
+const inertiaPage = usePage();   // 화면 공용 값 ( searchDefaults · 12-04 )
 
 // 조회 버튼 비활성은 조회가 길어질 때만 보인다 ( 빠른 조회에서 버튼이 깜빡이지 않도록 )
 //   중복 조회는 emitSearch 에서 loading 으로 막는다
 const showBusy = useDelayedBusy(() => props.loading);
 
 function loadDefaults() {
+    // 화면 공용 값에 있으면 묻지 않는다 ( 12-04 · HandleInertiaRequests searchDefaults — 목록 조회가 기다리지 않게 )
+    const shared = inertiaPage.props.searchDefaults;
+    if (shared?.from) return Promise.resolve(shared);
     defaultsPromise ??= window.axios.get(route('common.searchDefaults'))
         .then(({ data }) => data)
         .catch((e) => { defaultsPromise = null; throw e; });
