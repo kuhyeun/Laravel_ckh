@@ -76,8 +76,8 @@
                             <!-- 작업 시작 / 종료 ( 12-01 · 시스템 설정 production.op_run_start_stop ) : 켜면 [실적 등록] 대신 [작업 시작] · 종료는 아래 진행 중 목록에서 -->
                             <BaseButton v-if="kind === 'RUN' && canRun && ctx.start_stop" size="sm" variant="primary" @click="openStart">작업 시작</BaseButton>
                             <BaseButton v-else-if="kind === 'RUN' && canRun" size="sm" variant="primary" @click="openRunForm()">실적 등록</BaseButton>
-                            <!-- 유휴 ( 12-01 ) : 실적 이력에서 고른 실적의 유휴 시간 -->
-                            <BaseButton v-if="kind === 'RUN' && op.runs.length" size="sm" :variant="selRun ? 'primary' : 'secondary'" :title="selRun ? `${selRun.no}번째 실적의 유휴 시간` : '실적 이력에서 실적을 먼저 고르세요'" data-keep-run-sel @click="openIdle">유휴</BaseButton>
+                            <!-- 유휴 ( 12-01 ) : 실적 이력에서 고른 실적의 유휴 시간 · 실적이 없어도 보인다 ( 12-04 ) -->
+                            <BaseButton v-if="kind === 'RUN'" size="sm" :variant="selRun ? 'primary' : 'secondary'" :title="selRun ? `${selRun.no}번째 실적의 유휴 시간` : '실적 이력에서 실적을 먼저 고르세요'" data-keep-run-sel @click="openIdle">유휴</BaseButton>
                             <BaseButton v-if="op.ifl?.length" size="sm" variant="secondary" @click="openInspection(op)">검사</BaseButton>
                             <!-- 외주 : 출고 / 입고 하나로 -->
                             <BaseButton v-if="kind === 'SUBCON' && (urls.issue || urls.receipt)" size="sm" variant="primary" @click="openSubcon">외주 출고 / 입고</BaseButton>
@@ -139,8 +139,20 @@
                                                 <p class="text-lg leading-6 font-bold text-green-600 tabular-nums">{{ elapsedMin(sx.started_at) }}</p>
                                             </div>
                                         </div>
+                                        <!-- 유휴 ( 12-04 ) : 유휴 중이면 시작 시각 · 경과 / 지금까지 넣은 유휴 합 -->
+                                        <div v-if="sx.idle_started_at || sx.idle_min" class="mx-3 mb-2 px-2 py-1 rounded text-xs flex items-center gap-2"
+                                            :class="sx.idle_started_at ? 'bg-amber-50 text-amber-800' : 'bg-gray-50 text-gray-500'">
+                                            <template v-if="sx.idle_started_at">
+                                                <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                                <span class="font-semibold">유휴 중 {{ elapsedMin(sx.idle_started_at) }}</span>
+                                                <span class="tabular-nums text-amber-700/80">{{ sx.idle_started_at.slice(11) }} ~</span>
+                                            </template>
+                                            <span v-if="sx.idle_min" class="ml-auto tabular-nums">유휴 합 {{ minText(sx.idle_min) }}</span>
+                                        </div>
                                         <div v-if="sx.can_handle && canWrite" class="mt-auto px-3 pb-2.5 flex gap-1.5">
-                                            <BaseButton size="sm" variant="primary" class="flex-1" :disabled="busy || !canRun" @click="openRunForm(sx)">작업 종료</BaseButton>
+                                            <BaseButton v-if="sx.idle_started_at" size="sm" variant="secondary" class="flex-1 !bg-amber-500 !text-white !border-amber-500 hover:!bg-amber-600" :disabled="busy" title="유휴를 끝내고 기록합니다 ( 사유 기타 )" @click="idleStop(sx)">유휴 중지</BaseButton>
+                                            <BaseButton v-else size="sm" variant="secondary" class="flex-1 !bg-amber-200 !text-amber-900 !border-amber-200 hover:!bg-amber-300" :disabled="busy || !canRun" title="지금부터 유휴 시간을 잽니다 — [유휴 중지] 를 누르면 유휴( 사유 기타 )로 넣습니다" @click="idleStart(sx)">유휴 시작</BaseButton>
+                                            <BaseButton size="sm" variant="primary" class="flex-1" :disabled="busy || !canRun" @click="endSession(sx)">작업 종료</BaseButton>
                                             <BaseButton size="sm" variant="secondary" :disabled="busy" @click="cancelSession(sx)">취소</BaseButton>
                                         </div>
                                         <p v-else class="mt-auto px-3 pb-2.5 text-[11px] text-gray-400">시작한 사람 · 작업자 · 관리자만 종료할 수 있습니다.</p>
@@ -463,7 +475,7 @@ async function startInstant() {
     }
 }
 async function cancelSession(sx) {
-    const r = await showAlert('작업 시작 취소', `${sx.equipment_name ?? '설비 없음'} · ${sx.operator} · ${sx.started_at} 시작을 취소합니다.\n실적은 남지 않습니다.`, 'warning', 'confirm');
+    const r = await showAlert('작업 시작 취소', `${sx.equipment_name ?? '설비 없음'} · ${sx.operator} · ${sx.started_at} 시작을 취소합니다.\n실적은 남지 않습니다.${sx.idle_started_at || sx.idle_min ? '\n넣은 유휴도 같이 지웁니다.' : ''}`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     busy.value = true;
     try {
@@ -476,8 +488,34 @@ async function cancelSession(sx) {
         busy.value = false;
     }
 }
+// 진행 중 작업의 유휴 ( 12-04 ) — [유휴 시작] 시각을 서버가 갖고 있다가 [유휴 중지] 때 유휴( 사유 기타 )로 넣는다 · [작업 종료] 때 실적으로 옮김
+async function sessionPost(name, sx, done) {
+    busy.value = true;
+    try {
+        const { data } = await window.axios.post(route(name), { session_idx: sx.session_idx });
+        showFlash(done(data));
+        refresh();
+    } catch (e) {
+        showFlash(failMsg(e), true);
+        refresh();   // 다른 사람이 그 사이 종료 · 중지했을 수 있다
+    } finally {
+        busy.value = false;
+    }
+}
+const idleStart = (sx) => sessionPost('production.opResult.session.idleStart', sx, () => `${sx.equipment_name ?? sx.operator} 유휴를 시작했습니다.`);
+const idleStop  = (sx) => sessionPost('production.opResult.session.idleStop', sx,
+    (d) => `유휴 ${minText(d.minutes)} 을 넣었습니다. ( 사유 기타 · 1분이 안 되면 1분 )`);
+// [작업 종료] — 유휴 중이면 알리고 실적 창 ( 저장하면 작업 종료 시각에 유휴도 끝난다 )
+async function endSession(sx) {
+    if (sx.idle_started_at) {
+        const r = await showAlert('유휴 중', `${sx.idle_started_at.slice(11)} 부터 유휴 중입니다.\n작업을 종료하면 유휴도 작업 종료 시각에 끝냅니다.`, 'info', 'confirm');
+        if (!r.isConfirmed) return;
+    }
+    openRunForm(sx);
+}
 function openIdle() {
     const r = selRun.value;
+    if (!op.value.runs.length) { showAlert('유휴', props.ctx.start_stop ? '아직 실적이 없습니다.\n진행 중 작업은 카드의 [유휴 시작] · [유휴 중지] 로 유휴를 넣으세요.' : '아직 실적이 없습니다. 실적을 넣은 뒤 실적 이력에서 골라 유휴를 넣으세요.', 'info'); return; }
     if (!r) { showAlert('유휴', '실적 이력에서 유휴 시간을 넣을 실적을 먼저 고르세요.', 'info'); return; }
     if (!r.started_at) { showAlert('유휴', `${r.no}번째 실적은 작업 시작 시각이 없어 유휴를 넣을 수 없습니다.\n작업 시간을 먼저 고치세요.`, 'info'); return; }
     modalStore.open(RunIdleModal, {
@@ -521,7 +559,7 @@ function openRunByScan(opIdx, act = null) {
             if (act === 'start') { props.ctx.scan_start_instant ? startInstant() : openStart(); return; }
             const can = mySessions(o).filter(x => x.can_handle);
             if (act !== 'end' && !can.some(x => x.mine)) { openStart(); return; }
-            if (can.length === 1) openRunForm(can[0]);
+            if (can.length === 1) endSession(can[0]);
             else if (can.length > 1) pickSessionToEnd(can);
             else showFlash(`${o.name} : 종료할 진행 중 작업이 없습니다. 먼저 시작 코드를 찍으세요.`, true);
             return;
@@ -537,7 +575,7 @@ function openRunByScan(opIdx, act = null) {
 function pickSessionToEnd(list) {
     modalStore.open(OpSessionPickModal, {
         modalTitle: `종료할 작업 [ ${line.value.wo_no} · ${op.value.name} ]`, sessions: list,
-        onPick: (sx) => openRunForm(sx),
+        onPick: (sx) => endSession(sx),
     }, { size: 'md' });
 }
 

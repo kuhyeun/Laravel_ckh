@@ -1,11 +1,11 @@
 <!-- 생산실적현황 > 일정 · 카드 보기 ( 11-30 ) — 품목 줄마다 큰 카드 : 지금 얼마나 · 얼마나 더 · 기한까지 며칠
-     - 숫자 : 생산( 생산 입고 ) · 지시 · 남은 수량 · 기한 D-day ( 3일↑ 회색 · 1~2일 주황 · 오늘 · 지남 빨강 )
+     - 숫자 : 수주( 수주에 연결된 지시만 · 12-07 ) · 지시 · 생산( 생산 입고 ) · 불량( 공정 불량 합 · 12-07 ) · 남은 수량 · 기한 D-day ( 3일↑ 회색 · 1~2일 주황 · 오늘 · 지남 빨강 )
      - 막대 둘 : 수량 진척( 입고 ÷ 지시 ) / 기간 경과( 착수 ~ 기한 중 오늘까지 ) → 수량이 늦으면 「n%p 늦음」 · 남은 날 하루 필요량
      - 공정 : 생산 공정마다 작은 막대( 공정 실적 ÷ 지시 ) · 상태 — 서버 ops ( 수량 공정만 )
      - 완료도 같은 큰 카드 ( 12-02 · 초록 테두리 · D-day · 기간 막대 · 하루 필요량 없이 ) · 카드를 누르면 실적 상세( open )
      - 위 칩 : 지연 · 오늘/내일 마감 · 진행 · 대기 · 완료 — 누르면 그 상태만 ( 다시 누르면 전체 )
      - [☑ 완료 보기] 기본 켬 ( 12-02 · 11-30 에는 기본 숨김 ) — 끄면 완료 줄 · 줄이 모두 완료인 지시서를 숨긴다
-     - 데이터 = opHistory.schedule 그대로 ( 서버 변경 없음 ) -->
+     - 데이터 = opHistory.schedule 그대로 -->
 <template>
     <div class="p-4 space-y-5">
         <!-- 상태 칩 -->
@@ -40,10 +40,12 @@
                         </div>
 
                         <!-- 숫자 -->
-                        <div class="mt-3 grid grid-cols-[repeat(3,minmax(0,8rem))_1fr] gap-4 items-end">
-                            <div><p class="num-l">생산</p><p class="num-v text-blue-700">{{ fmtNum(c.recv) }}<span class="num-u">{{ c.unit }}</span></p></div>
+                        <div class="mt-3 grid gap-4 items-end" :class="c.order_qty != null ? 'grid-cols-[repeat(5,minmax(0,8rem))_1fr]' : 'grid-cols-[repeat(4,minmax(0,8rem))_1fr]'">
+                            <div v-if="c.order_qty != null"><p class="num-l">수주</p><p class="num-v text-gray-800">{{ fmtNum(c.order_qty) }}<span class="num-u">{{ c.unit }}</span></p></div>
                             <div><p class="num-l">지시</p><p class="num-v text-gray-800">{{ fmtNum(c.target) }}<span class="num-u">{{ c.unit }}</span></p></div>
+                            <div><p class="num-l">생산</p><p class="num-v text-blue-700">{{ fmtNum(c.recv) }}<span class="num-u">{{ c.unit }}</span></p></div>
                             <div><p class="num-l">남은 수량</p><p class="num-v" :class="c.left > 0 ? 'text-amber-700' : 'text-green-700'">{{ fmtNum(c.left) }}<span class="num-u">{{ c.unit }}</span></p></div>
+                            <div><p class="num-l">불량</p><p class="num-v" :class="c.defect_qty > 0 ? 'text-red-600' : 'text-gray-400'">{{ fmtNum(c.defect_qty) }}<span class="num-u">{{ c.unit }}</span></p></div>
                             <div class="text-right">
                                 <p class="num-l">기한</p>
                                 <p class="flex items-baseline justify-end gap-2">
@@ -167,6 +169,8 @@ const counts = computed(() => all.value.flatMap(s => s.cards).reduce((m, c) => (
 const shown  = computed(() => all.value
     .map(s => ({ ...s, cards: s.cards.filter(c => filter.value ? c.state === filter.value : (showDone.value || c.state !== 'done')) }))
     .filter(s => s.cards.length));
+
+console.log( shown );
 </script>
 
 <style scoped>

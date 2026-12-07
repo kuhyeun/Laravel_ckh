@@ -118,6 +118,8 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             // 작업 시작 / 종료 · 유휴 ( 12-01 )
             Route::post('/session/start', [OpResultController::class, 'sessionStart'])->name('session.start');
             Route::post('/session/cancel', [OpResultController::class, 'sessionCancel'])->name('session.cancel');
+            Route::post('/session/idleStart', [OpResultController::class, 'sessionIdleStart'])->name('session.idleStart');   // 진행 중 유휴 ( 12-04 )
+            Route::post('/session/idleStop', [OpResultController::class, 'sessionIdleStop'])->name('session.idleStop');
             Route::post('/run/idleAdd', [OpResultController::class, 'idleAdd'])->name('run.idleAdd');
             Route::post('/run/idleDelete', [OpResultController::class, 'idleDelete'])->name('run.idleDelete');
             Route::post('/run/editDate', [OpResultController::class, 'editRunDate'])->name('run.editDate');   // 실적 작업 시간만 수정 ( 11-25 )

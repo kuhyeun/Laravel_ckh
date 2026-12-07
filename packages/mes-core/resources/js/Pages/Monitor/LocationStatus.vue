@@ -176,7 +176,9 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 @keyframes ls-alert { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--m-off) 35%, transparent); } }
 /* 판이 줄어 그려지므로( 보통 0.5 ~ 0.7 배 ) 글자를 크게 */
 .eq-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; }
-.eq-name .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/*   설비명이 길면 줄을 나눈다 ( 12-04 · 전에는 한 줄 + 「…」 ) — 낱말 단위( keep-all ) · 띄어쓰기 없는 긴 이름은 아무 데서나 · 최대 5줄 ( 좁고 긴 블록 ) */
+.eq-name .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--m-text);
+    word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .eq-bot { position: absolute; left: 6px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; white-space: nowrap; }   /* 아래 오른쪽 ( 12-02 ) */
 .eq-bot .st { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--t); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .eq-bot .k { font-size: 18px; color: var(--m-mute); }

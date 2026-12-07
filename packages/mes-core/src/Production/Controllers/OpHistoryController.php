@@ -191,12 +191,20 @@ class OpHistoryController extends Controller {
         $received = DB::table('stock_txn_line as l')->join('stock_txn as x', 'x.stock_txn_idx', '=', 'l.stock_txn_idx')
             ->where('x.txn_type', OpResultService::TXN_TYPE)->where('l.line_status', 'DONE')->whereIn('l.work_order_idx', $woIds)
             ->groupBy('l.work_order_idx')->selectRaw('l.work_order_idx, SUM(l.qty) as n')->pluck('n', 'work_order_idx');
+        // 수주 수량 ( 12-07 ) — 지시에 묶인 수주 줄( 같은 품목 )의 수량 합 · 연결이 없으면 null
+        $ordered = DB::table('work_order_source as ws')->join('work_order as w', 'w.work_order_idx', '=', 'ws.work_order_idx')
+            ->join('sales_order_line as sl', fn ($j) => $j->on('sl.sales_order_line_idx', '=', 'ws.sales_order_line_idx')->on('sl.item_idx', '=', 'w.item_idx'))
+            ->whereIn('ws.work_order_idx', $woIds)->groupBy('ws.work_order_idx')->selectRaw('ws.work_order_idx, SUM(sl.qty) as n')->pluck('n', 'work_order_idx');
+        // 불량 수량 ( 12-07 ) — 이 지시의 공정에 묶인 불량 기록 합 ( 취소 제외 )
+        $defects = DB::table('defect as d')->join('work_order_op as op', 'op.work_order_op_idx', '=', 'd.work_order_op_idx')
+            ->where('d.is_canceled', 'N')->whereIn('op.work_order_idx', $woIds)
+            ->groupBy('op.work_order_idx')->selectRaw('op.work_order_idx, SUM(d.qty) as n')->pluck('n', 'work_order_idx');
 
         $day = fn ($t) => $t ? substr((string) $t, 0, 10) : null;
         $min = fn (array $xs) => ($xs = array_filter($xs)) ? min($xs) : null;
         $max = fn (array $xs) => ($xs = array_filter($xs)) ? max($xs) : null;
 
-        $lineRows = $lines->groupBy('sheet_idx')->map(fn ($ls) => $ls->map(function (WorkOrder $w) use ($ops, $runs, $spans, $received, $day, $min, $max) {
+        $lineRows = $lines->groupBy('sheet_idx')->map(fn ($ls) => $ls->map(function (WorkOrder $w) use ($ops, $runs, $spans, $received, $ordered, $defects, $day, $min, $max) {
             // 생산 공정만 ( 수량 공정 — 원자재출고 · 검사 빼고 · 11-23 ) — 실제 기간도 생산 공정 기준
             $opRows = ($ops[$w->work_order_idx] ?? collect())->filter(fn (WorkOrderOp $o) => $o->isQtyOp())->map(function (WorkOrderOp $o) use ($runs, $spans, $day, $min, $max) {
                 $r = $runs[$o->work_order_op_idx] ?? null;
@@ -223,6 +231,8 @@ class OpHistoryController extends Controller {
                 'status'         => $w->status,
                 'target_qty'     => (float) $w->target_qty,
                 'received_qty'   => $recv,
+                'order_qty'      => isset($ordered[$w->work_order_idx]) ? (float) $ordered[$w->work_order_idx] : null,
+                'defect_qty'     => (float) ($defects[$w->work_order_idx] ?? 0),
                 'progress'       => (float) $w->target_qty > 0 ? min(1, $recv / (float) $w->target_qty) : 0,
                 'start_date'     => $day($w->start_date),
                 'due_date'       => $day($w->due_date),

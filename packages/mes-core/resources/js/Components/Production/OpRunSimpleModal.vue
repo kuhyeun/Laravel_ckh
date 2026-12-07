@@ -70,20 +70,18 @@
             </div>
 
             <!-- 오른쪽 : 숫자 패드 · 불량 -->
-            <div class="w-[264px] space-y-4">
+            <!--   불량 칸은 맨 아래로 ( mt-auto ) — 왼쪽 종료 시간 칸과 아래 끝 · 높이( 52px )가 같다 ( 12-04 ) -->
+            <div class="w-[264px] flex flex-col gap-4">
                 <div class="grid grid-cols-3 gap-2">
                     <button v-for="k in KEYS" :key="k" type="button" class="pad" :class="k === 'C' ? '!text-red-600' : k === '←' ? '!text-gray-600' : ''" @click="press(k)">{{ k }}</button>
                 </div>
-                <div data-field="defects" :class="err('defects')" :title="errors.defects || null">
+                <div class="mt-auto" data-field="defects" :class="err('defects')" :title="errors.defects || defectText || null">
                     <label class="lbl">불량</label>
-                    <div>
-                        <button type="button" class="kbtn w-full px-4 inline-flex items-center justify-between gap-3" @click="openDefects">
-                            불량 입력
-                            <span class="min-w-[2rem] h-8 px-2 inline-flex items-center justify-center rounded-full text-base font-bold"
-                                :class="defectTotal > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600'">{{ fmtNum(defectTotal) }}</span>
-                        </button>
-                        <p class="mt-1 text-sm text-gray-500 truncate">{{ defectText || '없으면 그대로 두세요' }}</p>
-                    </div>
+                    <button type="button" class="kbtn w-full px-4 flex items-center justify-between gap-3" @click="openDefects">
+                        불량 입력
+                        <span class="min-w-[2rem] h-8 px-2 inline-flex items-center justify-center rounded-full text-base font-bold"
+                            :class="defectTotal > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-200 text-gray-600'">{{ fmtNum(defectTotal) }}</span>
+                    </button>
                 </div>
             </div>
         </div>

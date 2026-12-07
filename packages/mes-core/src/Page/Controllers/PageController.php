@@ -51,9 +51,11 @@ class PageController extends Controller {
 
     // src / mes-core 의 Pages 디렉토리에 해당 컴포넌트가 존재하는지 확인
     private function componentExists( string $component ): bool {
+        // mes-core 화면 위치는 패키지 자기 자리에서 찾는다 ( 12-04 · 전에는 base_path('../packages/mes-core') — 개발 폴더 구조라
+        //   운영 이미지( mes-core 가 vendor 안에 복사됨 )에서는 모든 화면이 404 였다 )
         $candidates = [
             resource_path( 'js/Pages/' . $component . '.vue' ),
-            base_path( '../packages/mes-core/resources/js/Pages/' . $component . '.vue' ),
+            dirname( __DIR__, 3 ) . '/resources/js/Pages/' . $component . '.vue',
         ];
 
         foreach( $candidates as $file ) {

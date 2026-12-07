@@ -55,7 +55,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import ShippingInspectionForm from '@core/Components/Quality/ShippingInspectionForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
-import { fmtQty, itemLabel } from '@core/Utils/format';
+import { fmtQty, fmtNum, itemLabel } from '@core/Utils/format';
 import { inspectLabel, inspectColor } from '@core/Components/Shipment/shipmentCodes';
 import { COLORS } from '@core/Utils/colors';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
@@ -93,12 +93,17 @@ const columns = [
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: 'LOT', name: 'lot_summary', width: 170, className: 'cursor-pointer', escapeHTML: true },
     { header: '수량', name: 'qty', width: 110, align: 'right', className: 'cursor-pointer', formatter: ({ row }) => fmtQty(row.qty, row.spec_unit) },
-    { header: '검사', name: 'inspect_status', width: 80, align: 'center', className: 'cursor-pointer',
-      formatter: ({ value }) => `<span style="color:${inspectColor(value)};font-weight:600">${inspectLabel(value)}</span>` },
+    // 부분 합격 ( 12-04 ) : 줄은 합격( PASS )이지만 검사 기록 판정이 PARTIAL → 「부분 합격 7/8」 ( 합격 / 검사 수량 )
+    { header: '검사', name: 'inspect_status', width: 120, align: 'center', className: 'cursor-pointer',
+      formatter: ({ value, row }) => {
+          const st = row.inspect_result === 'PARTIAL' ? 'PARTIAL' : value;
+          const ratio = st === 'PARTIAL' ? ` <span style="font-weight:500">${fmtNum(row.inspect_pass_qty)}/${fmtNum(row.inspect_total_qty)}</span>` : '';
+          return `<span style="color:${inspectColor(st)};font-weight:600">${inspectLabel(st)}${ratio}</span>`;
+      } },
     { header: '검사일시', name: 'inspected_at', width: 125, align: 'center', sortable: true, className: 'cursor-pointer' },
     { header: '검사자', name: 'inspector_name', width: 80, align: 'center', className: 'cursor-pointer', escapeHTML: true },
     { header: '불합격 사유', name: 'inspect_remark', minWidth: 140, className: 'cursor-pointer', escapeHTML: true,
-      formatter: ({ row }) => row.inspect_status === 'FAIL' ? (row.inspect_remark ?? '') : '' },
+      formatter: ({ row }) => (row.inspect_status === 'FAIL' || row.inspect_result === 'PARTIAL') ? (row.inspect_remark ?? '') : '' },   // 부분 합격도 폐기 사유 ( 12-04 )
     { header: '출하', name: 'shipment_status', width: 70, align: 'center', className: 'cursor-pointer',
       formatter: ({ value }) => ({ WAIT: '대기', DONE: `<span style="color:${COLORS.green600}">완료</span>` }[value] ?? value) },
 ];
@@ -142,7 +147,8 @@ function openForm(row) {
         {
             lineIdx: row.shipment_line_idx,
             onDone:  (what, result) => {
-                showFlash(`${row.line_label} ${what === '완료' ? (result === 'FAIL' ? '불합격 처리했습니다' : '합격 처리했습니다') : '검사를 취소했습니다'}.`, what === '완료' && result === 'FAIL');
+                const done = { FAIL: '불합격 처리했습니다', PARTIAL: '부분 합격 처리했습니다' }[result] ?? '합격 처리했습니다';
+                showFlash(`${row.line_label} ${what === '완료' ? done : '검사를 취소했습니다'}.`, what === '완료' && result === 'FAIL');
                 load();
             },
             modalTitle: `출하검사 [ ${row.line_label} ]`,

@@ -336,6 +336,19 @@ class OpResultController extends Controller {
         return response()->json(['message' => 'Success']);
     }
 
+    // 진행 중 작업의 [유휴 시작] / [유휴 중지] ( 12-04 ) — 중지하면 유휴( 사유 기타 )로 쌓고 [작업 종료] 때 실적으로 옮긴다
+    public function sessionIdleStart(Request $request) {
+        $v = $request->validate(['session_idx' => 'required|integer']);
+        app(\MesCore\Production\Services\OpSessionService::class)->idleStart((int) $v['session_idx']);
+        return response()->json(['message' => 'Success']);
+    }
+
+    public function sessionIdleStop(Request $request) {
+        $v = $request->validate(['session_idx' => 'required|integer']);
+        $min = app(\MesCore\Production\Services\OpSessionService::class)->idleStop((int) $v['session_idx']);
+        return response()->json(['message' => 'Success', 'minutes' => $min]);
+    }
+
     // ---- 유휴 ( 12-01 · 설정과 관계없이 ) ----
 
     public function idles(int $runIdx) {

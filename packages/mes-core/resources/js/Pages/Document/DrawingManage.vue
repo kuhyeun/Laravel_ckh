@@ -32,9 +32,9 @@
                 <div class="flex items-center gap-2 px-3 py-2 bg-gray-50/70 border-b border-gray-200 shrink-0">
                     <span class="text-sm font-semibold text-gray-800 truncate">{{ item.item_code }} {{ item.item_name }}</span>
                     <span v-if="item.item_spec" class="text-xs text-gray-400 truncate">{{ item.item_spec }}</span>
-                    <span class="text-xs text-gray-400 shrink-0">버전 {{ versions.length }}</span>
+                    <span class="text-xs text-gray-400 shrink-0">버전 {{ vLoading ? '…' : versions.length }}</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm(null)">+ 새 버전</BaseButton>
+                    <BaseButton v-if="canWrite" size="sm" variant="primary" :disabled="vLoading" @click="openForm(null)">+ 새 버전</BaseButton>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
                     <p v-if="vLoading" class="py-8 text-center text-sm text-gray-400">불러오는 중…</p>
@@ -136,20 +136,24 @@ function pick(row) {
     item.value = { item_idx: row.item_idx, item_code: row.item_code, item_name: row.item_name, item_spec: row.item_spec };
     loadVersions(true);
 }
+let vSeq = 0;   // 빠르게 바꿔 고르면 늦게 온 앞 품목 응답은 버린다 ( 12-07 )
 async function loadVersions(reset = false) {
     if (!item.value) return;
+    const seq = ++vSeq;
     vLoading.value = reset;
+    if (reset) versions.value = [];   // 앞 품목 도면은 바로 숨기고 불러오는 중만 ( 12-07 )
     try {
         const { data } = await window.axios.get(route('document.drawing.versions', item.value.item_idx), { params: { _t: Date.now() } });
+        if (seq !== vSeq) return;
         versions.value = data.versions ?? [];
         nextNo.value   = data.next_no ?? 'V1';
         if (reset) Object.keys(open).forEach(k => delete open[k]);
         const latest = versions.value.find(v => v.is_latest);
         if (latest && (reset || open[latest.drawing_version_idx] === undefined)) open[latest.drawing_version_idx] = true;
     } catch (e) {
-        showFlash(failMsg(e), true);
+        if (seq === vSeq) showFlash(failMsg(e), true);
     } finally {
-        vLoading.value = false;
+        if (seq === vSeq) vLoading.value = false;
     }
 }
 function toggle(v) { open[v.drawing_version_idx] = !open[v.drawing_version_idx]; }

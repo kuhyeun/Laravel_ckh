@@ -89,7 +89,16 @@ class ShippingInspectionController extends Controller {
         ]);
 
         $users = new \ArrayObject();   // 그 페이지 행의 검사자만 ( $prepare 가 채운다 — 화살표 함수는 값을 복사해 잡아서 객체로 )
-        $prepare = fn ($rows) => $users->exchangeArray(User::namesFor($rows->pluck('inspected_by'))->all());
+        // 부분 합격 ( 12-04 ) : 줄은 PASS 로 남고 수량이 합격분으로 줄어든다 → 그 페이지 줄의 검사 기록( 취소 안 된 최신 )에서 판정 · 합격 / 검사 수량
+        $insps = new \ArrayObject();
+        $prepare = function ($rows) use ($users, $insps) {
+            $users->exchangeArray(User::namesFor($rows->pluck('inspected_by'))->all());
+            $ids = $rows->whereIn('inspect_status', ['PASS', 'FAIL'])->pluck('shipment_line_idx');
+            $insps->exchangeArray($ids->isEmpty() ? [] : \MesCore\Quality\Models\Inspection::query()
+                ->where('ref_type', ShippingInspectionService::REF_TYPE)->whereIn('ref_idx', $ids)->where('is_canceled', 'N')
+                ->orderBy('inspection_idx')->get(['ref_idx', 'result', 'pass_qty', 'fail_qty'])
+                ->keyBy('ref_idx')->all());   // 같은 줄이 여럿이면 뒤( 최신 )가 남는다
+        };
         return $this->listResponse($request, $query, self::SORTABLE, 'lines', fn (ShipmentLine $l) => [
             'shipment_line_idx' => $l->shipment_line_idx,
             'shipment_idx'      => $l->shipment_idx,
@@ -105,6 +114,10 @@ class ShippingInspectionController extends Controller {
             'qty'               => (float) $l->qty,
             'lot_summary'       => $l->picks->map(fn ($p) => $p->lot?->lot_no)->filter()->unique()->implode(', '),
             'inspect_status'    => $l->inspect_status === 'NONE' ? 'WAIT' : $l->inspect_status,
+            // 검사 판정 ( PASS · PARTIAL · FAIL — 화면 「부분 합격 7/8」 ) · 합격 / 검사 수량
+            'inspect_result'    => $insps[$l->shipment_line_idx]->result ?? null,
+            'inspect_pass_qty'  => isset($insps[$l->shipment_line_idx]) ? (float) $insps[$l->shipment_line_idx]->pass_qty : null,
+            'inspect_total_qty' => isset($insps[$l->shipment_line_idx]) ? (float) $insps[$l->shipment_line_idx]->pass_qty + (float) $insps[$l->shipment_line_idx]->fail_qty : null,
             'inspected_at'      => $l->inspected_at?->format('Y-m-d H:i'),
             'inspector_name'    => $l->inspected_by ? ($users[$l->inspected_by] ?? '') : '',
             'inspect_remark'    => $l->inspect_remark,

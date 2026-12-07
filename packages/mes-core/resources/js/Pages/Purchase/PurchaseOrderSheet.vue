@@ -72,13 +72,13 @@ const partners = ref([]);
 const num = (v) => (v === null || v === undefined || v === '') ? '' : fmtNum(v);
 const columns = [
     { header: '발주번호', name: 'order_no', width: 150, sortable: true, className: 'cursor-pointer' },
-    { header: '발주일', name: 'order_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer' },
-    { header: '구매처', name: 'partner_name', width: 150, sortable: true, className: 'cursor-pointer', escapeHTML: true },
-    { header: '발주명', name: 'order_name', minWidth: 140, className: 'cursor-pointer', escapeHTML: true, dash: true },
+    { header: '발주일', name: 'order_date', width: 120, align: 'center', sortable: true, className: 'cursor-pointer' },
+    { header: '구매처', name: 'partner_name', width: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true },
+    { header: '발주명', name: 'order_name', width: 200, className: 'cursor-pointer', escapeHTML: true, dash: true },
     { header: '품목', name: 'item_summary', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true },
-    { header: '금액', name: 'total_amount', width: 120, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ value }) => num(value) },
+    { header: '금액', name: 'total_amount', width: 150, align: 'right', sortable: true, className: 'cursor-pointer', formatter: ({ value }) => num(value) },
     // 지난 예정일( 아직 입고 전 )은 붉게 — 구매관리와 같이
-    { header: '입고 예정일', name: 'next_due_date', width: 100, align: 'center', sortable: true, className: 'cursor-pointer',
+    { header: '입고 예정일', name: 'next_due_date', width: 120, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: ({ row }) => {
           const d = row.next_due_date;
           if (!d) return '';
