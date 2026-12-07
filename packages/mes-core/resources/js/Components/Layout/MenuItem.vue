@@ -1,14 +1,16 @@
 <template>
-    <li class="mt-1">
+    <li class="mt-0.5">
         <div
-            class="flex items-center justify-between h-[32px] px-1 rounded font-inter font-medium hover:bg-gray-200 hover:text-gray-800"
+            class="flex items-center justify-between rounded-lg"
             :class="[
-                isActive ? 'bg-gray-200 text-gray-800' : 'text-gray-500',
+                depth ? 'h-[34px] px-2.5' : 'h-[38px] px-2 font-medium',
+                isActive ? 'bg-blue-50 text-blue-700 font-semibold'
+                    : (hasChildren && hasActiveChild(menuItem) ? 'text-blue-700 hover:bg-gray-100' : `${depth ? 'text-gray-600' : 'text-gray-700'} hover:bg-gray-100 hover:text-gray-900`),
                 { 'cursor-pointer': hasChildren }
             ]"
             @click="hasChildren ? toggle() : null"
         >
-            <component v-if="menuIcon" :is="menuIcon" class="h-5 w-5 mr-2" />
+            <component v-if="menuIcon" :is="menuIcon" class="h-5 w-5 mr-2.5 shrink-0" />
             
             <span v-if="hasChildren" class="flex-grow flex items-center text-[14px]">
                 {{ menuItem.menu_name }}
@@ -42,13 +44,15 @@
         <ul
             v-if="hasChildren"
             ref="subMenuRef"
-            class="sub-menu overflow-hidden pl-4 ml-2"
+            class="sub-menu overflow-hidden"
+            :class="depth ? 'pl-3' : 'pl-7'"
             :style="{ maxHeight: subMenuMaxHeight, transition: 'max-height 0.3s ease' }"
         >
             <MenuItem
                 v-for="child in menuItem.children"
                 :key="child.menu_idx ?? child.id ?? child.menu_route_name ?? child.menu_name"
                 :menu-item="child"
+                :depth="depth + 1"
             >
             </MenuItem>
         </ul>
@@ -80,6 +84,10 @@ const props = defineProps({
     menuItem: {
         type: Object,
         required: true,
+    },
+    depth: {   // 0 대메뉴 · 1 이상 하위 메뉴 ( 12-07 — 높이 · 들여쓰기 · 글자색 )
+        type: Number,
+        default: 0,
     },
 });
 

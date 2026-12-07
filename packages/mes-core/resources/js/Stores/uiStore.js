@@ -10,5 +10,12 @@ export const useUiStore = defineStore('ui', () => {
         title.value = newTitle;
     }
 
-    return { title, setTitle };
+    // 왼쪽 메뉴 접힘 ( 12-07 ) — html.sidebar-collapsed( app.blade.php 가 화면이 뜨기 전에 붙인다 )와 같이 움직인다
+    const collapsed = ref( document.documentElement.classList.contains('sidebar-collapsed') );
+    function toggleSidebar() {
+        collapsed.value = document.documentElement.classList.toggle('sidebar-collapsed');
+        localStorage.setItem('sidebar-collapsed', collapsed.value);
+    }
+
+    return { title, setTitle, collapsed, toggleSidebar };
 });

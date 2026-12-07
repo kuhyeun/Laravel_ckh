@@ -77,7 +77,7 @@ const SECTION_META = {
 };
 const WIDE   = ['company.address'];   // 두 칸 너비로 설정할 config 데이터
 const IMAGES = [
-    { kind: 'logo', label: '로고', hint: '문서 양식 왼쪽 상단' },
+    { kind: 'logo', label: '로고', hint: '문서 양식 · 화면 왼쪽 상단' },
     { kind: 'seal', label: '직인', hint: '문서 양식 ( 인 ) 자리' },
 ];
 const ACCEPT = '.png,.jpg,.jpeg,.gif,.webp';
@@ -156,6 +156,7 @@ async function onFile(e) {
         fd.append('file', file);
         const { data } = await window.axios.post(route('config.site.image.upload', { kind: pickKind }), fd);
         images[pickKind] = data.version ?? Date.now();
+        if (pickKind === 'logo') router.reload({ only: ['company'] });   // 왼쪽 위 로고도 바로 ( 12-07 )
         showFlash('이미지를 올렸습니다.');
     } catch (err) {
         showFlash(failMsg(err), true);
@@ -170,6 +171,7 @@ async function removeImage(img) {
     try {
         await window.axios.post(route('config.site.image.delete', { kind: img.kind }));
         images[img.kind] = null;
+        if (img.kind === 'logo') router.reload({ only: ['company'] });
         showFlash('이미지를 지웠습니다.');
     } catch (err) {
         showFlash(failMsg(err), true);

@@ -1,20 +1,22 @@
+<!-- 앱 틀 ( 12-07 새 디자인 ) : 왼쪽 메뉴가 맨 위까지( 회사 이름은 메뉴 위 ) · 오른쪽에 상단바 + 본문
+     메뉴 접기 = html.sidebar-collapsed ( 폭은 core.css · 아이콘만 남는다 ) -->
 <template>
-    <div class="flex flex-col h-screen">
-        <header class="border-b">
-            <TopFrame></TopFrame>
-        </header>
+    <div class="flex h-screen">
+        <aside id="app-sidebar" class="app-sidebar w-[236px] shrink-0 border-r border-gray-200 bg-white overflow-hidden transition-[width] duration-200 ease-in-out">
+            <LeftMenu :menu-items="menuItems" :admin-items="adminItems"></LeftMenu>
+        </aside>
 
-        <div class="flex flex-1 overflow-hidden">
-            <aside id="app-sidebar" class="app-sidebar w-[230px] border-r transition-all duration-300 ease-in-out overflow-y-auto overflow-x-hidden">
-                <LeftMenu :menu-items="menuItems" :admin-items="adminItems"></LeftMenu>
-            </aside>
+        <div class="flex flex-col flex-1 min-w-0">
+            <header class="shrink-0 border-b border-gray-200 bg-white">
+                <TopFrame></TopFrame>
+            </header>
 
-            <main class="app-content flex flex-col flex-1 overflow-y-auto p-[12px] bg-white">
+            <main class="app-content flex flex-col flex-1 min-h-0 overflow-y-auto p-[12px] bg-white">
                 <slot></slot>
             </main>
             <DevSourceTag class="fixed bottom-1.5 right-2 z-40" :name="page.component ? `Pages/${page.component}.vue` : ''" />
         </div>
-        
+
         <!-- <footer class="app-footer border-t">
             <BottomFrame></BottomFrame>
         </footer> -->
