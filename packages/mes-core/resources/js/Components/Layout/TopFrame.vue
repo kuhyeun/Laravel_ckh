@@ -76,6 +76,7 @@ function onScanEnter() {
 
 // 로그아웃은 POST ( 11-09 코드 검사 A-4 — GET 이면 다른 사이트의 링크 · 이미지 하나로 강제 로그아웃됐다 ) · axios 가 XSRF 토큰을 붙인다
 async function logout() {
+    if (!await useModalStore().confirmLeave()) return;   // 최소화한 창이 있으면 묻는다 ( 12-07 )
     try { await window.axios.post(route('user.logout')); } catch (e) { /* 이미 끊긴 세션이어도 로그인으로 */ }
     window.location.href = route('user.login');
 }

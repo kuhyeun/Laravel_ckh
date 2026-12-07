@@ -584,10 +584,8 @@ function pickSessionToEnd(list) {
 //   이 지시 번호를 찍으면 「이미 열려 있음」 안내만
 //   위에 다른 창( 실적 등록 · 작업 시작 … )이 떠 있으면 막고 안내 ( 쓰던 내용이 날아가지 않게 )
 const selfType = getCurrentInstance()?.type;
-const isTopModal = () => {
-    const top = modalStore.modals.filter(m => !m.closing).at(-1);
-    return !!top && (top.component?.value ?? top.component) === selfType && top.props?.woIdx === props.woIdx;
-};
+const isMe = (m) => !!m && (m.component?.value ?? m.component) === selfType && m.props?.woIdx === props.woIdx;
+const isTopModal = () => isMe(modalStore.top);
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 let lastScan = { code: '', at: 0 };
 async function onScan(raw) {
@@ -600,6 +598,7 @@ async function onScan(raw) {
     if (!mineWo && !(m && line.value.ops.some(o => o.work_order_op_idx === Number(m[1])))) return false;
     if (lastScan.code === code && Date.now() - lastScan.at < 2000) return true;   // 같은 코드 연달아
     lastScan = { code, at: Date.now() };
+    if (!modalStore.top) modalStore.restore(modalStore.modals.find(m => m.min && isMe(m))?.min);   // 최소화해 둔 창이면 올린다 ( 12-07 )
     if (!isTopModal()) { showFlash('열려 있는 창을 먼저 닫고 찍으세요.', true); return true; }
     if (mineWo) { showFlash(`${line.value.wo_no} : 이미 열려 있습니다.`); return true; }
     if (busy.value || loading.value) return true;

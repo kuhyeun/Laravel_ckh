@@ -818,12 +818,12 @@ function chooseScan(o) {
 }
 
 // ---- 스캔 칸 커서 ( 11-25 ) — 다른 입력 · 선택 칸에 있지 않으면 늘 스캔 칸 ----
-const myDepth = modalStore.modals.length;   // 이 창의 순번 — 위에 다른 창이 뜨면 건드리지 않는다
+const myId = modalStore.top?.id;   // 이 창 — 최소화했거나 위에 다른 창이 뜨면 건드리지 않는다
 const root    = ref(null);
 const isField = (el) => !!el && (el.matches?.('input, select, textarea, [contenteditable="true"]') || !!el.closest?.('[role="listbox"], .dp__menu'));
 function focusScan() {
     if (!editable.value || !canScan.value || !scanEl.value) return;
-    if (modalStore.modals.length > myDepth) return;            // 위에 다른 창
+    if (modalStore.top?.id !== myId) return;            // 위에 다른 창
     if (document.querySelector('.swal2-container')) return;     // 확인 창
     const a = document.activeElement;
     if (a && a !== document.body && isField(a)) return;          // 다른 칸에 입력 중
@@ -834,7 +834,7 @@ let focusTimer = null;
 const queueFocus = () => { clearTimeout(focusTimer); focusTimer = setTimeout(focusScan, 120); };
 onMounted(() => { document.addEventListener('focusout', queueFocus, true); document.addEventListener('click', queueFocus, true); });
 onBeforeUnmount(() => { document.removeEventListener('focusout', queueFocus, true); document.removeEventListener('click', queueFocus, true); clearTimeout(focusTimer); scanChoiceResolve?.(null); });
-watch(() => [loading.value, modalStore.modals.length, canScan.value, editable.value], () => nextTick(queueFocus));   // 바코드 기능은 불러온 뒤 켜진다
+watch(() => [loading.value, modalStore.top?.id, canScan.value, editable.value], () => nextTick(queueFocus));   // 바코드 기능은 불러온 뒤 켜진다
 
 // 창을 열자마자 스캔 칸 ( 11-26 ) — 연 단추( 창 밖 )가 커서를 쥔 채라 위 규칙으로는 옮기지 못했다 · 창이 뜨는 동안 몇 번 더 잡는다
 //   이 창 안의 다른 입력 칸에 이미 들어가 있으면 그대로
@@ -844,7 +844,7 @@ function initialFocus() {
     openFocused = true;
     for (const ms of [60, 250, 500, 900]) {
         setTimeout(() => {
-            if (!scanEl.value || modalStore.modals.length > myDepth || document.querySelector('.swal2-container')) return;
+            if (!scanEl.value || modalStore.top?.id !== myId || document.querySelector('.swal2-container')) return;
             const a = document.activeElement;
             if (a && root.value?.contains(a) && isField(a)) return;
             scanEl.value.focus?.();

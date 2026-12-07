@@ -51,7 +51,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
@@ -125,6 +125,7 @@ async function save() {
             return { group: it.group, key: it.key, value: values[id] ?? '' };
         });
         await window.axios.post(route('config.site.save'), { items: payload });
+        if (payload.some(i => i.group === 'company' && i.key === 'name')) router.reload({ only: ['company'] });   // 상단 제목( TopFrame )도 바로 ( 12-07 )
         showFlash('저장했습니다.');
         await load();
     } catch (e) {

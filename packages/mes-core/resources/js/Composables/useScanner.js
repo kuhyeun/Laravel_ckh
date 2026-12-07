@@ -78,7 +78,9 @@ export async function dispatchScan(raw) {
                 import('@core/Stores/modalStore'), import('@core/Components/Shipment/LotFlowModal.vue'),
             ]);
             const store = useModalStore();
-            if (store.modals.some(m => m.props?.root?.lot_idx === data.lot.lot_idx && m.props?.modalTitle?.startsWith('LOT 추적'))) {
+            const opened = store.modals.find(m => m.props?.root?.lot_idx === data.lot.lot_idx && m.props?.modalTitle?.startsWith('LOT 추적'));
+            if (opened?.min) { store.restore(opened.min); return; }   // 최소화해 둔 창이면 올린다 ( 12-07 )
+            if (opened) {
                 say(`${data.lot.lot_no} : LOT 추적 창이 이미 열려 있습니다.`);
                 return;
             }
@@ -89,7 +91,8 @@ export async function dispatchScan(raw) {
         say(data.type === 'SHEET' ? `작업지시관리에서 ${data.label} 을 찾습니다.` : `${data.type === 'OP' ? '공정' : '작업지시'} ${data.label} 로 이동합니다.`);
         // 떠 있는 창은 닫고 이동 ( 같은 화면이어도 새로 그린다 — preserveState false )
         const { useModalStore } = await import('@core/Stores/modalStore');
-        useModalStore().modals = [];
+        const store = useModalStore();
+        store.modals = store.modals.filter(m => m.min);   // 최소화한 창은 이동할 때 묻는다 ( BaseModal · 12-07 )
         router.visit(data.url, { preserveState: false });
     } catch (e) {
         say(`${code} : 확인하지 못했습니다.`, true);
