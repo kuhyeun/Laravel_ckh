@@ -255,12 +255,6 @@ onUnmounted(() => {
         background: transparent;
         backdrop-filter: none;
     }
-    /* 막대가 생길 때 두 번 반짝 — 내려간 자리가 눈에 띄게 ( 창이 닿는 0.26초 뒤 ) */
-    .min-tab { animation: tabFlash 0.3s ease-in-out 0.26s 2; }
-
-    @keyframes tabFlash {
-        50% { background-color: theme('colors.blue.300'); }
-    }
     @keyframes fadeIn {
         from { opacity: 0; }
         to { opacity: 1; }

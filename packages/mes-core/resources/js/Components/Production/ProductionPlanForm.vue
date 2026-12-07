@@ -26,8 +26,11 @@
                 <FormField label="완료 예정일" required :error="errors.end_date">
                     <BaseDatePicker v-model="form.end_date" class="w-full" :disabled="readonly" />
                 </FormField>
-                <FormField label="비고" class="col-span-4">
+                <FormField label="비고" class="col-span-3">
                     <BaseInput v-model="form.remark" class="w-full" maxlength="200" :disabled="readonly" />
+                </FormField>
+                <FormField label="일정">
+                    <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 계획을 올려 보고 생산 시작일 · 완료 예정일을 정합니다" @click="openCalendar">달력에서 {{ readonly ? '보기' : '배치' }}</BaseButton>
                 </FormField>
             </div>
 
@@ -163,6 +166,7 @@ import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
 import OrderLineRoutingForm from '@core/Components/Order/OrderLineRoutingForm.vue';
 import OrderLineMaterialForm from '@core/Components/Order/OrderLineMaterialForm.vue';
 import { linkRouting, toMaterialPayload } from '@core/Components/Order/orderMaterial';
@@ -297,6 +301,20 @@ function removeSource(i) {
         loadSetup();
         if (picking.value) loadLines();
     }
+}
+
+// ---- 달력에서 배치 ( 12-07 · 작업지시 등록과 같은 창 ) — 날짜만 채우고 저장은 이 창의 [저장] ----
+function openCalendar() {
+    modalStore.open(WorkOrderCalendar, {
+        modalTitle: `생산계획 일정 배치${form.plan_no ? ` [ ${form.plan_no} ]` : ''}`,
+        kind: 'plan',
+        startDate: form.start_date || '', dueDate: form.end_date || '',
+        sheetNo: form.plan_no || '', planIdx: form.production_plan_idx ?? null,
+        title: groupSums.value.length ? groupSums.value.map(g => `${g.name} ${fmtNum(g.qty)}`).join(' · ')
+            : (item.value ? `${item.value.item_name} ${fmtNum(totalQty.value)}` : '품목 없음'),   // 수정은 품목 하나 ( groups 가 비어 있다 )
+        editable: !readonly.value,
+        onApply: (start, due) => { form.start_date = start; form.end_date = due; },
+    }, { size: 'full' });
 }
 
 // ---- 공정 · 자재 ( 담긴 수주 줄 것 — 첫 줄을 보여 주고 저장은 전부 ) ----

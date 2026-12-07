@@ -218,7 +218,7 @@
                                         <col>
                                         <col class="w-20">
                                         <col class="w-28">
-                                        <col class="w-36">
+                                        <col v-if="approvalOn" class="w-36">
                                         <col class="w-20">
                                     </colgroup>
                                     <thead class="bg-gray-50 text-gray-500">
