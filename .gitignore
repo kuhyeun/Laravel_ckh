@@ -1,2 +1,5 @@
 /mysql-data
 /packages/node_modules
+# 운영 배포 ( 12-04 ) — 빌드 결과 · 업체 .env 는 git 밖
+/release/
+/deploy/**/.env

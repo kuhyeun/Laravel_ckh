@@ -1,0 +1,64 @@
+# 운영 compose ( 12-04 · docs/운영배포-가이드.md ) — 업체 서버 D:\mes 에서 쓴다 · 서버 키트( mes-kit_v….zip )에 들어간다
+#   개발용은 프로젝트 루트 docker-compose.yml ( 이 파일과 이름만 같고 내용 · 용도가 다르다 )
+#   app   : 사무실에서 만든 이미지( mes-app:current ) 그대로 — 빌드 · 소스 연결 없음
+#   mysql : 데이터는 Docker 볼륨( db ) — 「docker compose down -v」 는 DB 를 지운다 ( 운영 금지 )
+#   값은 같은 폴더의 .env 에서 ( compose 의 ${…} 와 앱 설정 둘 다 )
+#   실행 : D:\mes 에서  docker compose up -d   ( 프로젝트 이름 mes — 리허설은 -p mes-prodtest )
+
+name: mes
+
+# Docker 로그가 끝없이 커지지 않게 ( 12-07 · 컨테이너마다 10MB × 5개 )
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    image: mes-app:current
+    env_file: .env
+    environment:
+      TZ: Asia/Seoul                     # 컨테이너 시계 ( 앱 시간대는 .env APP_TIMEZONE )
+    ports:
+      - "${MES_PORT:-80}:80"             # 업체 서버 80 ( 리허설 8090 )
+    volumes:
+      - ./storage/app:/var/www/html/storage/app     # 첨부 · 회사 로고 · 직인
+      - ./storage/logs:/var/www/html/storage/logs   # 로그 ( sql.log · error.log … )
+    depends_on:
+      mysql:
+        condition: service_healthy       # DB 가 준비된 뒤 시작
+    restart: unless-stopped              # Docker 가 뜨면 MES 도 같이 뜬다
+    logging: *logging
+
+  mysql:
+    image: mysql:8.0.43
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}     # 처음 뜰 때( 빈 볼륨 ) 만든다
+      MYSQL_USER: ${DB_USERNAME}         # MES 전용 계정 — 위 DB 에 모든 권한
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+09:00
+    volumes:
+      - db:/var/lib/mysql
+    # 포트를 밖으로 열지 않는다 ( 앱은 Docker 안에서 mysql:3306 으로 접속 )
+    #   원격 DB 접속이 꼭 필요하면 아래를 풀고 방화벽에서 사무실 IP 만 허용
+    # ports:
+    #   - "3306:3306"
+    # 준비됨 = MES 계정으로 TCP 접속이 될 때 ( 12-04 · 처음 뜰 때 MySQL 은 포트 없는 「초기화 서버」를 잠깐 띄운다 —
+    #   localhost( 소켓 ) ping 은 그때도 통과해 app 이 계정이 만들어지기 전에 붙었다가 실패했다 )
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db:

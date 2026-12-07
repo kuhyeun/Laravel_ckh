@@ -38,6 +38,11 @@ export default defineConfig(({ mode }) => {
                 '@inertiajs/vue3': path.resolve(nodeModulesPath, '@inertiajs/vue3'),
                 'vue-chartjs': path.resolve(nodeModulesPath, 'vue-chartjs'),
                 'chart.js': path.resolve(nodeModulesPath, 'chart.js'),
+                // tui-grid 가 끌고 오는 xlsx → 우리 빈 대체( vendor-stubs/xlsx )로 바로 ( 12-04 )
+                //   package-lock 의 링크가 「node_modules/tui-grid/vendor-stubs/xlsx」( 없는 경로 )로 적혀 있어 —
+                //   npm overrides + file: 의 npm 버그 — 새로 npm ci 하는 곳( 운영 이미지 빌드 · 새 PC )에서는 링크가 깨지고
+                //   빌드에 「import … from "xlsx"」 가 풀리지 않은 채 남아 화면이 멈췄다 ( 개발 PC 는 예전 npm install 링크가 살아 있어 몰랐다 )
+                'xlsx': path.resolve(__dirname, 'vendor-stubs/xlsx/index.js'),
                 // 엑셀 내보내기 ( Utils/excel.js 가 버튼을 누를 때만 불러온다 )
                 'exceljs': path.resolve(nodeModulesPath, 'exceljs'),
                 // 날짜 · 일시 선택 ( Components/Base/BaseDatePicker.vue 만 쓴다 )

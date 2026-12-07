@@ -35,7 +35,7 @@ class MesLogging {
                 'root'   => $root,
                 'days'   => $days,
                 // sql.log 는 단계( mes.log.sql )로 거른다 — LOG_LEVEL 을 높여도 빠지지 않게 debug 고정 ( 12-03 )
-                'level'  => $ch === 'mes_sql' ? 'debug' : ($level === 'debug' ? env('LOG_LEVEL', 'debug') : $level),
+                'level'  => $ch === 'mes_sql' ? 'debug' : ($level === 'debug' ? config('logging.channels.single.level', 'debug') : $level),   // LOG_LEVEL — 설정 캐시 뒤 env() 는 비므로 config 로 ( 12-07 )
                 'tap'    => $tap,
             ]]);
         }

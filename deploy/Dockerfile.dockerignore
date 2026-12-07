@@ -1,0 +1,17 @@
+# 운영 빌드( deploy/Dockerfile )에서만 쓰는 제외 목록 ( 12-04 ) — 개발 빌드는 루트 .dockerignore
+#   무거운 것 · 비밀만 빼고 src · packages 는 보낸다
+.git
+docs
+mysql-data
+**/node_modules
+src/vendor
+src/.env
+src/.env.*
+!src/.env.example
+src/storage
+src/bootstrap/cache/*.php
+src/public/hot
+src/public/build
+src/public/storage
+src/_ide_helper.php
+src/tests
