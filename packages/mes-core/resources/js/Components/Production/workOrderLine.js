@@ -26,7 +26,7 @@ export const toOps = (list) => list.map(({ equipment_idx, worker_idx, crews, ...
 
 export const blankLine = (extra = {}) => ({
     _key: nextKey(), work_order_idx: null, wo_no: '', lot_no: '', status: 'WAIT', source: 'MANUAL',
-    item_idx: '', target_qty: '', scan_qty: 1, lot_rule_idx: '', routing_idx: '', ops: [], sources: [],
+    item_idx: '', target_qty: '', scan_qty: 1, run_qty_mode: '', lot_rule_idx: '', routing_idx: '', ops: [], sources: [],
     spec_unit: '',          // 품목 단위 ( 줄 목록 「50 EA」 — 12-02 )
     bom: null,              // 품목을 새로 고를 때 받은 BOM 미리보기
     savedMaterials: [],     // 저장된 줄의 자재 사본
@@ -43,7 +43,7 @@ export const blankLine = (extra = {}) => ({
 // 서버의 줄( toForm ) → 화면 줄
 export const lineFromServer = (o) => blankLine({
     work_order_idx: o.work_order_idx, wo_no: o.wo_no, lot_no: o.lot_no, status: o.status, source: o.source,
-    item_idx: o.item_idx, target_qty: String(o.target_qty), scan_qty: String(o.scan_qty),
+    item_idx: o.item_idx, target_qty: String(o.target_qty), scan_qty: String(o.scan_qty), run_qty_mode: o.run_qty_mode ?? '',
     lot_rule_idx: o.lot_rule_idx ?? '', routing_idx: o.routing_idx ?? '',
     ops: toOps(o.ops), sources: o.sources.map(s => ({ ...s, qty: String(s.qty_in) })),
     savedMaterials: o.materials ?? [], savedItem: o.item_spec ? `${o.item_code} ${o.item_name} · ${o.item_spec}` : `${o.item_code} ${o.item_name}`,
@@ -92,6 +92,7 @@ export const linePayload = (l) => ({
     item_idx:     l.item_idx === '' ? null : Number(l.item_idx),
     target_qty:   l.target_qty === '' ? null : l.target_qty,
     scan_qty:     l.scan_qty === '' ? null : l.scan_qty,
+    run_qty_mode: l.run_qty_mode || null,   // 실적 기본 수량 ( 12-08 )
     lot_rule_idx: l.lot_rule_idx === '' ? null : Number(l.lot_rule_idx),
     routing_idx:  l.routing_idx === '' ? null : Number(l.routing_idx),
     ops: l.ops.map(o => ({

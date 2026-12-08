@@ -111,7 +111,7 @@ const barStyle = (it) => it._sheet ? sheetBarStyle(it, today) : it._draft
     : { ...planBarStyle(it.display_status), ...(isMine(it) ? { outline: `2px solid ${COLORS.gray800}`, outlineOffset: '-2px' } : {}) };
 const barText  = (it) => it._sheet ? sheetBarText(it) : it._draft
     ? `${props.sheetNo || '작성 중'} · ${props.title || T.empty}`
-    : `${it.item_name} ${fmtNum(it.qty)}${it.spec_unit ? ' ' + it.spec_unit : ''} · ${it.partner_summary || it.order_summary || ''}`;
+    : `${it.item_name} ${fmtNum(it.qty)}${it.spec_unit ? ' ' + it.spec_unit : ''} · ${it.partner_summary || it.order_summary || '수주 없음'}`;
 const barTitle = (it) => it._sheet ? sheetBarTitle(it, today, fmtNum) : it._draft
     ? `${T.self} ( ${props.sheetNo || '작성 중'} )\n${draft.start} ~ ${draft.end} · ${days.value}일\n${props.title}`
     : `${it.plan_no} · ${planStatusLabel(it.display_status)}${isMine(it) ? ' · 이 지시서의 출처 계획' : ''}\n${it.start_date} ~ ${it.end_date}\n${withSpec(`${it.item_code} ${it.item_name}`, it.item_spec)}\n계획 ${fmtNum(it.qty)} · 지시 ${fmtNum(it.directed_qty)} · 남은 ${fmtNum(it.remain_qty)}`;

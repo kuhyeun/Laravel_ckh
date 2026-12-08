@@ -15,8 +15,8 @@ use MesCore\Auth\Middleware\UserAuth;
 Route::prefix('common')->name('common.')->middleware([UserAuth::class])->group(function() {
     Route::get('/codes', [CommonCodeController::class, 'codes'])->name('codes');
 
-    // 자사 로고 ( 11-27 · 상단 · 모니터링 머리 — 자사정보관리 권한과 무관하게 보기만 · ?v= 는 캐시 깨기 )
-    Route::get('/company-logo', fn () => app(\MesCore\Config\Services\SiteConfigService::class)->imageResponse('logo'))->name('companyLogo');
+    // 자사 로고 ( 11-27 · 상단 · 모니터링 머리 — 자사정보관리 권한과 무관하게 보기만 · ?v= 는 캐시 깨기 · v 가 있으면 브라우저가 저장해 둔다 12-08 )
+    Route::get('/company-logo', fn () => app(\MesCore\Config\Services\SiteConfigService::class)->imageResponse('logo', request()->filled('v')))->name('companyLogo');
 
     // 품목 고르기( ItemPicker 서버 모드 ) — 30개씩 · 찾기 · 고른 값 이름
     Route::get('/items/search', [ItemSearchController::class, 'search'])->name('items.search');

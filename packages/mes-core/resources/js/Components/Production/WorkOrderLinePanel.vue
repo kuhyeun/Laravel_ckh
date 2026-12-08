@@ -4,12 +4,12 @@
      - 공정 탭 : 라우팅의 사본 — 끌어서 순서 · 추가 · 삭제 · 설비( 공정의 후보 ) · 작업자 · 공정 기한 · 초중종. 라우팅 원본은 그대로
      - 자재 탭 : BOM 사본 보기 ( 소요 = 개당 × 지시 수량, 현재고 참고 ) · [출고 →]
      - 수주 연결 : 분할 · 병합. 수주 줄마다 담은 수량 · 추가한 사람 · 일시( 병합 이력 )
-     - 대기면 전부, 진행이면 공정 기한 · 작업자만, 완료 · 취소는 읽기 전용
+     - 대기면 전부, 진행이면 실적 기본 수량 · 공정 기한 · 작업자만, 완료 · 취소는 읽기 전용
      - line 은 부모( 지시서 )의 줄 객체 — 여기서 직접 고친다
      - 탭 내용은 이 패널 높이 안에서 스크롤 ( 부모가 높이를 정함 ) -->
 <template>
     <div class="text-sm flex flex-col min-h-0">
-        <div class="flex gap-1 border-b shrink-0">
+        <div class="flex items-end gap-1 h-9 border-b shrink-0">
             <button v-for="t in TABS" :key="t.key" type="button"
                 class="px-3 py-1.5 -mb-px border-b-2 text-sm transition-colors"
                 :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
@@ -63,6 +63,13 @@
                     <BaseInput v-model="line.target_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
                     <p v-if="errors.target_qty" class="err">{{ errors.target_qty[0] }}</p>
                 </div>
+                <!-- 실적 기본 수량 ( 12-08 ) : 실적 등록 창의 양품 수량에 미리 넣을 값 — 진행 중에도 바꿀 수 있다 -->
+                <div>
+                    <label class="lbl">실적 기본 수량</label>
+                    <BaseSelect v-model="line.run_qty_mode" :options="runQtyOptions" class="w-full" :disabled="!runEditable"
+                        title="공정 실적을 등록할 때( 공정흐름표 바코드 · 실적 등록 버튼 ) 양품 수량에 미리 들어갈 값입니다. 지시 수량 전체 = 아직 실적을 넣지 않은 남은 수량" />
+                    <p v-if="errors.run_qty_mode" class="err">{{ errors.run_qty_mode[0] }}</p>
+                </div>
                 <div v-if="SHOW_SCAN_QTY">
                     <label class="lbl">회당 상승 수량</label>
                     <BaseInput v-model="line.scan_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
@@ -96,22 +103,7 @@
                     <span class="text-xs font-semibold text-gray-500">수주 연결</span>
                     <span class="text-xs text-gray-400">( 분할 · 병합 — 수주 품목마다 이 품목에 담는 수량 )</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="structEditable" size="sm" variant="secondary" :disabled="!line.item_idx" @click="togglePicker">+ 수주 품목</BaseButton>
-                </div>
-                <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40">
-                    <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                    <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 품목으로 담을 수 있는 확정 수주 품목이 없습니다.</p>
-                    <table v-else class="w-full text-xs">
-                        <tbody>
-                            <tr v-for="l in pickable" :key="l.sales_order_line_idx" class="border-t border-blue-100">
-                                <td class="px-2 py-1">{{ l.order_no }} #{{ l.line_no }}</td>
-                                <td class="px-2 py-1">{{ l.partner_name }}</td>
-                                <td class="px-2 py-1">납품 {{ l.due_date }}</td>
-                                <td class="px-2 py-1 text-right">남은 {{ fmt(l.remaining) }}</td>
-                                <td class="px-2 py-1 text-right"><button type="button" class="text-blue-700 hover:underline" @click="addSource(l)">담기</button></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <BaseButton v-if="structEditable" size="sm" variant="secondary" :disabled="!line.item_idx" @click="openOrderLines">+ 수주 품목</BaseButton>
                 </div>
                 <div class="border rounded overflow-x-auto">
                     <table class="w-full min-w-[832px] table-fixed text-xs">
@@ -269,19 +261,21 @@
 
 <script setup>
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
-import { ref, reactive, computed, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import MultiSelect from '@core/Components/Common/MultiSelect.vue';   // 설비 · 작업자 여러 개 ( 11-25 )
+import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { woStatusLabel, woStatusColor, processKindLabel, isIfl, opSeqLabels } from '@core/Components/Production/productionCodes';
 import { usePage } from '@inertiajs/vue3';
 const IFL_KEYS = [{ key: 'insp_first', label: '초물' }, { key: 'insp_middle', label: '중물' }, { key: 'insp_last', label: '종물' }];
-import { blankOp, blankCrew, toOps, applyItemDefaults, sameRouting, applyOrderRouting } from '@core/Components/Production/workOrderLine';
+import { blankOp, blankCrew, toOps, applyItemDefaults, applyOrderRouting } from '@core/Components/Production/workOrderLine';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import ProcessPicker from '@core/Components/Common/ProcessPicker.vue';
 import { withSpec, fmtNum } from '@core/Utils/format';
@@ -308,7 +302,7 @@ const tab       = ref('basic');
 const fileCount = ref(0);
 
 // 다른 줄을 고르면 기본 탭부터
-watch(() => props.line._key, () => { tab.value = 'basic'; picker.open = false; fileCount.value = 0; });
+watch(() => props.line._key, () => { tab.value = 'basic'; fileCount.value = 0; });
 // 오류가 오면 그 탭으로
 watch(() => props.errors, (e) => {
     const first = Object.keys(e ?? {})[0];
@@ -329,6 +323,8 @@ const routingOptions = computed(() => {
     }
     return opts;
 });
+// 빈칸은 이 기능 전에 만든 지시( 값 없음 )일 때만
+const runQtyOptions  = computed(() => [...(props.line.run_qty_mode ? [] : [{ value: '', label: '빈칸 ( 직접 입력 )' }]), { value: 'ALL', label: '지시 수량 전체' }, { value: 'ONE', label: '1개' }]);
 const ruleOptions    = computed(() => props.ctx.lot.rules.map(r => ({ value: r.lot_rule_idx, label: `${r.lot_rule_name} ( ${r.rule_type === 'PRODUCE_END' ? '종료일' : '생산일'} )` })));
 
 const procOf = (o) => props.ctx.processes.find(p => Number(p.process_idx) === Number(o.process_idx));
@@ -410,34 +406,33 @@ async function onRoutingChange(v) {
 }
 
 // ---- 수주 연결 ( 같은 품목 ) ----
-const picker = reactive({ open: false, loading: false, lines: [] });
-// 공정 순서가 첫 수주 줄과 다른 줄은 담지 않는다 ( 따로 지시 )
-const pickable = computed(() => picker.lines.filter(l => !props.line.sources.some(s => s.sales_order_line_idx === l.sales_order_line_idx) && sameRouting(props.line, l)));
+const modalStore = useModalStore();
 const sourceSum = computed(() => props.line.sources.reduce((s, x) => s + num(x.qty), 0));
-async function togglePicker() {
-    if (picker.open) { picker.open = false; return; }
-    picker.open = true; picker.loading = true;
-    try {
-        const { data } = await window.axios.get(route('production.workOrder.soLines'), { params: { item_idx: props.line.item_idx, work_order_idx: props.line.work_order_idx || undefined } });
-        picker.lines = data.lines ?? [];
-    } finally {
-        picker.loading = false;
-    }
+// 큰 찾기 창 ( 12-08 ) — 이 품목의 수주 줄만 · 공정 · 자재가 첫 수주 줄과 다르면 담지 않는다 ( 따로 지시 )
+function openOrderLines() {
+    const line = props.line, f = line.sources[0];
+    modalStore.open(OrderLinePick, {
+        modalTitle: '수주 품목 찾기',
+        kind: 'workOrder', single: true,
+        itemIdx: Number(line.item_idx), workOrderIdx: line.work_order_idx ?? null,
+        baseLine: f ? { item_idx: Number(line.item_idx), routing_key: f.routing_key, material_key: f.material_key } : null,
+        exclude: line.sources.map(s => s.sales_order_line_idx),
+        onPickMany: (list) => addSources(line, list),
+    }, { size: 'xl' });
 }
-async function addSource(l) {
+async function addSources(line, list) {
     // 처음 담는 수주 줄 : 공정을 그 줄의 수주 공정으로 ( 대기 · 공정 구성을 바꿀 수 있을 때 )
-    if (!props.line.sources.length && structEditable.value) {
+    if (!line.sources.length && structEditable.value) {
         const r = await showAlert('수주 품목 담기', '공정 · 자재 탭을 이 수주 품목의 공정 · 자재로 다시 채웁니다. 지금 공정 구성은 사라집니다.', 'question', 'confirm');
         if (!r.isConfirmed) return;
         try {
-            await applyOrderRouting(props.line, l.sales_order_line_idx);
+            await applyOrderRouting(line, list[0].sales_order_line_idx);
         } catch (e) {
             showAlert('수주 품목 담기', '수주 공정을 불러오지 못했습니다.', 'error');
             return;
         }
     }
-    props.line.sources.push({ ...l, qty: String(l.remaining) });
-    picker.open = false;
+    line.sources.push(...list.map(l => ({ ...l, qty: String(l.remaining) })));
 }
 
 // ---- 오류 ----

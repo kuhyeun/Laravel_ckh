@@ -307,6 +307,21 @@ onMounted(async () => {
         if (row) emit('row-click', row, ev.columnName);   // 두 번째 = 누른 칸 이름 ( 칸마다 다른 동작 — 11-25 )
     });
 
+    // 트리를 펼쳐도 트리 칸 너비는 그대로 ( 12-08 )
+    //   TUI 는 펼칠 때 하위 행 글자에 맞춰 트리 칸을 넓힌다 — formatter 의 HTML 태그까지 글자로 재서 훌쩍 넓어지고 접어도 안 줄었다
+    //   expand 는 넓히기 전에 온다 → 그때 너비를 기억했다가 화면을 그리기 전에 되돌린다 ( 끌어서 바꾼 너비도 그대로 )
+    let treeWidth = null;
+    if (treeColumn) grid?.on('expand', () => {
+        const col = grid.store?.column?.allColumnMap?.[treeColumn];
+        if (!col || treeWidth) return;   // 여러 행을 한꺼번에 펼치면 처음 너비만
+        treeWidth = { baseWidth: col.baseWidth, fixedWidth: col.fixedWidth };
+        queueMicrotask(() => {
+            const now = grid.store?.column?.allColumnMap?.[treeColumn];
+            if (now) Object.assign(now, treeWidth);
+            treeWidth = null;
+        });
+    });
+
     ['check', 'uncheck', 'checkAll', 'uncheckAll'].forEach(ev => grid?.on(ev, emitSelect));
     if (props.settingKey) grid?.on('columnResize', onColumnResize);
     gridContainer.value?.addEventListener('mousedown', onResizeHandleDown, true);

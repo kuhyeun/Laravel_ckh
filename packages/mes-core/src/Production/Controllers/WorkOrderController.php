@@ -46,6 +46,7 @@ class WorkOrderController extends Controller {
         'lines.*.item_idx'          => '품목',
         'lines.*.target_qty'        => '지시 수량',
         'lines.*.scan_qty'          => '회당 상승 수량',
+        'lines.*.run_qty_mode'      => '실적 기본 수량',
         'lines.*.lot_rule_idx'      => 'LOT 규칙',
         'lines.*.ops'               => '공정',
         'lines.*.ops.*.process_idx' => '공정',
@@ -249,6 +250,7 @@ class WorkOrderController extends Controller {
             ],
             'workers'   => User::pickable()->orderBy('user_name')->get(['account_idx', 'user_id', 'user_name']),
             'today'     => now()->toDateString(),
+            'run_qty_default' => app(\MesCore\Basic\Services\PolicyService::class)->get('production.run_qty_default'),   // 새 줄의 실적 기본 수량 ( 12-08 )
             // 자재 탭의 [출고] — 자재출고 화면 권한이 있을 때만 그 화면 주소
             'issue_url' => $permissions->canPageForMe('Production/MaterialIssue', 'can_read')
                 ? Menu::where('page_component', 'Production/MaterialIssue')->orderByRaw("read_only = 'N' DESC")->value('url_path') : null,
@@ -317,6 +319,7 @@ class WorkOrderController extends Controller {
             'lines.*.item_idx'                       => 'required|integer',
             'lines.*.target_qty'                     => 'required|numeric|gt:0|max:999999999999',
             'lines.*.scan_qty'                       => 'nullable|numeric|gt:0|max:999999999999',
+            'lines.*.run_qty_mode'                   => 'nullable|in:ONE,ALL',   // 실적 기본 수량 ( 12-08 )
             'lines.*.lot_rule_idx'                   => 'nullable|integer',
             'lines.*.routing_idx'                    => 'nullable|integer',
             'lines.*.ops'                            => 'required|array|min:1|max:100',
@@ -543,6 +546,9 @@ class WorkOrderController extends Controller {
         return [
             'sales_order_line_idx' => $l->sales_order_line_idx,
             'item_idx'             => $l->item_idx,
+            'item_code'            => $l->item?->item_code,   // 수주 품목 찾기 창 ( 12-08 )
+            'item_name'            => $l->item?->item_name,
+            'item_spec'            => $l->item?->spec,
             'item_label'           => $l->item ? \MesCore\Config\Models\Item::labelOf($l->item) : null,
             'order_no'             => $l->order?->order_no,
             'line_no'              => $l->line_no,
@@ -586,6 +592,7 @@ class WorkOrderController extends Controller {
             'lot_rule_idx'   => $w->lot_rule_idx,
             'target_qty'     => (float) $w->target_qty,
             'scan_qty'       => (float) $w->scan_qty,
+            'run_qty_mode'   => $w->run_qty_mode,
             'start_date'     => $w->start_date?->toDateString(),
             'due_date'       => $w->due_date?->toDateString(),
             'status'         => $w->status,

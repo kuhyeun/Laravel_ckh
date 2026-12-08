@@ -26,6 +26,8 @@ class HandleInertiaRequests extends Middleware {
                     'user_name'   => Auth::user()->user_name
                 ] : null,
             ],
+            // 상단 로그인 정보 창의 사번 · 부서 · 직급 ( 12-08 · 화면을 그릴 때만 읽는다 )
+            'myProfile'   => fn () => Auth::check() ? $this->myProfile() : null,
             // 세션 유효시간( 분 ) — 화면이 마지막 요청 + 이 시간으로 만료를 미리 안내한다 ( SessionWatcher )
             'session'     => Auth::check() ? ['lifetime' => (int) config('session.lifetime')] : null,
             'userMenu'    => $payload['menus'],
@@ -54,6 +56,16 @@ class HandleInertiaRequests extends Middleware {
         } catch (\Throwable $e) {
             return ['name' => null, 'logo' => null];
         }
+    }
+
+    // 사번 · 부서 · 직급 ( 사용자관리 · 부서 · 직급은 공통코드 이름 )
+    private function myProfile(): array {
+        $u     = Auth::user();
+        $names = !$u->dept_code && !$u->position_code ? collect() : \Illuminate\Support\Facades\DB::table('system_code')
+            ->where(fn ($q) => $q->where('system_code_group_key', 'DEPT')->where('system_code_key', $u->dept_code))
+            ->orWhere(fn ($q) => $q->where('system_code_group_key', 'POSITION')->where('system_code_key', $u->position_code))
+            ->pluck('system_code_name', 'system_code_group_key');
+        return ['emp_no' => $u->emp_no, 'dept_name' => $names->get('DEPT'), 'position_name' => $names->get('POSITION')];
     }
 
     private function getMenuPayload(): array {

@@ -1,6 +1,7 @@
 <!-- 생산계획 등록 / 수정 ( 모달 본체 ) — docs/생산계획-설계.md
      - 계획 하나 = 품목 하나 · 기간 · 수주 줄 여럿 ( 담을 수량은 줄마다 · 계획 수량 = 합 )
-     - [+ 수주 줄 담기] : 확정 · 진행 중 · 계획 안 잡힌 수량이 있는 줄 — 수정 때는 첫 줄과 품목 · 공정 · 자재가 같은 줄만 ( 그대로 작업지시 줄 하나가 된다 )
+     - [+ 품목] ( 12-08 ) : 수주 없이 품목으로 — 품목마다 계획 한 건( 출처 없음 · 공정 · 자재는 품목 것 ) · [+ 품목] [+ 수주 품목] 모두 큰 찾기 창( ItemSearchModal · OrderLinePick )
+     - [+ 수주 품목] : 확정 · 진행 중 · 계획 안 잡힌 수량이 있는 줄 — 수정 때는 첫 줄과 품목 · 공정 · 자재가 같은 줄만 ( 그대로 작업지시 줄 하나가 된다 )
      - 새 계획 ( 12-03 ) : 여러 품목을 섞어 담을 수 있다 → 저장하면 품목 · 공정 · 자재가 같은 줄끼리 계획 여러 건 ( 서버 ProductionPlanService::saveMany )
          표에 「계획」 칸( 1 · 2 … — 같은 품목끼리는 하나의 계획 ) · 표 위에 계획별 합계( 번호 · 품목 · 수량 합 ) · 공정 · 자재 고치기는 계획이 한 건일 때만 ( 여러 건이면 저장한 뒤 계획마다 )
      - [공정] · [자재] : 담긴 수주 줄 전부의 공정 · 자재를 같이 고친다 ( 수주 화면과 같은 창 — [적용] 하면 바로 저장 · 작업지시가 생기면 잠김 )
@@ -18,7 +19,7 @@
                 </FormField>
                 <FormField label="품목">
                     <p v-if="groups.length > 1" class="h-[30px] flex items-center text-gray-700 truncate" :title="groups.map(g => g.label).join('\n')">{{ itemCount }}개 품목 · 계획 <b class="mx-0.5 text-blue-700">{{ groups.length }}</b>건으로 나눠 등록</p>
-                    <p v-else class="h-[30px] flex items-center text-gray-700 truncate" :title="itemLabel">{{ itemLabel || '수주 품목을 담으면 정해집니다' }}</p>
+                    <p v-else class="h-[30px] flex items-center text-gray-700 truncate" :title="itemLabel">{{ itemLabel || '품목을 담으면 정해집니다' }}</p>
                 </FormField>
                 <FormField label="생산 시작일" required :error="errors.start_date">
                     <BaseDatePicker v-model="form.start_date" class="w-full" :disabled="readonly" @update:model-value="onStartChange" />
@@ -34,15 +35,18 @@
                 </FormField>
             </div>
 
-            <!-- 담긴 수주 줄 -->
+            <!-- 담긴 수주 품목 · 품목 -->
             <section class="mt-4">
                 <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold text-gray-500">수주 품목 <span class="text-red-500">*</span></span>
-                    <span v-if="groups.length > 1" class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 {{ groups.length }}건 — 같은 품목끼리는 하나의 계획이 됩니다.</span>
+                    <span class="text-xs font-semibold text-gray-500">품목 리스트 <span class="text-red-500">*</span></span>
+                    <span v-if="groups.length > 1" class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 {{ groups.length }}건</span>
                     <span v-else class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 수량 <b class="text-gray-700">{{ fmtNum(totalQty) }}</b> {{ unit }}</span>
-                    <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 수주 품목은 바꿀 수 없고 수량만 )</span>
+                    <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 품목은 바꿀 수 없고 수량만 )</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="!readonly && canChangeLines" size="sm" variant="secondary" @click="togglePicker">{{ picking ? '접기' : '+ 수주 품목 담기' }}</BaseButton>
+                    <template v-if="!readonly && canChangeLines">
+                        <BaseButton v-if="canAddItem" size="sm" variant="secondary" title="수주 없이 품목으로 계획을 잡습니다" @click="openItems">+ 품목</BaseButton>
+                        <BaseButton v-if="canAddOrder" size="sm" variant="secondary" title="확정 수주 품목 중 아직 계획을 안 잡은 것" @click="openOrderLines">+ 수주 품목</BaseButton>
+                    </template>
                 </div>
                 <p v-if="errors.sources" class="text-xs text-red-500 mb-1">{{ errors.sources[0] }}</p>
                 <!-- 계획별 합계 ( 12-03 · 저장하면 생길 계획 — 번호 · 품목 · 수량 합 ) -->
@@ -51,7 +55,8 @@
                         <span class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-semibold" :class="GROUP_CLASS[k % GROUP_CLASS.length]">{{ k + 1 }}</span>
                         <span class="max-w-[16rem] truncate">{{ g.name }}</span>
                         <b class="tabular-nums text-gray-900">{{ fmtNum(g.qty) }}</b><span class="text-gray-400">{{ g.unit }}</span>
-                        <span v-if="g.count > 1" class="text-gray-400">( 수주 {{ g.count }} )</span>
+                        <span v-if="!g.order" class="text-gray-400">( 수주 없음 )</span>
+                        <span v-else-if="g.count > 1" class="text-gray-400">( 수주 {{ g.count }} )</span>
                     </span>
                 </div>
 
@@ -71,15 +76,15 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-if="!form.sources.length"><td :colspan="(!readonly && canChangeLines ? 8 : 7) + (multi ? 1 : 0)" class="px-2 py-4 text-center text-gray-400">수주 품목을 담으세요.</td></tr>
+                            <tr v-if="!form.sources.length"><td :colspan="(!readonly && canChangeLines ? 8 : 7) + (multi ? 1 : 0)" class="px-2 py-4 text-center text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 담으세요.</td></tr>
                             <!-- 글자 칸은 입력 칸( sm 30px )과 같은 줄 높이 · 세로 가운데 — 오류 문구가 붙어도 글자는 입력 칸 높이에 맞춰 위쪽 -->
-                            <tr v-for="(s, i) in form.sources" :key="s.sales_order_line_idx" class="border-t align-top">
+                            <tr v-for="(s, i) in form.sources" :key="isItemRow(s) ? `i${s.item_idx}` : s.sales_order_line_idx" class="border-t align-top">
                                 <td v-if="multi" class="px-2 text-center py-1 leading-[30px]"><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-semibold" :class="GROUP_CLASS[(groupNo(s) - 1) % GROUP_CLASS.length]">{{ groupNo(s) }}</span></td>
-                                <td class="px-2 whitespace-nowrap py-1 leading-[30px]">{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></td>
+                                <td class="px-2 whitespace-nowrap py-1 leading-[30px]"><span v-if="isItemRow(s)" class="text-gray-400">수주 없음</span><template v-else>{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></template></td>
                                 <td class="px-2 truncate py-1 leading-[30px]" :title="`${s.item_code} ${s.item_name}${s.item_spec ? ' · ' + s.item_spec : ''}`">{{ s.item_name }} <span class="text-gray-400">[{{ s.item_code }}]</span></td>
                                 <td class="px-2 truncate py-1 leading-[30px]" :title="s.partner_name">{{ s.partner_name }}</td>
                                 <td class="px-2 text-center py-1 leading-[30px]">{{ s.due_date }}</td>
-                                <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmtNum(s.order_qty) }}</td>
+                                <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ isItemRow(s) ? '' : fmtNum(s.order_qty) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                     <p v-if="srcErr(i)" class="text-[11px] text-red-500">{{ srcErr(i) }}</p>
@@ -93,45 +98,11 @@
                     </table>
                 </div>
 
-                <!-- 수주 품목 고르기 -->
-                <div v-if="picking" class="mt-2 border rounded border-blue-200">
-                    <div class="flex items-center gap-2 p-2 border-b bg-blue-50/40">
-                        <KeywordField v-model="lineKeyword" v-model:field="lineKeywordField" :fields="LINE_FIELDS" @enter="loadLines" />
-                        <BaseButton size="sm" variant="secondary" :disabled="linesLoading" @click="loadLines">찾기</BaseButton>
-                        <span class="text-xs text-gray-400">{{ isEdit && form.sources.length ? '같은 품목 · 같은 공정 · 자재인 수주 품목만 담을 수 있습니다' : '계획 안 잡힌 수량이 있는 확정 수주 품목 · 여러 품목을 담으면 품목별로 계획이 나뉩니다' }}</span>
-                    </div>
-                    <div class="max-h-56 overflow-auto">
-                        <table class="w-full min-w-[760px] table-fixed text-xs">
-                            <colgroup>
-                                <col class="w-36"> <col class="w-44"> <col> <col class="w-24"> <col class="w-24"> <col class="w-20"> <col class="w-20">   <!-- 고객 w-28 → w-44 ( 12-03 · 너무 좁았다 ) -->
-                            </colgroup>
-                            <thead class="bg-gray-50 text-gray-500 sticky top-0">
-                                <tr>
-                                    <th class="px-2 py-1.5 text-left">수주</th><th class="px-2 py-1.5 text-left">고객</th><th class="px-2 py-1.5 text-left">품목</th>
-                                    <th class="px-2 py-1.5">납기</th><th class="px-2 py-1.5 text-right">수주 수량</th><th class="px-2 py-1.5 text-right">계획됨</th><th class="px-2 py-1.5 text-right">남은</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-if="linesLoading"><td colspan="7" class="px-2 py-4 text-center text-gray-400">불러오는 중…</td></tr>
-                                <tr v-else-if="!pickable.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">담을 수 있는 수주 품목이 없습니다.</td></tr>
-                                <tr v-for="l in pickable" v-else :key="l.sales_order_line_idx" class="border-t"
-                                    :class="l._why ? 'text-gray-400' : 'cursor-pointer hover:bg-blue-50'" :title="l._why" @click="!l._why && addLine(l)">
-                                    <td class="px-2 py-1 whitespace-nowrap">{{ l.order_no }} <span class="text-gray-400">#{{ l.line_no }}</span></td>
-                                    <td class="px-2 py-1 truncate" :title="l.partner_name">{{ l.partner_name }}</td>
-                                    <td class="px-2 py-1 truncate">{{ l.item_name }} <span class="text-gray-400">[{{ l.item_code }}]</span><span v-if="l._why" class="ml-1 text-[11px] text-amber-600">( {{ l._why }} )</span></td>
-                                    <td class="px-2 py-1 text-center">{{ l.due_date }}</td>
-                                    <td class="px-2 py-1 text-right">{{ fmtNum(l.order_qty) }}</td>
-                                    <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.planned_qty) }}</td>
-                                    <td class="px-2 py-1 text-right font-semibold" :class="l._why ? '' : 'text-blue-700'">{{ fmtNum(l.remain_qty) }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
             </section>
 
             <!-- 공정 · 자재 ( 담긴 수주 줄의 것 ) -->
-            <p v-if="groups.length > 1" class="mt-4 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60 text-xs text-gray-500">계획이 {{ groups.length }}건으로 나뉩니다. 공정 · 자재는 저장한 뒤 계획마다 열어 고치세요.</p>
+            <p v-if="groups.length > 1" class="mt-4 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60 text-xs text-gray-500">계획이 {{ groups.length }}건으로 나뉩니다. 수주 품목의 공정 · 자재는 저장한 뒤 계획마다 열어 고치세요.</p>
+            <p v-else-if="form.sources.length && isItemRow(form.sources[0])" class="mt-4 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60 text-xs text-gray-500">수주 없이 잡은 계획입니다. 작업지시를 만들 때 품목에 등록된 공정 · 자재를 불러옵니다.</p>
             <section v-else-if="form.sources.length" class="mt-4 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60 flex items-center gap-3">
                 <span class="text-xs font-semibold text-gray-500">공정 · 자재</span>
                 <span class="text-xs text-gray-400">담긴 수주 품목 {{ form.sources.length }}개의 공정 · 자재를 같이 고칩니다 ( [적용] 하면 바로 저장 )</span>
@@ -162,10 +133,11 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
-import KeywordField from '@core/Components/Common/KeywordField.vue';
+import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
 import OrderLineRoutingForm from '@core/Components/Order/OrderLineRoutingForm.vue';
 import OrderLineMaterialForm from '@core/Components/Order/OrderLineMaterialForm.vue';
@@ -192,7 +164,7 @@ const isEdit = computed(() => !!props.plan?.production_plan_idx);
 const form = reactive({
     production_plan_idx: props.plan?.production_plan_idx ?? null, plan_no: '', status: 'PLANNED',
     start_date: props.presetDate || '', end_date: props.presetDate || '', remark: '',
-    sources: [],   // [{ sales_order_line_idx, order_no, line_no, partner_name, due_date, order_qty, qty, directed_qty, item_*, routing_key?, material_key? }]
+    sources: [],   // [{ sales_order_line_idx, order_no, line_no, partner_name, due_date, order_qty, qty, directed_qty, item_*, routing_key?, material_key? }] · 수주 없는 품목 줄( 12-08 )은 sales_order_line_idx 가 없다
 });
 const item     = ref(null);   // 품목 ( 첫 줄 )
 const directed = ref(0);
@@ -202,7 +174,9 @@ const itemLabel = computed(() => item.value ? withSpec(`${item.value.item_code} 
 const unit      = computed(() => item.value?.spec_unit ?? '');
 const totalQty  = computed(() => form.sources.reduce((a, s) => a + (Number(s.qty) || 0), 0));
 // 새 계획의 묶음 ( 12-03 ) : 품목 · 공정 · 자재가 같은 줄끼리 한 계획 — 서버 saveMany 와 같은 열쇠 · 처음 나온 순서
-const groupKey  = (s) => `${s.item_idx}|${s.routing_key ?? ''}|${s.material_key ?? ''}`;
+//   수주 없는 품목 줄은 품목마다 따로
+const isItemRow = (s) => !s.sales_order_line_idx;
+const groupKey  = (s) => isItemRow(s) ? `ITEM|${s.item_idx}` : `${s.item_idx}|${s.routing_key ?? ''}|${s.material_key ?? ''}`;
 const groups    = computed(() => {
     if (isEdit.value) return [];
     const map = new Map();
@@ -219,7 +193,7 @@ const groupNo   = (s) => groups.value.findIndex(g => g.key === groupKey(s)) + 1;
 const groupSums = computed(() => groups.value.map(g => {
     const rows = form.sources.filter(s => groupKey(s) === g.key);
     const f = rows[0] ?? {};
-    return { key: g.key, label: g.label, name: f.item_name ?? '', unit: f.spec_unit ?? '', count: rows.length, qty: rows.reduce((a, s) => a + (Number(s.qty) || 0), 0) };
+    return { key: g.key, label: g.label, name: f.item_name ?? '', unit: f.spec_unit ?? '', count: rows.length, order: !isItemRow(f), qty: rows.reduce((a, s) => a + (Number(s.qty) || 0), 0) };
 }));
 const GROUP_CLASS = ['bg-blue-100 text-blue-700', 'bg-amber-100 text-amber-800', 'bg-green-100 text-green-700', 'bg-purple-100 text-purple-700', 'bg-pink-100 text-pink-700', 'bg-teal-100 text-teal-700'];
 
@@ -235,72 +209,46 @@ function onStartChange(v) {
     if (v && (!form.end_date || form.end_date < v)) form.end_date = v;
 }
 
-// ---- 수주 줄 담기 ----
-const picking      = ref(false);
-const orderLines   = ref([]);
-const lineKeyword  = ref('');
-const lineKeywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
-const LINE_FIELDS  = [{ value: 'order_no', label: '수주번호' }, { value: 'partner_name', label: '고객사' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
-const linesLoading = ref(false);
-const firstKeys    = ref(null);   // 첫 줄의 공정 · 자재 열쇠 ( 같은 것만 담는다 — 모르면 서버가 검사 )
-async function loadLines() {
-    linesLoading.value = true;
-    try {
-        const { data } = await window.axios.get(route('production.plan.orderLines'), { params: {
-            keyword: lineKeyword.value.trim() || undefined,
-            search_field: lineKeyword.value.trim() ? (lineKeywordField.value || undefined) : undefined,
-            item_idx: isEdit.value ? (item.value?.item_idx || undefined) : undefined,   // 새 계획은 여러 품목 ( 12-03 )
-            exclude_plan_idx: form.production_plan_idx || undefined,
-        } });
-        orderLines.value = data.lines ?? [];
-        if (form.sources.length && !firstKeys.value) {
-            const f = orderLines.value.find(l => l.sales_order_line_idx === form.sources[0].sales_order_line_idx);
-            if (f) firstKeys.value = { r: f.routing_key, m: f.material_key };
-        }
-    } catch (e) {
-        errorMsg.value = '수주 품목을 불러오지 못했습니다.';
-    } finally {
-        linesLoading.value = false;
-    }
+// ---- 담기 ( 큰 찾기 창 ) ----
+//   새 계획 : 품목 · 수주 품목을 섞어 여러 개 / 수정 : 계획 하나 = 수주 품목 여럿( 같은 품목 ) 또는 품목 하나
+const canAddItem  = computed(() => !isEdit.value || !form.sources.length);
+const canAddOrder = computed(() => !isEdit.value || !form.sources.some(isItemRow));
+function openItems() {
+    const add = (list) => addRows(list.map(m => ({ item_idx: m.item_idx, item_code: m.item_code, item_name: m.item_name, item_spec: m.spec, spec_unit: m.spec_unit, qty: '', directed_qty: 0 })));
+    modalStore.open(ItemSearchModal, {
+        modalTitle: '품목 찾기',
+        remote: { types: ['PRODUCT'] }, showType: true,
+        exclude: form.sources.filter(isItemRow).map(s => s.item_idx),
+        ...(isEdit.value ? { onPick: (m) => add([m]) } : { multiple: true, onPickMany: add }),
+    }, { size: 'xl' });
 }
-function togglePicker() {
-    picking.value = !picking.value;
-    if (picking.value) loadLines();
+function openOrderLines() {
+    const lines = form.sources.filter(s => !isItemRow(s));
+    modalStore.open(OrderLinePick, {
+        modalTitle: '수주 품목 찾기',
+        single: isEdit.value,
+        itemIdx: isEdit.value && lines.length ? lines[0].item_idx : null,
+        planIdx: form.production_plan_idx,
+        firstIdx: isEdit.value ? (lines[0]?.sales_order_line_idx ?? null) : null,
+        exclude: lines.map(s => s.sales_order_line_idx),
+        onPickMany: (list) => addRows(list.map(l => ({ ...l, qty: l.remain_qty > 0 ? String(l.remain_qty) : '', directed_qty: 0 }))),
+    }, { size: 'xl' });
 }
-// 고를 수 있는 줄 : 이미 담은 줄 빼고 · 첫 줄과 공정 · 자재가 다르면 이유를 붙여 흐리게
-const pickable = computed(() => orderLines.value
-    .filter(l => !form.sources.some(s => s.sales_order_line_idx === l.sales_order_line_idx))
-    .map(l => ({ ...l, _why: !isEdit.value || !form.sources.length || !firstKeys.value ? '' : (l.routing_key !== firstKeys.value.r ? '공정이 다름' : (l.material_key !== firstKeys.value.m ? '자재가 다름' : '')) })));
-function addLine(l) {
-    if (!form.sources.length) {
-        item.value = { item_idx: l.item_idx, item_code: l.item_code, item_name: l.item_name, item_spec: l.item_spec, spec_unit: l.spec_unit };
-        firstKeys.value = { r: l.routing_key, m: l.material_key };
-    }
-    form.sources.push({ ...l, qty: l.remain_qty > 0 ? String(l.remain_qty) : '', directed_qty: 0 });
-    if (form.sources.length === 1) {
-        loadSetup();
-        if (isEdit.value) loadLines();   // 수정 : 같은 품목만 다시 ( 새 계획은 여러 품목이라 그대로 )
-    } else if (!isEdit.value && groups.value.length === 1 && form.sources.length > 1) {
-        loadSetup();   // 같은 묶음 줄이 늘었다 — 공정 · 자재 창이 담긴 줄 전부를 보게
-    }
+function addRows(rows) {
+    form.sources.push(...rows);
+    errors.value = {};
+    syncFirst();
 }
-
-// 줄 빼기 — 다 빼면 품목 · 공정 · 자재 기준을 비우고 전체 수주 줄을 다시 ( 첫 줄을 빼면 다음 줄이 기준 )
 function removeSource(i) {
     form.sources.splice(i, 1);
     errors.value = {};   // 줄 번호가 밀리므로 줄 오류는 비운다
-    if (!form.sources.length) {
-        item.value = null;
-        firstKeys.value = null;
-        setup.value = null;
-        if (picking.value) loadLines();
-        return;
-    }
-    if (i === 0) {
-        firstKeys.value = null;   // 새 첫 줄 기준 — 다시 불러올 때 찾는다
-        loadSetup();
-        if (picking.value) loadLines();
-    }
+    syncFirst();
+}
+// 품목 이름 · 공정 · 자재는 첫 줄 기준
+function syncFirst() {
+    const f = form.sources[0];
+    item.value = f ? { item_idx: f.item_idx, item_code: f.item_code, item_name: f.item_name, item_spec: f.item_spec, spec_unit: f.spec_unit } : null;
+    loadSetup();
 }
 
 // ---- 달력에서 배치 ( 12-07 · 작업지시 등록과 같은 창 ) — 날짜만 채우고 저장은 이 창의 [저장] ----
@@ -319,16 +267,19 @@ function openCalendar() {
 
 // ---- 공정 · 자재 ( 담긴 수주 줄 것 — 첫 줄을 보여 주고 저장은 전부 ) ----
 const setup = ref(null);
+let setupSeq = 0;   // 늦게 온 앞 요청은 버린다
 const sourceIdxs = () => form.sources.map(s => s.sales_order_line_idx);
 async function loadSetup() {
+    const my = ++setupSeq;
     setup.value = null;
-    if (!form.sources.length) return;
+    if (!form.sources.length || groups.value.length > 1 || isItemRow(form.sources[0])) return;
     const [first, ...rest] = sourceIdxs();
     try {
         const { data } = await window.axios.get(route('production.plan.lineSetup', first), { params: { with: rest } });
+        if (my !== setupSeq) return;
         setup.value = { ...data, material: { ...data.material, lines: linkRouting(data.material.lines ?? [], data.routing.lines ?? []) } };
     } catch (e) {
-        errorMsg.value = '수주 품목의 공정 · 자재를 불러오지 못했습니다.';
+        if (my === setupSeq) errorMsg.value = '수주 품목의 공정 · 자재를 불러오지 못했습니다.';
     }
 }
 async function saveSetup(payload, what) {
@@ -380,14 +331,12 @@ onMounted(async () => {
             const p = data.plan;
             Object.assign(form, {
                 plan_no: p.plan_no, status: p.status, start_date: p.start_date, end_date: p.end_date, remark: p.remark ?? '',
-                sources: (p.sources ?? []).map(s => ({ ...s, qty: String(s.qty) })),
+                sources: p.sources?.length ? p.sources.map(s => ({ ...s, qty: String(s.qty) }))
+                    : [{ item_idx: p.item_idx, item_code: p.item_code, item_name: p.item_name, item_spec: p.item_spec, spec_unit: p.spec_unit, qty: String(p.qty), directed_qty: p.directed_qty ?? 0 }],   // 수주 없는 계획
             });
             item.value     = { item_idx: p.item_idx, item_code: p.item_code, item_name: p.item_name, item_spec: p.item_spec, spec_unit: p.spec_unit };
             directed.value = p.directed_qty ?? 0;
             loadSetup();
-        } else if (props.canWrite) {
-            picking.value = true;
-            loadLines();
         }
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '계획을 찾을 수 없습니다. 새로고침하세요.' : '계획을 불러오지 못했습니다.';
@@ -402,7 +351,7 @@ async function save() {
     try {
         const { data } = await window.axios.post(route('production.plan.save'), {
             production_plan_idx: form.production_plan_idx,
-            sources: form.sources.map(s => ({ sales_order_line_idx: s.sales_order_line_idx, qty: s.qty === '' ? null : String(s.qty) })),
+            sources: form.sources.map(s => ({ ...(isItemRow(s) ? { item_idx: s.item_idx } : { sales_order_line_idx: s.sales_order_line_idx }), qty: s.qty === '' ? null : String(s.qty) })),
             start_date: form.start_date || null,
             end_date: form.end_date || null,
             remark: form.remark || null,

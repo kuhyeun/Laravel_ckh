@@ -74,7 +74,7 @@
                         </td>
                         <td class="px-2 py-1">{{ p.plan_no }}</td>
                         <td class="px-2 py-1 text-center">{{ p.start_date }} ~ {{ p.end_date.slice(5) }}</td>
-                        <td class="px-2 py-1 truncate" :title="sourceText(p)">{{ p.order_summary }}</td>
+                        <td class="px-2 py-1 truncate" :title="sourceText(p)">{{ p.order_summary }}<span v-if="!p.order_summary" class="text-gray-400">수주 없음</span></td>
                         <td class="px-2 py-1 truncate" :title="sourceText(p)">{{ p.partner_summary }}</td>
                         <td class="px-2 py-1 truncate" :title="`${p.item_code} ${p.item_name}`">{{ p.item_name }} <span class="text-gray-400">[{{ p.item_code }}]</span></td>
                         <td class="px-2 py-1 text-right">{{ fmtNum(p.qty) }} <span class="text-gray-400">{{ p.spec_unit }}</span></td>
@@ -178,9 +178,9 @@ async function load() {
 }
 // 처음 조회는 검색바가 한 번 쏜다 ( auto-search )
 
-const barText    = (p) => `${p.item_name} ${fmtNum(p.qty)}${p.spec_unit ? ' ' + p.spec_unit : ''} · ${p.partner_summary || p.order_summary}`;
+const barText    = (p) => `${p.item_name} ${fmtNum(p.qty)}${p.spec_unit ? ' ' + p.spec_unit : ''} · ${p.partner_summary || p.order_summary || '수주 없음'}`;
 const sourceText = (p) => (p.sources ?? []).map(x => `${x.order_no} #${x.line_no} ${x.partner_name ?? ''} ${fmtNum(x.qty)}`).join('\n');
-const barTitle   = (p) => `${p.plan_no} · ${planStatusLabel(p.display_status)}\n${p.start_date} ~ ${p.end_date}\n${withSpec(`${p.item_code} ${p.item_name}`, p.item_spec)}\n계획 ${fmtNum(p.qty)} · 지시 ${fmtNum(p.directed_qty)} · 남은 ${fmtNum(p.remain_qty)}\n${sourceText(p)}${p.remark ? '\n' + p.remark : ''}`;
+const barTitle   = (p) => `${p.plan_no} · ${planStatusLabel(p.display_status)}\n${p.start_date} ~ ${p.end_date}\n${withSpec(`${p.item_code} ${p.item_name}`, p.item_spec)}\n계획 ${fmtNum(p.qty)} · 지시 ${fmtNum(p.directed_qty)} · 남은 ${fmtNum(p.remain_qty)}\n${sourceText(p) || '수주 없음'}${p.remark ? '\n' + p.remark : ''}`;
 
 // ---- 고르기 ( 작업지시 · 삭제 ) ----
 const checked    = reactive(new Set());

@@ -220,6 +220,7 @@ onUnmounted(() => {
     }
 
     /* 11-27 : 크기마다 100px 넓힘 ( 좁다는 의견 — sm 400 · md 600 · lg 800 · xl 1240 → ) · 화면이 좁으면 화면 폭까지 */
+    .size-xs { max-width: 400px; }
     .size-sm { max-width: 500px; }
     .size-md { max-width: 700px; }
     .size-lg { max-width: 900px; }

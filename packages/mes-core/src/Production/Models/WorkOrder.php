@@ -35,7 +35,7 @@ class WorkOrder extends Model {
 
     protected $fillable = [
         'sheet_idx', 'line_no', 'wo_no', 'source', 'item_idx', 'routing_idx', 'bom_idx', 'lot_idx', 'lot_rule_idx', 'lot_mode',
-        'target_qty', 'scan_qty', 'start_date', 'due_date', 'status', 'approval_status', 'remark', 'production_plan_idx',
+        'target_qty', 'scan_qty', 'run_qty_mode', 'start_date', 'due_date', 'status', 'approval_status', 'remark', 'production_plan_idx',
         'parent_work_order_idx',   // 반제품 지시 → 그 반제품을 쓰는 완제품 지시 ( 수주 수량과 무관 )
     ];
 

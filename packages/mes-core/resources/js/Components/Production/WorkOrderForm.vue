@@ -1,7 +1,7 @@
 <!-- 작업지시서 등록 / 수정 ( PRD-03 ) — 모달 본체. docs/screens/50-생산.md §3 · "1단계 보완" B-4
      - 지시서 칸 : 착수 예정 · 생산 기한 · 담당 · 비고 — 모든 품목 줄에 적용 ( 줄마다 두지 않음 )
      - 품목 줄 : 줄 하나 = 지금의 작업지시 하나. 왼쪽 목록에서 고르면 오른쪽에 그 줄의 탭( WorkOrderLinePanel )
-     - [+ 품목] 빈 줄 / [+ 수주 줄] 확정 수주 줄을 골라 같은 품목 줄이 있으면 병합, 품목을 안 고른 빈 줄이 있으면 그 줄에 채움, 없으면 새 줄
+     - [+ 품목] 빈 줄 / [+ 수주 품목] 큰 찾기 창( OrderLinePick · 12-08 )에서 확정 수주 줄을 여럿 골라 같은 품목 줄이 있으면 병합, 품목을 안 고른 빈 줄이 있으면 그 줄에 채움, 없으면 새 줄
      - 줄 목록 · 줄 탭 내용은 모달 높이 안에서 각자 스크롤 ( 지시서 칸 · 아래 버튼은 고정 )
      - 저장 : 지시서 + 줄 전부 한 번에 ( 하나라도 틀리면 전부 취소 ) · 생산 LOT 은 줄마다 서버가 발급
      - 취소 : [줄 취소] 대기 줄 하나 / [지시서 취소] 모든 줄이 대기일 때 전부 ( 저장 안 한 줄은 ✕ 로 지움 )
@@ -65,46 +65,16 @@
             </div>
 
             <!-- 품목 줄 -->
-            <div class="flex items-center gap-2 mt-4 mb-1.5 shrink-0">
-                <span class="text-xs font-semibold text-gray-500">품목 리스트</span>
-                <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
-                <p v-if="errors.lines" class="err">{{ errors.lines[0] }}</p>
-                <div class="flex-1"></div>
-                <template v-if="sheetEditable">
-                    <label class="inline-flex items-center gap-1 mr-1 text-xs text-gray-600 cursor-pointer select-none"
-                        title="완제품을 담을 때 BOM 의 하위 반제품 지시( 재고 지시 )을 그 위에 함께 넣습니다. 반제품 재고가 충분하면 끄거나 그 품목만 ✕ 로 빼세요.">
-                        <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="withSemi" />
-                        반제품 함께 지시
-                    </label>
-                    <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
-                    <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
-                    <BaseButton size="sm" variant="secondary" @click="togglePicker">+ 수주 품목</BaseButton>
-                </template>
-            </div>
-
-            <!-- 수주 줄 고르기 ( 모든 품목 — 같은 품목 줄에 병합, 없으면 새 줄 ) -->
-            <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40 max-h-48 overflow-y-auto shrink-0">
-                <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">담을 수 있는 확정 수주 품목이 없습니다.</p>
-                <table v-else class="w-full text-xs">
-                    <tbody>
-                        <tr v-for="l in pickable" :key="l.sales_order_line_idx" class="border-t border-blue-100">
-                            <td class="px-2 py-1">{{ l.order_no }} #{{ l.line_no }}</td>
-                            <td class="px-2 py-1">{{ l.item_label }}</td>
-                            <td class="px-2 py-1">{{ l.partner_name }}</td>
-                            <td class="px-2 py-1">납품 {{ l.due_date }}</td>
-                            <td class="px-2 py-1 text-right">남은 {{ fmt(l.remaining) }}</td>
-                            <td class="px-2 py-1 text-gray-500">{{ mergeTarget(l) ? `→ ${lineLabel(mergeTarget(l))} 에 병합` : emptyLine() ? `→ ${lineLabel(emptyLine())}빈 품목에 채움` : '→ 새 품목' }}</td>
-                            <td class="px-2 py-1 text-right"><button type="button" class="text-blue-700 hover:underline" @click="pickSource(l)">담기</button></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="flex gap-4 flex-1 min-h-0">
+            <div class="flex gap-4 flex-1 min-h-0 mt-4">
                 <!-- 줄 목록 -->
                 <!-- 너비 320px ( 11-18 — 240 에서는 품목 · LOT 이 잘렸다 ) · 품목 이름은 두 줄까지 -->
-                <div class="w-64 shrink-0 border rounded overflow-y-auto self-start max-h-full">
+                <div class="w-64 shrink-0 flex flex-col self-start max-h-full">
+                <div class="flex items-center gap-2 h-9 shrink-0">
+                    <span class="text-xs font-semibold text-gray-500">품목 리스트</span>
+                    <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
+                    <p v-if="errors.lines" class="err truncate" :title="errors.lines[0]">{{ errors.lines[0] }}</p>
+                </div>
+                <div class="min-h-0 border rounded overflow-y-auto">
                     <button v-for="(l, i) in lines" :key="l._key" type="button"
                         class="w-full text-left px-3 py-3 border-b last:border-b-0 transition-colors"
                         :class="selected === i ? 'bg-blue-50' : 'hover:bg-gray-50'"
@@ -129,9 +99,21 @@
                     </button>
                     <p v-if="!lines.length" class="px-3 py-4 text-center text-xs text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 품목을 넣으세요.</p>
                 </div>
+                </div>
 
                 <!-- 선택한 줄 -->
-                <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+                <div class="relative flex-1 min-w-0 min-h-0 flex flex-col">
+                    <!-- 품목 더하기 : 탭( 기본 · 공정 … ) 줄의 오른쪽 끝 ( 12-08 ) — 품목이 하나도 없어 탭이 없을 때도 같은 자리 -->
+                    <div v-if="sheetEditable" class="absolute right-0 top-0 z-10 flex items-center gap-2">
+                        <label class="inline-flex items-center gap-1 mr-1 text-xs text-gray-600 cursor-pointer select-none"
+                            title="완제품을 담을 때 BOM 의 하위 반제품 지시( 재고 지시 )을 그 위에 함께 넣습니다. 반제품 재고가 충분하면 끄거나 그 품목만 ✕ 로 빼세요.">
+                            <input type="checkbox" class="base-checkbox w-3.5 h-3.5" v-model="withSemi" />
+                            반제품 함께 지시
+                        </label>
+                        <BaseButton size="sm" variant="secondary" @click="addLine">+ 품목</BaseButton>
+                        <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
+                        <BaseButton size="sm" variant="secondary" title="확정 수주 품목을 찾아 체크해 한 번에 여러 개" @click="openOrderLines">+ 수주 품목</BaseButton>
+                    </div>
                     <WorkOrderLinePanel v-if="current" class="flex-1" :line="current" :ctx="ctx" :can-write="canWrite" :errors="currentErrors" @issue="goIssue" />
                 </div>
             </div>
@@ -166,6 +148,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import WorkOrderDateLogModal from '@core/Components/Production/WorkOrderDateLogModal.vue';
 import WorkOrderLinePanel from '@core/Components/Production/WorkOrderLinePanel.vue';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
 import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -194,7 +177,7 @@ const current  = computed(() => lines.value[selected.value] ?? null);
 const sheetEditable = computed(() => props.canWrite && ['WAIT', 'RUN'].includes(sheet.status));
 
 // ---- 선택지 ( 줄 패널과 함께 ) ----
-const ctx = reactive({ routings: [], processes: [], workers: [], lot: { enabled: true, rules: [] }, issueUrl: null });
+const ctx = reactive({ routings: [], processes: [], workers: [], lot: { enabled: true, rules: [] }, issueUrl: null, runQtyDefault: '' });
 const lotRuleMissing = computed(() => ctx.lot.enabled && !ctx.lot.rules.length && !lines.value.some(l => l.lot_no));
 
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
@@ -218,7 +201,7 @@ function openCalendar() {
 }
 
 // ---- 줄 ----
-const newLine = () => blankLine({ lot_rule_idx: ctx.lot.rules[0]?.lot_rule_idx ?? '' });
+const newLine = () => blankLine({ lot_rule_idx: ctx.lot.rules[0]?.lot_rule_idx ?? '', run_qty_mode: ctx.runQtyDefault });
 function addLine() {
     lines.value.push(newLine());
     selected.value = lines.value.length - 1;
@@ -320,22 +303,22 @@ watch(() => lines.value.map(l => `${l._key}:${l.target_qty}`).join(','), () => {
 });
 
 // ---- 수주 줄 ( 모든 품목 ) ----
-const picker = reactive({ open: false, loading: false, lines: [] });
-const pickable = computed(() => picker.lines.filter(l => !lines.value.some(x => x.sources.some(s => s.sales_order_line_idx === l.sales_order_line_idx))));
 // 병합 대상 : 같은 품목 · 대기 · 수주를 담은 줄 중 공정 순서가 같은 줄 ( 공정이 다른 수주 줄 · 재고 지시 줄은 새 줄로 )
 const mergeTarget = (l) => lines.value.find(x => Number(x.item_idx) === Number(l.item_idx) && x.status === 'WAIT' && x.sources.length && sameRouting(x, l));
 // 채울 빈 줄 : 저장 전 · 품목 미선택 · 수주 연결 없음 ( 기본으로 만든 줄 ) — 고른 줄이 비었으면 그 줄, 아니면 첫 빈 줄
 const isEmptyLine = (x) => !x.work_order_idx && !x.item_idx && !x.sources.length;
 const emptyLine = () => (lines.value[selected.value] && isEmptyLine(lines.value[selected.value])) ? lines.value[selected.value] : lines.value.find(isEmptyLine);
-async function togglePicker() {
-    if (picker.open) { picker.open = false; return; }
-    picker.open = true; picker.loading = true;
-    try {
-        const { data } = await window.axios.get(route('production.workOrder.soLines'));
-        picker.lines = data.lines ?? [];
-    } finally {
-        picker.loading = false;
-    }
+function openOrderLines() {
+    modalStore.open(OrderLinePick, {
+        modalTitle: '수주 품목 찾기',
+        kind: 'workOrder',
+        exclude: lines.value.flatMap(x => x.sources.map(s => s.sales_order_line_idx)),
+        onPickMany: async (list) => {
+            let n = 0;
+            for (const l of list) if (await pickSource(l)) n++;   // 하나씩 — 앞에서 담은 줄에 합쳐질 수 있다
+            if (n) showFlash(`수주 품목 ${n}개를 담았습니다.`);
+        },
+    }, { size: 'xl' });
 }
 async function pickSource(l) {
     const src = { ...l, qty: String(l.remaining) };
@@ -350,8 +333,8 @@ async function pickSource(l) {
         try {
             defaults = await applyItemDefaults(line, l.item_idx, { salesOrderLineIdx: l.sales_order_line_idx });
         } catch (e) {
-            errorMsg.value = '품목 정보를 불러오지 못했습니다.';
-            return;
+            errorMsg.value = `${l.order_no} #${l.line_no} : 품목 정보를 불러오지 못했습니다.`;
+            return false;
         }
         line.item_idx   = l.item_idx;
         line.savedItem  = l.item_label ?? '';
@@ -368,6 +351,7 @@ async function pickSource(l) {
     // 생산 기한 기본 = 가장 이른 납품일
     const dues = lines.value.flatMap(x => x.sources.map(s => s.due_date)).filter(Boolean).sort();
     if (!isEdit.value && dues.length) sheet.due_date = dues[0];
+    return true;
 }
 
 // ---- 오류 ( lines.{n}.* → 줄별 ) ----
@@ -461,6 +445,7 @@ onMounted(async () => {
         Object.assign(ctx, {
             routings: fd.data.routings ?? [], processes: fd.data.processes ?? [], workers: fd.data.workers ?? [],
             lot: fd.data.lot ?? { enabled: true, rules: [] }, issueUrl: fd.data.issue_url ?? null,
+            runQtyDefault: fd.data.run_qty_default ?? '',
         });
 
         if (show) {
@@ -538,7 +523,7 @@ async function save() {
                 const m = k.match(/^lines\.(\d+)\.(.+)$/);
                 return m ? [`lines.${sent[Number(m[1])]?.i ?? m[1]}.${m[2]}`, v] : [k, v];
             }));
-            const shown = /^(start_date|due_date|lines|lines\.\d+\.(item_idx|target_qty|scan_qty|lot_rule_idx|ops(\.\d+\.\w+)?|sources\.\d+\.qty))$/;
+            const shown = /^(start_date|due_date|lines|lines\.\d+\.(item_idx|target_qty|scan_qty|run_qty_mode|lot_rule_idx|ops(\.\d+\.\w+)?|sources\.\d+\.qty))$/;
             const other = Object.entries(errors.value).filter(([k]) => !shown.test(k)).flatMap(([, v]) => v);
             if (other.length) errorMsg.value = other.join('\n');
             const firstLine = Object.keys(errors.value).map(k => k.match(/^lines\.(\d+)\./)).find(Boolean);

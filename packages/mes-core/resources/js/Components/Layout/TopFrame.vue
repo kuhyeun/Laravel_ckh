@@ -101,7 +101,7 @@ const menuPath = computed(() => {
     return find(page.props.userMenu, []) ?? find(page.props.adminMenu, []) ?? [];
 });
 
-// 로그인한 사람 ( 서버 공유 props auth.user — HandleInertiaRequests ) · 이메일은 받지 않으므로 아이디 · 이름만
+// 로그인한 사람 ( 서버 공유 props auth.user — HandleInertiaRequests ) · 사번 · 부서 · 직급은 myProfile
 const openUserInfo = () => {
     const me = page.props.auth?.user ?? {};
 
@@ -110,11 +110,15 @@ const openUserInfo = () => {
     const user = {
         id: me.user_id ?? '',
         name: me.user_name ?? '',
-        level: me.user_level ?? 99
+        level: me.user_level ?? 99,
+        // 사용자관리의 사번 · 부서 · 직급 ( 12-08 )
+        empNo: page.props.myProfile?.emp_no ?? '',
+        dept: page.props.myProfile?.dept_name ?? '',
+        position: page.props.myProfile?.position_name ?? '',
     };
 
     const modalOptions = {
-        size: "md",
+        size: "xs",
         closeOnClickOutside: true,
         closeOnEsc: true
     };

@@ -4,6 +4,7 @@ namespace MesCore\Production\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use MesCore\Config\Models\Item;
 use MesCore\Config\Services\BomService;
 use MesCore\Config\Services\RoutingService;
 use MesCore\Order\Models\SalesOrderLine;
@@ -13,6 +14,7 @@ use MesCore\Production\Models\ProductionPlanSource;
 /**
  * 생산계획 저장 · 날짜 옮기기 · 삭제 / 취소 ( docs/생산계획-설계.md )
  *   계획 = 품목 하나 · 기간 · 수주 줄 여럿( 출처 — 이 계획 몫 수량 ) · 공정 · 자재는 수주 줄 것 ( 담긴 줄끼리 같아야 함 )
+ *   수주 없이 품목으로 잡은 계획 ( 12-08 · 재고 생산 ) = 출처 없음 · 품목 하나 + 수량 · 공정 · 자재는 품목 것
  *   같은 수주 줄의 계획 합이 수주 수량을 넘으면 경고 · 작업지시가 생긴 계획은 담긴 수주 줄을 바꿀 수 없고 지시 수량 아래로 줄일 수 없다
  */
 class ProductionPlanService {
@@ -21,7 +23,7 @@ class ProductionPlanService {
     public function __construct(private RoutingService $routings, private BomService $boms) {}
 
     /**
-     * @param array $data { sources: [{ sales_order_line_idx, qty }], start_date, end_date, remark? }
+     * @param array $data { sources: [{ sales_order_line_idx, qty }] 또는 [{ item_idx, qty }] 하나, start_date, end_date, remark? }
      *   담긴 수주 줄 : 품목이 같고 · 공정 순서 · 자재 구성이 같아야 한다( 그대로 작업지시 줄 하나가 된다 — 작업지시와 같은 규칙 )
      *   작업지시가 생긴 계획은 담긴 수주 줄을 바꿀 수 없고( 수량만 ) 지시 수량 아래로 줄일 수 없다
      * @return array{0: ProductionPlan, 1: string[]}
@@ -36,13 +38,14 @@ class ProductionPlanService {
         }
 
         $sources  = array_values($data['sources'] ?? []);
-        $lineIdxs = array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources);
+        $itemRows = array_filter($sources, fn ($s) => empty($s['sales_order_line_idx']));   // 수주 없는 품목 줄 ( 12-08 )
+        $lineIdxs = array_map(fn ($s) => (int) $s['sales_order_line_idx'], array_values(array_diff_key($sources, $itemRows)));
         $lines    = SalesOrderLine::with(['order', 'item'])->whereIn('sales_order_line_idx', $lineIdxs)->get()->keyBy('sales_order_line_idx');
         $oldIdxs  = $plan->exists ? $plan->sources()->pluck('sales_order_line_idx')->map(fn ($v) => (int) $v)->all() : [];
         $directed = $plan->exists ? $plan->directedQty() : 0.0;
 
         if (!$sources) {
-            $errors['sources'] = ['수주 품목을 하나 이상 담으세요.'];
+            $errors['sources'] = ['수주 품목이나 품목을 하나 이상 담으세요.'];
         }
         if (count($lineIdxs) !== count(array_unique($lineIdxs))) {
             $errors['sources'] = ['같은 수주 품목이 두 번 들어 있습니다.'];
@@ -52,7 +55,24 @@ class ProductionPlanService {
         }
 
         $itemIdx = null;
+        // 품목으로 잡는 계획 : 품목 하나만 · 제품 대분류의 사용 중 품목 ( 작업지시와 같은 조건 — 원래 품목이면 통과 )
+        if ($itemRows && count($sources) > 1) {
+            $errors['sources'] = ['수주 없이 잡는 계획에는 품목을 하나만 담을 수 있습니다.'];
+        } elseif ($itemRows) {
+            $itemIdx = (int) ($sources[0]['item_idx'] ?? 0);
+            $item    = Item::find($itemIdx);
+            $same    = $plan->exists && (int) $plan->item_idx === $itemIdx;
+            if (!$item || (!$same && ($item->item_type !== 'PRODUCT' || $item->is_use !== 'Y'))) {
+                $errors['sources.0.qty'] = ['계획할 수 있는 품목이 아닙니다. ( 제품 대분류의 사용 중 품목 )'];
+            }
+            if ($directed > 0 && !$same) {
+                $errors['sources'] = ['작업지시가 생긴 계획은 품목을 바꿀 수 없습니다. ( 수량만 )'];
+            }
+        }
         foreach ($sources as $i => $s) {
+            if (isset($itemRows[$i])) {
+                continue;
+            }
             $line = $lines->get((int) $s['sales_order_line_idx']);
             if (!$line || !$line->order) {
                 $errors["sources.{$i}.qty"] = ['수주 품목을 찾을 수 없습니다.'];
@@ -125,6 +145,9 @@ class ProductionPlanService {
 
             $keep = [];
             foreach ($sources as $s) {
+                if (empty($s['sales_order_line_idx'])) {
+                    continue;   // 품목으로 잡은 계획은 출처가 없다
+                }
                 $row = ProductionPlanSource::updateOrCreate(
                     ['production_plan_idx' => $plan->production_plan_idx, 'sales_order_line_idx' => $s['sales_order_line_idx']],
                     ['qty' => (string) $s['qty']]
@@ -146,15 +169,15 @@ class ProductionPlanService {
      */
     public function saveMany(array $data): array {
         $sources  = array_values($data['sources'] ?? []);
-        $lineIdxs = array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources);
+        $lineIdxs = array_values(array_filter(array_map(fn ($s) => (int) ($s['sales_order_line_idx'] ?? 0), $sources)));
         $items    = SalesOrderLine::whereIn('sales_order_line_idx', $lineIdxs)->pluck('item_idx', 'sales_order_line_idx');
         $pk = $lineIdxs ? $this->routings->orderLineProcessKeys($lineIdxs) : [];
         $mk = $lineIdxs ? $this->boms->orderLineMaterialKeys($lineIdxs) : [];
 
         $groups = [];   // 열쇠 → [ 원래 순서 … ]
         foreach ($sources as $i => $s) {
-            $id  = (int) $s['sales_order_line_idx'];
-            $key = ($items[$id] ?? 'x' . $id) . '|' . ($pk[$id] ?? '') . '|' . ($mk[$id] ?? '');
+            $id  = (int) ($s['sales_order_line_idx'] ?? 0);
+            $key = !$id ? 'ITEM|' . (int) ($s['item_idx'] ?? 0) : ($items[$id] ?? 'x' . $id) . '|' . ($pk[$id] ?? '') . '|' . ($mk[$id] ?? '');
             $groups[$key][] = $i;
         }
         if (count($groups) <= 1) {

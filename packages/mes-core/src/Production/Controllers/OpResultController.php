@@ -226,6 +226,7 @@ class OpResultController extends Controller {
             'target_qty'     => (float) $wo->target_qty,
             'lot_no'         => $wo->isRunLot() ? '실적마다 생성' : $wo->lot?->lot_no,
             'lot_mode'       => $wo->lot_mode,
+            'run_qty_mode'   => $wo->run_qty_mode,   // 실적 등록 창의 양품 수량 기본값 ( 12-08 )
             'lot_input_auto' => $wo->isRunLot() && $this->results->lotInputAuto(),   // 투입 LOT 자동( 선입선출 ) — 화면에서 고르지 않는다
             'due_date'       => $wo->sheet?->due_date?->toDateString(),
             'status'         => $wo->status,

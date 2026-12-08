@@ -112,6 +112,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
 import { crewDefault, crewWorkerFor } from '@core/Components/Production/opCrew';
+import { defaultRunQty } from '@core/Components/Production/opRunQty';
 
 const props = defineProps({
     line:   { type: Object, required: true },        // 작업지시 줄 ( opResult.show )
@@ -149,7 +150,7 @@ const lastWh = () => { try { return localStorage.getItem(WH_KEY) ?? ''; } catch 
 
 const form = reactive({
     // 설비 · 작업자 : [작업 종료]면 그 진행 중 작업 · 아니면 작업지시에서 정한 묶음( opCrew · 12-02 )
-    qty: '', ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
+    qty: defaultRunQty(props.line.run_qty_mode, base.value - done.value), ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
     started_at: '', worked_at: fmtLocal(new Date()),
     warehouse_idx: lastWh() ? Number(lastWh()) : (props.ctx.warehouses?.[0]?.warehouse_idx ?? ''),
     defects: [],
@@ -164,13 +165,16 @@ const clean  = (v) => {
     if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
     return s.replace(/^0+(?=\d)/, '').slice(0, 12);
 };
-function onQtyType(v) { form.qty = clean(v); if (qtyRef.value && qtyRef.value.value !== form.qty) qtyRef.value.value = form.qty; }
-function setQty(n) { form.qty = n > 0 ? String(+n.toFixed(6)) : ''; }
+// 미리 채운 값( 12-08 )이 그대로면 숫자 패드 첫 숫자가 이어 붙지 않고 새로 시작한다
+let prefilled = form.qty !== '';
+function onQtyType(v) { prefilled = false; form.qty = clean(v); if (qtyRef.value && qtyRef.value.value !== form.qty) qtyRef.value.value = form.qty; }
+function setQty(n) { prefilled = false; form.qty = n > 0 ? String(+n.toFixed(6)) : ''; }
 function bump(d) { setQty(Math.max(0, (Number(form.qty) || 0) + d)); }
 function press(k) {
     if (k === 'C') form.qty = '';
     else if (k === '←') form.qty = form.qty.slice(0, -1);
-    else form.qty = clean(form.qty + k);
+    else form.qty = clean(prefilled ? k : form.qty + k);
+    prefilled = false;
 }
 
 // ---- 시작 시간 자동 ( OpRunFormModal 과 같다 ) ----
@@ -282,7 +286,7 @@ async function save() {
     }
 }
 
-onMounted(() => nextTick(() => qtyRef.value?.focus()));
+onMounted(() => nextTick(() => { qtyRef.value?.focus(); qtyRef.value?.select(); }));   // 미리 채운 수량은 바로 덮어 쓸 수 있게
 </script>
 
 <style scoped>

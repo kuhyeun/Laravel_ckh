@@ -122,6 +122,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
 import { crewDefault, crewWorkerFor } from '@core/Components/Production/opCrew';
+import { defaultRunQty } from '@core/Components/Production/opRunQty';
 import { fmtMin } from '@core/Components/Config/routingLines';
 
 const props = defineProps({
@@ -157,7 +158,7 @@ const lastWh = () => { try { return localStorage.getItem(WH_KEY) ?? ''; } catch 
 
 const form = reactive({
     // 설비 · 작업자 : [작업 종료]면 그 진행 중 작업 · 아니면 작업지시에서 정한 묶음( opCrew · 12-02 )
-    qty: '', ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
+    qty: defaultRunQty(props.line.run_qty_mode, base.value - done.value), ...(props.session ? { equipment_idx: props.session.equipment_idx ?? '', operator_idx: props.session.operator_idx } : crewDefault(props.op, props.ctx.me)),
     started_at: '', worked_at: fmtLocal(new Date()), remark: '',
     warehouse_idx: lastWh() ? Number(lastWh()) : (props.ctx.warehouses?.[0]?.warehouse_idx ?? ''), inputs: [],
     defects: [],   // 불량 줄 [{ defect_type_code, qty, reason }] ( #11 )

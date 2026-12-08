@@ -172,8 +172,13 @@ class WorkOrderService {
                 $errors['production_plan_idx'] = ['생산계획을 찾을 수 없거나 취소된 계획입니다.'];
             } elseif ((int) $plan->item_idx !== (int) $data['item_idx']) {
                 $errors['production_plan_idx'] = ["{$plan->plan_no} 의 품목이 지시 품목과 다릅니다."];
-            } elseif (!$sources || array_diff(array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources), $plan->sources()->pluck('sales_order_line_idx')->map(fn ($v) => (int) $v)->all())) {
-                $errors['production_plan_idx'] = ["{$plan->plan_no} 에서 만든 지시는 그 계획에 담긴 수주 품목만 담습니다."];
+            } else {
+                $planLines = $plan->sources()->pluck('sales_order_line_idx')->map(fn ($v) => (int) $v)->all();
+                if (!$planLines && $sources) {   // 수주 없이 품목으로 잡은 계획 ( 12-08 )
+                    $errors['production_plan_idx'] = ["{$plan->plan_no} 는 수주 없이 잡은 계획이라 수주 품목을 담을 수 없습니다."];
+                } elseif ($planLines && (!$sources || array_diff(array_map(fn ($s) => (int) $s['sales_order_line_idx'], $sources), $planLines))) {
+                    $errors['production_plan_idx'] = ["{$plan->plan_no} 에서 만든 지시는 그 계획에 담긴 수주 품목만 담습니다."];
+                }
             }
         }
         if ($planIdx && !isset($errors['production_plan_idx']) && ($plan ??= ProductionPlan::find($planIdx))) {
@@ -229,6 +234,9 @@ class WorkOrderService {
                 }
             }
             $isNew    = !$wo->exists;
+            // 실적 기본 수량 ( 12-08 ) : 보낸 값 — 없으면 새 지시는 시스템 설정 · 고치는 지시는 그대로
+            $wo->run_qty_mode = ($data['run_qty_mode'] ?? null)
+                ?: ($isNew ? app(\MesCore\Basic\Services\PolicyService::class)->get('production.run_qty_default') : $wo->run_qty_mode);
             $newLot   = $isNew || (int) $wo->item_idx !== (int) $item->item_idx || ($rule && (int) $wo->lot_rule_idx !== (int) $rule->lot_rule_idx);
 
             $wo->fill([
@@ -311,13 +319,13 @@ class WorkOrderService {
 
     // ---- 내부 ----
 
-    // 진행 중 : 날짜 · 비고 · 공정별 기한 · 작업자만 ( 수량 · 공정 구성은 잠금 — E_WO_LOCKED )
+    // 진행 중 : 날짜 · 비고 · 실적 기본 수량( 12-08 ) · 공정별 기한 · 작업자만 ( 수량 · 공정 구성은 잠금 — E_WO_LOCKED )
     private function saveRunning(WorkOrder $wo, array $data): WorkOrder {
         if ((float) $data['target_qty'] != (float) $wo->target_qty || (int) $data['item_idx'] !== (int) $wo->item_idx) {
             throw ValidationException::withMessages(['target_qty' => ['진행 중인 작업지시는 품목 · 수량을 바꿀 수 없습니다.']]);
         }
         DB::transaction(function () use ($wo, $data) {
-            $wo->fill(['start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'remark' => $data['remark'] ?? null])->save();
+            $wo->fill(['start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'remark' => $data['remark'] ?? null, 'run_qty_mode' => ($data['run_qty_mode'] ?? null) ?: $wo->run_qty_mode])->save();
             $byIdx = collect($data['ops'])->keyBy('work_order_op_idx');
             foreach ($wo->ops as $op) {
                 if ($row = $byIdx->get($op->work_order_op_idx)) {

@@ -49,11 +49,12 @@ class SiteConfigService {
         return $path ? $this->disk()->lastModified($path) : null;
     }
 
-    public function imageResponse(string $kind) {
+    // $cache : 주소에 ?v=수정시각 이 붙은 곳만 — 브라우저가 1년 저장( 그림을 바꾸면 주소가 바뀐다 · 12-08 )
+    public function imageResponse(string $kind, bool $cache = false) {
         $path = $this->imagePath($kind) ?? abort(404, '이미지가 없습니다.');
         return response($this->disk()->get($path), 200, [
             'Content-Type'  => $this->disk()->mimeType($path) ?: 'application/octet-stream',
-            'Cache-Control' => 'private, max-age=0',
+            'Cache-Control' => $cache ? 'private, max-age=31536000, immutable' : 'private, max-age=0',
         ]);
     }
 

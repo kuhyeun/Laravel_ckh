@@ -3,18 +3,18 @@
      - 접음( uiStore.collapsed ) : 아이콘만 — 마우스를 올리거나 누르면 오른쪽에 하위 메뉴 판( body 로 띄워 사이드바에 잘리지 않게 ) · 화면을 옮기면 닫힘 -->
 <template>
     <div class="flex flex-col h-full">
-        <!-- 회사 로고 가운데 ( 자사정보관리 ) — 로고가 없을 때만 첫 글자 네모 + 상호( 상호도 없으면 MES ) · 접으면 집 아이콘 · 누르면 대시보드 -->
+        <!-- 회사 로고 가운데 ( 자사정보관리 ) — 로고가 없을 때만 첫 글자 네모 + 상호( 상호도 없으면 MES ) · 접으면 집 아이콘( 로고는 지우지 않고 숨기기만 — 펼 때 다시 불러오지 않게 ) · 누르면 대시보드 -->
         <Link :href="route('user.dashboard')" class="flex items-center justify-center gap-2.5 h-14 px-2 shrink-0 whitespace-nowrap overflow-hidden" title="대시보드로">
-            <span v-if="collapsed" class="grid place-items-center w-[38px] h-[38px] rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"><HomeIcon class="w-5 h-5" /></span>
-            <img v-else-if="page.props.company?.logo" :src="page.props.company.logo" alt="" class="h-11 w-auto max-w-[200px] object-contain" />
+            <span v-show="collapsed" class="grid place-items-center w-[38px] h-[38px] rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"><HomeIcon class="w-5 h-5" /></span>
+            <img v-if="page.props.company?.logo" v-show="!collapsed" :src="page.props.company.logo" alt="" class="h-11 w-auto max-w-[200px] object-contain" />
             <template v-else>
-                <span class="grid place-items-center w-[30px] h-[30px] rounded-[7px] bg-blue-600 text-white text-sm font-bold shrink-0">{{ companyMark }}</span>
-                <span class="text-[15px] font-bold text-gray-800 truncate">{{ company }}</span>
+                <span v-show="!collapsed" class="grid place-items-center w-[30px] h-[30px] rounded-[7px] bg-blue-600 text-white text-sm font-bold shrink-0">{{ companyMark }}</span>
+                <span v-show="!collapsed" class="text-[15px] font-bold text-gray-800 truncate">{{ company }}</span>
             </template>
         </Link>
 
         <!-- 펼침 -->
-        <nav v-show="!collapsed" class="flex-1 min-h-0 w-[235px] overflow-y-auto overflow-x-hidden px-3 pb-3 whitespace-nowrap">
+        <nav v-show="!collapsed" class="flex-1 min-h-0 w-[235px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] pl-3 pr-1.5 pb-3 whitespace-nowrap">
             <ul>
                 <MenuItem v-for="item in menuItems" :key="keyOf(item)" :menu-item="item" />
             </ul>

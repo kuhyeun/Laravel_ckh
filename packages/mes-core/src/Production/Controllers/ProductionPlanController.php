@@ -19,7 +19,7 @@ use MesCore\Production\Services\OpResultService;
 use MesCore\Production\Services\ProductionPlanService;
 
 // 생산계획관리 ( Production/ProductionPlan ) — 월 달력 · 목록 · 등록 · 끌어 옮기기 · 작업지시 ( docs/생산계획-설계.md )
-//   계획 하나 = 품목 하나 · 기간 · 수주 줄 여럿( sources )
+//   계획 하나 = 품목 하나 · 기간 · 수주 줄 여럿( sources ) — 수주 없이 품목으로 잡은 계획은 sources 가 없다 ( 12-08 )
 class ProductionPlanController extends Controller {
     use SearchesKeyword;
 
@@ -120,16 +120,19 @@ class ProductionPlanController extends Controller {
         $data = $request->validate([
             'production_plan_idx'            => 'nullable|integer',
             'sources'                        => 'required|array|min:1|max:100',
-            'sources.*.sales_order_line_idx' => 'required|integer',
+            'sources.*.sales_order_line_idx' => 'nullable|integer|required_without:sources.*.item_idx',
+            'sources.*.item_idx'             => 'nullable|integer',   // 수주 없이 품목으로 ( 12-08 )
             'sources.*.qty'                  => 'required|numeric|gt:0|max:999999999999',
             'start_date'                     => 'required|date_format:Y-m-d',
             'end_date'                       => 'required|date_format:Y-m-d',
             'remark'                         => 'nullable|string|max:200',
         ], [
-            'sources.required' => '수주 품목을 하나 이상 담으세요.',
-            'sources.min'      => '수주 품목을 하나 이상 담으세요.',
+            'sources.required' => '수주 품목이나 품목을 하나 이상 담으세요.',
+            'sources.min'      => '수주 품목이나 품목을 하나 이상 담으세요.',
+            'sources.*.sales_order_line_idx.required_without' => '수주 품목이나 품목을 고르세요.',
             'sources.*.qty.gt' => '담을 수량은 0보다 커야 합니다.',
-        ], ['sources.*.qty' => '담을 수량', 'start_date' => '시작일', 'end_date' => '완료 예정일', 'remark' => '비고']);
+        ], ['sources.*.sales_order_line_idx' => '수주 품목', 'sources.*.item_idx' => '품목', 'sources.*.qty' => '담을 수량', 'start_date' => '시작일', 'end_date' => '완료 예정일', 'remark' => '비고']);
+        ksort($data['sources']);   // 줄마다 있는 칸이 달라( 수주 · 품목 ) 검사를 거치며 순서가 바뀐다 → 화면 순서로 ( 오류 줄 번호 )
         $plan = null;
         if (!empty($data['production_plan_idx'])) {
             $plan = ProductionPlan::find($data['production_plan_idx']);
