@@ -88,6 +88,19 @@ return [
                 'level_perms' => [ 1 => [ 'can_write' => 'Y', 'can_delete' => 'Y' ] ],
             ],
             [
+                'menu_code' => '1016',
+                'menu_name' => '알림관리',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'url_path' => '/config/notification',
+                'page_component' => 'Config/NotificationManage',
+                'menu_level' => 1,
+                // 관리자 전용( 레벨 0 · 1 )이지만 위치는 기준정보관리 → 사용자 메뉴로 표시 ( 12-09 — 빠져 있어 새 설치에서 관리자 메뉴로 갔다 )
+                'is_admin' => 'N',
+                // 사용자별 알림 받기 설정 ( 11-23 — config.notification.* ) · 내 알림 목록은 상단 종 [전체 보기]
+                'level_perms' => [ 1 => [ 'can_write' => 'Y' ] ],
+            ],
+            [
                 'menu_code' => '1002',
                 'menu_name' => '거래처관리',
                 'menu_icon' => null,
@@ -117,38 +130,6 @@ return [
                 'is_admin' => 'N',
                 // 프로그램이 쓰는 코드 그룹이 있어 관리자 삭제는 막음
                 'level_perms' => [ 1 => [ 'can_write' => 'Y' ] ],
-            ],
-            [
-                'menu_code' => '1016',
-                'menu_name' => '알림관리',
-                'menu_icon' => null,
-                'module_code' => 'Config',
-                'url_path' => '/config/notification',
-                'page_component' => 'Config/NotificationManage',
-                'menu_level' => 1,
-                // 사용자별 알림 받기 설정 ( 11-23 — config.notification.* ) · 내 알림 목록은 상단 종 [전체 보기]
-                'level_perms' => [ 1 => [ 'can_write' => 'Y' ] ],
-            ],
-            [
-                // 공지사항 ( 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 게시 기간 · 흐름 시간 · 데이터는 config.notice.*
-                'menu_code' => '1019',
-                'menu_name' => '공지사항',
-                'menu_icon' => null,
-                'module_code' => 'Config',
-                'url_path' => '/config/notice',
-                'page_component' => 'Config/NoticeManage',
-                'menu_level' => 99,
-            ],
-            [
-                // 기타 설정 ( 11-27 ) — LOT 규칙 · 라벨 양식 · 문서 양식을 탭 하나로 ( 전에는 1011 · 1017 · 1018 메뉴 — 마이그레이션 000061 이 합침 )
-                //   권한은 이 메뉴 하나 · 탭은 기능 스위치( feature.lot · feature.barcode )로 숨긴다 · 데이터는 config.lot_rule.* · label.template.* · config.docTemplate.*
-                'menu_code' => '1020',
-                'menu_name' => '기타 설정',
-                'menu_icon' => null,
-                'module_code' => 'Config',
-                'url_path' => '/config/etc',
-                'page_component' => 'Config/EtcSetting',
-                'menu_level' => 99,
             ],
             [
                 'menu_code' => '1003',
@@ -205,6 +186,7 @@ return [
                 'url_path' => '/config/inspection-item',
                 'page_component' => 'Config/InspectionItemManage',
                 // 11-18 : 검사기준서를 독립 문서로 쓰면서 메뉴를 연다 ( 전에는 숨김 )
+                'is_display' => 'N',
                 'menu_level' => 99,
             ],
             [
@@ -215,6 +197,7 @@ return [
                 'url_path' => '/config/inspection-spec',
                 'page_component' => 'Config/InspectionSpecManage',
                 // 11-18 : 검사기준서를 독립 문서로 쓰면서 메뉴를 연다 ( 전에는 숨김 )
+                'is_display' => 'N',
                 'menu_level' => 99,
             ],
             [
@@ -225,15 +208,45 @@ return [
                 'url_path' => '/config/lead-time',
                 'page_component' => 'Config/LeadTimeManage',
                 'is_display' => 'N',
+                'is_use' => 'N',
                 'menu_level' => 99,
                 'level_perms' => [ 1 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 10 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ], 99 => [ 'can_read' => 'N', 'can_write' => 'N', 'can_delete' => 'N' ] ],
+            ],
+            [
+                // 공지사항 ( 11-27 ) — 모니터링 화면 아래 흐르는 공지 · 게시 기간 · 흐름 시간 · 데이터는 config.notice.*
+                'menu_code' => '1019',
+                'menu_name' => '공지사항',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'url_path' => '/config/notice',
+                'page_component' => 'Config/NoticeManage',
+                'menu_level' => 99,
+            ],
+            [
+                // 기타 설정 ( 11-27 ) — LOT 규칙 · 라벨 양식 · 문서 양식을 탭 하나로 ( 전에는 1011 · 1017 · 1018 메뉴 — 마이그레이션 000061 이 합침 )
+                //   권한은 이 메뉴 하나 · 탭은 기능 스위치( feature.lot · feature.barcode )로 숨긴다 · 데이터는 config.lot_rule.* · label.template.* · config.docTemplate.*
+                'menu_code' => '1020',
+                'menu_name' => '양식 설정',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'url_path' => '/config/etc',
+                'page_component' => 'Config/EtcSetting',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '1021',
+                'menu_name' => '금형관리 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Config',
+                'is_display' => 'N',
+                'menu_level' => 99,
             ],
         ],
     ],
     [
         'menu_code' => '2000',
         'menu_name' => '수주관리',
-        'menu_icon' => 'ClipboardIcon',
+        'menu_icon' => 'ClipboardDocumentListIcon',
         'module_code' => 'Order',
         'menu_level' => 99,
         'children' => [
@@ -256,17 +269,6 @@ return [
                 'menu_level' => 99,
             ],
             [
-                // 수주이력관리 ( 11-30 · 조회 전용 ) — 변경 이력 · 흐름 ( 설치된 곳은 「( 미개발 )」 자리에 migration 000071 )
-                'menu_code' => '2003',
-                'menu_name' => '수주이력관리',
-                'menu_icon' => null,
-                'module_code' => 'Order',
-                'url_path' => '/order/history',
-                'page_component' => 'Order/SalesHistory',
-                'read_only' => 'Y',
-                'menu_level' => 99,
-            ],
-            [
                 // 수주금액관리 ( 11-30 · 조회 전용 ) — 수주 · 출하 · 거래명세서 금액과 차이 ( 설치된 곳은 「( 미개발 )」 자리에 migration 000070 )
                 'menu_code' => '2004',
                 'menu_name' => '수주금액관리',
@@ -274,6 +276,17 @@ return [
                 'module_code' => 'Order',
                 'url_path' => '/order/amount',
                 'page_component' => 'Order/SalesAmount',
+                'read_only' => 'Y',
+                'menu_level' => 99,
+            ],
+            [
+                // 수주이력관리 ( 11-30 · 조회 전용 ) — 변경 이력 · 흐름 ( 설치된 곳은 「( 미개발 )」 자리에 migration 000071 )
+                'menu_code' => '2003',
+                'menu_name' => '수주이력관리',
+                'menu_icon' => null,
+                'module_code' => 'Order',
+                'url_path' => '/order/history',
+                'page_component' => 'Order/SalesHistory',
                 'read_only' => 'Y',
                 'menu_level' => 99,
             ],
@@ -324,16 +337,6 @@ return [
                 'url_path' => '/purchase/receipt-history',
                 'page_component' => 'Purchase/ReceiptManage',
                 'read_only' => 'Y',
-                'menu_level' => 99,
-            ],
-            [
-                // 자재 LOT 라벨( 자재식별표 )만 바로 인쇄 ( 11-13 — 출하관리 > 현품표 7005 와 같은 방식 )
-                'menu_code' => '3012',
-                'menu_name' => '물품표',
-                'menu_icon' => null,
-                'module_code' => 'Material',
-                'url_path' => '/purchase/tag',
-                'page_component' => 'Purchase/MaterialTag',
                 'menu_level' => 99,
             ],
             [
@@ -396,6 +399,16 @@ return [
                 'menu_level' => 99,
             ],
             [
+                // 자재 LOT 라벨( 자재식별표 )만 바로 인쇄 ( 11-13 — 출하관리 > 현품표 7005 와 같은 방식 )
+                'menu_code' => '3012',
+                'menu_name' => '물품표',
+                'menu_icon' => null,
+                'module_code' => 'Material',
+                'url_path' => '/purchase/tag',
+                'page_component' => 'Purchase/MaterialTag',
+                'menu_level' => 99,
+            ],
+            [
                 // 절단관리 ( 12-02 ) — 자재 LOT 을 잘라 결과 LOT 들로 · 절단 이력 ( 기능 스위치 「절단 관리 사용」 을 켜야 보인다 )
                 'menu_code' => '3013',
                 'menu_name' => '절단관리',
@@ -404,6 +417,14 @@ return [
                 'feature_key' => 'feature.cutting',
                 'url_path' => '/stock/cut',
                 'page_component' => 'Stock/StockCut',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '3014',
+                'menu_name' => '장기악성재고분석 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Material',
+                'is_display' => 'N',
                 'menu_level' => 99,
             ],
         ],
@@ -517,12 +538,20 @@ return [
                 'read_only' => 'Y',
                 'menu_level' => 99,
             ],
+            [
+                'menu_code' => '14006',
+                'menu_name' => '외주처 평가 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Outsourcing',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
         ],
     ],
     [
         'menu_code' => '5000',
         'menu_name' => '제품관리',
-        'menu_icon' => 'CircleStackIcon',
+        'menu_icon' => 'CubeIcon',
         'module_code' => 'Product',
         'menu_level' => 99,
         'children' => [
@@ -558,7 +587,7 @@ return [
             ],
             [
                 'menu_code' => '5005',
-                'menu_name' => '창고별 재고관리',
+                'menu_name' => '창고별 제품재고',
                 'menu_icon' => null,
                 'module_code' => 'Product',
                 'url_path' => '/product/stock-by-warehouse',
@@ -576,12 +605,20 @@ return [
                 'page_component' => 'Product/ProductAdjust',
                 'menu_level' => 99,
             ],
+            [
+                'menu_code' => '5008',
+                'menu_name' => '장기악성재고분석 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Product',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
         ],
     ],
     [
         'menu_code' => '6000',
         'menu_name' => '품질관리',
-        'menu_icon' => 'ClipboardDocumentCheckIcon',
+        'menu_icon' => 'CheckBadgeIcon',
         'module_code' => 'Quality',
         'menu_level' => 99,
         'children' => [
@@ -675,6 +712,22 @@ return [
                 'url_path' => '/quality/equipment-defect',
                 'page_component' => 'Quality/EquipmentDefect',
                 'read_only' => 'Y',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '6010',
+                'menu_name' => '품질 변경점 관리 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Quality',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '6011',
+                'menu_name' => '외부검사관리 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Quality',
+                'is_display' => 'N',
                 'menu_level' => 99,
             ],
         ],
@@ -872,6 +925,95 @@ return [
                 'page_component' => 'Equip/ToolManage',
                 'menu_level' => 99,
             ],
+            [
+                'menu_code' => '9004',
+                'menu_name' => '설비별 일정관리 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Equip',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '9005',
+                'menu_name' => '공구구매 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Equip',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '9006',
+                'menu_name' => '소모품관리 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Equip',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '9007',
+                'menu_name' => '소모품 사용이력 ( 미개발 )',
+                'menu_icon' => null,
+                'module_code' => 'Equip',
+                'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+        ],
+    ],
+    [
+        'menu_code' => '11000',
+        'menu_name' => 'DATA 관리',
+        'menu_icon' => 'PaperClipIcon',
+        'module_code' => 'Document',
+        'menu_level' => 99,
+        'children' => [
+            [
+                'menu_code' => '11001',
+                'menu_name' => '도면 버전 관리',
+                'menu_icon' => null,
+                'module_code' => 'Document',
+                // 제품 품목마다 도면 버전 · 버전마다 파일 여러 개 ( 11-27 — 파일은 첨부 ref_type drawing_version )
+                'url_path' => '/document/drawing',
+                'page_component' => 'Document/DrawingManage',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '11002',
+                'menu_name' => 'CAD DATA 관리',
+                'menu_icon' => null,
+                'module_code' => 'Document',
+                'url_path' => '/document/cad',
+                'page_component' => 'Document/CadDataManage',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '11003',
+                'menu_name' => 'NC DATA 관리',
+                'menu_icon' => null,
+                'module_code' => 'Document',
+                'url_path' => '/document/nc',
+                'page_component' => 'Document/NcDataManage',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '11004',
+                'menu_name' => '문서관리',
+                'menu_icon' => null,
+                'module_code' => 'Document',
+                // 웹 폴더 ( 폴더 트리 + 파일 — 파일은 첨부 ref_type doc_folder )
+                'url_path' => '/document/docs',
+                'page_component' => 'Document/DocumentManage',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '11005',
+                'menu_name' => '성적서관리',
+                'menu_icon' => null,
+                'module_code' => 'Document',
+                // 12-04 여기에 넣음 — 개발 DB 에만 있어 새로 설치한 곳에 메뉴가 없었다
+                'url_path' => '/document/cert',
+                'page_component' => 'Document/CertManage',
+                'menu_level' => 99,
+            ],
         ],
     ],
     [
@@ -927,61 +1069,8 @@ return [
         ],
     ],
     [
-        'menu_code' => '11000',
-        'menu_name' => 'DATA 관리',
-        'menu_icon' => 'PaperClipIcon',
-        'module_code' => 'Document',
-        'menu_level' => 99,
-        'children' => [
-            [
-                'menu_code' => '11001',
-                'menu_name' => '도면 버전 관리',
-                'menu_icon' => null,
-                'module_code' => 'Document',
-                // 제품 품목마다 도면 버전 · 버전마다 파일 여러 개 ( 11-27 — 파일은 첨부 ref_type drawing_version )
-                'url_path' => '/document/drawing',
-                'page_component' => 'Document/DrawingManage',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '11002',
-                'menu_name' => 'CAD DATA 관리 ( 미개발 )',
-                'menu_icon' => null,
-                'module_code' => 'Document',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '11003',
-                'menu_name' => 'NC DATA 관리 ( 미개발 )',
-                'menu_icon' => null,
-                'module_code' => 'Document',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '11004',
-                'menu_name' => '문서관리',
-                'menu_icon' => null,
-                'module_code' => 'Document',
-                // 웹 폴더 ( 폴더 트리 + 파일 — 파일은 첨부 ref_type doc_folder )
-                'url_path' => '/document/docs',
-                'page_component' => 'Document/DocumentManage',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '11005',
-                'menu_name' => '성적서관리',
-                'menu_icon' => null,
-                'module_code' => 'Document',
-                // 12-04 여기에 넣음 — 개발 DB 에만 있어 새로 설치한 곳에 메뉴가 없었다
-                'url_path' => '/document/cert',
-                'page_component' => 'Document/CertManage',
-                'menu_level' => 99,
-            ],
-        ],
-    ],
-    [
         'menu_code' => '12000',
-        'menu_name' => '모니터링 ( 미개발 )',
+        'menu_name' => '모니터링',
         'menu_icon' => 'ComputerDesktopIcon',
         'module_code' => 'Monitoring',
         'menu_level' => 99,
@@ -1056,6 +1145,7 @@ return [
         'menu_name' => '원격제어 ( 미개발 )',
         'menu_icon' => 'CommandLineIcon',
         'module_code' => 'Remote',
+        'is_display' => 'N',
         'menu_level' => 99,
         'children' => [
             [
@@ -1087,5 +1177,21 @@ return [
                 'menu_level' => 99,
             ],
         ],
+    ],
+    [
+        'menu_code' => '13000',
+        'menu_name' => '전자결재',
+        'menu_icon' => null,
+        'module_code' => 'Approval',
+        'menu_level' => 99,
+        'children' => [],
+    ],
+    [
+        'menu_code' => '16000',
+        'menu_name' => '안전관리',
+        'menu_icon' => null,
+        'module_code' => 'Safety',
+        'menu_level' => 99,
+        'children' => [],
     ],
 ];
