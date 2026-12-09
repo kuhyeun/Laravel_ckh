@@ -1,4 +1,4 @@
-<!-- 외주 입고 ( 400502 ) / 생산관리 > 외주관리 > 외주 입고 ( 서버 SubconController · SubconService )
+<!-- 외주 입고 ( 14003 ) / 외주관리 > 외주 입고 ( 서버 SubconController · SubconService )
      - 탭 [입고 대기] : 입고할 수량이 남은 외주 출고 — 행 클릭 → 입고 창 ( 남은 수량까지 · 여러 번 )
        외주 검사 사용 = Y → 검사대기( 외주관리 > 품질검사 ) / N → 바로 입고 완료 = 외주 공정 실적
      - 탭 [입고 내역] : 기간( 입고 일시 ) · 상태 · 외주처 — 행 클릭 → 검사 결과 / 체크 → [입고 취소] ( 실적을 뒤 공정이 쓰지 않았을 때 · 삭제 권한 )
@@ -52,8 +52,8 @@ import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
-import SubconReceiptForm from '@core/Components/Production/SubconReceiptForm.vue';
-import SubconInspectionForm from '@core/Components/Production/SubconInspectionForm.vue';
+import SubconReceiptForm from '@core/Components/Outsourcing/SubconReceiptForm.vue';
+import SubconInspectionForm from '@core/Components/Outsourcing/SubconInspectionForm.vue';
 import DateEditDialog from '@core/Components/Common/DateEditDialog.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
@@ -136,7 +136,7 @@ async function load() {
     const isLatest = latest.begin();
     loading.value = true; checked.value = [];
     try {
-        const name = tab.value === 'open' ? 'production.subcon.receipt.issues' : 'production.subcon.receipt.receipts';
+        const name = tab.value === 'open' ? 'outsourcing.receipt.issues' : 'outsourcing.receipt.receipts';
         const { data } = await window.axios.get(route(name), { params: { ...params(), page: paging.page, perPage: paging.perPage, _t: Date.now() } });   // 늘 새로 ( 캐시 안 씀 )
         if (!isLatest()) return;
         paging.total = data.total ?? 0; paging.page = data.page ?? 1;
@@ -152,7 +152,7 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 async function exportRows() {
-    const name = tab.value === 'open' ? 'production.subcon.receipt.issues' : 'production.subcon.receipt.receipts';
+    const name = tab.value === 'open' ? 'outsourcing.receipt.issues' : 'outsourcing.receipt.receipts';
     const { data } = await window.axios.get(route(name), { params: { ...params(), export: 1 } });
     return data.rows ?? [];
 }
@@ -169,7 +169,7 @@ function onRow(row) {
         // 검사 결과 보기 ( 검사는 품질검사 메뉴에서 )
         modalStore.open(SubconInspectionForm, {
             modalTitle: `외주 입고 [ ${row.receipt_no} ]`,
-            receipt: row, canWrite: false, showRoute: 'production.subcon.receipt.inspection',
+            receipt: row, canWrite: false, showRoute: 'outsourcing.receipt.inspection',
         }, { size: 'lg' });
     }
 }
@@ -189,7 +189,7 @@ function editDate() {
             ? (r.kind === 'ITEM' ? '입고 일시를 바꾸면 재고 입고 원장 · 입고 LOT 의 입고일도 함께 바뀝니다. 날짜별 조회 결과가 달라질 수 있습니다. ( 수량은 그대로 )'
                 : `입고 일시를 바꾸면 외주 공정 실적 · 재공 이력${r.run_received ? '과 제품 입고 원장' : ''}의 일시도 함께 바뀝니다. 날짜별 조회 결과가 달라질 수 있습니다. ( 수량은 그대로 )`)
             : '',
-        url: route('production.subcon.receipt.editDate'),
+        url: route('outsourcing.receipt.editDate'),
         payload: { subcon_receipt_idx: r.subcon_receipt_idx },
         onDone: () => load(),
     }, { size: 'sm' });
@@ -203,7 +203,7 @@ async function cancelChecked() {
     busy.value = true;
     const fails = [];
     for (const x of list) {
-        try { await window.axios.post(route('production.subcon.receipt.cancel'), { subcon_receipt_idx: x.subcon_receipt_idx }); }
+        try { await window.axios.post(route('outsourcing.receipt.cancel'), { subcon_receipt_idx: x.subcon_receipt_idx }); }
         catch (e) { fails.push(`${x.receipt_no} : ${failMsg(e)}`); }
     }
     busy.value = false;
@@ -213,7 +213,7 @@ async function cancelChecked() {
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.receipt.formData'));
+        const { data } = await window.axios.get(route('outsourcing.receipt.formData'));
         partners.value = data.partners ?? [];
         Object.assign(ctx, { now: data.now, warehouses: data.warehouses ?? [], inspection_on: data.inspection_on === true });
     } catch (e) {

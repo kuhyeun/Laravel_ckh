@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Controllers;
+namespace MesCore\Outsourcing\Controllers;
 
 use MesCore\Http\Controller;
 use MesCore\Http\Concerns\SearchesKeyword;
@@ -11,7 +11,7 @@ use MesCore\Config\Models\Warehouse;
 use MesCore\Production\Models\WorkOrder;
 use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Production\Services\OpResultService;
-use MesCore\Production\Services\SubconService;
+use MesCore\Outsourcing\Services\SubconService;
 use MesCore\Quality\Services\DefectService;
 use MesCore\Support\DateEdit;
 use Illuminate\Database\Query\Builder;
@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-// 외주관리 ( 4005 ) — 외주 출고 400501 · 외주 입고 400502 · 외주 품질검사 400503 · 외주 이력관리 400504 ( SubconService )
+// 외주관리 ( 14000 ) — 외주 출고 14002 · 외주 입고 14003 · 외주 품질검사 14004 · 외주 이력관리 14005 ( SubconService )
 //   목록( 출고 · 입고 · 이력 )은 서버 페이징 · 정렬 · 엑셀 전체( RespondsWithList ) — 전에는 기간을 넓히면 전부 내려받았다
 //   품목 외주 ( 11-26 · SubconItemService ) : 작업지시 · 공정이 없는 출고 — 품목 = 출고 품목 · 공정 칸 = 작업 내용 · kind ITEM
 class SubconController extends Controller {

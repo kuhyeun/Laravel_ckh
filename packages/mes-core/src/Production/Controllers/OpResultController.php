@@ -264,8 +264,8 @@ class OpResultController extends Controller {
             'idle_reasons' => SystemCode::where('system_code_group_key', \MesCore\Production\Services\OpSessionService::IDLE_GROUP)->where('is_use', 'Y')->orderBy('sort_order')
                 ->get(['system_code_key', 'system_code_name']),
             // 외주 공정 줄의 [외주 출고 →] · [외주 입고 →] — 그 화면 권한이 있을 때만 주소 ( 11-10 )
-            'subcon_issue_url'   => $this->pageUrl('Production/SubconIssue'),
-            'subcon_receipt_url' => $this->pageUrl('Production/SubconReceipt'),
+            'subcon_issue_url'   => $this->pageUrl('Outsourcing/SubconIssue'),
+            'subcon_receipt_url' => $this->pageUrl('Outsourcing/SubconReceipt'),
         ]);
     }
 

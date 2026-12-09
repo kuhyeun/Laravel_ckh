@@ -1,4 +1,4 @@
-<!-- 외주 출고 창 ( 400501 ) — 모달 본체. 출고 대상 행( 지시 외주 공정 )에서 연다
+<!-- 외주 출고 창 ( 14002 ) — 모달 본체. 출고 대상 행( 지시 외주 공정 )에서 연다
      - 출고 가능 = 기준( 앞 수량 공정 실적 · 없으면 지시 수량 ) − 이미 출고 — 서버가 최종 판단
      - 외주처 필수 · 외주 금액 = 외주에 드는 총 비용( 계산 없이 입력 그대로 · 기록만 )
      - 출고 자재 LOT ( 11-24 ) : [자재 출고] → 출고관리 [외주] 와 같은 창( SubconMaterialModal ) — 이 외주 건으로 자재를 보낸다 · 보낸 자재는 칩으로
@@ -85,7 +85,7 @@
         </div>
         <!-- 출고 제품 LOT : 앞 공정 실적 LOT ( 첫 공정이 외주면 숨김 ) -->
         <RunInputPicker v-if="target.lot_mode === 'RUN' && hasPrev" class="mt-4 pt-3 border-t" :op-idx="target.work_order_op_idx" v-model="form.inputs"
-            candidates-route="production.subcon.issue.inputCandidates" title="출고 제품 LOT" :types="['RUN']" required />
+            candidates-route="outsourcing.issue.inputCandidates" title="출고 제품 LOT" :types="['RUN']" required />
         <p v-if="overOrder" class="mt-3 text-xs text-amber-700">⚠ 발주 {{ fmtNum(curOrder.qty) }} · 이미 출고 {{ fmtNum(curOrder.issued_qty ?? 0) }} — 이번 출고로 발주보다 많이 나갑니다. ( 출고는 됩니다 )</p>
         <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
@@ -98,7 +98,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue';
-import SubconMaterialModal from '@core/Components/Production/SubconMaterialModal.vue';
+import SubconMaterialModal from '@core/Components/Outsourcing/SubconMaterialModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -108,7 +108,7 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import RunInputPicker from '@core/Components/Production/RunInputPicker.vue';
-import SubconItemMaterials from '@core/Components/Production/SubconItemMaterials.vue';
+import SubconItemMaterials from '@core/Components/Outsourcing/SubconItemMaterials.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
@@ -151,7 +151,7 @@ async function loadSent() {
     if (!caseRef.value || !props.canMaterial) return;
     sentLoading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.materialIssue.subconPlan'), { params: { ...caseRef.value, _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.material.plan'), { params: { ...caseRef.value, _t: Date.now() } });
         sent.value = (data.history ?? []).filter(h => h.status === 'DONE');
     } catch (e) {
         sent.value = [];
@@ -173,7 +173,7 @@ const materialError = computed(() => errors.value.materials?.[0] ?? Object.entri
 async function save() {
     saving.value = true; clear();
     try {
-        const { data } = await window.axios.post(route('production.subcon.issue.save'), {
+        const { data } = await window.axios.post(route('outsourcing.issue.save'), {
             work_order_op_idx: isItem.value ? null : props.target.work_order_op_idx,
             ...(isItem.value ? { materials: form.materials.filter(m => num(m.qty) > 0).map(m => ({ stock_balance_idx: m.stock_balance_idx, qty: m.qty })) } : {}),
             partner_idx: form.partner_idx === '' ? null : Number(form.partner_idx),

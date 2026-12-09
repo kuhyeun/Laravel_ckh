@@ -1,4 +1,4 @@
-<!-- 외주 품질검사 ( 400503 ) / 생산관리 > 외주관리 > 품질검사 ( 서버 SubconController · SubconService::inspect )
+<!-- 외주 품질검사 ( 14004 ) / 외주관리 > 품질검사 ( 서버 SubconController · SubconService::inspect )
      - 외주 입고 목록 ( 기본 검사대기 ) — 행 클릭 → 검사 창 : 합격 + 불합격 = 입고 수량 → 합격분만 외주 공정 실적 ( 20 중 2 불량 → 18 )
      - 시스템설정 > 품질 "외주 검사 사용" 이 꺼져 있으면 입고가 바로 완료되어 검사대기가 생기지 않는다 -->
 <template>
@@ -35,7 +35,7 @@ import SearchBar from '@core/Components/Common/SearchBar.vue';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
-import SubconInspectionForm from '@core/Components/Production/SubconInspectionForm.vue';
+import SubconInspectionForm from '@core/Components/Outsourcing/SubconInspectionForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { useLatest } from '@core/Composables/useLatest';
@@ -91,7 +91,7 @@ async function load() {
     const isLatest = latest.begin();
     loading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.subcon.inspection.receipts'), { params: params({ page: paging.page, perPage: paging.perPage }) });
+        const { data } = await window.axios.get(route('outsourcing.inspection.receipts'), { params: params({ page: paging.page, perPage: paging.perPage }) });
         if (!isLatest()) return;
         rows.value   = data.rows ?? [];
         paging.total = data.total ?? 0;
@@ -106,7 +106,7 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 async function exportRows() {
-    const { data } = await window.axios.get(route('production.subcon.inspection.receipts'), { params: params({ export: 1 }) });
+    const { data } = await window.axios.get(route('outsourcing.inspection.receipts'), { params: params({ export: 1 }) });
     return data.rows ?? [];
 }
 
@@ -120,7 +120,7 @@ function openInspection(row) {
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.inspection.formData'));
+        const { data } = await window.axios.get(route('outsourcing.inspection.formData'));
         partners.value = data.partners ?? [];
         Object.assign(ctx, { now: data.now, inspection_on: data.inspection_on === true, inspectors: data.inspectors ?? [], me: data.me ?? '' });
     } catch (e) {

@@ -1,4 +1,4 @@
-<!-- 외주 발주에 넣을 외주 공정 고르기 ( 400505 · 11-23 · docs/외주발주-설계.md )
+<!-- 외주 발주에 넣을 외주 공정 고르기 ( 14001 · 11-23 · docs/외주발주-설계.md )
      - 목록 = 외주 출고 대상과 같다 ( 대기 · 진행 중 지시의 끝나지 않은 외주 공정 — SubconController::candidates )
      - 이미 이 발주에 있는 공정은 뺀다 · 다른 발주에 이미 있으면 [ 발주 n ] 으로 알려 준다 ( 그래도 고를 수 있다 )
      - 체크 → [담기] : onPick( 고른 행들 ) 후 닫는다 -->
@@ -84,7 +84,7 @@ async function load() {
     loading.value = true;
     try {
         const params = keyword.value ? { keyword: keyword.value, search_field: keywordField.value || undefined } : {};
-        const { data } = await window.axios.get(route('production.subcon.order.candidates'), { params: { ...params, _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.order.candidates'), { params: { ...params, _t: Date.now() } });
         const skip = new Set(props.existing.map(Number));
         rows.value = (data.rows ?? []).filter(r => !skip.has(Number(r.work_order_op_idx)));
         picked.value = new Set([...picked.value].filter(id => rows.value.some(r => r.work_order_op_idx === id)));

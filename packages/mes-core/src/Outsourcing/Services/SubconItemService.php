@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Services;
+namespace MesCore\Outsourcing\Services;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;

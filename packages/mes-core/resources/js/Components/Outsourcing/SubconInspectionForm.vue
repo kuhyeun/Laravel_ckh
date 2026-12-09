@@ -1,4 +1,4 @@
-<!-- 외주 품질검사 창 ( 400503 ) — 모달 본체. 외주 입고( 검사대기 ) 행에서 연다
+<!-- 외주 품질검사 창 ( 14004 ) — 모달 본체. 외주 입고( 검사대기 ) 행에서 연다
      - 합격 + 불합격 = 입고 수량 → [검사완료] : 합격분만 외주 공정 실적 ( 20 중 2 불량 → 18 ) · 불합격분은 불량 기록 ( 유형 필수 )
      - 검사완료된 건은 결과만 보여 준다 ( 되돌리려면 외주 입고에서 입고 취소 )
      - 결과 옆 [수정] ( 11-25 · 쓰기 권한 ) : 검사일시만 고친다 — 완료 · 외주 공정 실적 시각도 같이 ( 제품 입고까지 했으면 원장 일시도 → 확인 창 ) -->
@@ -48,7 +48,7 @@
 
         <div v-else-if="inspection" class="mt-4 px-3 py-2.5 rounded border" :class="inspection.fail_qty > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
             <p class="font-medium">합격 {{ fmtNum(inspection.pass_qty) }} · 불합격 {{ fmtNum(inspection.fail_qty) }}</p>
-            <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('production.subcon.inspection.editDate', receipt.subcon_receipt_idx)" :warning="dateWarning" :can-edit="canWrite && receipt.status === 'DONE' && !inspection.is_canceled" class="ml-0.5" @saved="loadInspection()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
+            <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('outsourcing.inspection.editDate', receipt.subcon_receipt_idx)" :warning="dateWarning" :can-edit="canWrite && receipt.status === 'DONE' && !inspection.is_canceled" class="ml-0.5" @saved="loadInspection()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
             <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
         </div>
         <p v-else class="mt-4 text-gray-500">{{ receipt.status === 'CANCELED' ? '취소된 입고입니다.' : '검사 없이 입고 완료된 건입니다.' }}</p>
@@ -80,7 +80,7 @@ const props = defineProps({
     me:         { type: [Number, String], default: '' },
     now:        { type: String,   default: '' },
     canWrite:   { type: Boolean,  default: false },
-    showRoute:  { type: String,   default: 'production.subcon.inspection.show' },
+    showRoute:  { type: String,   default: 'outsourcing.inspection.show' },
     onDone:     { type: Function, default: null },
 });
 const emit = defineEmits(['close']);
@@ -120,7 +120,7 @@ const dateWarning = computed(() => inspection.value?.run_received
 async function save() {
     saving.value = true; clear();
     try {
-        await window.axios.post(route('production.subcon.inspection.save', props.receipt.subcon_receipt_idx), {
+        await window.axios.post(route('outsourcing.inspection.save', props.receipt.subcon_receipt_idx), {
             pass_qty: form.pass_qty === '' ? null : form.pass_qty,
             fail_qty: form.fail_qty === '' ? 0 : form.fail_qty,
             defects: num(form.fail_qty) > 0 ? form.defects.map(r => ({ defect_type_code: r.defect_type_code || null, qty: r.qty === '' ? null : r.qty, reason: r.reason || null })) : [],

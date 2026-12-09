@@ -2,7 +2,8 @@
      - 입고 · 공정 · 출하 검사의 불량을 한곳에 : 요약 숫자 → 차트 3개( 월별 추이 · 유형별 · 품목별 상위 ) → 목록
      - 차트 막대를 누르면 그 유형 / 품목으로 목록을 거른다 ( 다시 누르거나 [×] 로 풀기 )
      - 데이터 : quality.defect.list ( 조건에 맞는 불량 전부 — 많으면 서버가 자르고 알린다 ) · 집계 · 차트는 화면이 계산
-     - 기간 기본값 : 추이를 보려고 최근 6개월 ( 다른 목록의 정책 기본값 ±10일과 다르다 ) -->
+     - 기간 기본값 : 추이를 보려고 최근 6개월 ( 다른 목록의 정책 기본값 ±10일과 다르다 )
+     - [불량유형 등록] ( 12-08 ) : 코드관리의 불량유형을 창에서 등록 · 수정 · 삭제 ( 이 메뉴의 쓰기 · 삭제 권한 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div v-if="truncated" class="flex items-center gap-1 pb-2 shrink-0">
@@ -17,8 +18,11 @@
             :blank="blankFilters"
             @search="load"
         >
-            <BaseSelect v-model="search.insp_type" :options="INSP_FILTER" class="w-32" />
-            <BaseSelect v-model="search.defect_type" :options="TYPE_FILTER" class="w-32" />
+            <template #prepend>
+                <BaseButton v-if="canWrite || canDelete" variant="primary" @click="openTypes">불량유형 등록</BaseButton>
+            </template>
+            <BaseSelect v-model="search.insp_type" :options="INSP_FILTER" class="w-28" />
+            <BaseSelect v-model="search.defect_type" :options="TYPE_FILTER" class="w-28" />
             <label class="inline-flex items-center gap-1 text-xs cursor-pointer"><input type="checkbox" class="accent-blue-600" true-value="1" false-value="0" v-model="search.with_canceled" /> 취소 포함</label>
         </SearchBar>
 
@@ -72,13 +76,17 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import DataGrid from '@core/Components/Common/DataGrid.vue';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
+import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
+import DefectTypeModal from '@core/Components/Quality/DefectTypeModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import BasicChart from '@core/Components/Basic/BasicChart.vue';
 import { fmtNum } from '@core/Utils/format';
 import { useToast, failMsg } from '@core/Composables/useToast';
@@ -139,15 +147,31 @@ async function load() {
     }
 }
 
-onMounted(async () => {
+async function loadTypes() {
     try {
         const { data } = await window.axios.get(route('quality.defect.formData'));
         defectTypes.value = data.defect_types ?? [];
     } catch (e) {
         showFlash('선택지를 불러오지 못했습니다.', true);
     }
-    // 첫 조회는 검색바가 보낸다
-});
+}
+onMounted(loadTypes);   // 첫 조회는 검색바가 보낸다
+
+// 불량유형 설정 창 ( 12-08 ) — 바뀌면 고르기 · 목록 이름을 다시 읽는다
+const page      = usePage();
+const myPerm    = computed(() => page.props.permissions?.[page.props.menuCode] ?? {});
+const canWrite  = computed(() => myPerm.value.can_write === true);
+const canDelete = computed(() => myPerm.value.can_delete === true);
+function openTypes() {
+    useModalStore().open(DefectTypeModal, {
+        modalTitle: '불량유형 설정', canWrite: canWrite.value, canDelete: canDelete.value,
+        onChanged: async () => {
+            await loadTypes();
+            if (search.defect_type && !defectTypes.value.some(t => t.value === search.defect_type)) search.defect_type = '';   // 고르던 유형이 삭제됨
+            load();
+        },
+    }, { size: 'lg', closeOnClickOutside: false });
+}
 
 // 집계는 취소분을 빼고 센다 ( 목록에는 취소 포함이면 줄을 그어 보인다 )
 const counted = computed(() => all.value.filter(r => !r.is_canceled));

@@ -13,7 +13,7 @@
 <script setup>
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import SubconMaterialPanel from '@core/Components/Production/SubconMaterialPanel.vue';
+import SubconMaterialPanel from '@core/Components/Outsourcing/SubconMaterialPanel.vue';
 
 defineProps({
     fixedCase: { type: Object,   required: true },   // { kind: ORDER | ISSUE, ref_idx }

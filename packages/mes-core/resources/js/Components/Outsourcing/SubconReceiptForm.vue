@@ -1,4 +1,4 @@
-<!-- 외주 입고 창 ( 400502 ) — 모달 본체. 입고할 출고 건 행에서 연다
+<!-- 외주 입고 창 ( 14003 ) — 모달 본체. 입고할 출고 건 행에서 연다
      - 남은 수량( 출고 − 이미 입고 )까지 · 여러 번 나눠 입고
      - 외주 검사 사용( quality.subcon_inspection ) = Y → 검사대기 ( 외주관리 > 품질검사 ) / N → 바로 입고 완료 = 외주 공정 실적
      - 외주 공정이 마지막 공정이면 제품 창고 필수 ( 합격분이 제품 입고 )
@@ -80,7 +80,7 @@ const { errors, errorMsg, clear, handle } = useFormErrors(props.issue.is_last ||
 async function save() {
     saving.value = true; clear();
     try {
-        const { data } = await window.axios.post(route('production.subcon.receipt.save'), {
+        const { data } = await window.axios.post(route('outsourcing.receipt.save'), {
             subcon_issue_idx: props.issue.subcon_issue_idx,
             qty: form.qty === '' ? null : form.qty,
             received_at: form.received_at,

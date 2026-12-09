@@ -17,7 +17,7 @@ export const DOC_TYPES = [
     { value: 'SHIPMENT_ORDER', label: '출하지시서' },
     { value: 'INSPECTION_SPEC', label: '검사기준서' },   // 기준정보관리 > 검사기준서관리 [인쇄] ( 11-18 )
     { value: 'INSPECTION_REPORT', label: '검사성적서' },
-    { value: 'SUBCON_ORDER', label: '외주 발주서' },   // 생산관리 > 외주관리 > 외주 발주 [인쇄] ( 11-23 )   // 입고 · 공정 · 출하 검사 창 [성적서] [인쇄] ( 11-23 — 저장된 측정값 )
+    { value: 'SUBCON_ORDER', label: '외주 발주서' },   // 외주관리 > 외주 발주 [인쇄] ( 11-23 )   // 입고 · 공정 · 출하 검사 창 [성적서] [인쇄] ( 11-23 — 저장된 측정값 )
     // 공정흐름표( WO_FLOW )는 뺐다 ( 11-26 — 고정 배치 WoFlowPages · 사용자가 고칠 양이 아니다 )
 ];
 // QR · 바코드 칸에 넣는 코드 ( 11-26 ) — 값 : 항목키_qr · 항목키_bar ( 둘 다 같은 번호 — 주소를 넣지 않는다 )

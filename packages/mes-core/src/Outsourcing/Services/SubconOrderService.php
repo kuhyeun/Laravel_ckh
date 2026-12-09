@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Services;
+namespace MesCore\Outsourcing\Services;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use MesCore\Config\Models\Partner;
 use MesCore\Production\Models\WorkOrder;
 use MesCore\Production\Models\WorkOrderOp;
+use MesCore\Production\Services\OpResultService;
 
 /**
  * 외주 발주 ( 11-23 · docs/외주발주-설계.md ) — 외주 출고 앞의 선택 단계 ( 없어도 지금 흐름 그대로 · 확정 단계 없음 )

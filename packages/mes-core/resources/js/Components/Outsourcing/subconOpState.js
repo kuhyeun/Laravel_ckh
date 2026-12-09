@@ -12,7 +12,7 @@ export function subconState(s) {
 
 // 이 공정의 출고 건 ( 외주 입고 화면 목록 API — 지시 번호로 찾고 공정으로 거른다 · 취소 포함 )
 export async function loadSubconIssues(woNo, opIdx) {
-    const { data } = await window.axios.get(route('production.subcon.receipt.issues'), {
+    const { data } = await window.axios.get(route('outsourcing.receipt.issues'), {
         params: { keyword: woNo, search_field: 'wo_no', include_canceled: 1, perPage: 200, _t: Date.now() },
     });
     return (data.rows ?? []).filter(r => r.work_order_op_idx === opIdx);

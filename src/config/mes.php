@@ -14,6 +14,7 @@ return [
         'Order',        // 수주관리
         'Material',     // 자재관리 ( 발주 · 입고 · 출고 · 재고 )
         'Production',   // 생산관리 ( Material 필요 )
+        'Outsourcing',  // 외주관리 ( Production 필요 )
         'Product',      // 제품관리 ( 아직 Core 기능 없음 )
         'Quality',      // 품질관리 ( Material 필요 — 입고검사 )
         'Shipment',     // 출하관리 ( Order · Material 필요 )

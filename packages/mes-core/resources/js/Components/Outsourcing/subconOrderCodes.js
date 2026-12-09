@@ -1,4 +1,4 @@
-// 외주 발주 상태 ( 400505 · 11-23 — 서버 SubconOrderService::STATUSES ) : 발주 · 진행 · 완료는 출고 · 입고로 계산 · 취소만 저장
+// 외주 발주 상태 ( 14001 · 11-23 — 서버 SubconOrderService::STATUSES ) : 발주 · 진행 · 완료는 출고 · 입고로 계산 · 취소만 저장
 import { COLORS } from '@core/Utils/colors';
 
 export const ORDER_STATUSES = [

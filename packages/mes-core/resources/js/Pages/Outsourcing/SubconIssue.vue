@@ -1,4 +1,4 @@
-<!-- 외주 출고 ( 400501 ) / 생산관리 > 외주관리 > 외주 출고 ( 서버 SubconController · SubconService )
+<!-- 외주 출고 ( 14002 ) / 외주관리 > 외주 출고 ( 서버 SubconController · SubconService )
      - 탭 [출고 대상] : 대기 · 진행 중 지시의 외주 공정 — 출고 가능 = 기준( 앞 수량 공정 실적 · 없으면 지시 수량 ) − 이미 출고 · 행 클릭 → 출고 창
      - 탭 [출고 내역] : 기간( 출고 일시 ) · 외주처 · 검색어 — 체크 → [출고 취소] ( 입고가 없을 때만 · 삭제 권한 )
        · 하나 체크 → [출고 일시 수정] ( 11-25 · 일시만 — DateEditDialog · 재공 이력도 함께 · 쓰기 권한 )
@@ -51,7 +51,7 @@ import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
-import SubconIssueForm from '@core/Components/Production/SubconIssueForm.vue';
+import SubconIssueForm from '@core/Components/Outsourcing/SubconIssueForm.vue';
 import DateEditDialog from '@core/Components/Common/DateEditDialog.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
@@ -131,7 +131,7 @@ async function load() {
     const isLatest = latest.begin();
     loading.value = true; checked.value = [];
     try {
-        const name = tab.value === 'targets' ? 'production.subcon.issue.candidates' : 'production.subcon.issue.issues';
+        const name = tab.value === 'targets' ? 'outsourcing.issue.candidates' : 'outsourcing.issue.issues';
         const paged = tab.value === 'issues' ? { page: paging.page, perPage: paging.perPage } : { with_items: 1 };   // 출고 대상 = 품목 외주 발주 줄도
         const { data } = await window.axios.get(route(name), { params: { ...params(), ...paged, _t: Date.now() } });   // 늘 새로 ( 캐시 안 씀 )
         if (!isLatest()) return;
@@ -148,7 +148,7 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 async function exportRows() {
-    const { data } = await window.axios.get(route('production.subcon.issue.issues'), { params: { ...params(), export: 1 } });
+    const { data } = await window.axios.get(route('outsourcing.issue.issues'), { params: { ...params(), export: 1 } });
     return data.rows ?? [];
 }
 
@@ -193,7 +193,7 @@ function editDate() {
         target: `${r.issue_no} · ${r.partner_name} · ${r.wo_no ?? '품목 외주'} ${r.process_name ?? ''}`,
         fields: [{ key: 'issued_at', label: '출고 일시', mode: 'datetime', value: r.issued_at }],
         warning: r.has_wip ? '출고 일시를 바꾸면 재공 이력( 앞 공정 − )의 일시도 함께 바뀝니다. 날짜별 조회 결과가 달라질 수 있습니다. ( 수량은 그대로 )' : '',
-        url: route('production.subcon.issue.editDate'),
+        url: route('outsourcing.issue.editDate'),
         payload: { subcon_issue_idx: r.subcon_issue_idx },
         onDone: () => load(),
     }, { size: 'sm' });
@@ -207,7 +207,7 @@ async function cancelChecked() {
     busy.value = true;
     const fails = [];
     for (const x of list) {
-        try { await window.axios.post(route('production.subcon.issue.cancel'), { subcon_issue_idx: x.subcon_issue_idx }); }
+        try { await window.axios.post(route('outsourcing.issue.cancel'), { subcon_issue_idx: x.subcon_issue_idx }); }
         catch (e) { fails.push(failMsg(e)); }
     }
     busy.value = false;
@@ -217,7 +217,7 @@ async function cancelChecked() {
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.issue.formData'));
+        const { data } = await window.axios.get(route('outsourcing.issue.formData'));
         partners.value = data.partners ?? []; ctx.now = data.now; ctx.canMaterial = data.can_material !== false;
     } catch (e) {
         showFlash('선택지를 불러오지 못했습니다.', true);

@@ -1,4 +1,4 @@
-<!-- 외주 이력관리 ( 400504 ) / 생산관리 > 외주관리 > 외주 이력관리 — 조회만 ( 재공 이력과 같은 모양 )
+<!-- 외주 이력관리 ( 14005 ) / 외주관리 > 외주 이력관리 — 조회만 ( 재공 이력과 같은 모양 )
      - 외주 출고 = −( 빨강 ) · 외주 입고 완료 = +( 파랑 · 합격분 ) — 불합격은 칸으로 · 취소된 출고 · 입고는 빼고 보여 준다
      - 오래된 것부터 위에서 아래로 · 행 클릭 → 그 작업지시의 공정실적관리 -->
 <template>
@@ -79,7 +79,7 @@ async function load() {
     const isLatest = latest.begin();
     loading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.subcon.history.list'), { params: params({ page: paging.page, perPage: paging.perPage, _t: Date.now() }) });
+        const { data } = await window.axios.get(route('outsourcing.history.list'), { params: params({ page: paging.page, perPage: paging.perPage, _t: Date.now() }) });
         if (!isLatest()) return;
         rows.value   = data.rows ?? [];
         paging.total = data.total ?? 0;
@@ -94,7 +94,7 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 async function exportRows() {
-    const { data } = await window.axios.get(route('production.subcon.history.list'), { params: params({ export: 1 }) });
+    const { data } = await window.axios.get(route('outsourcing.history.list'), { params: params({ export: 1 }) });
     return data.rows ?? [];
 }
 
@@ -105,7 +105,7 @@ function goOpResult(row) {
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.history.formData'));
+        const { data } = await window.axios.get(route('outsourcing.history.formData'));
         partners.value = data.partners ?? [];
         opResultUrl.value = data.op_result_url ?? null;
     } catch (e) {

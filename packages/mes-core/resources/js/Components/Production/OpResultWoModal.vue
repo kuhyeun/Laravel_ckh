@@ -298,8 +298,8 @@ import OpSessionStartModal from '@core/Components/Production/OpSessionStartModal
 import OpSessionPickModal from '@core/Components/Production/OpSessionPickModal.vue';
 import { pushScanHandler } from '@core/Composables/useScanner';
 import RunIdleModal from '@core/Components/Production/RunIdleModal.vue';
-import SubconOpModal from '@core/Components/Production/SubconOpModal.vue';
-import { subconState, loadSubconIssues } from '@core/Components/Production/subconOpState';
+import SubconOpModal from '@core/Components/Outsourcing/SubconOpModal.vue';
+import { subconState, loadSubconIssues } from '@core/Components/Outsourcing/subconOpState';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';

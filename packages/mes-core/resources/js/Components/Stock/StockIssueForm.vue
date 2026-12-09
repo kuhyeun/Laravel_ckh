@@ -119,7 +119,8 @@ const MODES = [
     { key: 'wo',   label: '작업지시 출고', desc: '지시 자재로 출고 — 이 LOT 을 먼저 채웁니다' },
     { key: 'subcon', label: '외주',      desc: '외주 건( 외주 발주 · 외주 출고 )으로 — LOT 이 그 외주 건에 연결됩니다' },
     { key: 'misc', label: '기타출고',     desc: isProduct ? '출하가 아닌 출고( 샘플 · 폐기 등 ) — 사유를 남깁니다' : '지시 소요와 상관없이 빼고 사유를 남깁니다' },
-].filter(t => !isProduct || t.key === 'misc');
+].filter(t => !isProduct || t.key === 'misc')
+ .filter(t => t.key !== 'subcon' || route().has('outsourcing.material.cases'));   // 외주 모듈을 끈 업체는 외주 없음 ( 12-09 )
 
 const { flash, showFlash } = useFlash();
 
@@ -148,7 +149,7 @@ watch(mode, async (m) => {
     if (m !== 'subcon' || casesLoaded) return;
     casesLoaded = true; casesLoading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.materialIssue.subconCases'));
+        const { data } = await window.axios.get(route('outsourcing.material.cases'));
         cases.value = data.rows ?? [];
     } catch (e) {
         handle(e, '외주 건을 불러오지 못했습니다.', '출고 권한이 없습니다.');
@@ -161,7 +162,7 @@ async function saveSubcon() {
     if (!c) return;
     saving.value = true; clearErrors();
     try {
-        const { data } = await window.axios.post(route('production.materialIssue.subconQuick'), {
+        const { data } = await window.axios.post(route('outsourcing.material.quick'), {
             kind: c.kind, ref_idx: c.ref_idx, stock_balance_idx: props.balanceIdx,
             qty: sub.qty, occurred_at: sub.occurred_at, remark: sub.remark || null,
         });

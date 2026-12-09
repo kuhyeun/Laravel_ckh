@@ -188,7 +188,7 @@ const cur          = ref(null);
 async function loadCases() {
     casesLoading.value = true;
     try {
-        const { data } = await window.axios.get(route('production.materialIssue.subconCases'), { params: { ...(keyword.value ? { keyword: keyword.value, search_field: keywordField.value || undefined } : {}), _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.material.cases'), { params: { ...(keyword.value ? { keyword: keyword.value, search_field: keywordField.value || undefined } : {}), _t: Date.now() } });
         cases.value = data.rows ?? [];
         if (cur.value) cur.value = cases.value.find(c => c.key === cur.value.key) ?? cur.value;
     } catch (e) {
@@ -227,7 +227,7 @@ async function loadPlan(keep = false) {
     const fills = keep ? Object.fromEntries(fillLines.value.map(f => [`${f._k}:${f.stock_balance_idx}`, f.qty])) : {};
     planLoading.value = true; errorText.value = '';
     try {
-        const { data } = await window.axios.get(route('production.materialIssue.subconPlan'), {
+        const { data } = await window.axios.get(route('outsourcing.material.plan'), {
             params: { kind: cur.value.kind, ref_idx: cur.value.ref_idx, items: pendingItems.value, _t: Date.now() },
         });
         data.materials.forEach(m => m.lots.forEach(l => { l.fill = fills[`${mkey(m)}:${l.stock_balance_idx}`] ?? ''; }));
@@ -276,7 +276,7 @@ async function removeMaterial(m) {
     }
     add.busy = true;
     try {
-        await window.axios.post(route('production.materialIssue.subconRemove'), { kind: cur.value.kind, ref_idx: cur.value.ref_idx, work_order_material_idx: m.work_order_material_idx });
+        await window.axios.post(route('outsourcing.material.remove'), { kind: cur.value.kind, ref_idx: cur.value.ref_idx, work_order_material_idx: m.work_order_material_idx });
         pendingItems.value = pendingItems.value.filter(x => x !== m.item_idx);
         await loadPlan(true);
     } catch (e) {
@@ -290,7 +290,7 @@ async function save() {
     if (materials.value.some(m => m.lots.some(over))) { errorText.value = '잔고보다 많이 낼 수 없습니다. ( 빨간 칸 )'; return; }
     saving.value = true; errorText.value = '';
     try {
-        const { data } = await window.axios.post(route('production.materialIssue.subconSave'), {
+        const { data } = await window.axios.post(route('outsourcing.material.save'), {
             kind: cur.value.kind, ref_idx: cur.value.ref_idx, occurred_at: form.occurred_at, remark: form.remark || null,
             lines: fillLines.value.map(({ _k, ...l }) => l),
         });
@@ -313,7 +313,7 @@ async function cancelChecked() {
     if (!r.isConfirmed) return;
     saving.value = true; errorText.value = '';
     try {
-        const { data } = await window.axios.post(route('production.materialIssue.subconCancel'), { kind: cur.value.kind, ref_idx: cur.value.ref_idx, stock_txn_line_idxs: checked.value });
+        const { data } = await window.axios.post(route('outsourcing.material.cancel'), { kind: cur.value.kind, ref_idx: cur.value.ref_idx, stock_txn_line_idxs: checked.value });
         showFlash(`${data.canceled}건 출고를 취소했습니다.`);
         await loadPlan(true);
         if (!props.fixedCase) loadCases();

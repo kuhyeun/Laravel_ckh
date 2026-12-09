@@ -11,6 +11,7 @@ return [
         'Order',
         'Material',
         'Production',
+        'Outsourcing',
         'Product',
         'Quality',
         'Shipment',

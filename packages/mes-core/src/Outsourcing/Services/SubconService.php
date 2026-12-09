@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Services;
+namespace MesCore\Outsourcing\Services;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -13,12 +13,15 @@ use MesCore\Production\Models\WorkOrder;
 use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Production\Models\WorkOrderOpRun;
 use MesCore\Production\Models\WorkOrderRunInput;
+use MesCore\Production\Services\OpResultService;
+use MesCore\Production\Services\RunInputService;
+use MesCore\Production\Services\WipService;
 use MesCore\Quality\Models\Inspection;
 use MesCore\Quality\Services\DefectService;
 use MesCore\Support\DateEdit;
 
 /**
- * 외주관리 ( 4005 · 11-05 사용자 정의 )
+ * 외주관리 ( 14000 · 11-05 사용자 정의 )
  *
  *   외주 출고 : 대기 · 진행 중 작업지시의 외주 공정( 공정 구분 SUBCON )만
  *     출고 가능 = 기준 − 이미 출고 ( 기준 = 앞 수량 공정 실적 · 앞 공정이 없으면 지시 수량 ) — 기준이 0 이면 출고 불가

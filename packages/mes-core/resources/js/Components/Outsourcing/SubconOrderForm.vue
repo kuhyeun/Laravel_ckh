@@ -1,4 +1,4 @@
-<!-- 외주 발주서 ( 400505 · 11-23 · docs/외주발주-설계.md ) — 모달 본체. 등록 · 수정 · [출고] · 인쇄 · 취소
+<!-- 외주 발주서 ( 14001 · 11-23 · docs/외주발주-설계.md ) — 모달 본체. 등록 · 수정 · [출고] · 인쇄 · 취소
      - 줄 = 작업지시의 외주 공정 하나 · [+ 외주 공정] 으로 담는다 ( SubconOrderLinePick )
      - 발주 수량은 자유 · 앞 공정 생산보다 많으면 안내만 ( 출고는 앞 공정 생산만큼 — 서버가 막는다 )
      - 단가는 여기서 · 발주서에서 출고하면 금액 = 출고 수량 × 단가
@@ -164,15 +164,15 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
 import DocPreview from '@core/Components/Doc/DocPreview.vue';
-import SubconIssueForm from '@core/Components/Production/SubconIssueForm.vue';
-import SubconOrderLinePick from '@core/Components/Production/SubconOrderLinePick.vue';
+import SubconIssueForm from '@core/Components/Outsourcing/SubconIssueForm.vue';
+import SubconOrderLinePick from '@core/Components/Outsourcing/SubconOrderLinePick.vue';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, itemLabel } from '@core/Utils/format';
-import { statusLabel, statusColor } from '@core/Components/Production/subconOrderCodes';
+import { statusLabel, statusColor } from '@core/Components/Outsourcing/subconOrderCodes';
 
 const props = defineProps({
     order:     { type: Object,   default: null },   // 목록 행 ( subcon_order_idx 로 다시 읽는다 )
@@ -233,13 +233,13 @@ function fill(o) {
     snapshot.value = shape();
 }
 async function reload() {
-    const { data } = await window.axios.get(route('production.subcon.order.show', form.subcon_order_idx), { params: { _t: Date.now() } });
+    const { data } = await window.axios.get(route('outsourcing.order.show', form.subcon_order_idx), { params: { _t: Date.now() } });
     fill(data.order);
 }
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.order.formData'));
+        const { data } = await window.axios.get(route('outsourcing.order.formData'));
         partners.value = data.partners ?? []; users.value = data.users ?? [];
         Object.assign(ctx, { now: data.now, today: data.today, canIssue: data.can_issue === true, canMaterial: data.can_material !== false });
         if (isEdit.value) await reload();
@@ -300,7 +300,7 @@ function removeLine(i) {
 async function save(silent = false) {
     saving.value = true; clear(); warnings.value = [];
     try {
-        const { data } = await window.axios.post(route('production.subcon.order.save'), {
+        const { data } = await window.axios.post(route('outsourcing.order.save'), {
             subcon_order_idx: form.subcon_order_idx,
             order_kind: kind.value ?? 'OP',
             partner_idx: form.partner_idx === '' ? null : Number(form.partner_idx),
@@ -373,7 +373,7 @@ async function openPrint() {
         const r = await showAlert('저장 안 된 내용', '고친 내용은 인쇄에 나오지 않습니다. ( 저장된 발주로 인쇄 )', 'info', 'confirm');
         if (!r.isConfirmed) return;
     }
-    modalStore.open(DocPreview, { modalTitle: `외주 발주서 [ ${form.order_no} ]`, docType: 'SUBCON_ORDER', routeName: 'production.subcon.order.sheets', ids: [form.subcon_order_idx] }, { size: 'xl' });
+    modalStore.open(DocPreview, { modalTitle: `외주 발주서 [ ${form.order_no} ]`, docType: 'SUBCON_ORDER', routeName: 'outsourcing.order.sheets', ids: [form.subcon_order_idx] }, { size: 'xl' });
 }
 // 이력( 외주 출고 · 자재 출고 — 취소 포함 )이 없으면 삭제 · 있으면 취소 ( 11-24 )
 async function cancelOrder() {
@@ -384,7 +384,7 @@ async function cancelOrder() {
     if (!r.isConfirmed) return;
     saving.value = true; clear();
     try {
-        const { data } = await window.axios.post(route('production.subcon.order.cancel'), { subcon_order_idx: form.subcon_order_idx });
+        const { data } = await window.axios.post(route('outsourcing.order.cancel'), { subcon_order_idx: form.subcon_order_idx });
         props.onSaved?.(`${form.order_no} 를 ${data.result === 'DELETED' ? '삭제' : '취소'}했습니다.`);
         emit('close');
     } catch (e) {

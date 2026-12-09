@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Services;
+namespace MesCore\Outsourcing\Services;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +10,7 @@ use MesCore\Production\Models\WorkOrderMaterial;
 use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Production\Models\WorkOrderOpRun;
 use MesCore\Production\Models\WorkOrderRunInput;
+use MesCore\Production\Services\MaterialIssueService;
 use MesCore\Stock\Models\StockTxnLine;
 
 /**

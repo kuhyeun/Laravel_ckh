@@ -50,7 +50,7 @@ class NotificationService {
         'WO_CREATED'      => ['when' => '작업지시서를 새로 등록했을 때', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'WO_UPDATED'      => ['when' => '작업지시서를 수정했을 때 ( 누가 · 바뀐 항목 — 바뀐 것이 없으면 안 보냄 )', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'RECEIPT_CREATED' => ['when' => '자재 입고를 등록했을 때 ( 발주 입고 · 수동 입고 )', 'to' => '입고관리를 볼 수 있는 사람', 'needs' => ['Purchase/ReceiptManage', 'can_read', '입고관리 읽기 권한']],
-        'SUBCON_RECEIVED' => ['when' => '외주 입고를 등록했을 때', 'to' => '외주 입고를 볼 수 있는 사람', 'needs' => ['Production/SubconReceipt', 'can_read', '외주 입고 읽기 권한']],
+        'SUBCON_RECEIVED' => ['when' => '외주 입고를 등록했을 때', 'to' => '외주 입고를 볼 수 있는 사람', 'needs' => ['Outsourcing/SubconReceipt', 'can_read', '외주 입고 읽기 권한']],
         'WO_CANCELED'     => ['when' => '작업지시를 취소했을 때 ( 품목 취소 · 지시서 전체 취소 )', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'PROD_DONE'       => ['when' => '작업지시 품목의 공정이 모두 끝나 제품이 입고됐을 때', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'SHIP_CREATED'    => ['when' => '출하를 등록했을 때 ( 출하대기 )', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],

@@ -105,7 +105,7 @@ async function onItem(m) {
     if (!m) return;
     busy.value = true; scanMsg.value = null;
     try {
-        const { data } = await window.axios.get(route('production.subcon.issue.itemLots'), { params: { item_idx: m.item_idx, _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.issue.itemLots'), { params: { item_idx: m.item_idx, _t: Date.now() } });
         if (!(data.lots ?? []).length) scanMsg.value = { error: true, text: `${data.item.item_code} : 보낼 수 있는 재고가 없습니다.` };
         else merge(data.item, data.lots);
     } catch (e) {
@@ -121,7 +121,7 @@ async function onScan() {
     if (!code) return;
     busy.value = true;
     try {
-        const { data } = await window.axios.get(route('production.subcon.issue.lotScan'), { params: { code, _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.issue.lotScan'), { params: { code, _t: Date.now() } });
         merge(data.item, data.lots, (l) => String(l.qty));   // 찍은 LOT = 전량
         scanMsg.value = { error: false, text: `${data.lots[0].lot_no} 담았습니다.` };
     } catch (e) {

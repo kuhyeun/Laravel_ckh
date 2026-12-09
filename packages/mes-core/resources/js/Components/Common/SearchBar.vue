@@ -12,9 +12,11 @@
      - 오른쪽 순서 : [ 화면별 칸 ] [ 검색 조건 ▾ ] [ 검색어 ] [ 조회 ] [ 초기화 ] ( 2026-10-30 · 스타일 가이드 §3 )
      - fields : 검색 조건 [{ value, label }] — 맨 앞 "통합검색"( '' )은 자동. v-model 의 search_field 로 ( 서버 SearchesKeyword )
        비우면 조건 칸이 없다 ( 통합검색만 )
-     - stacked ( 11-23 ) : 기간은 윗줄, 화면별 칸 · 검색 조건 · 검색어 · [조회] [초기화] 는 아랫줄 — 칸이 많아 [초기화] 만 혼자 내려가던 화면용 -->
+     - stacked ( 11-23 ) : 기간은 윗줄, 화면별 칸 · 검색 조건 · 검색어 · [조회] [초기화] 는 아랫줄 — 칸이 많아 [초기화] 만 혼자 내려가던 화면용
+     - 슬롯 prepend ( 12-08 ) : 맨 왼쪽 단추 자리 — 쓰면 나머지 칸은 오른쪽으로 붙는다 -->
 <template>
-    <div class="flex flex-wrap items-center gap-x-2 px-3 py-2 mb-3 border border-gray-200 bg-gray-50/70 shrink-0" :class="stacked ? 'gap-y-0' : 'gap-y-2'">
+    <div class="flex flex-wrap items-center gap-x-2 px-3 py-2 mb-3 border border-gray-200 bg-gray-50/70 shrink-0" :class="[stacked ? 'gap-y-0' : 'gap-y-2', $slots.prepend ? 'justify-end' : '']">
+        <div v-if="$slots.prepend" class="mr-auto flex items-center gap-2"><slot name="prepend" /></div>
         <template v-if="dateBases.length">
             <BaseSelect v-if="dateBases.length > 1" v-model="model.date_basis" :options="dateBases" class="w-32" />
             <span v-else class="text-xs text-gray-500">{{ dateBases[0].label }}</span>
@@ -31,7 +33,7 @@
 
         <slot />
         <BaseSelect v-if="fields.length" v-model="model.search_field" :options="fieldOptions" class="w-32" />
-        <BaseInput v-model="model.keyword" :placeholder="placeholder" class="w-60" @keyup.enter="emitSearch" />
+        <BaseInput v-model="model.keyword" :placeholder="placeholder" :class="$slots.prepend ? 'w-44' : 'w-60'" @keyup.enter="emitSearch" />
         <BaseButton variant="primary" :disabled="showBusy" @click="emitSearch">조회</BaseButton>
         <BaseButton variant="secondary" @click="reset">초기화</BaseButton>
         <slot name="append"></slot>

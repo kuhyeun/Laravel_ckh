@@ -88,14 +88,15 @@ import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import MaterialIssuePanel from '@core/Components/Production/MaterialIssuePanel.vue';
 import StockTxnHistory from '@core/Components/Stock/StockTxnHistory.vue';
-import SubconMaterialPanel from '@core/Components/Production/SubconMaterialPanel.vue';
+import SubconMaterialPanel from '@core/Components/Outsourcing/SubconMaterialPanel.vue';
 import { COLORS } from '@core/Utils/colors';
 import { useToast } from '@core/Composables/useToast';
 
 defineOptions({ layout: AppLayout });
 
 // 탭 : 작업지시 자재출고 / 기타출고 이력
-const TABS = [{ key: 'wo', label: '자재출고' }, { key: 'subcon', label: '외주' }, { key: 'misc', label: '기타출고' }];   // 외주 ( 11-23 )
+const TABS = [{ key: 'wo', label: '자재출고' }, { key: 'subcon', label: '외주' }, { key: 'misc', label: '기타출고' }]   // 외주 ( 11-23 )
+    .filter(t => t.key !== 'subcon' || route().has('outsourcing.material.cases'));   // 외주 모듈을 끈 업체는 탭 없음 ( 12-09 )
 const tab  = ref('wo');
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
 

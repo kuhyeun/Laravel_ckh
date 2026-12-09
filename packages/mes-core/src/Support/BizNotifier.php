@@ -21,7 +21,7 @@ class BizNotifier {
     public const PAGE_PO       = 'Purchase/PurchaseOrderManage';
     public const PAGE_WO       = 'Production/WorkOrderManage';
     public const PAGE_RECEIPT  = 'Purchase/ReceiptManage';
-    public const PAGE_SUBCON   = 'Production/SubconReceipt';
+    public const PAGE_SUBCON   = 'Outsourcing/SubconReceipt';
     public const PAGE_SHIPMENT = 'Shipment/ShipmentManage';
 
     public function __construct(private NotificationService $notes) {}

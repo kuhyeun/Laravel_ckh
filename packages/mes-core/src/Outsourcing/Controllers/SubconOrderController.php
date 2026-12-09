@@ -1,6 +1,6 @@
 <?php
 
-namespace MesCore\Production\Controllers;
+namespace MesCore\Outsourcing\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,9 +13,9 @@ use MesCore\Http\Concerns\RespondsWithList;
 use MesCore\Http\Concerns\SearchesKeyword;
 use MesCore\Http\Controller;
 use MesCore\Menu\Services\MenuPermissionService;
-use MesCore\Production\Services\SubconOrderService;
+use MesCore\Outsourcing\Services\SubconOrderService;
 
-// 외주 발주 ( 400505 · 11-23 · docs/외주발주-설계.md ) — 목록 · 발주서 · 저장 · 취소 · 인쇄
+// 외주 발주 ( 14001 · 11-23 · docs/외주발주-설계.md ) — 목록 · 발주서 · 저장 · 취소 · 인쇄
 //   발주 줄 후보( 외주 공정 )는 외주 출고와 같은 목록( SubconController::candidates — 이 메뉴 권한으로 )
 class SubconOrderController extends Controller {
     use SearchesKeyword, RespondsWithList;
@@ -35,7 +35,7 @@ class SubconOrderController extends Controller {
             'me'       => User::pickableMe(),
             'today'    => now()->toDateString(),
             'now'      => now()->format('Y-m-d\TH:i'),
-            'can_issue' => $perm->canPageForMe('Production/SubconIssue', 'can_write'),   // 발주서 [출고] ( 외주 출고 권한 )
+            'can_issue' => $perm->canPageForMe('Outsourcing/SubconIssue', 'can_write'),   // 발주서 [출고] ( 외주 출고 권한 )
             'can_material' => $perm->canPageForMe('Production/MaterialIssue', 'can_write'),   // 출고 창의 [자재 출고] ( 11-24 )
             'kinds'    => collect(SubconOrderService::KINDS)->map(fn ($l, $v) => ['value' => $v, 'label' => $l])->values(),   // 발주 구분 ( 11-26 )
             'statuses' => collect(SubconOrderService::STATUSES)->map(fn ($l, $v) => ['value' => $v, 'label' => $l])->values(),

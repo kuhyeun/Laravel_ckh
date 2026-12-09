@@ -1,4 +1,4 @@
-<!-- 외주 발주 ( 400505 · 11-23 · docs/외주발주-설계.md ) / 생산관리 > 외주관리 > 외주 발주 ( 서버 SubconOrderController · SubconOrderService )
+<!-- 외주 발주 ( 14001 · 11-23 · docs/외주발주-설계.md ) / 외주관리 > 외주 발주 ( 서버 SubconOrderController · SubconOrderService )
      - 작업지시의 외주 공정으로 외주 발주서를 만든다 — 발주는 출고 앞의 선택 단계 ( 없어도 외주 출고는 그대로 된다 )
      - 검색 : 기간( 발주일 / 납기 ) · 외주처 · 상태 · 검색어( 발주번호 · 지시번호 · 품번 · 품명 )
      - 행 클릭 → 발주서( SubconOrderForm — 수정 · [출고] · 인쇄 · 취소 ) / [+ 발주 등록] → 빈 발주서
@@ -49,8 +49,8 @@ import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import DocPreview from '@core/Components/Doc/DocPreview.vue';
-import SubconOrderForm from '@core/Components/Production/SubconOrderForm.vue';
-import { STATUS_FILTER_OPTIONS, statusLabel, statusColor } from '@core/Components/Production/subconOrderCodes';
+import SubconOrderForm from '@core/Components/Outsourcing/SubconOrderForm.vue';
+import { STATUS_FILTER_OPTIONS, statusLabel, statusColor } from '@core/Components/Outsourcing/subconOrderCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
@@ -111,7 +111,7 @@ function params(extra = {}) {
 async function load() {
     loading.value = true; checked.value = [];
     try {
-        const { data } = await window.axios.get(route('production.subcon.order.list'), { params: { ...params({ page: paging.page, perPage: paging.perPage }), _t: Date.now() } });
+        const { data } = await window.axios.get(route('outsourcing.order.list'), { params: { ...params({ page: paging.page, perPage: paging.perPage }), _t: Date.now() } });
         rows.value = (data.rows ?? []).map(r => r.status === 'CANCELED' ? { ...r, _attributes: { className: { row: ['row-canceled'] } } } : r);
         paging.total = data.total ?? 0; paging.page = data.page ?? 1;
     } catch (e) {
@@ -124,7 +124,7 @@ function loadFirstPage() { paging.page = 1; load(); }
 function onPage({ page: p, perPage }) { paging.page = p; paging.perPage = perPage; load(); }
 function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage(); }
 async function exportRows() {
-    const { data } = await window.axios.get(route('production.subcon.order.list'), { params: params({ export: 1 }) });
+    const { data } = await window.axios.get(route('outsourcing.order.list'), { params: params({ export: 1 }) });
     return (data.rows ?? []).map(r => ({ ...r, status: statusLabel(r.status) }));
 }
 
@@ -165,7 +165,7 @@ async function cancelChecked() {
     let nDel = 0, nCan = 0;
     for (const x of target) {
         try {
-            const { data } = await window.axios.post(route('production.subcon.order.cancel'), { subcon_order_idx: x.subcon_order_idx });
+            const { data } = await window.axios.post(route('outsourcing.order.cancel'), { subcon_order_idx: x.subcon_order_idx });
             data.result === 'DELETED' ? nDel++ : nCan++;
         } catch (e) { fails.push(`${x.order_no} : ${failMsg(e)}`); }
     }
@@ -177,12 +177,12 @@ async function cancelChecked() {
 function openPrint() {
     const ids = checked.value.filter(r => r.status !== 'CANCELED').map(r => r.subcon_order_idx);
     if (!ids.length) { showFlash('취소된 발주는 인쇄하지 않습니다.', true); return; }
-    modalStore.open(DocPreview, { modalTitle: '외주 발주서', docType: 'SUBCON_ORDER', routeName: 'production.subcon.order.sheets', ids }, { size: 'xl' });
+    modalStore.open(DocPreview, { modalTitle: '외주 발주서', docType: 'SUBCON_ORDER', routeName: 'outsourcing.order.sheets', ids }, { size: 'xl' });
 }
 
 onMounted(async () => {
     try {
-        const { data } = await window.axios.get(route('production.subcon.order.formData'));
+        const { data } = await window.axios.get(route('outsourcing.order.formData'));
         partners.value = data.partners ?? [];
     } catch (e) {
         showFlash('선택지를 불러오지 못했습니다.', true);

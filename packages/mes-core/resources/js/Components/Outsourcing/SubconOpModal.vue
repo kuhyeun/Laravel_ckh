@@ -52,12 +52,12 @@ import { ref, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import SubconIssueForm from '@core/Components/Production/SubconIssueForm.vue';
-import SubconReceiptForm from '@core/Components/Production/SubconReceiptForm.vue';
+import SubconIssueForm from '@core/Components/Outsourcing/SubconIssueForm.vue';
+import SubconReceiptForm from '@core/Components/Outsourcing/SubconReceiptForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
-import { subconState, loadSubconIssues } from '@core/Components/Production/subconOpState';
+import { subconState, loadSubconIssues } from '@core/Components/Outsourcing/subconOpState';
 
 const props = defineProps({
     woNo:   { type: String, required: true },
@@ -81,13 +81,13 @@ async function load() {
     try {
         const jobs = [];
         if (canIssue.value) {
-            jobs.push(window.axios.get(route('production.subcon.issue.candidates'), { params: { keyword: props.woNo, search_field: 'wo_no', _t: Date.now() } })
+            jobs.push(window.axios.get(route('outsourcing.issue.candidates'), { params: { keyword: props.woNo, search_field: 'wo_no', _t: Date.now() } })
                 .then(({ data }) => { target.value = (data.rows ?? []).find(r => r.work_order_op_idx === props.op.work_order_op_idx) ?? null; }));
-            if (!fd.issue) jobs.push(window.axios.get(route('production.subcon.issue.formData')).then(({ data }) => { fd.issue = data; }));
+            if (!fd.issue) jobs.push(window.axios.get(route('outsourcing.issue.formData')).then(({ data }) => { fd.issue = data; }));
         }
         if (canReceipt.value) {
             jobs.push(loadSubconIssues(props.woNo, props.op.work_order_op_idx).then(list => { issues.value = list; }));
-            if (!fd.receipt) jobs.push(window.axios.get(route('production.subcon.receipt.formData')).then(({ data }) => { fd.receipt = data; }));
+            if (!fd.receipt) jobs.push(window.axios.get(route('outsourcing.receipt.formData')).then(({ data }) => { fd.receipt = data; }));
         }
         await Promise.all(jobs);
     } catch (e) {

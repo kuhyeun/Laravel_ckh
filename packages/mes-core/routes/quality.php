@@ -55,10 +55,14 @@ Route::prefix('quality')->name('quality.')->middleware([UserAuth::class])->group
         Route::get('/sheets', [InspectionReportController::class, 'sheets'])->name('sheets');
     });
 
-    // 품목별 불량이력 ( Quality/DefectHistory — 조회만 )
+    // 품목별 불량이력 ( Quality/DefectHistory )
     Route::prefix('defect')->name('defect.')->middleware(MenuAuth::class . ':Quality/DefectHistory,can_read')->group(function() {
         Route::get('/list', [DefectHistoryController::class, 'list'])->name('list');
         Route::get('/formData', [DefectHistoryController::class, 'formData'])->name('formData');
+        // 불량유형( 코드관리 DEFECT_TYPE ) 등록 · 수정 · 삭제 ( 12-08 )
+        Route::get('/types', [DefectHistoryController::class, 'types'])->name('types');
+        Route::post('/typeSave', [DefectHistoryController::class, 'typeSave'])->middleware(MenuAuth::class . ':Quality/DefectHistory,can_write')->name('typeSave');
+        Route::post('/typeDelete', [DefectHistoryController::class, 'typeDelete'])->middleware(MenuAuth::class . ':Quality/DefectHistory,can_delete')->name('typeDelete');
     });
 
     // 검사불량이력 ( Quality/InspectionDefect — 6005 · 6006 · 6007 · 6008 · 조회만 ) — 볼 수 있는 검사는 컨트롤러가 메뉴 권한으로 거른다

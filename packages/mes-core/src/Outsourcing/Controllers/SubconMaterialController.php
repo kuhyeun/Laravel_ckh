@@ -1,10 +1,10 @@
 <?php
 
-namespace MesCore\Production\Controllers;
+namespace MesCore\Outsourcing\Controllers;
 
 use Illuminate\Http\Request;
 use MesCore\Http\Controller;
-use MesCore\Production\Services\SubconMaterialService;
+use MesCore\Outsourcing\Services\SubconMaterialService;
 
 // 외주 건 자재 출고 ( 자재관리 > 출고관리 [외주] · 11-23 · docs/외주발주-설계.md ) — 권한은 자재출고 메뉴
 //   kind ORDER = 외주 발주 줄 · ISSUE = 발주 없이 나간 외주 출고 / ref_idx = 그 IDX
@@ -15,7 +15,7 @@ class SubconMaterialController extends Controller {
 
     public function cases(Request $request) {
         $v = $request->validate(['keyword' => 'nullable|string|max:100',
-            'search_field' => ['nullable', \Illuminate\Validation\Rule::in(\MesCore\Production\Services\SubconMaterialService::KEYWORD_FIELDS)]]);
+            'search_field' => ['nullable', \Illuminate\Validation\Rule::in(\MesCore\Outsourcing\Services\SubconMaterialService::KEYWORD_FIELDS)]]);
         return response()->json(['rows' => $this->svc->cases($v['keyword'] ?? null, $v['search_field'] ?? null)]);
     }
 

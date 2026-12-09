@@ -30,12 +30,14 @@ class CoreServiceProvider extends ServiceProvider {
     //   모듈 코드 = config/mes.php modules = 메뉴 module_code = src/app/Modules/{코드} ( 켜고 끄는 단위 · 메뉴 대분류 )
     //   Core 폴더( 네임스페이스 )는 기능 단위라 이름이 다를 수 있다 ( 예: Material = Purchase + Stock )
     //   의존 : Production 은 Material( 자재출고 · 재고 ) · Quality( 입고검사 )는 Material( 입고 )이 함께 켜져야 한다
+    //   Outsourcing( 외주 · 12-09 )은 Production( 작업지시 · 공정 실적 · 자재출고 )이 함께 켜져야 한다 — Production 은 없어도 된다
     //   Product · Shipment 는 아직 Core 라우트 없음 ( 메뉴만 )
     private const MODULE_ROUTES = [
         'Order'      => ['order.php'],
         'Material'   => ['purchase.php', 'stock.php'],
         'Quality'    => ['quality.php'],
         'Production' => ['production.php'],
+        'Outsourcing' => ['outsourcing.php'],   // 외주관리 — Production 필요
         'Shipment'   => ['shipment.php'],   // Order · Material 필요 ( 수주 줄 · 재고 엔진 )
         'Product'    => ['product.php'],    // Material 필요 ( 재고 엔진 · 창고이동 )
         'Label'      => ['label.php'],      // 바코드 라벨 — Material 필요 ( LOT ) · 출하 라벨은 Shipment
