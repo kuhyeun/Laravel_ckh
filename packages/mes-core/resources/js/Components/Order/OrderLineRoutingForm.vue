@@ -8,7 +8,6 @@
         <p v-else-if="!readonly" class="mb-3 text-xs text-gray-400">
             품목 공정을 이 수주에 맞게 고칩니다. 품목관리의 품목 공정은 바뀌지 않습니다. 수주를 저장해야 반영됩니다.
         </p>
-        <p v-if="errorMsg" class="mb-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="flex-1 min-h-0 overflow-y-auto">
             <RoutingLinesEditor
@@ -37,6 +36,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import RoutingLinesEditor from '@core/Components/Config/RoutingLinesEditor.vue';
 import { totalCycleOf, fmtMin } from '@core/Components/Config/routingLines';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     initial:     { type: Array,    default: () => [] },   // 지금 줄 공정 ( 복사해서 고친다 — [취소] 하면 그대로 )
@@ -54,6 +54,7 @@ const emit = defineEmits(['close']);
 const lines    = reactive(props.initial.map(l => ({ ...l })));
 const busy     = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 async function reload() {
     const r = await showAlert('품목 공정에서 다시 불러오기', '지금 공정을 지우고 품목관리의 품목 공정을 다시 불러옵니다. 계속할까요?', 'warning', 'confirm');

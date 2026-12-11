@@ -25,7 +25,6 @@
                 <div class="col-span-4" v-if="rc.remark"><span class="text-xs text-gray-500">비고</span><p>{{ rc.remark }}</p></div>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <div class="mt-3 border rounded overflow-x-auto">
                 <!-- 최소 폭 = 고정 칸 876 + 품목 160 — xl 모달 안쪽( 약 1080 )에 들어가게 -->
@@ -119,6 +118,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { receiptStatusLabel, receiptStatusColor, inspModeLabel, qtyText } from '@core/Components/Stock/stockCodes';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     txnIdx:   { type: Number,   required: true },
@@ -131,6 +131,7 @@ const modalStore = useModalStore();
 const loading  = ref(true);
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const rc       = ref(null);
 const checked  = ref([]);
 const label    = useLabelAccess();

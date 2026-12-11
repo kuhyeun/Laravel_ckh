@@ -3,7 +3,6 @@
      - 아래 : 점검 이력 ( CheckHistory — 한 줄씩 [추가] · ✕ ) — 바로 저장된다 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="relative grid grid-cols-4 gap-x-4 gap-y-2 pl-3 pr-28 py-2.5 rounded border border-gray-200 bg-gray-50/60">
             <div v-for="f in INFO" :key="f.key" class="min-w-0">
@@ -32,6 +31,7 @@ import GaugeForm from '@core/Components/Equip/GaugeForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     gauge:    { type: Object,   required: true },   // 목록 행
@@ -58,6 +58,7 @@ const INFO = [
 const g      = ref({ ...props.gauge });
 const checks = ref([]);
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const rowErrors = ref({});
 const failMsg = (e, fallback) => e.response?.status === 403 ? '권한이 없습니다.' : (e.response?.status === 404 ? '계측기를 찾을 수 없습니다. 목록을 새로고침하세요.' : fallback);
 

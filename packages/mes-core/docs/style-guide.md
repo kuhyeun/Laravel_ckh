@@ -317,12 +317,10 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
 
 ```
 ┌ 품목 등록 ──────────────────────────────────────────── ✕ ┐
-│ 오류가 있으면 맨 위에 빨간 글 ( 칸에 붙일 수 없는 오류 )         │
 │ [기본] [공정] [자재] [첨부]                                    │ ← 탭 ( 있으면 ) — 머리는 고정
 │ ┌ 칸 grid ( grid-cols-4 gap-x-4 gap-y-3 ) ──────────────┐ │
-│ │ 품번 *        품명 *                    규격           │ │ ← 라벨 위 · 입력 아래 · 오류는 입력 밑
+│ │ 품번 *        품명 *                    규격           │ │ ← 라벨 위 · 입력 아래 · 오류 칸은 빨간 테두리
 │ │ [        ]   [                    ]   [      ]         │ │
-│ │ 이미 있는 품번입니다                                    │ │
 │ └──────────────────────────────────────────────────┘ │
 │ ─────────────────────────────────────────────────── │
 │ [줄 취소] [지시서 취소]                      [취소] [등록]   │ ← 아래 버튼 줄 ( 고정 )
@@ -336,7 +334,7 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
 | 칸 | `grid grid-cols-4 gap-x-4 gap-y-3` ( 넓은 칸은 `col-span-2` / `col-span-4` ). 라벨 위 · 입력 아래 |
 | 라벨 | `<label class="block text-gray-500 font-medium mb-1">` |
 | 필수 | 라벨 다음 `<span class="text-red-500">*</span>` |
-| 오류 | 서버 422 의 `errors.칸이름[0]` 을 **그 칸 밑**에 `<p class="text-xs text-red-500 mt-0.5">` · 칸에 붙일 수 없는 오류만 모달 맨 위( `text-xs text-red-500 whitespace-pre-line` ) |
+| 오류 | ( 12-11 ) **칸 밑 · 모달 위에 빨간 글을 쓰지 않는다** → **Toast + 첫 오류 칸에 포커스 + 그 칸 빨간 테두리**. `FormField :error="errors.칸"` 이면 저절로 · FormField 를 못 쓰는 칸( 표 줄 등 )은 `<FieldError :error="…" />` 를 칸과 같은 요소 안에 · 표 전체 오류( `errors.lines` )는 `:mark="false"`( Toast 만 ) · 칸 없는 문구는 `useFormErrors` 의 `errorMsg`( 또는 `toastErrors(ref)` ) 에 넣으면 Toast · 오류가 여러 칸이면 화면에서 가장 위 칸 문구 + 「( 외 n칸 )」 한 번 · 고치기 시작하면 빨간 테두리가 꺼진다 ( `Utils/fieldErrorBus.js` ) |
 | 읽기 전용 | 쓰기 권한이 없거나 완료 · 취소된 건은 칸을 끄고 아래 버튼은 [닫기] 하나 |
 | 아래 버튼 줄 | `flex items-center justify-end gap-2 mt-4 pt-4 border-t shrink-0` — **왼쪽 : 위험한 동작( `danger` )** · `flex-1` · **오른쪽 : [취소]( `secondary` ) [등록 / 수정]( `primary` )** |
 | 저장 버튼 이름 | 새로 만들면 **등록**, 고치면 **수정**. 저장 중에는 끄고 "저장 중…" |
@@ -351,7 +349,7 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
 - **화면 알림 = Toast** ( 2026-11-02 ) — `AppLayout` 의 `ToastHost` 가 오른쪽 위( 상단 바 아래 · 모달보다 위 )에 쌓아 띄운다. 성공 초록 3 초 · 경고 노랑 6 초 · 오류 빨강 6 초 / 마우스를 올리면 멈춤 · 누르면 닫힘
 - 경고가 함께 오면 성공 문구 뒤에 `⚠ 경고` 줄 → 노랑 ( 문구 안에 ⚠ 가 있어도 노랑 )
 - SweetAlert toast( `showAlert(…, 'toast')` )는 쓰지 않는다 — SweetAlert 는 창이 하나라 확인창이 떠 있을 때 부르면 확인창이 닫힌다
-- **모달 · 패널 안**의 문구( 출고 창 · 반납 패널 · 출하 창 … )는 그 자리에 ( `useFlash` — `flash.text` 를 템플릿에 ) · 입력 오류는 칸 밑
+- **모달 · 패널 안**의 문구( 출고 창 · 반납 패널 · 출하 창 … )는 그 자리에 ( `useFlash` — `flash.text` 를 템플릿에 ) · **입력 오류 · 저장 실패는 Toast + 칸 포커스** ( 12-11 · §6 「오류」 )
 - 422 는 서버 문구를 그대로, 403 은 "권한이 없습니다.", 그 밖은 "처리하지 못했습니다."
 
 ```js
@@ -513,7 +511,7 @@ import { COLORS, STATUS_COLOR, CHART } from '@core/Utils/colors';
 | 1 | 제목 줄 아래 | 대부분 `pb-2` · 시스템 화면 4개는 `pb-3 border-b` | **`pb-2`, 선 없음** |
 | 2 | 검색바 | 업무 화면 `SearchBar` / 기준정보 11개는 같은 모양을 손으로 | **`SearchBar`** |
 | 3 | 라벨 | `block text-gray-500 font-medium mb-1`( 33곳 ) / `.lbl` 12px | **`block text-gray-500 font-medium mb-1`** |
-| 4 | 칸 오류 | `text-xs text-red-500 mt-0.5`( 61 ) / `text-[11px] text-red-500`( 24 ) / `.err`( 11 ) | **`text-xs text-red-500 mt-0.5`** |
+| 4 | 칸 오류 | `text-xs text-red-500 mt-0.5`( 61 ) / `text-[11px] text-red-500`( 24 ) / `.err`( 11 ) | ~~`text-xs text-red-500 mt-0.5`~~ → 12-11 **Toast + 포커스 + 빨간 테두리** ( `FormField` · `FieldError` ) |
 | 5 | 필수 `*` | `text-red-500` / `text-red-400` | **`text-red-500`** |
 | 6 | 모달 크기 | 기준 없음 | **md 칸 몇 개 · lg 보통 · xl 탭 · 줄 목록** |
 | 7 | 좌우 분할 왼쪽 폭 | 460 · 520 · 160 | **목록 그리드 460 ( 열이 많으면 520 ) · 짧은 목록 · 트리 240** |

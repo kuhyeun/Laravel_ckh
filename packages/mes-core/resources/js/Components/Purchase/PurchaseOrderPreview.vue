@@ -10,7 +10,6 @@
             <span class="text-gray-500">{{ docs.length }} 건 · {{ template ? (customEl?.pages?.length ?? 0) : pages.length }} 장</span>
             <span v-if="template" class="text-xs text-gray-400">양식 : {{ template.template_name }}</span>
             <span v-if="missingSupplier" class="text-amber-700 text-xs">⚠ 발주처( 회사 정보 )가 비어 있습니다 — 기준정보관리 → 사이트설정</span>
-            <span v-if="errorMsg" class="text-red-500 text-xs">{{ errorMsg }}</span>
             <div class="flex-1"></div>
             <BaseButton variant="primary" :disabled="loading || !pages.length" @click="print">인쇄</BaseButton>
             <BaseButton variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -43,6 +42,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import PurchaseOrderSheet from '@core/Components/Purchase/PurchaseOrderSheet.vue';
 import DocPages from '@core/Components/Doc/DocPages.vue';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     ids: { type: Array, default: () => [] },   // 발주 idx
@@ -56,6 +56,7 @@ const ROWS = 18;   // 한 장 품목 줄 수
 const docs     = ref([]);
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const images   = ref({});   // 발주처 직인 · 로고 ( 사이트설정 )
 const template = ref(null); // 문서 양식의 발주서 기본 양식 ( 없으면 고정 배치 )
 const customEl = ref(null);

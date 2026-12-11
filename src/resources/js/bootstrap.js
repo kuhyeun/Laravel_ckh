@@ -2,6 +2,7 @@ import axios from 'axios';
 import { handleSessionExpired, isSessionExpired } from '@core/Utils/session.js';
 import { markActivity } from '@core/Utils/sessionActivity.js';
 import { rememberErrorRef } from '@core/Utils/errorRef.js';
+import { bumpErrorSeq } from '@core/Utils/fieldErrorBus.js';
 
 window.axios = axios;
 
@@ -17,6 +18,7 @@ window.axios.interceptors.response.use(
     (error) => {
         const status = error.response?.status;
         rememberErrorRef(error);   // 서버 오류( 500 대 )의 요청 번호 — 오류 알림에 「오류 번호」 ( 12-03 )
+        if (status === 422) bumpErrorSeq();   // 같은 칸 오류가 다시 와도 칸 · Toast 가 다시 알린다 ( 12-11 · fieldErrorBus )
         if (isSessionExpired(status)) {
             handleSessionExpired();
         } else if (error.response && !error.config?.background) {

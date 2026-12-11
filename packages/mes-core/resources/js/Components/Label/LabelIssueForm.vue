@@ -54,7 +54,6 @@
                 같은 번호를 장수만큼 뽑습니다.{{ isLot ? ' 바코드 번호 = LOT 번호.' : ' 비우면 출하번호-줄번호, 고객사가 정한 번호가 있으면 입력하세요.' }}
                 이미 발행한 대상을 다시 발행하면 같은 번호로 하나 더 발행됩니다.
             </p>
-            <p v-if="errorMsg" class="mt-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         </template>
 
         <ModalFooter>
@@ -76,6 +75,7 @@ import LabelPreview from '@core/Components/Label/LabelPreview.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     target:   { type: String, required: true },   // LOT
@@ -90,6 +90,7 @@ const isLot      = props.target === 'LOT';
 const loading     = ref(true);
 const saving      = ref(false);
 const errorMsg    = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const rows        = ref([]);
 const templates   = ref([]);
 const templateIdx = ref('');

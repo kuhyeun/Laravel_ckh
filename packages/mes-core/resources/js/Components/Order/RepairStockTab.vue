@@ -167,7 +167,7 @@ function openForm() {
             loadFirstPage();
         },
         modalTitle: '현물 입고',
-    }, { size: 'xl', closeOnClickOutside: false });
+    }, { size: 'lg', closeOnClickOutside: false });
 }
 
 async function cancelChecked() {

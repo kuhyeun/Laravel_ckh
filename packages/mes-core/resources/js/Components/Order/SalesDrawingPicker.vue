@@ -5,7 +5,6 @@
      - 지정하지 않으면 수주 저장 때 그 품목의 최신 버전이 들어간다 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <div class="flex items-center gap-2 mb-2">
             <p class="text-gray-800">{{ item.item_code }} {{ item.item_name }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>
             <div class="flex-1"></div>
@@ -48,6 +47,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import DrawingVersionForm from '@core/Components/Document/DrawingVersionForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     item:       { type: Object,   required: true },   // { item_idx, item_code, item_name, item_spec }
@@ -63,6 +63,7 @@ const versions = ref([]);
 const nextNo   = ref('V1');
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const open     = reactive({});
 
 async function load() {

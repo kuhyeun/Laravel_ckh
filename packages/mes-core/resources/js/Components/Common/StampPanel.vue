@@ -11,7 +11,6 @@
             <BaseButton size="sm" variant="secondary" :disabled="disabled || full || busy || !images.logo" :title="images.logo ? '' : '자사정보관리에 로고를 먼저 올리세요'" @click="addSite('site:logo')">자사 로고</BaseButton>
             <input ref="fileEl" type="file" accept="image/png,image/jpeg" class="hidden" @change="onFile">
         </div>
-        <p v-if="error" class="text-xs text-red-500">{{ error }}</p>
         <p class="text-[11px] text-gray-400">배경이 투명한 PNG 가 좋습니다 · 미리 보기에서 도장을 끌어 옮기고, 고른 도장의 오른쪽 아래 네모를 끌어 크기를 바꿉니다{{ note ? ` · ${note}` : '' }}</p>
 
         <div>
@@ -37,6 +36,7 @@
 import { ref, computed } from 'vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { MAX_STAMPS, stampSrc, imageRatio, fileToStamp, newStamp } from '@core/Components/Common/stamps';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     stamps:   { type: Array, required: true },
@@ -53,6 +53,7 @@ const emit = defineEmits(['select']);
 const fileEl = ref(null);
 const busy   = ref(false);
 const error  = ref('');
+toastErrors(error);   // 오류 문구는 Toast ( 12-11 )
 const full   = computed(() => props.stamps.length >= MAX_STAMPS);
 const fmt    = (v) => (Math.round((Number(v) || 0) * 10) / 10).toFixed(1);
 

@@ -5,7 +5,6 @@
      - 삭제 없음 : 사용 여부로 내림 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
             <FormField label="항목명" required :error="errors.inspection_item_name">
@@ -36,7 +35,7 @@
                     <span class="ml-1 text-xs text-gray-400">( 검사기준서에 그대로 복사됩니다 )</span>
                 </label>
                 <BaseInput v-model="form.criteria" class="w-full" placeholder="예: 흠 · 이물 없음" :disabled="!canWrite" />
-                <p v-if="errors.criteria" class="text-xs text-red-500 mt-0.5">{{ errors.criteria[0] }}</p>
+                <FieldError :error="errors.criteria" />
             </div>
 
             <p v-if="isQuantitative" class="col-span-2 text-xs text-gray-400 -mt-1">
@@ -75,6 +74,8 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     inspectionItem: { type: Object,   default: null },   // 있으면 수정, 없으면 등록
@@ -108,6 +109,7 @@ const isQuantitative = computed(() => form.is_quantitative === 'Y');
 
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 async function save() {

@@ -11,7 +11,6 @@
             </label>
             <span class="text-xs text-gray-400">줄을 누르면 오른쪽에 담깁니다 · 최근 입고 순 · 남음 = 재고 − 접수 중 − 이번 건</span>
         </div>
-        <p v-if="errorMsg" class="text-xs text-red-500">{{ errorMsg }}</p>
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 border rounded h-[60vh] overflow-auto">
                 <RepairStockBoardTable :rows="rows" :calc="calc" :picked="pickedKeys" :loading="loading" :empty-text="emptyText"
@@ -41,6 +40,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import RepairStockBoardTable from '@core/Components/Order/RepairStockBoardTable.vue';
 import PickedList from '@core/Components/Common/PickedList.vue';
 import { fmtQty } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     calc:        { type: Object,  required: true },               // { isAdded, thisNeed, leftOf, canPick }
@@ -60,6 +60,7 @@ const hasMore     = ref(false);
 const loading     = ref(false);
 const loadingMore = ref(false);
 const errorMsg    = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const picked      = ref([]);   // 오른쪽 「선택한 것」 ( 줄 그대로 — 검색 · 더 불러오기로 왼쪽이 바뀌어도 남는다 )
 const pickedKeys  = computed(() => picked.value.map(r => r.repair_item_idx));
 

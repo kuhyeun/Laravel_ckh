@@ -5,7 +5,6 @@
      - 공구를 고르면 창고별 재고를 다시 읽는다 ( 서버 show ) -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
             <FormField label="공구" required class="col-span-2" :error="errors.item_idx">

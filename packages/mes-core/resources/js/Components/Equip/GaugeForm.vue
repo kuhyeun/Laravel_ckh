@@ -4,7 +4,6 @@
      - 점검 기준 · 기준날짜 : 설비관리와 같은 칸( CheckCycleField ) -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-3 gap-x-4 gap-y-3">
             <FormField label="관리번호" hint="비우면 자동" :error="errors.gauge_no">
@@ -68,6 +67,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
 import CheckCycleField from '@core/Components/Common/CheckCycleField.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     gauge:    { type: Object,   default: null },   // 목록 행 ( gauge_idx ) — 있으면 수정
@@ -105,6 +105,7 @@ const managerUsers = computed(() => {
 // ---- 정보 저장 ----
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 const failMsg  = (e, fallback) => e.response?.status === 403 ? '권한이 없습니다.' : (e.response?.status === 404 ? '계측기를 찾을 수 없습니다. 목록을 새로고침하세요.' : fallback);
 

@@ -19,7 +19,6 @@
             <span class="flex-1"></span>
             <span class="text-xs text-gray-400">고른 자재 {{ picked.length }}</span>
         </div>
-        <p v-if="errorMsg" class="mb-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 overflow-auto border rounded" :class="boxH">
@@ -97,6 +96,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import PickedList from '@core/Components/Common/PickedList.vue';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     purchaseOrderIdx: { type: [Number, String], default: null },   // 고치는 발주 ( 발주됨에서 뺀다 )
@@ -112,6 +112,7 @@ const includeDone = ref(false);
 const rows        = ref([]);
 const loading     = ref(false);
 const errorMsg    = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const picked      = ref([]);   // 오른쪽 「선택한 것」 ( 줄 그대로 — 다시 찾아도 남는다 · 담은 줄은 고를 수 없음 )
 
 const keyOf  = (r) => `${r.sales_order_line_idx}:${r.item_idx}`;

@@ -67,7 +67,7 @@
                         <div class="col-span-2">
                             <label class="block text-gray-500 font-medium mb-1">규칙명 <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.lot_rule_name" class="w-full" placeholder="예: 생산일 기준" :disabled="!canWrite" />
-                            <p v-if="errors.lot_rule_name" class="text-xs text-red-500 mt-0.5">{{ errors.lot_rule_name[0] }}</p>
+                            <FieldError :error="errors.lot_rule_name" />
                         </div>
                         <div class="flex items-end pb-1.5">
                             <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite">
@@ -83,7 +83,7 @@
                                     <span class="text-xs text-gray-400">{{ t.hint }}</span>
                                 </label>
                             </div>
-                            <p v-if="errors.rule_type" class="text-xs text-red-500 mt-0.5">{{ errors.rule_type[0] }}</p>
+                            <FieldError :error="errors.rule_type" />
                         </div>
                     </div>
 
@@ -110,7 +110,7 @@
                             </template>
                         </div>
                     </div>
-                    <p v-if="errors.format_spec" class="mb-2 text-xs text-red-500">{{ errors.format_spec[0] }}</p>
+                    <FieldError :error="errors.format_spec" />
 
                     <div class="border rounded overflow-x-auto">
                         <!-- 최소 너비 = 고정 칸 합 416px + 설정 칸 320px ( 라디오 · 안내 문구가 한 줄로 들어가게 ) -->
@@ -174,7 +174,7 @@
                                         </div>
                                         <span v-else class="inline-flex items-center h-[30px] text-xs text-gray-400">{{ ELEMENT_HINT[el.type] }}</span>
 
-                                        <p v-if="elementError(i)" class="text-[11px] text-red-500">{{ elementError(i) }}</p>
+                                        <FieldError :error="elementError(i)" />
                                     </td>
                                     <td class="px-2 py-2 text-xs text-gray-500 align-middle">{{ renderElement(el, true) || '—' }}</td>
                                     <td v-if="canWrite" class="px-1.5 py-1 text-center">
@@ -214,6 +214,7 @@ import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineOptions({ layout: AppLayout });
 

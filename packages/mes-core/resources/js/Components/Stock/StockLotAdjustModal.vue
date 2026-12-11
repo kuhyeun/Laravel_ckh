@@ -92,7 +92,6 @@
                     <BaseInput v-model="form.remark" class="w-full" placeholder="예: 재고 실사 · 규격 변경" />
                 </FormField>
             </div>
-            <p v-if="errorMsg" class="text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         </template>
 
         <ModalFooter>

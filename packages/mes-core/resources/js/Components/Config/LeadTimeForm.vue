@@ -5,7 +5,6 @@
      - 삭제 없음 : 사용 여부로 내림. 기본값 행은 내릴 수 없음 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <!-- 품목 -->
         <FormField label="품목" :required="!isDefault && !isEdit" :error="errors.item_idx" class="mb-3">
@@ -38,7 +37,7 @@
             </div>
         </div>
         <p v-for="s in STAGES" v-show="errors[s.key]" :key="'e' + s.key" class="text-xs text-red-500 mt-0.5">{{ s.label }} : {{ errors[s.key]?.[0] }}</p>
-        <p v-if="errors.days" class="text-xs text-red-500 mt-0.5">{{ errors.days[0] }}</p>
+        <FieldError :error="errors.days" />
         <p class="text-xs text-gray-400 mt-1">일수는 수량과 무관합니다. 개당 생산 시간은 공정라우팅의 개당(분)에서 관리합니다.</p>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 mt-3">
@@ -47,7 +46,7 @@
                     {{ form.is_use === 'Y' ? '사용' : '미사용' }}
                 </BaseCheckbox>
                 <p v-if="form.is_use === 'N'" class="text-xs text-amber-600 mt-1">미사용이면 이 품목은 기본값을 씁니다.</p>
-                <p v-if="errors.is_use" class="text-xs text-red-500 mt-0.5">{{ errors.is_use[0] }}</p>
+                <FieldError :error="errors.is_use" />
             </div>
             <FormField label="비고" class="col-span-2">
                 <textarea v-model="form.remark" rows="2" class="base-input w-full" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
@@ -72,6 +71,8 @@ import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     leadTime: { type: Object,   default: null },   // lead_time_idx 있으면 수정 / is_default = Y 면 기본값 행
@@ -123,6 +124,7 @@ onMounted(async () => {
 
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 const numOrNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));

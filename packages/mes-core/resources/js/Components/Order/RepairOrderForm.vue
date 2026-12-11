@@ -7,7 +7,6 @@
      - 단가 기본 0 ( 유상이면 고친다 ) · 완료 · 취소는 읽기 전용 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <div v-else class="space-y-4">
@@ -66,7 +65,7 @@
                         <BaseButton size="sm" variant="secondary" @click="openItemSearch">+ 품목</BaseButton>
                     </template>
                 </div>
-                <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+                <FieldError :error="errors.lines" :mark="false" />
 
                 <div class="border rounded overflow-x-auto">
                     <table class="w-full min-w-[1300px] table-fixed text-xs">
@@ -98,25 +97,25 @@
                                     :title="l.repair ? `${l.repair.item_code} ${fmtQty(l.repair.qty, l.spec_unit)}` : '아직 현물 입고가 없습니다'">{{ l.repair ? fmtQty(l.repair.qty, l.spec_unit) : '없음' }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
+                                    <FieldError :error="lineError(i, 'qty')" />
                                 </td>
                                 <!-- <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
+                                    <FieldError :error="lineError(i, 'unit_price')" />
                                 </td>
                                 <td class="px-2 py-1 leading-[30px] text-right text-gray-700">{{ fmtNum(amountOf(l)) }}</td> -->
                                 <td class="px-1.5 py-1">
                                     <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'due_date')" class="text-[11px] text-red-500">{{ lineError(i, 'due_date') }}</p>
+                                    <FieldError :error="lineError(i, 'due_date')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'remark')" class="text-[11px] text-red-500">{{ lineError(i, 'remark') }}</p>
+                                    <FieldError :error="lineError(i, 'remark')" />
                                 </td>
                                 <td class="px-1.5 py-1 leading-[30px] text-center">
                                     <button type="button" class="text-blue-700 hover:underline" @click="openRouting(l, i)">공정 {{ l.routing_lines.length }}</button>
                                     <span v-if="l.directed_qty > 0" class="ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500" title="작업지시가 생성되어 공정을 바꿀 수 없습니다">잠김</span>
-                                    <p v-if="routingError(i)" class="text-[11px] leading-4 text-red-500">{{ routingError(i) }}</p>
+                                    <FieldError :error="routingError(i)" />
                                 </td>
                                 <td v-if="isEdit" class="px-1.5 py-1 leading-[30px] text-center">
                                     <button v-for="w in l.work_orders" :key="w.work_order_idx" type="button" class="block w-full truncate text-blue-700 hover:underline"
@@ -171,6 +170,8 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { qtyErrors } from '@core/Utils/lineQty';
 import { fmtNum, fmtQty, itemLabel, withSpec } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     orderIdx: { type: Number,   default: null },   // 있으면 수정
@@ -185,6 +186,7 @@ const loading  = ref(true);
 const saving   = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const processes = ref([]);
 const bulkDue  = ref('');
 const attachRef = ref(null);

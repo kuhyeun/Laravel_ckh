@@ -9,7 +9,6 @@
             <span class="text-xs text-gray-500">양식</span>
             <BaseSelect v-if="templateOptions.length > 1" v-model="templateIdx" :options="templateOptions" size="sm" class="w-64" />
             <span v-else class="text-xs text-gray-400">{{ template ? template.template_name : '기본 배치 ( 문서 양식에서 바꿀 수 있습니다 )' }}</span>
-            <span v-if="errorMsg" class="text-red-500 text-xs">{{ errorMsg }}</span>
             <div class="flex-1"></div>
             <BaseButton variant="primary" :disabled="loading || !docs.length" @click="print">인쇄</BaseButton>
             <BaseButton variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -27,6 +26,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import DocPages from '@core/Components/Doc/DocPages.vue';
 import { starterDesign } from '@core/Components/Doc/docDesign';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     docType:   { type: String, required: true },   // SHIPMENT_ORDER …
@@ -45,6 +45,7 @@ const templateOptions = computed(() => [
 ]);
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const pagesEl  = ref(null);
 
 const design    = computed(() => template.value?.design ?? starterDesign(props.docType));

@@ -158,10 +158,10 @@
                         <BaseButton variant="secondary" @click="openDemoModal('lg')">lg 800</BaseButton>
                         <BaseButton variant="secondary" @click="openDemoModal('xl')">xl 1140</BaseButton>
                     </ShowcaseCard>
-                    <ShowcaseCard title="칸 · 라벨 · 필수 · 오류 — FormField · UserSelect · ModalFooter · useFormErrors ( 11-23 )" :code="code.field">
+                    <ShowcaseCard title="칸 · 라벨 · 필수 · 오류 — FormField · FieldError · UserSelect · ModalFooter · useFormErrors ( 11-23 · 오류는 Toast + 포커스 12-11 )" :code="code.field">
                         <div class="w-full text-sm">
                             <div class="grid grid-cols-3 gap-x-4 gap-y-3">
-                                <FormField label="품번" required error="이미 있는 품번입니다.">
+                                <FormField label="품번" required :error="fieldErr">
                                     <BaseInput v-model="fieldDemo" class="w-full" />
                                 </FormField>
                                 <FormField label="검사자" required>
@@ -174,7 +174,7 @@
                             <ModalFooter>
                                 <template #left><BaseButton size="sm" variant="danger">삭제</BaseButton></template>
                                 <BaseButton size="sm" variant="secondary">닫기</BaseButton>
-                                <BaseButton size="sm" variant="primary">저장</BaseButton>
+                                <BaseButton size="sm" variant="primary" @click="fieldErr = ['이미 있는 품번입니다.']">저장 ( 오류 보기 )</BaseButton>
                             </ModalFooter>
                         </div>
                     </ShowcaseCard>
@@ -460,6 +460,7 @@ import { STATUS_COLOR, COLORS, CHART } from '@core/Utils/colors';
 
 defineOptions({ layout: AppLayout });
 
+const fieldErr = ref('');      // 칸 오류 예시 — [저장] 을 누르면 Toast + 포커스 ( 12-11 )
 const demoGrid = ref(null);   // 예시 목록 그리드 — 열 설정 · 엑셀
 
 const SECTIONS = [
@@ -864,7 +865,6 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
 
 <!-- 폼 컴포넌트 : 오류 → 탭 머리 → 내용( 스크롤 ) → 아래 버튼 줄 -->
 <div class="mt-3 text-sm flex flex-col min-h-0">
-    <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line shrink-0">{{ errorMsg }}</div>
     <div class="flex-1 min-h-0 overflow-y-auto pr-1">
         <div class="grid grid-cols-4 gap-x-4 gap-y-3"> 칸들 </div>
     </div>
@@ -876,7 +876,8 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
     </div>
 </div>`,
 
-    field: `<!-- 칸 : 라벨 · 필수 별표 · 오류( 서버 422 의 그 칸 배열 그대로 ) · class 는 칸에 ( col-span-2 … ) -->
+    field: `<!-- 칸 : 라벨 · 필수 별표 · 오류( 서버 422 의 그 칸 배열 그대로 ) · class 는 칸에 ( col-span-2 … )
+     오류는 글씨로 쓰지 않는다 ( 12-11 ) : Toast + 이 칸에 포커스 + 빨간 테두리 · 고치기 시작하면 빨강 꺼짐 -->
 <FormField label="품번" required :error="errors.item_code">
     <BaseInput v-model="form.item_code" class="w-full" :disabled="!canWrite" />
     <template #help><p class="text-[11px] text-gray-400 mt-0.5">칸 아래 안내</p></template>
@@ -885,6 +886,11 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
     <UserSelect v-model="form.inspector_idx" :users="inspectors" placeholder="검사자 선택" class="w-full" />
 </FormField>
 
+<!-- FormField 를 못 쓰는 칸( 표 줄 ) : 칸과 같은 부모 안에 FieldError — 부모 테두리 빨강 · 포커스 · Toast -->
+<td><BaseInput v-model="l.qty" /><FieldError :error="lineError(i, 'qty')" /></td>
+<!-- 표 전체 오류 ( 칸 없음 ) : Toast 만 -->
+<FieldError :error="errors.lines" :mark="false" />
+
 <!-- 창 아래 단추 줄 : 위험한 단추는 #left -->
 <ModalFooter>
     <template #left><BaseButton variant="danger" @click="remove">삭제</BaseButton></template>
@@ -892,7 +898,7 @@ modalStore.open(ItemForm, { modalTitle: isEdit ? '품목 수정' : '품목 등�
     <BaseButton variant="primary" :disabled="saving" @click="save">저장</BaseButton>
 </ModalFooter>
 
-// 저장 실패 : 칸 아래에 보이는 칸은 칸에서, 나머지 문구는 errorMsg 로 위에 모아서 ( 422 · 403 · 그 밖 )
+// 저장 실패 : 칸 오류는 FormField · FieldError 가 Toast + 포커스, 나머지 문구는 errorMsg → Toast ( 그리지 않는다 · 422 · 403 · 그 밖 )
 import { useFormErrors } from '@core/Composables/useFormErrors';
 const { errors, errorMsg, clear, handle } = useFormErrors(['item_code', 'qty', 'defects']);
 async function save() {

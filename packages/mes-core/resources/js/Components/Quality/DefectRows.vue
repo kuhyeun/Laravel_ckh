@@ -10,7 +10,7 @@
             <div class="flex-1"></div>
             <BaseButton v-if="!disabled" size="sm" variant="secondary" @click="add">+ 추가</BaseButton>
         </div>
-        <p v-if="errors.defects" class="text-xs text-red-500 mb-1">{{ errors.defects[0] }}</p>
+        <FieldError :error="errors.defects" :mark="false" />
         <div class="border rounded overflow-x-auto">
             <table class="w-full min-w-[560px] table-fixed text-xs">
                 <colgroup><col class="w-44"><col class="w-28"><col><col v-if="!disabled" class="w-10"></colgroup>
@@ -27,15 +27,15 @@
                     <tr v-for="(r, i) in rows" :key="i" class="border-t align-top">
                         <td class="px-1.5 py-1">
                             <BaseSelect v-model="r.defect_type_code" :options="typeOptions" class="w-full" placeholder="유형 선택" :disabled="disabled" />
-                            <p v-if="err(i, 'defect_type_code')" class="text-[11px] text-red-500 leading-4">{{ err(i, 'defect_type_code') }}</p>
+                            <FieldError :error="err(i, 'defect_type_code')" />
                         </td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.qty" type="number" min="0" class="w-full text-right" :disabled="disabled" />
-                            <p v-if="err(i, 'qty')" class="text-[11px] text-red-500 leading-4">{{ err(i, 'qty') }}</p>
+                            <FieldError :error="err(i, 'qty')" />
                         </td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.reason" class="w-full" maxlength="200" :placeholder="placeholder" :disabled="disabled" />
-                            <p v-if="err(i, 'reason')" class="text-[11px] text-red-500 leading-4">{{ err(i, 'reason') }}</p>
+                            <FieldError :error="err(i, 'reason')" />
                         </td>
                         <td v-if="!disabled" class="px-1 py-1 leading-[30px] text-center">
                             <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="remove(i)">✕</button>
@@ -53,6 +53,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { fmtNum } from '@core/Utils/format';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     modelValue:  { type: Array,   default: () => [] },

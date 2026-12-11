@@ -29,19 +29,19 @@
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.system_code_key" size="sm" placeholder="예: SCRATCH" maxlength="30" :disabled="!canWrite || !!r.system_code_idx"
                                 :title="r.system_code_idx ? '코드키는 등록 후 바꿀 수 없습니다' : ''" />
-                            <p v-if="r.errors.system_code_key" class="text-xs text-red-500 mt-0.5">{{ r.errors.system_code_key }}</p>
+                            <FieldError :error="r.errors.system_code_key" />
                         </td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.system_code_name" size="sm" maxlength="200" :disabled="!canWrite" />
-                            <p v-if="r.errors.system_code_name" class="text-xs text-red-500 mt-0.5">{{ r.errors.system_code_name }}</p>
+                            <FieldError :error="r.errors.system_code_name" />
                         </td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.system_code_desc" size="sm" maxlength="200" :disabled="!canWrite" />
-                            <p v-if="r.errors.system_code_desc" class="text-xs text-red-500 mt-0.5">{{ r.errors.system_code_desc }}</p>
+                            <FieldError :error="r.errors.system_code_desc" />
                         </td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="r.sort_order" type="number" size="sm" min="0" :empty-value="0" :disabled="!canWrite" />
-                            <p v-if="r.errors.sort_order" class="text-xs text-red-500 mt-0.5">{{ r.errors.sort_order }}</p>
+                            <FieldError :error="r.errors.sort_order" />
                         </td>
                         <td class="px-1.5 py-2 text-center"><input v-model="r.is_use" type="checkbox" class="accent-blue-600" true-value="Y" false-value="N" :disabled="!canWrite" /></td>
                         <td class="px-1.5 py-1 text-center">
@@ -70,6 +70,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { clearCommonCodeCache } from '@core/Composables/useCommonCode';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     modalTitle: { type: String, default: '' },

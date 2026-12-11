@@ -127,7 +127,6 @@
                                 {{ uploading ? '올리는 중…' : '파일 올리기' }}
                             </BaseButton>
                         </div>
-                        <p v-if="uploadError" class="text-xs text-red-500 whitespace-pre-line">{{ uploadError }}</p>
 
                         <!-- 파일 목록 -->
                         <div class="border border-gray-200 rounded overflow-x-auto">
@@ -192,6 +191,7 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
+import { toastErrors } from '@core/Composables/useFormErrors';
 import { FolderIcon, FolderOpenIcon } from '@heroicons/vue/24/solid';
 import { ChevronRightIcon, DocumentIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -437,6 +437,7 @@ const filesLoading = ref(false);
 const checked      = ref(new Set());
 const uploading    = ref(false);
 const uploadError  = ref('');
+toastErrors(uploadError);   // 올리기 실패 문구는 Toast ( 12-11 )
 const dragging     = ref(false);
 const fileInput    = ref(null);
 
@@ -532,7 +533,6 @@ async function upload(list) {
     if (failed.length) uploadError.value = failed.join('\n');
     if (done) showFlash(`파일 ${done}개를 올렸습니다.`);
     await Promise.all([loadFiles(), loadFolders()]);
-    if (failed.length) uploadError.value = failed.join('\n');   // loadFiles 가 지우므로 다시
 }
 
 async function moveFiles() {

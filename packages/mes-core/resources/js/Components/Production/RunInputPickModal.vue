@@ -13,7 +13,6 @@
             <RunInputPicker :op-idx="opIdx" :model-value="picked" :exclude="exclude" :candidates-route="candidatesRoute"
                 :title="title" :required="required" :search="search" :search-field="searchField" @update:model-value="v => picked = v" />
         </div>
-        <p v-if="errorMsg" class="mt-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         <ModalFooter>
             <BaseButton size="sm" variant="secondary" :disabled="saving" @click="emit('close')">취소</BaseButton>
             <BaseButton size="sm" variant="primary" :disabled="saving || (needAny && !picked.length)" @click="apply">
@@ -30,6 +29,7 @@ import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import RunInputPicker from '@core/Components/Production/RunInputPicker.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     opIdx:           { type: Number,   required: true },
@@ -51,6 +51,7 @@ const PICK_FIELDS = [{ value: 'lot_no', label: 'LOT' }, { value: 'item_code', la
 const picked   = ref(props.value.map(x => ({ ...x })));
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 async function apply() {
     saving.value = true; errorMsg.value = '';

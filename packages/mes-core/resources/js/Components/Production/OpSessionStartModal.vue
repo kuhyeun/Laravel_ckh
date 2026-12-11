@@ -3,7 +3,6 @@
      - 같은 작업자 · 같은 설비로 이미 진행 중이면 막는다 ( 화면 = [작업 시작] 흐림 + 안내 · 서버도 막음 · 설비 · 작업자가 다르면 여러 개 동시에 ) -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
             <FormField label="설비" :error="errors.equipment_idx">
                 <BaseSelect v-model="form.equipment_idx" :options="equipOptions" class="w-full" />

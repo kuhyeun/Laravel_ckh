@@ -33,7 +33,6 @@
                 </BaseButton>
             </div>
 
-            <p v-if="errorMsg" class="mb-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <!-- 목록 -->
             <div class="overflow-x-auto">
@@ -101,6 +100,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 // 서버 AttachmentService 와 맞출 것
 const MAX_MB     = 50;
@@ -128,6 +128,7 @@ const loading   = ref(false);
 const busy      = ref(false);
 const dragging  = ref(false);
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const fileInput = ref(null);
 
 const acceptAttr = computed(() => props.accept || EXTENSIONS.map(e => '.' + e).join(','));

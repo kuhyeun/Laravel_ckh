@@ -31,7 +31,7 @@
             <div>
                 <label class="lbl">외주처 <span class="text-red-500">*</span></label>
                 <PartnerSelect v-model="form.partner_idx" :options="partners" placeholder="외주처 선택" class="w-full" :disabled="!!orderLine" />
-                <p v-if="errors.partner_idx" class="text-xs text-red-500 mt-0.5">{{ errors.partner_idx[0] }}</p>
+                <FieldError :error="errors.partner_idx" />
             </div>
             <!-- 외주 발주 ( 11-23 ) : 발주서에서 열면 고정 · 아니면 그 외주처의 발주를 골라도 되고 안 골라도 된다 -->
             <div v-if="orderLine || orderOptions.length > 1" class="col-span-2">
@@ -42,7 +42,7 @@
             <div>
                 <label class="lbl">출고 수량 <span class="text-red-500">*</span></label>
                 <BaseInput v-model="form.qty" type="number" min="0" class="w-full text-right" />
-                <p v-if="errors.qty" class="text-xs text-red-500 mt-0.5">{{ errors.qty[0] }}</p>
+                <FieldError :error="errors.qty" />
             </div>
             <div>
                 <label class="lbl">출고 일시 <span class="text-red-500">*</span></label>
@@ -53,7 +53,7 @@
                 <BaseInput v-if="curOrder" :model-value="fmtNum(orderAmount)" class="w-full text-right" disabled :title="`출고 수량 × 발주 단가 ${fmtNum(curOrder.unit_price)}`" />
                 <BaseInput v-else v-model="form.amount" type="number" min="0" class="w-full text-right" placeholder="총 비용" />
                 <p v-if="curOrder" class="text-[11px] text-gray-400 mt-0.5">수량 × 발주 단가 {{ fmtNum(curOrder.unit_price) }}</p>
-                <p v-if="errors.amount" class="text-xs text-red-500 mt-0.5">{{ errors.amount[0] }}</p>
+                <FieldError :error="errors.amount" />
             </div>
             <div class="col-span-2">
                 <label class="lbl">비고</label>
@@ -87,7 +87,6 @@
         <RunInputPicker v-if="target.lot_mode === 'RUN' && hasPrev" class="mt-4 pt-3 border-t" :op-idx="target.work_order_op_idx" v-model="form.inputs"
             candidates-route="outsourcing.issue.inputCandidates" title="출고 제품 LOT" :types="['RUN']" required />
         <p v-if="overOrder" class="mt-3 text-xs text-amber-700">⚠ 발주 {{ fmtNum(curOrder.qty) }} · 이미 출고 {{ fmtNum(curOrder.issued_qty ?? 0) }} — 이번 출고로 발주보다 많이 나갑니다. ( 출고는 됩니다 )</p>
-        <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
         <ModalFooter>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -112,6 +111,7 @@ import SubconItemMaterials from '@core/Components/Outsourcing/SubconItemMaterial
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     target:   { type: Object,   required: true },   // 출고 대상 행

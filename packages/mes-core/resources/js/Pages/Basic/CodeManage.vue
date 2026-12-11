@@ -34,11 +34,11 @@
                                 :disabled="!!groupForm.system_code_group_idx"
                                 :title="groupForm.system_code_group_idx ? '그룹키는 등록 후 변경할 수 없습니다' : ''"
                             />
-                            <p v-if="groupErrors.system_code_group_key" class="text-xs text-red-500 mt-0.5">{{ groupErrors.system_code_group_key[0] }}</p>
+                            <FieldError :error="groupErrors.system_code_group_key" />
                         </div>
                         <div>
                             <BaseInput v-model="groupForm.system_code_group_name" class="w-full" size="md" placeholder="그룹명 *" />
-                            <p v-if="groupErrors.system_code_group_name" class="text-xs text-red-500 mt-0.5">{{ groupErrors.system_code_group_name[0] }}</p>
+                            <FieldError :error="groupErrors.system_code_group_name" />
                         </div>
                         <BaseInput v-model="groupForm.system_code_group_desc" class="w-full" size="md" placeholder="설명" />
                     </div>
@@ -115,6 +115,7 @@ import { clearCommonCodeCache } from '@core/Composables/useCommonCode';
 import { ToggleRenderer } from '@core/Composables/gridClass';
 import { useToast } from '@core/Composables/useToast';
 import { useLatest } from '@core/Composables/useLatest';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineOptions({ layout: AppLayout });
 

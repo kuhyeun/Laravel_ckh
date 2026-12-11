@@ -12,11 +12,10 @@
             <div v-for="f in fields" :key="f.key">
                 <label class="block mb-1 text-xs text-gray-500">{{ f.label }}<span v-if="f.required !== false" class="text-red-500"> *</span></label>
                 <BaseDatePicker v-model="values[f.key]" :mode="f.mode" size="md" class="w-full" />
-                <p v-if="errors[f.key]" class="mt-0.5 text-[11px] text-red-500">{{ errors[f.key] }}</p>
+                <FieldError :error="errors[f.key]" />
             </div>
         </div>
         <p v-if="warning" class="mt-3 px-2 py-1.5 rounded bg-amber-50 text-xs text-amber-800 whitespace-pre-line">⚠ {{ warning }}</p>
-        <p v-if="errorMsg" class="mt-2 text-xs text-red-500">{{ errorMsg }}</p>
         <ModalFooter>
             <BaseButton variant="secondary" @click="emit('close')">닫기</BaseButton>
             <BaseButton variant="primary" :disabled="busy" @click="save">{{ busy ? '저장 중…' : '저장' }}</BaseButton>
@@ -31,6 +30,8 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     target:  { type: String,   default: '' },
@@ -54,6 +55,7 @@ const toServer = (f, v) => !v ? '' : (f.mode === 'datetime' ? `${v.replace('T', 
 const values   = reactive(Object.fromEntries(props.fields.map(f => [f.key, toModel(f)])));
 const errors   = reactive({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const busy     = ref(false);
 
 async function save() {

@@ -51,13 +51,14 @@
                 </tbody>
             </table>
         </div>
-        <p v-if="error" class="mt-1 text-xs text-red-500">{{ error }}</p>
-        <p v-else-if="sendCount" class="mt-1 text-[11px] text-gray-500">보낼 자재 {{ sendCount }}개 — 수량을 넣지 않은 자재는 출고하지 않습니다.</p>
+        <FieldError :error="error" :mark="false" />
+        <p v-if="sendCount" class="mt-1 text-[11px] text-gray-500">보낼 자재 {{ sendCount }}개 — 수량을 넣지 않은 자재는 출고하지 않습니다.</p>
     </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, nextTick } from 'vue';
+import FieldError from '@core/Components/Common/FieldError.vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';

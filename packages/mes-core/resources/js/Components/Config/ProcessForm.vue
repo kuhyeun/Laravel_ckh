@@ -5,7 +5,6 @@
      - 삭제 없음 : 사용 여부로 내림 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
         <div v-if="isSystem" class="mb-3 px-3 py-2 rounded bg-gray-50 text-xs text-gray-500">
             시스템 기본 공정입니다. 생산 기능( 작업지시·실적 )이 추가되면 시작·종료 시각 없이 완료만 처리하는 공정으로 쓰입니다.
         </div>
@@ -44,7 +43,7 @@
                         class="w-full" placeholder="예: F" :disabled="readonly"
                         @update:model-value="v => form.class_code = String(v).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3)"
                     />
-                    <p v-if="errors.class_code" class="text-xs text-red-500 mt-0.5">{{ errors.class_code[0] }}</p>
+                    <FieldError :error="errors.class_code" />
                 </div>
                 <!-- 초 · 중 · 종 검사 기본값 ( 11-18 ) : 생산 · 설비생산 공정의 옵션 — 라우팅 · 작업지시에 이 공정을 넣을 때 받아 간다 ( 줄마다 고칠 수 있다 )
                      검사 공정은 일반 검사 하나뿐이라 검사 종류 칸은 없앴다 -->
@@ -75,7 +74,7 @@
                     </div>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="!availableEquipments.length" @click="addEquipment">+ 설비</BaseButton>
                 </div>
-                <p v-if="errors.equipments" class="mb-2 text-xs text-red-500">{{ errors.equipments[0] }}</p>
+                <FieldError :error="errors.equipments" :mark="false" />
                 <p v-if="!readonly && !equipLoading && !equipmentOptions.length" class="mb-2 text-xs text-amber-600">
                     사용 중인 설비가 없습니다. 설비관리에서 먼저 등록하세요.
                 </p>
@@ -103,14 +102,14 @@
                             <tr v-for="(r, i) in form.equipments" :key="r._rowKey" class="border-t align-top">
                                 <td class="px-1.5 py-1">
                                     <BaseSelect v-model="r.equipment_idx" :options="rowEquipmentOptions(r)" size="md" class="w-full" placeholder="설비 선택" :disabled="readonly" />
-                                    <p v-if="rowError(i, 'equipment_idx')" class="text-[11px] text-red-500">{{ rowError(i, 'equipment_idx') }}</p>
+                                    <FieldError :error="rowError(i, 'equipment_idx')" />
                                 </td>
                                 <td class="px-1.5 py-1 text-center leading-[30px]">
                                     <input type="radio" class="accent-blue-600" :checked="r.is_default === 'Y'" :disabled="readonly" @change="setDefault(i)" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="r.setup_loss" type="number" min="0" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="rowError(i, 'setup_loss')" class="text-[11px] text-red-500">{{ rowError(i, 'setup_loss') }}</p>
+                                    <FieldError :error="rowError(i, 'setup_loss')" />
                                 </td>
                                 <td v-if="!readonly" class="px-1.5 text-center py-1 leading-[30px]">
                                     <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeEquipment(i)">✕</button>
@@ -148,6 +147,8 @@ import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { showAlert } from '@core/Utils/message';
 import { PROCESS_TYPES, INSPECTION_KINDS } from '@core/Components/Config/processCodes';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     process:  { type: Object,   default: null },   // 목록 행 ( process_idx 로 상세 재조회 )
@@ -290,6 +291,7 @@ onMounted(async () => {
 // ---- 저장 ----
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 // 초 · 중 · 종을 붙일 수 있는 공정 : 생산 · 설비생산 ( 시스템 공정 제외 — 서버 Process::isIfl )

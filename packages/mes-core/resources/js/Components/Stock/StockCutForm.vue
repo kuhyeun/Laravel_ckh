@@ -10,13 +10,12 @@
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
         <template v-else>
-            <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
             <!-- ① 자를 LOT -->
             <section>
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">① 자를 LOT <span class="text-red-500">*</span></span>
-                    <span v-if="errors.stock_balance_idx" class="text-xs text-red-500">{{ errors.stock_balance_idx[0] }}</span>
+                    <FieldError :error="errors.stock_balance_idx" :mark="false" />
                     <div class="flex-1"></div>
                     <BaseButton v-if="src" size="sm" variant="secondary" @click="src = null">다시 고르기</BaseButton>
                 </div>
@@ -52,7 +51,7 @@
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">② 절단 결과 <span class="text-red-500">*</span></span>
                     <!-- <span class="text-xs text-gray-400">품목마다 새 LOT 이 만들어집니다</span> -->
-                    <span v-if="errors.outputs" class="text-xs text-red-500">{{ errors.outputs[0] }}</span>
+                    <FieldError :error="errors.outputs" :mark="false" />
                     <div class="flex-1"></div>
                     <BaseButton v-if="canCreateItem" size="sm" variant="secondary" title="품목관리에 없는 자재를 여기서 바로 등록 — 만든 자재가 결과 줄로 들어갑니다" @click="createItem">+ 새 자재 등록</BaseButton>
                     <BaseButton size="sm" variant="secondary" @click="addOutput">+ 결과 추가</BaseButton>
@@ -70,18 +69,18 @@
                                 <td class="px-2 py-2.5 text-center text-gray-400">{{ i + 1 }}</td>
                                 <td class="px-1.5 py-1">
                                     <ItemPicker v-model="o.item_idx" :remote="MATERIAL_ONLY" :can-create="canCreateItem" placeholder="절단해서 나온 품목" @select="row => onPicked(o, row)" />
-                                    <p v-if="lineErr(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineErr(i, 'item_idx') }}</p>
+                                    <FieldError :error="lineErr(i, 'item_idx')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <div class="flex items-center gap-1">
                                         <BaseInput v-model="o.qty" type="number" min="0" class="w-full text-right" />
                                         <span class="shrink-0 text-gray-400">{{ o.spec_unit }}</span>
                                     </div>
-                                    <p v-if="lineErr(i, 'qty')" class="text-[11px] text-red-500">{{ lineErr(i, 'qty') }}</p>
+                                    <FieldError :error="lineErr(i, 'qty')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="o.cut_spec" class="w-full" maxlength="100" />
-                                    <p v-if="lineErr(i, 'cut_spec')" class="text-[11px] text-red-500">{{ lineErr(i, 'cut_spec') }}</p>
+                                    <FieldError :error="lineErr(i, 'cut_spec')" />
                                 </td>
                                 <td class="px-1.5 py-1"><BaseInput v-model="o.remark" class="w-full" maxlength="200" /></td>
                                 <td class="px-1 py-2 text-center"><button type="button" class="px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="빼기" @click="form.outputs.splice(i, 1)">✕</button></td>
@@ -128,6 +127,8 @@ import PickTable from '@core/Components/Common/PickTable.vue';
 import { fmtNum } from '@core/Utils/format';
 import QuickMaterialForm from '@core/Components/Config/QuickMaterialForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const modalStore = useModalStore();
 
@@ -141,6 +142,7 @@ const emit = defineEmits(['close']);
 const loading  = ref(true);
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const errors   = ref({});
 const warehouses    = ref([]);
 const canCreateItem = ref(false);

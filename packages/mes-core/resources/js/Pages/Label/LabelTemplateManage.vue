@@ -67,7 +67,6 @@
                         <BaseCheckbox variant="switch" v-model="form.is_default" true-value="Y" false-value="N" :disabled="!canWrite" class="pb-1.5">기본 양식</BaseCheckbox>
                         <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite" class="pb-1.5">{{ form.is_use === 'Y' ? '사용' : '미사용' }}</BaseCheckbox>
                     </div>
-                    <p v-if="errorText" class="text-xs text-red-500">{{ errorText }}</p>
 
                     <!-- 보기 화면 : 격자 양식 — [격자 편집] 을 눌러야 고친다 ( 저장하면 여기로 돌아온다 ) -->
                     <div v-if="form.design && !editing" class="flex gap-4 items-start">
@@ -231,6 +230,7 @@ import StampPanel from '@core/Components/Common/StampPanel.vue';
 import { TARGETS, FIELDS, SAMPLE, MAX_COLS, MAX_ROWS, targetLabel, tilesOf, starterDesign } from '@core/Components/Label/labelDesign';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 defineOptions({ layout: AppLayout });
 
@@ -259,6 +259,7 @@ function setEditTab(k) {
 const loading   = ref(true);
 const saving    = ref(false);
 const errorText = ref('');
+toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const blank = () => ({

@@ -15,7 +15,6 @@
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <template v-else>
-            <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
             <p v-if="lotRuleMissing && !allTool" class="mb-3 px-3 py-2 rounded border border-amber-200 bg-amber-50 text-xs text-amber-800">
                 자재 기준 LOT 규칙이 없습니다. LOT규칙관리에서 '자재' 기준 규칙을 등록해야 입고할 수 있습니다.
             </p>
@@ -49,7 +48,7 @@
                     <BaseButton size="sm" variant="secondary" :disabled="!form.partner_idx" @click="togglePicker">발주 불러오기</BaseButton>
                     <BaseButton size="sm" variant="secondary" :disabled="!form.partner_idx" @click="addDirect">+ 직접 추가</BaseButton>
                 </div>
-                <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+                <FieldError :error="errors.lines" :mark="false" />
 
                 <!-- 발주 줄 고르기 -->
                 <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40 overflow-x-auto">
@@ -143,30 +142,30 @@
                                             title="발주 품목과 다른 품목이 섞여 들어왔을 때 — 그만큼 나눠 다른 품목으로 받습니다" @click="addOther(l)">다른 품목</button>
                                     </div>
                                     <ItemPicker v-else v-model="l.item_idx" :remote="RECEIPT_REMOTE" show-type @select="row => onItemPicked(l, row)" />
-                                    <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
+                                    <FieldError :error="lineError(i, 'item_idx')" />
                                 </td>
                                 <td class="px-2 py-1.5 text-gray-600 whitespace-nowrap">{{ l.order_label || '( 직접 )' }}
-                                    <p v-if="lineError(i, 'purchase_order_line_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'purchase_order_line_idx') }}</p>
+                                    <FieldError :error="lineError(i, 'purchase_order_line_idx')" />
                                 </td>
                                 <td class="px-2 py-1.5 text-right text-gray-500">{{ l.purchase_order_line_idx && !l.parent_key ? fmt(l.remaining) : '—' }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput :model-value="l.qty" type="number" min="0" size="md" class="w-full text-right" @update:model-value="v => setQty(l, v)" />
-                                    <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
-                                    <p v-else-if="l.purchase_order_line_idx && !l.parent_key && groupQty(l) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
+                                    <FieldError :error="lineError(i, 'qty')" />
+                                    <p v-if="l.purchase_order_line_idx && !l.parent_key && groupQty(l) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" @update:model-value="rememberWarehouse" />
-                                    <p v-if="lineError(i, 'warehouse_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'warehouse_idx') }}</p>
+                                    <FieldError :error="lineError(i, 'warehouse_idx')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" placeholder="공구 — LOT 없음" disabled />
                                     <BaseInput v-else v-model="l.external_lot_no" size="md" class="w-full" maxlength="50" placeholder="공급처 LOT" />
-                                    <p v-if="lineError(i, 'external_lot_no')" class="text-[11px] text-red-500">{{ lineError(i, 'external_lot_no') }}</p>
+                                    <FieldError :error="lineError(i, 'external_lot_no')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" disabled />
                                     <BaseInput v-else v-model="l.heat_no" size="md" class="w-full" maxlength="50" />
-                                    <p v-if="lineError(i, 'heat_no')" class="text-[11px] text-red-500">{{ lineError(i, 'heat_no') }}</p>
+                                    <FieldError :error="lineError(i, 'heat_no')" />
                                 </td>
                                 <td v-if="isTool(l)" class="px-2 py-1.5 text-center text-gray-400" title="공구는 수입검사를 하지 않습니다">—</td>
                                 <td v-else class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
@@ -211,6 +210,8 @@ import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     onSaved: { type: Function, default: null },   // 저장 후 ( { stock_txn_idx, txn_no, status }, 경고 )
@@ -224,6 +225,7 @@ const WH_KEY = 'mes.receipt.warehouse';   // 직전에 고른 창고 ( 이 브�
 const loading  = ref(true);
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const errors   = ref({});
 
 const partners   = ref([]);

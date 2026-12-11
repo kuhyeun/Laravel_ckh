@@ -29,7 +29,6 @@
                 </div>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
             <p v-if="blocked" class="mt-3 text-xs text-amber-700">⚠ {{ blocked }}</p>
 
             <!-- 탭 : 검사( 판정 · 불량 내역 ) · 첨부 ( 11-12 — 스크롤 없이 나눠서 ) -->

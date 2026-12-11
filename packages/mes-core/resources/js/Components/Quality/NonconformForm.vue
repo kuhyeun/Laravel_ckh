@@ -3,7 +3,6 @@
      - 처리 이력 : 폐기 · 기존 처리는 [취소] · 재생산은 그 작업지시 · 생산계획을 취소하면 저절로 처리 대기로 -->
 <template>
     <div class="mt-3 text-sm">
-        <p v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         <p v-if="!d" class="py-8 text-center text-gray-400">{{ errorMsg ? '' : '불러오는 중...' }}</p>
 
         <template v-else>
@@ -80,6 +79,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { withSpec, fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     defectIdx: { type: Number,   required: true },
@@ -101,6 +101,7 @@ const orderIdx = ref('');
 const busy     = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const orderOptions = computed(() => [...info.value.orders.map(o => ({ value: o.sales_order_line_idx, label: `${o.order_no} #${o.line_no} · ${o.partner_name ?? ''}` })), { value: '', label: '수주 없이 ( 재고 )' }]);
 const order = computed(() => info.value.orders.find(o => Number(o.sales_order_line_idx) === Number(orderIdx.value)));
 

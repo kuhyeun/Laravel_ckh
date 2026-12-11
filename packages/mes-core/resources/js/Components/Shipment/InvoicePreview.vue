@@ -12,7 +12,6 @@
                 <input v-model="merge" type="checkbox" class="row-check" :disabled="loading" @change="load" /> 같은 고객사 합치기
             </label>
             <span v-if="missingSupplier" class="text-amber-700 text-xs">⚠ 공급자( 회사 정보 )가 비어 있습니다 — 기준정보관리 → 사이트설정</span>
-            <span v-if="errorMsg" class="text-red-500 text-xs">{{ errorMsg }}</span>
             <div class="flex-1"></div>
             <BaseButton variant="primary" :disabled="loading || !pages.length" @click="print">인쇄</BaseButton>
             <BaseButton variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -40,6 +39,7 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import InvoiceSheet from '@core/Components/Shipment/InvoiceSheet.vue';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     ids:         { type: Array, default: () => [] },   // 거래명세서 idx ( 11-30 · 저장된 명세서 )
@@ -52,6 +52,7 @@ const ROWS = 11;   // 샘플 양식 : 품목 11줄 고정
 const docs     = ref([]);
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const images   = ref({});   // 공급자 직인 · 로고 ( 사이트설정 )
 const merge    = ref(false);   // 같은 고객사 → 한 문서
 

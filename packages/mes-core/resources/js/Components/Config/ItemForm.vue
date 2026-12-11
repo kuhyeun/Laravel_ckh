@@ -12,7 +12,6 @@
        세트 구성 = 묶을 품목( 제품 · 판매 자재 ) — 순서만 · 수량 없음 / 세트가 아닌 품목은 기본 탭 아래 「포함된 세트」 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <!-- 탭 -->
         <div class="flex gap-1 border-b shrink-0">
@@ -66,7 +65,7 @@
                 <label class="block text-gray-500 font-medium mb-1">조달 구분</label>
                 <BaseSelect v-model="form.procure_type" :options="procureOptions" class="w-full" :disabled="!canWrite" />
                 <p class="text-xs text-gray-400 mt-0.5">{{ procureHint }}</p>
-                <p v-if="errors.procure_type" class="text-xs text-red-500 mt-0.5">{{ errors.procure_type[0] }}</p>
+                <FieldError :error="errors.procure_type" />
             </div>
             <FormField v-if="!isSet" label="판매 여부" :error="errors.is_sale">
                 <div class="h-[30px] flex items-center">
@@ -105,7 +104,7 @@
                         <ItemPicker v-model="mainMaterial.child_item_idx" :remote="{ types: ['MATERIAL'] }" :exclude="[form.item_idx]" placeholder="( 없음 )" allow-empty size="md"
                             :can-create="canWrite" :disabled="!canWrite || bomLocked"
                             :current="mainMaterial.child_item_name ? { item_code: mainMaterial.child_item_code, item_name: mainMaterial.child_item_name, spec: mainMaterial.child_item_spec } : null" />
-                        <p v-if="errors['main_material.child_item_idx']" class="text-xs text-red-500 mt-0.5">{{ errors['main_material.child_item_idx'][0] }}</p>
+                        <FieldError :error="errors['main_material.child_item_idx']" />
                         <!-- 이미 주 자재가 있는데 다른 자재를 고르면 : 교체 / 대체 자재로 추가 ( docs/대체자재-수주자재-설계.md ) -->
                         <div v-if="mainChanged" class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-gray-600">
                             <label class="inline-flex items-center gap-1 cursor-pointer">
@@ -120,7 +119,7 @@
                     </div>
                     <div>
                         <BaseInput v-model="mainMaterial.qty" type="number" min="0" class="w-full text-right" placeholder="소요" :disabled="!canWrite || bomLocked || !mainMaterial.child_item_idx" />
-                        <p v-if="errors['main_material.qty']" class="text-xs text-red-500 mt-0.5">{{ errors['main_material.qty'][0] }}</p>
+                        <FieldError :error="errors['main_material.qty']" />
                     </div>
                 </div>
             </div>
@@ -143,7 +142,7 @@
                 <div class="flex-1"></div>
                 <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="openSetPicker">+ 품목 여러 개</BaseButton>
             </div>
-            <p v-if="errors.set_items" class="text-xs text-red-500 mb-1">{{ errors.set_items[0] }}</p>
+            <FieldError :error="errors.set_items" :mark="false" />
             <div class="border rounded overflow-auto max-h-[50vh]">
                 <table class="w-full table-fixed text-xs">
                     <colgroup><col class="w-8"><col class="w-10"><col class="w-16"><col class="w-48"><col><col class="w-40"><col class="w-14"><col class="w-10"></colgroup>
@@ -203,7 +202,7 @@
                         :empty-value="f.nullable ? null : 0"
                         :disabled="!canWrite"
                     />
-                    <p v-if="errors[f.key]" class="text-xs text-red-500 mt-0.5">{{ errors[f.key][0] }}</p>
+                    <FieldError :error="errors[f.key]" />
                 </div>
             </div>
 
@@ -254,7 +253,7 @@
                 <p class="text-xs text-gray-400">이 품목을 사는 구매처입니다. <b class="font-semibold text-gray-500">주</b>에 표시한 거래처가 주 거래처입니다. 단가는 그 거래처와의 단가입니다.</p>
                 <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addPartner">+ 거래처</BaseButton>
             </div>
-            <p v-if="errors.partners" class="mb-2 text-xs text-red-500">{{ errors.partners[0] }}</p>
+            <FieldError :error="errors.partners" :mark="false" />
 
             <div class="overflow-x-auto border rounded">
                 <table class="w-full min-w-[860px] table-fixed text-sm">
@@ -290,23 +289,23 @@
                             </td>
                             <td class="px-1.5 py-1">
                                 <PartnerSelect v-model="p.partner_idx" :options="supplierPartners" :current="p.partner_name ? { partner_name: p.partner_name } : null" current-note="구매처 아님 · 미사용" placeholder="구매처 선택" class="w-full" :disabled="!canWrite" />
-                                <p v-if="rowError(i, 'partner_idx')" class="text-[11px] text-red-500">{{ rowError(i, 'partner_idx') }}</p>
+                                <FieldError :error="rowError(i, 'partner_idx')" />
                             </td>
                             <td class="px-1.5 py-1">
                                 <BaseInput v-model="p.contact_name" maxlength="50" :disabled="!canWrite" />
-                                <p v-if="rowError(i, 'contact_name')" class="text-[11px] text-red-500">{{ rowError(i, 'contact_name') }}</p>
+                                <FieldError :error="rowError(i, 'contact_name')" />
                             </td>
                             <td class="px-1.5 py-1">
                                 <BaseInput v-model="p.contact_phone" maxlength="30" placeholder="010-0000-0000" :disabled="!canWrite" />
-                                <p v-if="rowError(i, 'contact_phone')" class="text-[11px] text-red-500">{{ rowError(i, 'contact_phone') }}</p>
+                                <FieldError :error="rowError(i, 'contact_phone')" />
                             </td>
                             <td class="px-1.5 py-1">
                                 <BaseInput v-model="p.unit_price" type="number" min="0" class="w-full text-right" :disabled="!canWrite" />
-                                <p v-if="rowError(i, 'unit_price')" class="text-[11px] text-red-500">{{ rowError(i, 'unit_price') }}</p>
+                                <FieldError :error="rowError(i, 'unit_price')" />
                             </td>
                             <td class="px-1.5 py-1">
                                 <BaseInput v-model="p.remark" maxlength="500" :disabled="!canWrite" />
-                                <p v-if="rowError(i, 'remark')" class="text-[11px] text-red-500">{{ rowError(i, 'remark') }}</p>
+                                <FieldError :error="rowError(i, 'remark')" />
                             </td>
                             <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
                                 <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removePartner(i)">✕</button>
@@ -393,7 +392,7 @@
                     </div>
                 </div>
                 <p v-if="leadTime.mode === 'ITEM'" class="text-xs text-gray-400 mt-1">비운 칸은 해당 없음( 0일 )입니다. 칸별로 기본값을 따르지 않습니다.</p>
-                <p v-if="errors.lead_time" class="text-xs text-red-500 mt-0.5">{{ errors.lead_time[0] }}</p>
+                <FieldError :error="errors.lead_time" :mark="false" />
                 <p v-for="st in LEAD_STAGES" v-show="errors['lead_time.' + st.key]" :key="'e' + st.key" class="text-xs text-red-500 mt-0.5">
                     {{ st.label }} : {{ errors['lead_time.' + st.key]?.[0] }}
                 </p>
@@ -451,6 +450,8 @@ import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { fmtNum } from '@core/Utils/format';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -780,6 +781,7 @@ const previewOrder = computed(() => {
 // ---- 저장 ----
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 const tabHasError = (key) => Object.keys(errors.value).some(f => tabOf(f) === key);

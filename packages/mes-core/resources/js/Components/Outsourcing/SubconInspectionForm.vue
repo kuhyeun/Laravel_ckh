@@ -13,13 +13,12 @@
             <div><span class="text-xs text-gray-500">입고 수량</span><p class="font-semibold">{{ fmtQty(receipt.receipt_qty, receipt.spec_unit) }}</p></div>
         </div>
 
-        <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
         <div v-if="receipt.status === 'WAIT'" class="mt-4 grid grid-cols-[repeat(3,minmax(0,1fr))_13rem] gap-x-4 gap-y-3">
             <div>
                 <label class="lbl">합격 <span class="text-red-500">*</span></label>
                 <BaseInput v-model="form.pass_qty" type="number" min="0" class="w-full text-right" :disabled="!canWrite"  />
-                <p v-if="errors.pass_qty" class="text-xs text-red-500 mt-0.5">{{ errors.pass_qty[0] }}</p>
+                <FieldError :error="errors.pass_qty" />
             </div>
             <div>
                 <label class="lbl">불합격</label>
@@ -33,7 +32,7 @@
             <div>
                 <label class="lbl">검사일시 <span class="text-red-500">*</span></label>
                 <BaseDatePicker v-model="form.inspected_at" mode="datetime" class="w-full" :disabled="!canWrite" />
-                <p v-if="errors.inspected_at" class="text-xs text-red-500 mt-0.5">{{ errors.inspected_at[0] }}</p>
+                <FieldError :error="errors.inspected_at" />
             </div>
             <!-- 불량 내역 ( 11-12 — 처음엔 줄 없이 · [+ 줄] 의 수량 합 = 불합격 ) -->
             <div class="col-span-4">
@@ -73,6 +72,7 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     receipt:    { type: Object,   required: true },   // 외주 입고 행

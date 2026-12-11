@@ -3,7 +3,6 @@
      - 아래 : 창고별 재고 + 최근 입출고 20건 ( 전체는 「입출고 이력」 탭 ) — 영역 오른쪽 위 [입고] · [출고] 로 ToolStockForm ( 이 공구로 ) -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="relative grid grid-cols-4 gap-x-4 gap-y-2 pl-3 pr-28 py-2.5 rounded border border-gray-200 bg-gray-50/60">
             <div v-for="f in INFO" :key="f.key" class="min-w-0">
@@ -77,6 +76,7 @@ import { KIND_CLASS } from '@core/Components/Equip/toolCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     tool:     { type: Object,   required: true },   // 목록 행
@@ -105,6 +105,7 @@ const t        = ref({ ...props.tool });
 const balances = ref([]);
 const recent   = ref([]);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 async function reload() {
     const { data } = await window.axios.get(route('equip.tool.show', t.value.item_idx));

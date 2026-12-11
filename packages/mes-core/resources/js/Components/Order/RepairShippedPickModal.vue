@@ -9,7 +9,6 @@
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="load">조회</BaseButton>
             <span class="ml-auto text-xs text-gray-400">줄을 누르면 품목 · 고객사를 채웁니다. ( 최근 200 건 )</span>
         </div>
-        <p v-if="errorMsg" class="text-xs text-red-500">{{ errorMsg }}</p>
         <div class="border rounded h-[60vh] overflow-auto">
             <PickTable :columns="COLUMNS" :rows="loading ? [] : rows" row-key="shipment_line_idx" :loading="loading" min-width="min-w-[1000px]"
                 empty-text="출하된 제품이 없습니다." @row-click="pick" />
@@ -29,6 +28,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import { fmtQty, withSpec } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     partners:   { type: Array, default: () => [] },          // 현물 입고 창의 고객사 목록
@@ -42,6 +42,7 @@ const kw         = ref('');
 const partnerIdx = ref(props.partnerIdx || '');
 const loading    = ref(false);
 const errorMsg   = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 // 표 ( PickTable · 12-11 )
 const COLUMNS = [
     { key: 'shipment_no', label: '출하번호', width: 'w-36' },

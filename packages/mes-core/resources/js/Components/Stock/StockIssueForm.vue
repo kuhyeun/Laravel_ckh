@@ -38,7 +38,6 @@
 
             <!-- 외주 ( 11-23 ) -->
             <div v-else-if="mode === 'subcon'" class="mt-3">
-                <p v-if="errorMsg" class="mb-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
                 <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                     <FormField label="외주 건" required :error="errors.ref_idx" class="col-span-3">
                         <BaseSelect v-model="sub.key" :options="caseOptions" class="w-full"
@@ -60,7 +59,6 @@
 
             <!-- 기타출고 -->
             <div v-else class="mt-3">
-                <p v-if="errorMsg" class="mb-2 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
                 <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                     <FormField label="수량" required :error="errors.qty">
                         <BaseInput v-model="misc.qty" type="number" min="0" class="w-full text-right" />

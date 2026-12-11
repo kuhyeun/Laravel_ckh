@@ -29,7 +29,6 @@
             </template>
             <BaseButton size="sm" variant="secondary" @click="close">닫기</BaseButton>
         </div>
-        <p v-if="errorMsg" class="mb-2 px-3 py-2 rounded border border-red-200 bg-red-50 text-xs text-red-600 whitespace-pre-line shrink-0">{{ errorMsg }}</p>
 
         <!-- 흐름도 ( elements-selectable 는 켜 둔다 — 끄면 Vue Flow 가 노드의 마우스를 막아 버튼 · 입력 칸이 안 눌림 ) -->
         <div class="relative flex-1 min-h-[300px] border border-gray-200 rounded bg-gray-50/40">
@@ -128,6 +127,7 @@ import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { fmtNum } from '@core/Utils/format';
 import { isYield, needOfRow, qtyValid, perText, perShort, qtyPayload } from '@core/Utils/materialNeed';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     itemIdx: { type: Number, required: true },
@@ -160,6 +160,7 @@ const loading   = ref(false);
 const saving    = ref(false);
 const loadError = ref('');
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const canWrite  = ref(false);
 const editing   = ref(false);
 const closed    = ref(new Set());   // 접은 노드 key

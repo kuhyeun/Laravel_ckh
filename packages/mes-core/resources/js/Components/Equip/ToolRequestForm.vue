@@ -4,7 +4,6 @@
      - [+ 공구] 로 더 넣는다 · 같은 공구는 한 번만 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-3 gap-x-4 gap-y-3">
             <FormField label="필요일" :error="errors.need_date">
@@ -21,7 +20,7 @@
             <div class="flex-1"></div>
             <BaseButton size="sm" variant="secondary" @click="addLine">+ 공구</BaseButton>
         </div>
-        <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+        <FieldError :error="errors.lines" :mark="false" />
         <div class="border rounded overflow-auto max-h-[50vh]">
             <table class="w-full table-fixed text-xs">
                 <colgroup><col class="w-8" /><col /><col class="w-28" /><col class="w-24" /><col class="w-32" /><col class="w-48" /><col class="w-10" /></colgroup>
@@ -43,8 +42,8 @@
                         <td class="px-1.5 py-1">
                             <ItemPicker v-model="l.item_idx" :remote="TOOL_REMOTE" placeholder="공구 선택" :exclude="form.lines.filter(x => x !== l && x.item_idx).map(x => x.item_idx)"
                                 :current="l.item_code ? { item_code: l.item_code, item_name: l.item_name, spec: l.spec } : null" @select="row => onPick(l, row)" />
-                            <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
-                            <p v-else-if="l.pending_qty || l.incoming_qty" class="text-[11px] text-amber-700">
+                            <FieldError :error="lineError(i, 'item_idx')" />
+                            <p v-if="l.pending_qty || l.incoming_qty" class="text-[11px] text-amber-700">
                                 {{ [l.pending_qty ? `요청 중 ${fmtNum(l.pending_qty)}` : '', l.incoming_qty ? `입고 예정 ${fmtNum(l.incoming_qty)}` : ''].filter(Boolean).join(' · ') }}
                             </p>
                         </td>
@@ -55,7 +54,7 @@
                                 <BaseInput v-model="l.qty" type="number" min="0" class="w-full text-right" />
                                 <span class="shrink-0 text-gray-500">{{ l.spec_unit }}</span>
                             </div>
-                            <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
+                            <FieldError :error="lineError(i, 'qty')" />
                         </td>
                         <td class="px-1.5 py-1"><BaseInput v-model="l.remark" class="w-full" maxlength="200" /></td>
                         <td class="px-1 text-center leading-[30px] py-1">
@@ -85,6 +84,8 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import { fmtNum } from '@core/Utils/format';
 import { qtyErrors } from '@core/Utils/lineQty';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     tools:   { type: Array,    default: () => [] },   // 목록에서 체크한 공구 ( 목록 행 — 재고 · 적정 재고 · 요청 중 · 입고 예정 )
@@ -113,6 +114,7 @@ function onPick(l, row) {
 
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 const lineError = (i, f) => errors.value[`lines.${i}.${f}`]?.[0] ?? '';
 

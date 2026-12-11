@@ -34,7 +34,6 @@
             <input ref="fileInput" type="file" accept=".xlsx" class="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-gray-100 hover:file:bg-gray-200 file:cursor-pointer" @change="onFile" />
         </FormField>
 
-        <p v-if="errorMsg" class="text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
         <!-- 3. 결과 -->
         <div v-if="result" class="rounded border px-3 py-2.5" :class="result.summary.error ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'">
@@ -72,6 +71,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ExcelImportResult from '@core/Components/Common/ExcelImportResult.vue';
 import { downloadTemplate, readUpload, downloadErrorFile } from '@core/Utils/excelImport';
 import { useModalStore } from '@core/Stores/modalStore';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     layout:        { type: Object,   required: true },   // 업로드 양식 ( type: import )
@@ -91,6 +91,7 @@ const result    = ref(null);   // 서버 결과 { ok, committed, summary, rows }
 const busy      = ref(false);
 const step      = ref('');
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 const errorRows = computed(() => (result.value?.rows ?? []).filter(r => r.status === 'error'));
 const canCommit = computed(() => !!result.value && result.value.ok && !result.value.committed);

@@ -17,7 +17,6 @@
             <BaseButton size="sm" variant="secondary" :disabled="saving" @click="editing = false">취소</BaseButton>
             <span class="text-[11px] text-gray-400">비우면 원번호( {{ lot.original_no }} )로 · 이미 발행한 라벨 바코드는 그대로</span>
         </template>
-        <span v-if="error" class="w-full text-xs text-red-500">{{ error }}</span>
     </div>
 </template>
 
@@ -26,6 +25,7 @@ import { ref, nextTick, onMounted, watch } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     lotIdx: { type: Number, required: true },
@@ -37,6 +37,7 @@ const editing = ref(false);
 const draft   = ref('');
 const saving  = ref(false);
 const error   = ref('');
+toastErrors(error);   // 오류 문구는 Toast ( 12-11 )
 const inputEl = ref(null);
 
 async function load() {

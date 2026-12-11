@@ -4,7 +4,6 @@
      - 유휴는 작업 시간 안 · 서로 겹치지 않게 ( 서버가 막는다 ) -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <div class="grid grid-cols-4 gap-3 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60">
             <div class="col-span-2"><p class="text-xs text-gray-500">작업 시간</p><p class="h-6 flex items-center tabular-nums">{{ run.started_at }} ~ {{ run.worked_at }}</p></div>
             <div><p class="text-xs text-gray-500">총 시간 · 유휴</p><p class="h-6 flex items-center tabular-nums">{{ minText(totalMin) }} <span class="ml-1 text-amber-700">· 유휴 {{ minText(idleMin) }}</span></p></div>
@@ -82,6 +81,7 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     run:      { type: Object,   required: true },   // { run_idx, started_at, worked_at }
@@ -100,6 +100,7 @@ const minText = (m) => { m = Math.max(0, Math.round(m || 0)); const h = Math.flo
 const idles    = ref([]);
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const totalMin = computed(() => diffMin(props.run.started_at, props.run.worked_at));
 const idleMin  = computed(() => idles.value.reduce((s, i) => s + i.minutes, 0));
 const reasonOptions = computed(() => props.reasons.map(r => ({ value: r.system_code_key, label: r.system_code_name })));

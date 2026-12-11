@@ -44,7 +44,6 @@
                 </tbody>
             </table>
         </div>
-        <p v-if="errorMsg" class="mt-2 text-xs text-red-500 shrink-0">{{ errorMsg }}</p>
 
         <div class="flex items-center gap-2 mt-4 pt-4 border-t shrink-0">
             <BaseButton size="sm" variant="secondary" :disabled="busy" @click="reset">기본값으로</BaseButton>
@@ -60,6 +59,7 @@
 import { ref, reactive } from 'vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     columns: { type: Array,    required: true },   // 설정 대상 열 ( 현재 순서 ) — { name, header, _origHeader, _origWidth, _userHidden, lockHide, _savedWidth }
@@ -83,6 +83,7 @@ const widthOf  = (c) => String(c.width ?? '').trim() === '' ? null : Number(c.wi
 const widthBad = (c) => { const w = widthOf(c); return w !== null && !(Number.isInteger(w) && w >= WIDTH_MIN && w <= WIDTH_MAX); };
 const busy     = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const dragIdx  = ref(null);
 const overIdx  = ref(null);
 

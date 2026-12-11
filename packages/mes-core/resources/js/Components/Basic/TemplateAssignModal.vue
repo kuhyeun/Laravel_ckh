@@ -48,7 +48,6 @@
                 <span class="block text-xs text-gray-400">끄면( 기본 ) 고른 사용자의 개인 지정을 지우고 템플릿 그대로 씁니다. 지금 개인 지정이 있는 사용자 : {{ overrideUsers }}명</span>
             </span>
         </label>
-        <p v-if="errorMsg" class="mt-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="modal-foot flex items-center justify-end gap-2 mt-3 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="emit('close')">취소</BaseButton>
@@ -66,6 +65,7 @@ import PickedList from '@core/Components/Common/PickedList.vue';
 import { matchKeyword } from '@core/Utils/keyword';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     users:        { type: Array,   default: () => [] },   // 보여 줄 사용자 ( 사용자 탭 = 고른 사람 · 템플릿 탭 = 붙일 수 있는 사람 )
@@ -108,6 +108,7 @@ const overrideUsers = computed(() => props.users.filter(u => checkedIds.value.in
 const keep     = ref(false);
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 async function submit() {
     if (saving.value || !checkedIds.value.length) return;
     saving.value = true;

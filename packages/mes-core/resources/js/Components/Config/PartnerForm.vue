@@ -8,7 +8,6 @@
      - 삭제 없음 : 사용 여부로 내림 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <!-- 탭 -->
         <div class="flex gap-1 border-b shrink-0">
@@ -41,7 +40,7 @@
                                 {{ r.label }}
                             </BaseCheckbox>
                         </div>
-                        <p v-if="errors.roles" class="text-xs text-red-500 mt-0.5">{{ errors.roles[0] }}</p>
+                        <FieldError :error="errors.roles" />
                     </div>
                     <FormField label="사용 여부" class="shrink-0">
                         <div class="flex items-center h-[30px]">
@@ -152,23 +151,23 @@
                             <tr v-for="(c, i) in form.contacts" :key="c._rowKey" class="border-t align-top">
                                 <td class="px-1.5 py-1">
                                     <BaseSelect v-model="c.contact_type" :options="contactTypeRowOptions(c)" size="md" class="w-full" placeholder="선택" :disabled="!canWrite" />
-                                    <p v-if="rowError('contacts', i, 'contact_type')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'contact_type') }}</p>
+                                    <FieldError :error="rowError('contacts', i, 'contact_type')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseSelect v-model="c.site_key" :options="siteOptions" size="md" class="w-full" :disabled="!canWrite" />
-                                    <p v-if="rowError('contacts', i, 'site_key')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'site_key') }}</p>
+                                    <FieldError :error="rowError('contacts', i, 'site_key')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="c.contact_name" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('contacts', i, 'contact_name')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'contact_name') }}</p>
+                                    <FieldError :error="rowError('contacts', i, 'contact_name')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="c.phone" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('contacts', i, 'phone')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'phone') }}</p>
+                                    <FieldError :error="rowError('contacts', i, 'phone')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="c.email" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('contacts', i, 'email')" class="text-[11px] text-red-500">{{ rowError('contacts', i, 'email') }}</p>
+                                    <FieldError :error="rowError('contacts', i, 'email')" />
                                 </td>
                                 <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
                                     <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="form.contacts.splice(i, 1)">✕</button>
@@ -211,15 +210,15 @@
                             <tr v-for="(s, i) in form.sites" :key="s.key" class="border-t align-top">
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.site_name" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('sites', i, 'site_name')" class="text-[11px] text-red-500">{{ rowError('sites', i, 'site_name') }}</p>
+                                    <FieldError :error="rowError('sites', i, 'site_name')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.address" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('sites', i, 'address')" class="text-[11px] text-red-500">{{ rowError('sites', i, 'address') }}</p>
+                                    <FieldError :error="rowError('sites', i, 'address')" />
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.tel" size="md" :disabled="!canWrite" />
-                                    <p v-if="rowError('sites', i, 'tel')" class="text-[11px] text-red-500">{{ rowError('sites', i, 'tel') }}</p>
+                                    <FieldError :error="rowError('sites', i, 'tel')" />
                                 </td>
                                 <td class="px-1.5 text-center text-xs text-gray-500 py-1 leading-[30px]">
                                     {{ form.contacts.filter(c => c.site_key === s.key).length }} 명
@@ -264,6 +263,8 @@ import PolicyOverrideField from '@core/Components/Config/PolicyOverrideField.vue
 import { PARTNER_ROLES } from '@core/Components/Config/partnerCodes';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -417,6 +418,7 @@ function contactTypeRowOptions(c) {
 // ---- 저장 ----
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 // 오류 키 → 탭 ( sites.0.site_name → sites / contacts.1.email → contacts / 그 외 기본 )

@@ -3,7 +3,6 @@
      - 저장/삭제 후 onSaved() 콜백으로 목록 새로고침 + close -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <!-- 속성 2열 그리드 -->
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -33,7 +32,7 @@
                 <BaseSelect v-if="Number(form.user_level) > 1" v-model="form.permission_template_idx" :options="templateOptions" class="w-full" size="md" />
                 <p v-else class="h-[30px] flex items-center text-xs text-gray-400">관리자는 템플릿 없이 메뉴관리의 레벨 권한을 씁니다.</p>
                 <p v-if="templateChanged" class="text-xs text-amber-600 mt-0.5">템플릿을 바꾸면 이 사용자의 개인 지정 권한은 초기화됩니다.</p>
-                <p v-if="errors.permission_template_idx" class="text-xs text-red-500 mt-0.5">{{ errors.permission_template_idx[0] }}</p>
+                <FieldError :error="errors.permission_template_idx" />
             </div>
             <div class="flex items-end">
                 <BaseCheckbox variant="switch" v-model="form.is_use">{{ form.is_use ? '사용' : '미사용' }}</BaseCheckbox>
@@ -63,6 +62,8 @@ import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import { showAlert } from '@core/Utils/message.js';
 import { useCommonCode } from '@core/Composables/useCommonCode';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // 부서 · 직급 = 공통코드 ( 코드관리에서 더하고 고친다 )
 const { options: codeOptions } = useCommonCode(['DEPT', 'POSITION']);
@@ -111,6 +112,7 @@ const templateChanged = computed(() => isEdit.value && Number(form.user_level) >
 
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 async function save() {

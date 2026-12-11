@@ -65,12 +65,12 @@
                                 <!-- 새 라우팅은 비우면 자동( RT-01 … · 12-03 ) · 수정은 필수 -->
                                 <label class="block text-gray-500 font-medium mb-1">라우팅코드 <span v-if="form.routing_idx" class="text-red-400">*</span><span v-else class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
                                 <BaseInput v-model="form.routing_code" class="w-full" :placeholder="form.routing_idx ? '예: RT-01' : '비우면 자동 ( 예: RT-01 )'" :disabled="!canWrite" />
-                                <p v-if="errors.routing_code" class="text-xs text-red-500 mt-0.5">{{ errors.routing_code[0] }}</p>
+                                <FieldError :error="errors.routing_code" />
                             </div>
                             <div>
                                 <label class="block text-gray-500 font-medium mb-1">라우팅명 <span class="text-red-400">*</span></label>
                                 <BaseInput v-model="form.routing_name" class="w-full" placeholder="예: 표준가공" :disabled="!canWrite" />
-                                <p v-if="errors.routing_name" class="text-xs text-red-500 mt-0.5">{{ errors.routing_name[0] }}</p>
+                                <FieldError :error="errors.routing_name" />
                             </div>
                             <div class="flex items-end gap-5 pb-1.5">
                                 <BaseCheckbox v-model="form.is_default" true-value="Y" false-value="N" :disabled="!canWrite">기본 라우팅</BaseCheckbox>
@@ -113,6 +113,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { useLatest } from '@core/Composables/useLatest';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineOptions({ layout: AppLayout });
 

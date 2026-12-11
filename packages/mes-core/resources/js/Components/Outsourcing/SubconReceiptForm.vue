@@ -20,7 +20,7 @@
             <div>
                 <label class="lbl">입고 수량 <span class="text-red-500">*</span></label>
                 <BaseInput v-model="form.qty" type="number" min="0" class="w-full text-right" />
-                <p v-if="errors.qty" class="text-xs text-red-500 mt-0.5">{{ errors.qty[0] }}</p>
+                <FieldError :error="errors.qty" />
             </div>
             <div>
                 <label class="lbl">입고 일시 <span class="text-red-500">*</span></label>
@@ -29,7 +29,7 @@
             <div v-if="needsWarehouse">
                 <label class="lbl">{{ isItem ? '입고 창고' : '제품 창고' }} <span class="text-red-500">*</span></label>
                 <WarehouseSelect v-model="form.warehouse_idx" :options="warehouses" class="w-full" placeholder="창고" />
-                <p v-if="errors.warehouse_idx" class="text-xs text-red-500 mt-0.5">{{ errors.warehouse_idx[0] }}</p>
+                <FieldError :error="errors.warehouse_idx" />
             </div>
             <div class="col-span-3">
                 <label class="lbl">비고</label>
@@ -41,7 +41,6 @@
             <template v-else>{{ inspectionOn ? '외주 검사를 사용합니다 — 입고하면 검사대기가 되고, 외주관리 > 품질검사에서 합격분만 실적으로 들어갑니다.' : '입고하면 바로 외주 공정 실적으로 들어갑니다.' }}</template>
             <template v-if="issue.is_last"> 마지막 공정이라 합격분은 제품으로 입고됩니다.</template>
         </p>
-        <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
         <ModalFooter>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -60,6 +59,7 @@ import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     issue:        { type: Object,   required: true },   // 출고 건 행

@@ -3,7 +3,6 @@
      - 취소는 현물수정관리 [현물 입고] 탭에서만 -->
 <template>
     <div class="flex flex-col gap-3 text-sm">
-        <p v-if="errorMsg" class="px-3 py-2 rounded bg-red-50 text-red-600 text-xs whitespace-pre-line">{{ errorMsg }}</p>
 
         <div class="px-3 py-2 rounded bg-gray-50 border border-gray-200 flex items-center gap-x-4 gap-y-1 flex-wrap">
             <span class="font-semibold">{{ line.wo_no }}</span>
@@ -48,6 +47,7 @@ import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import { todayYmd } from '@core/Utils/calendar';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     line:       { type: Object, required: true },            // opResult.show 의 line ( repair 포함 )
@@ -59,6 +59,7 @@ const emit = defineEmits(['close']);
 const saving   = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const form = reactive({ qty: props.line.repair?.left_qty ?? '', warehouse_idx: '', date: todayYmd(), remark: '' });
 
 // 시각 = 고른 날 + 지금 시:분 ( 현물 입고 창과 같다 )

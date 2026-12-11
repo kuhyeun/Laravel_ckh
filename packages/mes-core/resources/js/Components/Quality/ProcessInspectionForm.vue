@@ -46,7 +46,6 @@
 
             <div v-show="tab === 'insp'">
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <!-- 초 · 중 · 종 : 단계 판정 -->
             <div v-if="op.is_ifl" class="mt-4 border rounded">
@@ -117,7 +116,7 @@
                             <tr class="border-t bg-gray-50/70 font-semibold"><td class="px-2 py-1">합계</td><td></td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundFail) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty - roundFail) }}</td></tr>
                         </tbody>
                     </table>
-                    <p v-if="errors.lots" class="text-xs text-red-500 mt-0.5">{{ errors.lots[0] }}</p>
+                    <FieldError :error="errors.lots" :mark="false" />
                 </div>
                 <template v-else>
                     <FormField label="합격" required :error="errors.pass_qty">
@@ -274,6 +273,7 @@ import { measurePayload, blankValues } from '@core/Components/Quality/reportCode
 import { useModalStore } from '@core/Stores/modalStore';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     opIdx:  { type: Number,   required: true },

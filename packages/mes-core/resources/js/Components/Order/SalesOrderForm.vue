@@ -13,7 +13,6 @@
        공정과 같은 잠금 · 고친 줄만 보낸다( material_lines ) · 투입 공정은 수주 공정의 순서로 · docs/대체자재-수주자재-설계.md -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <!-- 탭 -->
         <div class="flex gap-1 border-b shrink-0">
@@ -94,7 +93,7 @@
                             <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
-                    <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+                    <FieldError :error="errors.lines" :mark="false" />
 
                     <div class="border rounded overflow-x-auto">
                         <!-- 최소 폭 = 고정 칸 1048 + 품목 280 ( 수정은 작업지시 칸 80 더 ) — 칸을 여유 있게, 모달보다 넓으면 가로 스크롤 ( 11-12 ) -->
@@ -139,21 +138,21 @@
                                     <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
                                         <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" :disabled="readonly || l.locked" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
-                                        <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
+                                        <FieldError :error="lineError(i, 'item_idx')" />
                                     </td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :class="isUnderMin(l) ? '!border-red-400' : ''" :disabled="readonly" />
-                                        <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
+                                        <FieldError :error="lineError(i, 'qty')" />
                                     </td>
                                     <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                        <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
+                                        <FieldError :error="lineError(i, 'unit_price')" />
                                     </td>
                                     <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
-                                        <p v-if="lineError(i, 'due_date')" class="text-[11px] text-red-500">{{ lineError(i, 'due_date') }}</p>
+                                        <FieldError :error="lineError(i, 'due_date')" />
                                     </td>
                                     <td class="px-1.5 text-center py-1 leading-[30px]">
                                         <button v-if="l.item_idx" type="button" class="text-blue-700 hover:underline" @click="openRouting(l, i)">공정 {{ l.routing_lines.length }}</button>
@@ -182,7 +181,7 @@
                                     <!-- 비고란 숨김처리 -->
                                     <!-- <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
-                                        <p v-if="lineError(i, 'remark')" class="text-[11px] text-red-500">{{ lineError(i, 'remark') }}</p>
+                                        <FieldError :error="lineError(i, 'remark')" />
                                     </td> -->
                                     <td v-if="isEdit" class="px-1.5 text-center py-1 leading-[30px]">
                                         <!-- 11-25 : 담은 작업지시가 있으면 그 지시 번호( 누르면 그 지시서 ) · 남은 수량이 있으면 [+ 지시] / 없으면 [작업지시] 등록 -->
@@ -266,6 +265,8 @@ import { qtyErrors } from '@core/Utils/lineQty';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { withSpec, fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -524,6 +525,7 @@ const loading  = ref(true);
 const errors   = ref({});
 const { showFlash } = useToast();
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 const lineError = (i, f) => errors.value[`lines.${i}.${f}`]?.[0] ?? '';

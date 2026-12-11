@@ -37,7 +37,7 @@
         <BaseButton variant="primary" :disabled="showBusy" @click="emitSearch">조회</BaseButton>
         <BaseButton variant="secondary" @click="reset">초기화</BaseButton>
         <slot name="append"></slot>
-        <p v-if="rangeError" class="w-full text-xs text-red-500">{{ rangeError }}</p>
+        <FieldError :error="rangeError" />
     </div>
 </template>
 
@@ -56,6 +56,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const QUICK = [
     { key: 'today', label: '오늘' },

@@ -10,7 +10,6 @@
     <div class="mt-3 text-sm flex flex-col">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중…</p>
         <template v-else>
-            <p v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
             <p v-if="form.status === 'CANCELED'" class="mb-3 px-3 py-2 rounded border border-gray-200 bg-gray-50 text-xs text-gray-600">취소된 명세서입니다 ( 출하 취소 ). 고칠 수는 있지만 목록에서는 취소로 보입니다.</p>
 
             <div class="grid grid-cols-4 gap-x-4 gap-y-3">
@@ -53,7 +52,7 @@
                         <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                     </template>
                 </div>
-                <p v-if="errors.lines" class="mb-1 text-xs text-red-500">{{ errors.lines[0] }}</p>
+                <FieldError :error="errors.lines" :mark="false" />
                 <div class="border border-gray-200 rounded overflow-x-auto">
                     <table class="w-full min-w-[1000px] table-fixed text-sm">
                         <colgroup>
@@ -72,7 +71,7 @@
                                 <td class="px-2 py-1.5 text-center text-gray-400 leading-[30px]">{{ i + 1 }}</td>
                                 <td class="px-1.5 py-1">
                                     <ItemPicker v-model="l.item_idx" :remote="SALE_REMOTE" show-type :disabled="!canWrite" :exclude="usedItems(l)" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="it => onItemPicked(l, it)" />
-                                    <p v-if="lineErr(i)" class="text-[11px] text-red-500">{{ lineErr(i) }}</p>
+                                    <FieldError :error="lineErr(i)" />
                                 </td>
                                 <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" size="md" min="0" class="w-full text-right" :class="errors[`lines.${i}.qty`] ? '!border-red-400' : ''" :disabled="!canWrite" />
                                     <p v-if="errors[`lines.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lines.${i}.qty`][0] }}</p></td>
@@ -128,6 +127,8 @@ import { showAlert } from '@core/Utils/message';
 import { failMsg } from '@core/Composables/useFlash';
 import { fmtNum } from '@core/Utils/format';
 import { qtyErrors } from '@core/Utils/lineQty';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     invoiceIdx: { type: Number,   default: null },
@@ -144,6 +145,7 @@ const loading  = ref(true);
 const busy     = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const dirty    = ref(false);
 const ctx  = reactive({ partners: [], vats: [], default_vat: 'EXCLUDED', rounding: 'FLOOR', today: '' });
 const form = reactive({ invoice_idx: null, invoice_no: '', source: 'MANUAL', shipment_no: null, partner_idx: '', partner_name: '', trade_date: '', vat: 'EXCLUDED',

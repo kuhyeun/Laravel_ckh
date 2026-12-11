@@ -26,7 +26,6 @@
                 <div><span class="text-xs text-gray-500">창고</span><p>{{ line.warehouse_name }}</p></div>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <!-- 탭 : 검사( 수량 · 불량 내역 ) · 첨부 ( 11-12 — 스크롤 없이 나눠서 ) -->
             <InspectionTabs v-model="tab" :tabs="tabs" class="mt-4" />

@@ -12,7 +12,6 @@
             <span class="text-gray-500">{{ list.length }} 건 · {{ totalSheets }} 장 · {{ sizeText }}</span>
             <span v-if="a4" class="text-blue-700 text-xs">A4 {{ a4Pages.length }} 장 · 한 장에 {{ a4Layout.perPage }} 개 ( 2 × {{ a4Layout.rows }} ){{ a4Layout.scale < 1 ? ` · ${Math.round(a4Layout.scale * 100)}% 로 줄임` : '' }}</span>
             <span v-if="mixedSize" class="text-amber-700 text-xs">⚠ 크기가 다른 양식이 섞여 있습니다 — {{ a4 ? '가장 큰 크기 칸에 배치합니다' : '첫 양식 크기로 인쇄합니다' }}</span>
-            <span v-if="errorMsg" class="text-red-500 text-xs">{{ errorMsg }}</span>
             <div class="flex-1"></div>
             <!-- 인쇄 방식 ( 12-04 ) : 바코드 = 라벨 프린터에 한 장씩( 기본 ) / A4 = A4 용지에 2 × N 으로 모아서 -->
             <div class="inline-flex rounded border border-gray-300 overflow-hidden text-xs" role="group" title="바코드 : 라벨 프린터에 한 장씩 · A4 : A4 용지에 2 × N 으로 모아서">
@@ -75,6 +74,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import LabelSheet from '@core/Components/Label/LabelSheet.vue';
 import LotTitleEditor from '@core/Components/Stock/LotTitleEditor.vue';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     labels:    { type: Array, default: null },    // 발행 직후 — 서버가 돌려준 인쇄용 데이터
@@ -90,6 +90,7 @@ const list     = ref(props.labels ?? []);
 const loading  = ref(!props.labels);
 const printing = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 const totalSheets = computed(() => list.value.reduce((n, l) => n + l.label_count, 0));
 

@@ -20,13 +20,14 @@
                 <span>{{ o.label }}</span>
             </label>
         </div>
-        <p v-if="error" class="text-xs text-red-500 mt-0.5">{{ error }}</p>
+        <FieldError :error="error" />
         <slot :effective="effective" />
     </div>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     field:        { type: Object,  required: true },

@@ -50,7 +50,6 @@
                 </div>
                 <BaseButton size="sm" variant="secondary" :disabled="planLoading" @click="reloadPlan">{{ inputMode === 'scan' ? '새로고침' : '계산 다시' }}</BaseButton>
             </div>
-            <p v-if="errorText" class="px-3 py-1 text-xs text-red-500 bg-red-50 shrink-0">{{ errorText }}</p>
 
             <!-- 바코드 스캔 방식 ( 11-18 ) -->
             <div v-if="inputMode === 'scan'" class="flex-1 min-h-0 overflow-auto px-3 py-2 space-y-3">
@@ -290,6 +289,7 @@ import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
 import MaterialReturnPanel from '@core/Components/Production/MaterialReturnPanel.vue';
 import { useLatest } from '@core/Composables/useLatest';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     woIdx:     { type: Number, required: true },
@@ -331,6 +331,7 @@ const checked     = ref([]);
 const planLoading = ref(false);
 const saving      = ref(false);
 const errorText   = ref('');
+toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 const form        = reactive({ occurred_at: '', remark: '' });
 
 // 출고 / 반납 — 출고는 대기 · 진행인 줄만

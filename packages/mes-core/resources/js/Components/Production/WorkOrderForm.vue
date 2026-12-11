@@ -15,7 +15,6 @@
      - 날짜 변경 이력 ( 11-27 ) : 착수 예정일 · 생산 기한이 바뀐 적이 있으면 생산 기한 이름 옆 「변경 이력 N」 → WorkOrderDateLogModal -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
@@ -159,6 +158,7 @@ import { woStatusLabel, woStatusColor } from '@core/Components/Production/produc
 import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting, finishInfo } from '@core/Components/Production/workOrderLine';
 import Swal from 'sweetalert2';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     order:     { type: Object,   default: null },   // { sheet_idx, work_order_idx? } — 있으면 수정 ( work_order_idx 는 처음 고를 줄 )
@@ -363,6 +363,7 @@ const saving   = ref(false);
 const busy     = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const { showFlash } = useToast();
 const lineErrors = (i) => Object.fromEntries(Object.entries(errors.value)
     .filter(([k]) => k.startsWith(`lines.${i}.`)).map(([k, v]) => [k.slice(`lines.${i}.`.length), v]));

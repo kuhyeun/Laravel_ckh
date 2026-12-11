@@ -11,7 +11,6 @@
             <KeywordField ref="searchInput" v-model="q" v-model:field="qField" :fields="FIELDS" class="flex-1 min-w-0" input-class="flex-1 min-w-0" />
             <span class="text-xs text-gray-400 whitespace-nowrap">{{ rows.length }}건</span>
         </div>
-        <p v-if="errorMsg" class="mb-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="flex gap-2">
             <div class="flex-1 min-w-0 border rounded overflow-auto h-[60vh]">
@@ -82,6 +81,7 @@ import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { matchKeyword } from '@core/Utils/keyword';
 import { fmtNum, withSpec } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     kind:       { type: String,   default: 'plan' },  // plan · workOrder · shipment
@@ -108,6 +108,7 @@ const qField   = ref('');
 const list     = ref([]);
 const loading  = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const first    = ref(props.baseLine);   // 기준 줄 ( firstIdx 는 목록을 받으면 찾는다 )
 const picked   = ref(new Map());   // 수주 줄 IDX → 줄 ( 고른 순서 )
 const searchInput = ref(null);

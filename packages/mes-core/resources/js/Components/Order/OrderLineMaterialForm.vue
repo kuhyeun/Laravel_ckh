@@ -17,7 +17,6 @@
             품목 BOM 에 없는 자재를 넣으면 품목 BOM 에도 등록됩니다 ( 소요 변경 · 지운 자재는 품목 BOM 에 반영하지 않음 ).
             대체 자재는 자재 출고 때 주 자재 대신 · 섞어서 낼 수 있습니다.
         </p>
-        <p v-if="errorMsg" class="mb-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-gray-600">자재 <span class="text-xs font-normal text-gray-400">( {{ lines.length }} )</span></span>
@@ -27,7 +26,7 @@
                 <BaseButton v-if="!ro" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
             </div>
         </div>
-        <p v-if="errors[errorPrefix]" class="mb-2 text-xs text-red-500">{{ errors[errorPrefix][0] }}</p>
+        <FieldError :error="errors[errorPrefix]" :mark="false" />
 
         <div class="flex-1 min-h-0 overflow-y-auto overflow-x-auto border rounded">
             <table class="w-full table-fixed min-w-[960px] text-sm">
@@ -61,7 +60,7 @@
                                 <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx]" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
                                     :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l._item_spec }" @select="it => applyItem(l, it)" />
                                 <span v-if="l.child_procure_type === 'SUPPLIED'" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-purple-50 text-purple-700" title="고객이 주는 자재입니다 ( 품목관리의 조달 구분 ) — 발주 대상에서 빠집니다">사급</span>
-                                <p v-if="err(i, 'child_item_idx')" class="text-[11px] text-red-500">{{ err(i, 'child_item_idx') }}</p>
+                                <FieldError :error="err(i, 'child_item_idx')" />
                                 <p v-if="!SHOW_SUBS && subHasError(i)" class="mt-0.5 text-[11px] text-red-500">대체 자재에 오류가 있습니다. BOM관리에서 품목 BOM 을 확인하세요.</p>
                                 <button v-if="SHOW_SUBS" type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="toggle(l)">
                                     대체 자재 {{ l.substitutes.length }} {{ open.has(keyOf(l)) ? '▴' : '▾' }}
@@ -83,7 +82,7 @@
                             <td class="px-1.5 py-1">
                                 <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
                                 <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="ro" />
-                                <p v-if="err(i, 'qty') || err(i, 'yield_qty')" class="text-[11px] text-red-500">{{ err(i, 'yield_qty') || err(i, 'qty') }}</p>
+                                <FieldError :error="(err(i, 'qty') || err(i, 'yield_qty')) ? (err(i, 'yield_qty') || err(i, 'qty')) : ''" />
                             </td>
                             <td v-if="SHOW_OP" class="px-1.5 py-1">
                                 <BaseSelect v-model="l._routing_rk" :options="routingOptions" size="md" class="w-full" :disabled="ro" />
@@ -115,8 +114,8 @@
                                             <td class="pr-1.5 py-1">
                                                 <ItemPicker v-model="sub.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx, l.child_item_idx]" placeholder="대체 자재 선택" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
                                                     :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub._item_spec }" @select="it => applyItem(sub, it)" />
-                                                <p v-if="subErr(i, j, 'child_item_idx')" class="text-[11px] text-red-500">{{ subErr(i, j, 'child_item_idx') }}</p>
-                                                <p v-else-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
+                                                <FieldError :error="subErr(i, j, 'child_item_idx')" />
+                                                <p v-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
                                             </td>
                                             <td class="pr-1.5 py-1">
                                                 <SpecPicker v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
@@ -124,7 +123,7 @@
                                             </td>
                                             <td class="pr-1.5 py-1">
                                                 <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="ro" />
-                                                <p v-if="subErr(i, j, 'qty') || subErr(i, j, 'yield_qty')" class="text-[11px] text-red-500">{{ subErr(i, j, 'yield_qty') || subErr(i, j, 'qty') }}</p>
+                                                <FieldError :error="(subErr(i, j, 'qty') || subErr(i, j, 'yield_qty')) ? (subErr(i, j, 'yield_qty') || subErr(i, j, 'qty')) : ''" />
                                             </td>
                                             <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 공정은 주 자재와 같음</td>
                                             <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="ro" /></td>
@@ -191,6 +190,8 @@ const clone = (rows) => rows.map(l => ({ ...withItemSpec(l), substitutes: (l.sub
 //   다시 쓰려면 true ( 계산식은 자유 입력 대신 등록된 식에서 고르기로 바꿀 것 )
 const SHOW_CALC = false;
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 // 대체 자재 칸( ▾ 대체 자재 n ) : 숨김 — 자재를 바꾸면 품목 BOM 에 대체 자재로 등록되므로 같은 일을 두 곳에서 하면 헷갈린다
 //   값은 그대로 오간다 ( 품목 BOM 에서 온 대체 자재는 이 수주 자재에 복사되어 자재 출고 때 섞어 낼 수 있다 ) · 다시 쓰려면 true
 const SHOW_SUBS = false;
@@ -198,6 +199,7 @@ const MATERIAL_ONLY = { types: ['MATERIAL'] };   // 자재 고르기 : 자재만
 const lines    = reactive(clone(props.initial));
 const busy     = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 // 화면 열쇠 · 펼침 ( 대체 자재 오류가 있는 줄은 처음부터 펼친다 )
 let seq = 0;

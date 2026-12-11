@@ -66,7 +66,6 @@
                     <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite" class="pb-1.5">{{ form.is_use === 'Y' ? '사용' : '미사용' }}</BaseCheckbox>
                     <span class="pb-2 text-xs" :class="overflow ? 'text-red-500 font-semibold' : 'text-gray-400'">높이 {{ fmt1(need) }} / {{ pageSize.h }}mm<template v-if="overflow"> — 종이를 넘습니다. 줄 수나 영역 높이를 줄이세요</template></span>
                 </div>
-                <p v-if="errorText" class="px-3 py-1 text-xs text-red-500 bg-red-50 shrink-0">{{ errorText }}</p>
 
                 <div class="flex flex-1 min-h-0">
                     <!-- 종이 -->
@@ -263,6 +262,7 @@ import { measureLineHeights } from '@core/Components/Doc/measureLines';
 import { useGridEdit } from '@core/Components/Doc/useGridEdit';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 defineOptions({ layout: AppLayout });
 
@@ -289,6 +289,7 @@ const images    = ref({});
 const loading   = ref(true);
 const saving    = ref(false);
 const errorText = ref('');
+toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 const zone      = ref('head');
 const stampSel  = ref(null);   // 고른 도장 id ( 「도장」 탭 )
 

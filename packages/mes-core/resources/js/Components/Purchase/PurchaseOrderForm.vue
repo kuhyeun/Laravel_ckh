@@ -16,7 +16,6 @@
      - 계산 탭 ( 11-20 · 고칠 수 있을 때만 ) : 기간 · 기준( 수주 / 생산계획 ) · 리드타임으로 자재 발주 수량 계산 → 줄을 누르면 기본 탭 품목에 추가 ( PurchaseCalcPanel ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <div v-if="!readonly && mismatchCount" class="mb-3 px-3 py-2 rounded border border-red-300 bg-red-50 text-sm text-red-700 font-semibold">
             구매처가 다른 공구가 {{ mismatchCount }}건 섞여 있습니다. 구매처별로 나눠 발주하세요. ( 그 줄을 ✕ 로 빼면 요청에 남습니다 )
         </div>
@@ -91,7 +90,7 @@
                             <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         </template>
                     </div>
-                    <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+                    <FieldError :error="errors.lines" :mark="false" />
 
                     <!-- 11-24 : 품목이 많으면 표 안에서만 스크롤( 높이 = 화면 − 위아래 영역 · 최소 약 5 줄 · 머리 · 합계 고정 ) — 창 제목 · 탭 · [취소] [등록] 이 밀려나지 않게 -->
                     <div class="border rounded overflow-auto max-h-[max(14rem,calc(100vh-640px))]">
@@ -131,7 +130,7 @@
                                     <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
                                         <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0 || l.requests.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
-                                        <p v-if="lineError(i, 'item_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') }}</p>
+                                        <FieldError :error="lineError(i, 'item_idx')" />
                                         <!-- 출처 수주 줄 ( 수주 자재에서 담은 줄 ) — 하나면 그대로 · 여럿이면 「수주 n건 ▸」 펼침 ( 11-24 ) -->
                                         <p v-if="l.sources.length === 1" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-blue-700">
                                             <span class="shrink-0 whitespace-nowrap px-1 rounded bg-blue-50">수주</span>
@@ -168,18 +167,18 @@
                                     </td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                        <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
-                                        <p v-else-if="l.locked" class="text-[11px] text-gray-400">최소 {{ fmt(l.min_qty) }}</p>
+                                        <FieldError :error="lineError(i, 'qty')" />
+                                        <p v-if="l.locked" class="text-[11px] text-gray-400">최소 {{ fmt(l.min_qty) }}</p>
                                     </td>
                                     <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                        <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
+                                        <FieldError :error="lineError(i, 'unit_price')" />
                                     </td>
                                     <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
                                     <td class="px-1.5 py-1">
                                         <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
-                                        <p v-if="lineError(i, 'due_date')" class="text-[11px] text-red-500">{{ lineError(i, 'due_date') }}</p>
+                                        <FieldError :error="lineError(i, 'due_date')" />
                                     </td>
                                     <td v-if="isEdit" class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmt(l.received_qty) }}<span v-if="l.failed_qty" class="block text-[11px] text-red-500" title="수입검사 불합격 — 다시 받지 않습니다 ( 받음 + 불합격 = 완료 )">불합격 {{ fmt(l.failed_qty) }}</span></td>
                                     <td class="px-1.5 py-1">
@@ -260,6 +259,8 @@ import PurchaseCalcPanel from '@core/Components/Purchase/PurchaseCalcPanel.vue';
 import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import { withSpec, fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -521,6 +522,7 @@ const totalAmount = computed(() => form.lines.reduce((s, l) => s + lineAmount(l)
 const loading  = ref(true);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 const lineError = (i, f) => errors.value[`lines.${i}.${f}`]?.[0] ?? '';

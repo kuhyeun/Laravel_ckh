@@ -70,7 +70,7 @@
                             <div class="col-span-2">
                                 <label class="block text-gray-500 font-medium mb-1">기준서명 <span class="text-red-400">*</span></label>
                                 <BaseInput v-model="form.inspection_spec_name" class="w-full" placeholder="예: 공정검사 · 외관 검사 · 치수 검사" :disabled="!canWrite" />
-                                <p v-if="errors.inspection_spec_name" class="text-xs text-red-500 mt-0.5">{{ errors.inspection_spec_name[0] }}</p>
+                                <FieldError :error="errors.inspection_spec_name" />
                             </div>
                             <div class="flex items-end gap-5 pb-1.5">
                                 <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite || anyDefault" :title="anyDefault ? '기본 기준서는 미사용으로 둘 수 없습니다 — 기본을 먼저 끄세요' : ''">
@@ -83,7 +83,7 @@
                                     :title="`${d.label} 검사 창에서 먼저 골라지는 기준서 ( 종류마다 하나 — 켜면 다른 기준서에서 넘어옵니다 )`">{{ d.label }}</BaseCheckbox>
                             </div>
                         </div>
-                        <p v-if="errors.is_use" class="mb-2 text-xs text-red-500">{{ errors.is_use[0] }}</p>
+                        <FieldError :error="errors.is_use" />
                         <p class="mb-4 text-xs text-gray-400">기준서는 품목에 묶이지 않습니다. 시스템 설정에서 그 검사의 '성적서 관리'를 켜면 검사 창에서 기준서를 골라( 기본 기준서가 먼저 ) 항목마다 시료 수만큼 측정값을 넣고 검사성적서로 인쇄합니다.</p>
 
                         <!-- 항목 줄 -->
@@ -99,7 +99,7 @@
                                 <BaseButton size="sm" variant="secondary" @click="addManual">+ 직접 입력</BaseButton>
                             </div>
                         </div>
-                        <p v-if="errors.lines" class="mb-2 text-xs text-red-500">{{ errors.lines[0] }}</p>
+                        <FieldError :error="errors.lines" :mark="false" />
 
                         <div class="border rounded overflow-x-auto">
                             <!-- 최소 너비 = 고정 칸 합 800px + 항목명 160px -->
@@ -152,7 +152,7 @@
                                         <td class="px-1.5 py-1">
                                             <BaseInput v-model="l.inspection_item_name" size="md" class="w-full" :disabled="!canWrite" />
                                             <span v-if="l.inspection_item_idx" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-blue-50 text-blue-600" title="검사항목 마스터에서 복사한 줄입니다">마스터</span>
-                                            <p v-if="rowError(i, 'inspection_item_name')" class="text-[11px] text-red-500">{{ rowError(i, 'inspection_item_name') }}</p>
+                                            <FieldError :error="rowError(i, 'inspection_item_name')" />
                                         </td>
                                         <td class="px-1.5 py-1">
                                             <!-- 마스터에서 온 줄은 성격을 바꾸지 않는다 ( 바꾸려면 직접 입력 ) -->
@@ -166,7 +166,7 @@
                                         <template v-if="l.is_quantitative === 'Y'">
                                             <td class="px-1.5 py-1">
                                                 <BaseInput v-model="l.standard_value" size="md" class="w-full" maxlength="100" placeholder="예: 100x300" :disabled="!canWrite" />
-                                                <p v-if="rowError(i, 'standard_value')" class="text-[11px] text-red-500">{{ rowError(i, 'standard_value') }}</p>
+                                                <FieldError :error="rowError(i, 'standard_value')" />
                                             </td>
                                             <td class="px-1.5 py-1">
                                                 <BaseInput v-model="l.lower_limit" type="number" size="md" class="w-full text-right" :disabled="!canWrite" />
@@ -176,17 +176,17 @@
                                             </td>
                                             <td class="px-1.5 py-1">
                                                 <UnitSelect v-model="l.unit_code" size="md" placeholder="단위" :disabled="!canWrite" />
-                                                <p v-if="rowError(i, 'unit_code')" class="text-[11px] text-red-500">{{ rowError(i, 'unit_code') }}</p>
+                                                <FieldError :error="rowError(i, 'unit_code')" />
                                             </td>
                                         </template>
                                         <!-- 정성 : 판정 기준 -->
                                         <td v-else colspan="4" class="px-1.5 py-1">
                                             <BaseInput v-model="l.criteria" size="md" class="w-full" placeholder="판정 기준 ( 예: 흠 · 이물 없음 )" :disabled="!canWrite" />
-                                            <p v-if="rowError(i, 'criteria')" class="text-[11px] text-red-500">{{ rowError(i, 'criteria') }}</p>
+                                            <FieldError :error="rowError(i, 'criteria')" />
                                         </td>
                                         <td class="px-1.5 py-1">
                                             <BaseInput v-model="l.sample_count" type="number" min="1" max="10" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                            <p v-if="rowError(i, 'sample_count')" class="text-[11px] text-red-500">{{ rowError(i, 'sample_count') }}</p>
+                                            <FieldError :error="rowError(i, 'sample_count')" />
                                         </td>
 
                                         <td v-if="canWrite" class="px-1.5 py-1 text-center">
@@ -227,6 +227,7 @@ import { useLatest } from '@core/Composables/useLatest';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import DocPreview from '@core/Components/Doc/DocPreview.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineOptions({ layout: AppLayout });
 

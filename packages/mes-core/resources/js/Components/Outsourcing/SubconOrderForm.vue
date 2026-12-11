@@ -10,7 +10,6 @@
          ( 한쪽 줄이 있으면 다른 쪽 버튼을 잠근다 · 저장한 발주는 그 구분 그대로 ) · [출고] = 자재 LOT 을 골라 바로 차감 · 입고 = 새 LOT 으로 재고 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <p v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <template v-else>
@@ -52,7 +51,7 @@
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '작업지시 없이 품목으로 외주를 냅니다'" @click="openItemPick">+ 품목</BaseButton>
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '품목 목록에서 체크해 한 번에 여러 개'" @click="openItemPick(true)">+ 품목 여러 개</BaseButton>
                 </div>
-                <p v-if="errors.lines" class="text-xs text-red-500 mb-1">{{ errors.lines[0] }}</p>
+                <FieldError :error="errors.lines" :mark="false" />
                 <div class="border rounded overflow-x-auto">
                     <table class="w-full table-fixed text-xs min-w-[1120px]">
                         <colgroup>
@@ -85,12 +84,12 @@
                                 <td v-if="l.kind === 'ITEM'" class="px-2 py-1">
                                     <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span>{{ l.item_code }}</p>
                                     <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ l.item_name }}{{ l.item_spec ? ` · ${l.item_spec}` : '' }}</p>
-                                    <p v-if="lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx') }}</p>
+                                    <FieldError :error="lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx')" />
                                 </td>
                                 <td v-else class="px-2 py-1">
                                     <p class="truncate leading-4 pt-0.5" :title="l.wo_no">{{ l.wo_no }}</p>
                                     <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ itemLabel(l) }}</p>
-                                    <p v-if="lineError(i, 'work_order_op_idx')" class="text-[11px] text-red-500">{{ lineError(i, 'work_order_op_idx') }}</p>
+                                    <FieldError :error="lineError(i, 'work_order_op_idx')" />
                                 </td>
                                 <td v-if="l.kind === 'ITEM'" class="px-1.5 py-1">
                                     <BaseInput v-model="l.work_name" size="md" class="w-full" maxlength="100" placeholder="예: 도금" :disabled="readonly" />
@@ -100,12 +99,12 @@
                                 <td class="px-2 py-1 leading-[30px] text-right font-semibold" :class="l.available_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ l.kind === 'ITEM' ? '—' : fmtNum(l.available_qty) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'qty')" class="text-[11px] text-red-500">{{ lineError(i, 'qty') }}</p>
-                                    <p v-else-if="overBase(l)" class="text-[11px] text-amber-700" title="출고는 앞 공정 생산만큼만 됩니다">⚠ 앞 공정 생산 {{ fmtNum(l.base_qty) }} 보다 많음</p>
+                                    <FieldError :error="lineError(i, 'qty')" />
+                                    <p v-if="overBase(l)" class="text-[11px] text-amber-700" title="출고는 앞 공정 생산만큼만 됩니다">⚠ 앞 공정 생산 {{ fmtNum(l.base_qty) }} 보다 많음</p>
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="lineError(i, 'unit_price')" class="text-[11px] text-red-500">{{ lineError(i, 'unit_price') }}</p>
+                                    <FieldError :error="lineError(i, 'unit_price')" />
                                 </td>
                                 <td class="px-2 py-1 leading-[30px] text-right">{{ fmtNum(lineAmount(l)) }}</td>
                                 <td class="px-1.5 py-1">
@@ -173,6 +172,7 @@ import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, itemLabel } from '@core/Utils/format';
 import { statusLabel, statusColor } from '@core/Components/Outsourcing/subconOrderCodes';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     order:     { type: Object,   default: null },   // 목록 행 ( subcon_order_idx 로 다시 읽는다 )

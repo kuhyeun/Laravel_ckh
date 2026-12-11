@@ -10,7 +10,6 @@
                 <button v-for="o in CODES" :key="o.value" type="button" class="px-3 py-1 rounded text-xs"
                     :class="code === o.value ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-700'" @click="setCode(o.value)">{{ o.label }}</button>
             </span>
-            <span v-if="errorMsg" class="text-red-500 text-xs">{{ errorMsg }}</span>
             <div class="flex-1"></div>
             <BaseButton variant="primary" :disabled="loading || !docs.length" @click="print">인쇄</BaseButton>
             <BaseButton variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -26,6 +25,7 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import WoFlowPages from '@core/Components/Production/WoFlowPages.vue';
 import { failMsg } from '@core/Composables/useFlash';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     routeName: { type: String, required: true },
@@ -45,6 +45,7 @@ function setCode(v) {
 const docs     = ref([]);
 const loading  = ref(true);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const pagesEl  = ref(null);
 const pageCount = computed(() => pagesEl.value?.pages?.length ?? 0);
 

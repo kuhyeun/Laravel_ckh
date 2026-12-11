@@ -40,7 +40,6 @@
         <p v-if="checkedCustom" class="mt-2 text-xs text-amber-700">
             ⚠ 고른 품목 중 {{ checkedCustom }}개는 {{ fromSave ? '품목에서 공정을 따로 고친 품목입니다' : '현 라우팅과 다른 품목입니다 ( 품목에서 개인적으로 수정됨 )' }}. 반영하면 현 라우팅과 같은 공정으로 덮어씁니다.
         </p>
-        <p v-if="errorMsg" class="mt-2 text-xs text-red-500">{{ errorMsg }}</p>
 
         <div class="modal-foot flex items-center justify-end gap-2 mt-3 pt-4 border-t">
             <BaseButton size="sm" variant="secondary" @click="emit('close')">{{ fromSave ? '반영 안 함' : '닫기' }}</BaseButton>
@@ -58,6 +57,7 @@ import PickedList from '@core/Components/Common/PickedList.vue';
 import { matchKeyword } from '@core/Utils/keyword';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     routingIdx:  { type: Number, required: true },
@@ -95,6 +95,7 @@ const checkedCustom = computed(() => props.items.filter(it => checkedIds.value.i
 
 const saving   = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 async function submit() {
     if (saving.value || !checkedIds.value.length) return;
     // 확인 ( 11-25 · MES_1125 #2 ) — 품목 공정을 덮어쓰므로 한 번 더 묻는다

@@ -3,7 +3,6 @@
      - 아래 : 점검 이력 ( CheckHistory — 한 줄씩 [추가] · ✕ ) — 바로 저장된다 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-4 gap-x-4 gap-y-2 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60">
             <div v-for="f in INFO" :key="f.key">
@@ -30,6 +29,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import CheckHistory from '@core/Components/Equip/CheckHistory.vue';
 import { showAlert } from '@core/Utils/message';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     equipment: { type: Object,   required: true },   // 목록 행
@@ -54,6 +54,7 @@ const INFO = [
 const eq     = ref({ ...props.equipment });
 const checks = ref([]);
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const rowErrors = ref({});
 const failMsg = (e, fallback) => e.response?.status === 403 ? '권한이 없습니다.' : (e.response?.status === 404 ? '찾을 수 없습니다. 목록을 새로고침하세요.' : fallback);
 

@@ -9,7 +9,6 @@
      - [삭제] : 작업지시가 없으면 삭제 · 취소된 지시만 있으면 계획 취소 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <template v-else>
@@ -49,7 +48,7 @@
                         <BaseButton v-if="canAddOrder" size="sm" variant="secondary" title="확정 수주 품목 중 아직 계획을 안 잡은 것" @click="openOrderLines">+ 수주 품목</BaseButton>
                     </template>
                 </div>
-                <p v-if="errors.sources" class="text-xs text-red-500 mb-1">{{ errors.sources[0] }}</p>
+                <FieldError :error="errors.sources" :mark="false" />
                 <!-- 계획별 합계 ( 12-03 · 저장하면 생길 계획 — 번호 · 품목 · 수량 합 ) -->
                 <div v-if="multi" class="flex flex-wrap items-center gap-1.5 mb-1.5">
                     <span v-for="(g, k) in groupSums" :key="g.key" class="inline-flex items-center gap-1.5 h-6 pl-1 pr-2 rounded-full border border-gray-200 bg-white text-xs text-gray-700" :title="g.label">
@@ -88,7 +87,7 @@
                                 <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ isItemRow(s) ? '' : fmtNum(s.order_qty) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <p v-if="srcErr(i)" class="text-[11px] text-red-500">{{ srcErr(i) }}</p>
+                                    <FieldError :error="srcErr(i)" />
                                 </td>
                                 <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmtNum(s.directed_qty) }}</td>
                                 <td v-if="!readonly && canChangeLines" class="px-1 text-center py-1 leading-[30px]">
@@ -149,6 +148,8 @@ import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { todayYmd } from '@core/Utils/calendar';
 import { withSpec, fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
@@ -205,6 +206,7 @@ const loading  = ref(true);
 const saving   = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const srcErr   = (i) => errors.value[`sources.${i}.qty`]?.[0] ?? '';
 
 

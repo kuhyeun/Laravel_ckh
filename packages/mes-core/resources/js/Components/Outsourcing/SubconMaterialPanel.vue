@@ -60,7 +60,6 @@
                     <div class="flex-1"></div>
                     <BaseButton size="sm" variant="secondary" :disabled="planLoading" @click="loadPlan()">새로고침</BaseButton>
                 </div>
-                <p v-if="errorText" class="px-3 py-1 text-xs text-red-500 bg-red-50 shrink-0 whitespace-pre-line">{{ errorText }}</p>
 
                 <div class="flex-1 min-h-0 overflow-auto px-3 py-2 space-y-3">
                     <p v-if="!materials.length" class="py-4 text-center text-sm text-gray-400">이 외주 공정에 붙은 자재가 없습니다. 보낼 자재가 있으면 아래 [+ 자재 추가] 로 더하세요. ( 사급 자재 등 )</p>
@@ -169,6 +168,7 @@ import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     canWrite:  { type: Boolean, default: false },
@@ -209,6 +209,7 @@ const planLoading = ref(false);
 const pendingItems = ref([]);  // [+ 자재 추가] 로 고른 품목 ( 11-24 · 서버에 아직 아무것도 안 만든다 — [출고] 때 자재 줄 )
 const mkey = (m) => m.work_order_material_idx ?? `i${m.item_idx}`;
 const errorText   = ref('');
+toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 const checked     = ref([]);
 const saving      = ref(false);
 const form        = reactive({ occurred_at: '', remark: '' });

@@ -19,7 +19,6 @@
                 </FormField>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <div class="mt-4 border border-gray-200 rounded overflow-hidden">
                 <div class="max-h-[50vh] overflow-y-auto">
@@ -50,8 +49,8 @@
                                             <BaseInput v-model="l.move_qty" type="number" min="0" size="sm" class="w-28 text-right" />
                                             <button type="button" class="text-[11px] text-blue-700 hover:underline shrink-0" @click="l.move_qty = String(l.qty)">전량</button>
                                         </div>
-                                        <p v-if="lineError(i)" class="text-[11px] text-red-500 mt-0.5">{{ lineError(i) }}</p>
-                                        <p v-else-if="over(l)" class="text-[11px] text-red-500 mt-0.5">현재고보다 많습니다.</p>
+                                        <FieldError :error="lineError(i)" />
+                                        <p v-if="over(l)" class="text-[11px] text-red-500 mt-0.5">현재고보다 많습니다.</p>
                                         <p v-else-if="skipWhy(l)" class="text-[11px] mt-0.5">{{ skipWhy(l) }}</p>
                                     </template>
                                 </td>
@@ -84,6 +83,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { qtyText } from '@core/Components/Stock/stockCodes';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     balanceIdxs: { type: Array,    required: true },   // 체크한 잔고 행 ( 품목 × LOT × 창고 )

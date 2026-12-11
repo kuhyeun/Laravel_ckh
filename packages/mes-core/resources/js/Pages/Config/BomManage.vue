@@ -76,14 +76,14 @@
                                 <label class="block text-gray-500 font-medium mb-1">버전 <span class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
                                 <!-- 비우고 저장하면 서버가 다음 번호( V1 · V2 … · Bom::nextVersion · 12-03 ) -->
                                 <BaseInput v-model="form.version" class="w-full" :placeholder="form.bom_idx ? '' : `비우면 ${nextVersion()}`" :disabled="!canWrite" />
-                                <p v-if="errors.version" class="text-xs text-red-500 mt-0.5">{{ errors.version[0] }}</p>
+                                <FieldError :error="errors.version" />
                             </div>
                             <div>
                                 <label class="block text-gray-500 font-medium mb-1">
                                     변경일 <span class="text-xs text-gray-400">( 설계변경 발효일 )</span>
                                 </label>
                                 <BaseDatePicker v-model="form.changed_at" class="w-full" :disabled="!canWrite" />
-                                <p v-if="errors.changed_at" class="text-xs text-red-500 mt-0.5">{{ errors.changed_at[0] }}</p>
+                                <FieldError :error="errors.changed_at" />
                             </div>
                             <FormField label="변경 사유">
                                 <BaseInput v-model="form.remark" class="w-full" placeholder="BOM 변경 사유 입력란" :disabled="!canWrite" />
@@ -136,7 +136,7 @@
                                         <td class="px-1.5 py-1">
                                             <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
                                                 :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" />
-                                            <p v-if="rowError(i, 'child_item_idx')" class="text-[11px] text-red-500">{{ rowError(i, 'child_item_idx') }}</p>
+                                            <FieldError :error="rowError(i, 'child_item_idx')" />
                                             <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) -->
                                             <button type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="l._open = !l._open">
                                                 대체 자재 {{ l.substitutes.length }} {{ l._open ? '▴' : '▾' }}
@@ -145,11 +145,11 @@
                                         <td class="px-1.5 py-1">
                                             <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
                                             <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="!canWrite" />
-                                            <p v-if="rowError(i, 'qty') || rowError(i, 'yield_qty')" class="text-[11px] text-red-500">{{ rowError(i, 'yield_qty') || rowError(i, 'qty') }}</p>
+                                            <FieldError :error="(rowError(i, 'qty') || rowError(i, 'yield_qty')) ? (rowError(i, 'yield_qty') || rowError(i, 'qty')) : ''" />
                                         </td>
                                         <td v-if="SHOW_OP" class="px-1.5 py-1">
                                             <BaseSelect v-model="l.routing_line_idx" :options="routingOptions" size="md" class="w-full" :disabled="!canWrite || !hasRouting" />
-                                            <p v-if="rowError(i, 'routing_line_idx')" class="text-[11px] text-red-500">{{ rowError(i, 'routing_line_idx') }}</p>
+                                            <FieldError :error="rowError(i, 'routing_line_idx')" />
                                         </td>
                                         <td v-if="SHOW_CALC" class="px-1.5 py-1">
                                             <BaseInput v-model="l.calc_code" size="md" class="w-full" placeholder="예: BAR_CUT" :disabled="!canWrite" />
@@ -185,11 +185,11 @@
                                                             <ItemPicker v-model="sub.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx, l.child_item_idx]" placeholder="대체 자재 선택"
                                                                 :can-create="canCreateItem" :disabled="!canWrite"
                                                                 :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub.child_item_spec }" />
-                                                            <p v-if="subError(i, j, 'child_item_idx')" class="text-[11px] text-red-500">{{ subError(i, j, 'child_item_idx') }}</p>
+                                                            <FieldError :error="subError(i, j, 'child_item_idx')" />
                                                         </td>
                                                         <td class="pr-1.5 py-1">
                                                             <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="!canWrite" />
-                                                            <p v-if="subError(i, j, 'qty') || subError(i, j, 'yield_qty')" class="text-[11px] text-red-500">{{ subError(i, j, 'yield_qty') || subError(i, j, 'qty') }}</p>
+                                                            <FieldError :error="(subError(i, j, 'qty') || subError(i, j, 'yield_qty')) ? (subError(i, j, 'yield_qty') || subError(i, j, 'qty')) : ''" />
                                                         </td>
                                                         <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 지점은 주 자재와 같음</td>
                                                         <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="!canWrite" /></td>
@@ -279,6 +279,7 @@ import { withSpec } from '@core/Utils/format';
 import QtyModeInput from '@core/Components/Config/QtyModeInput.vue';
 import { qtyPayload } from '@core/Utils/materialNeed';
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // BOM 트리 ( 활성 BOM · 하위까지 — 11-12 )
 const modalStore = useModalStore();

@@ -4,7 +4,6 @@
      - 아래 버튼 줄 : 왼쪽 위험한 동작 · 오른쪽 [취소] [등록 / 수정] -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line shrink-0">{{ errorMsg }}</div>
 
         <div class="flex gap-1 border-b shrink-0">
             <button v-for="t in TABS" :key="t.key" type="button"
@@ -18,12 +17,12 @@
                 <div>
                     <label class="block text-gray-500 font-medium mb-1">품번 <span class="text-red-500">*</span></label>
                     <BaseInput v-model="form.code" class="w-full" />
-                    <p v-if="errors.code" class="text-xs text-red-500 mt-0.5">{{ errors.code[0] }}</p>
+                    <FieldError :error="errors.code" />
                 </div>
                 <div class="col-span-2">
                     <label class="block text-gray-500 font-medium mb-1">품명 <span class="text-red-500">*</span></label>
                     <BaseInput v-model="form.name" class="w-full" />
-                    <p v-if="errors.name" class="text-xs text-red-500 mt-0.5">{{ errors.name[0] }}</p>
+                    <FieldError :error="errors.name" />
                 </div>
                 <div>
                     <label class="block text-gray-500 font-medium mb-1">구분</label>
@@ -59,6 +58,8 @@ import { ref, reactive } from 'vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineEmits(['close']);
 
@@ -69,6 +70,7 @@ const tab      = ref('basic');
 const form     = reactive({ code: '', name: '', kind: 'RAW', qty: '', remark: '' });
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 
 // 서버 422 를 받은 것처럼 : 칸 오류는 칸 밑, 칸이 없는 오류는 맨 위
 function showErrors() {

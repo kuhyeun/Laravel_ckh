@@ -15,7 +15,6 @@
                 <div v-if="b.heat_no"><span class="text-xs text-gray-500">Heat No</span><p>{{ b.heat_no }}</p></div>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <div class="mt-4 grid grid-cols-3 gap-x-4 gap-y-3">
                 <FormField label="받는 창고" required :error="errors.to_warehouse_idx">

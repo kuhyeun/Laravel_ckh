@@ -6,7 +6,6 @@
      - 삭제 없음 : 사용 여부로 내림 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
             <FormField label="공구코드" hint="비우면 자동" :error="errors.item_code">
@@ -67,6 +66,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     tool:       { type: Object,   default: null },   // 목록 행 ( item_idx ) — 있으면 수정
@@ -105,6 +105,7 @@ const equipmentOptions = computed(() => {
 
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 async function save() {

@@ -7,7 +7,6 @@
      - 삭제 없음 : 사용 여부로 내림 -->
 <template>
     <div class="mt-3 text-sm">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500">{{ errorMsg }}</div>
 
         <div class="grid grid-cols-2 gap-x-4 gap-y-3">
             <!-- 새 설비는 비우면 자동( EQ-001 … · 12-03 ) · 수정은 필수 -->
@@ -38,8 +37,8 @@
             <div>
                 <label class="block text-gray-500 font-medium mb-1">구매비용 <span class="text-xs text-gray-400">( 원 )</span></label>
                 <BaseInput v-model="form.purchase_cost" type="number" min="0" class="w-full text-right" placeholder="0" :disabled="!canWrite" />
-                <p v-if="errors.purchase_cost" class="text-xs text-red-500 mt-0.5">{{ errors.purchase_cost[0] }}</p>
-                <p v-else-if="Number(form.purchase_cost) > 0" class="text-[11px] text-gray-400 mt-0.5 text-right">₩ {{ Number(form.purchase_cost).toLocaleString() }}</p>
+                <FieldError :error="errors.purchase_cost" />
+                <p v-if="Number(form.purchase_cost) > 0" class="text-[11px] text-gray-400 mt-0.5 text-right">₩ {{ Number(form.purchase_cost).toLocaleString() }}</p>
             </div>
             <!-- 점검 ( 11-19 · 12-01 공용 CheckCycleField — 계측기 관리와 같이 ) -->
             <CheckCycleField v-model:cycle="form.check_cycle" v-model:base="form.check_base" :disabled="!canWrite" :errors="{ cycle: errors.check_cycle, base: errors.check_base }" class="col-span-2" />
@@ -79,6 +78,8 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import CheckCycleField from '@core/Components/Common/CheckCycleField.vue';
 import { usePage } from '@inertiajs/vue3';
 import { useCommonCode } from '@core/Composables/useCommonCode';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     equipment: { type: Object,   default: null },   // 있으면 수정, 없으면 등록
@@ -128,6 +129,7 @@ const subUserOptions = computed(() => [{ value: '', label: '— 없음 —' }, .
     .filter(o => !form.manager_idx || Number(o.value) !== Number(form.manager_idx))]);   // ( 정 )으로 고른 사람은 뺀다
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 
 async function save() {

@@ -26,7 +26,6 @@
                 <UnitSelect v-model="form.spec_unit" />
             </FormField>
         </div>
-        <p v-if="errorMsg" class="mt-3 text-xs text-red-500">{{ errorMsg }}</p>
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
@@ -49,6 +48,7 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { quickMaterial } from '@core/Components/Config/quickMaterial';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     initial: { type: Object,   default: () => ({}) },   // { item_code, item_name, spec } — 찾던 글
@@ -70,6 +70,7 @@ const PROCURE_OPTIONS = [{ value: 'NONE', label: '생산' }, { value: 'BUY', lab
 const PROCURE_HINT = { NONE: '구매하지 않고, 직접 생산하여 사용합니다.', BUY: '발주서( 구매관리 )에서 고를 수 있습니다.', SUPPLIED: '발주하지 않습니다. 수동 입고로 받습니다.' };   // ItemForm 자재와 같게
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const saving   = ref(false);
 const err = (f) => errors.value[f]?.[0] ?? '';
 

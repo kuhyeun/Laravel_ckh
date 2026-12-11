@@ -41,7 +41,6 @@
             기준일 = {{ basis === 'PLAN' ? '생산계획 시작일' : '수주 납기' }} − 리드타임 — 기준일이 <b class="text-gray-700">{{ range.to }}</b> 까지인 {{ basis === 'PLAN' ? '생산계획' : '수주' }}을 계산합니다
             <template v-if="range.dueTo"> ( {{ basis === 'PLAN' ? '시작일' : '납기' }} {{ range.dueFrom ? `${range.dueFrom} ` : '' }}~ {{ range.dueTo }} )</template> / 발주 수량 = 필요 − 현재고 − 입고 대기 + 안전재고
         </p>
-        <p v-if="error" class="text-xs text-red-500">{{ error }}</p>
 
         <!-- 결과 -->
         <template v-if="result">
@@ -125,6 +124,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import { fmtNum } from '@core/Utils/format';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     purchaseOrderIdx: { type: Number, default: null },        // 고치는 발주 — 입고 대기에서 뺀다
@@ -142,6 +142,7 @@ const subtract = ref(false);
 const overdue  = ref(false);   // 납기 · 시작일이 지난 줄도 ( 11-23 · 기본 꺼짐 )
 const loading  = ref(false);
 const error    = ref('');
+toastErrors(error);   // 오류 문구는 Toast ( 12-11 )
 const result   = ref(null);
 const showZero = ref(false);
 const picked   = ref(new Set());

@@ -16,7 +16,6 @@
             <div class="flex-1"></div>
             <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="지금까지의 실적 수량 × 개당 소요로 쓴 자재를 계산해, 남은 수량을 반납 수량 칸에 넣습니다. 넣은 뒤 고칠 수 있습니다." @click="fillSuggest">남은 수량 계산</BaseButton>
         </div>
-        <p v-if="errorText" class="px-3 py-1 text-xs text-red-500 bg-red-50 shrink-0 whitespace-pre-line">{{ errorText }}</p>
 
         <div class="flex-1 min-h-0 overflow-auto px-3 py-2">
             <p v-if="loading" class="py-6 text-center text-sm text-gray-400">불러오는 중…</p>
@@ -88,7 +87,6 @@
                     <div class="flex-1"></div>
                     <BaseButton v-if="canWrite" variant="secondary" @click="addLeft">+ 잔재</BaseButton>
                 </div>
-                <p v-if="leftError" class="mb-1 text-xs text-red-500 whitespace-pre-line">{{ leftError }}</p>
                 <table v-if="leftRows.length" class="w-full min-w-[840px] table-fixed text-xs mb-2">
                     <colgroup><!-- 원 자재 : 잔재 품목 = 1 : 1 ( 11-24 ) --><col><col><col class="w-28"><col class="w-36"><col class="w-10"></colgroup>
                     <thead class="bg-gray-50 text-gray-500">
@@ -213,6 +211,7 @@ import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import { useLatest } from '@core/Composables/useLatest';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
     woIdx:     { type: Number, required: true },
@@ -235,6 +234,7 @@ const checked    = ref([]);
 const loading    = ref(false);
 const saving     = ref(false);
 const errorText  = ref('');
+toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 const form       = reactive({ occurred_at: '', remark: '' });
 
 const num  = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -266,6 +266,7 @@ const leftovers     = ref([]);
 const leftRows      = ref([]);
 const leftChecked   = ref([]);
 const leftError     = ref('');
+toastErrors(leftError);   // 오류 문구는 Toast ( 12-11 )
 const canCreateItem = ref(false);
 let leftSeq = 0;
 // 원 자재 선택지 = 이 지시가 출고한 ( 품목 · LOT )

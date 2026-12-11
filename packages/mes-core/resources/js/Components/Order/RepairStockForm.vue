@@ -6,15 +6,16 @@
      - 현물품은 그 품목을 처음 현물로 넣을 때 자동으로 만든다
      - 재고 · 작업지시 표 = PickTable ( 12-11 ) -->
 <template>
-    <div class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</div>
+    <div class="mt-3 text-[13px] flex flex-col min-h-0"><!-- lg 창에 맞게 글자 · 표 줄임 ( 12-11 ) -->
 
         <div class="space-y-4">
-            <div class="flex items-center gap-1">
-                <button v-for="m in MODES" :key="m.value" type="button" class="h-8 px-4 rounded border text-sm"
-                    :class="form.mode === m.value ? 'bg-blue-600 border-blue-600 text-white font-semibold' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'"
-                    @click="setMode(m.value)">{{ m.label }}</button>
-                <span class="ml-2 text-xs text-gray-400">{{ MODE_HINT[form.mode] }}</span>
+            <div>
+                <div class="flex items-center gap-1">
+                    <button v-for="m in MODES" :key="m.value" type="button" class="h-7 px-3 rounded border text-xs"
+                        :class="form.mode === m.value ? 'bg-blue-600 border-blue-600 text-white font-semibold' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'"
+                        @click="setMode(m.value)">{{ m.label }}</button>
+                </div>
+                <p class="mt-1.5 text-xs text-gray-400">{{ MODE_HINT[form.mode] }}</p><!-- 탭 아래로 ( 12-11 ) -->
             </div>
 
             <!-- 생산완료품 : 재고 고르기 -->
@@ -22,12 +23,12 @@
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">바꿀 재고 <span class="text-red-500">*</span></span>
                     <div class="flex-1"></div>
-                    <BaseInput v-model="lotKw" class="w-60" placeholder="품번 · 품명 · LOT" @keydown.enter.prevent="loadLots" />
+                    <BaseInput v-model="lotKw" class="w-48" placeholder="품번 · 품명 · LOT" @keydown.enter.prevent="loadLots" />
                     <BaseButton size="sm" variant="secondary" :disabled="lotLoading" @click="loadLots">조회</BaseButton>
                 </div>
-                <p v-if="errors.stock_balance_idx" class="text-xs text-red-500 mb-1">{{ errors.stock_balance_idx[0] }}</p>
+                <FieldError :error="errors.stock_balance_idx" :mark="false" />
                 <div class="border rounded max-h-64 overflow-auto">
-                    <PickTable :columns="LOT_COLUMNS" :rows="lotLoading ? [] : lots" row-key="stock_balance_idx" :loading="lotLoading" min-width="min-w-[860px]"
+                    <PickTable :columns="LOT_COLUMNS" :rows="lotLoading ? [] : lots" row-key="stock_balance_idx" :loading="lotLoading" min-width="min-w-[760px]"
                         :active-key="form.stock_balance_idx ? Number(form.stock_balance_idx) : null" empty-text="바꿀 수 있는 제품 재고가 없습니다." @row-click="pickLot" />
                 </div>
             </section>
@@ -37,17 +38,18 @@
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">진행 중 작업지시 <span class="text-red-500">*</span></span>
                     <div class="flex-1"></div>
-                    <BaseInput v-model="woKw" class="w-60" placeholder="지시번호 · 품번 · 품명" @keydown.enter.prevent="loadWos" />
+                    <BaseInput v-model="woKw" class="w-48" placeholder="지시번호 · 품번 · 품명" @keydown.enter.prevent="loadWos" />
                     <BaseButton size="sm" variant="secondary" :disabled="woLoading" @click="loadWos">조회</BaseButton>
                 </div>
-                <p v-if="errors.work_order_idx" class="text-xs text-red-500 mb-1">{{ errors.work_order_idx[0] }}</p>
+                <FieldError :error="errors.work_order_idx" :mark="false" />
                 <div class="border rounded max-h-64 overflow-auto">
-                    <PickTable :columns="WO_COLUMNS" :rows="woLoading ? [] : wos" row-key="work_order_idx" :loading="woLoading" min-width="min-w-[1000px]"
+                    <PickTable :columns="WO_COLUMNS" :rows="woLoading ? [] : wos" row-key="work_order_idx" :loading="woLoading" min-width="min-w-[800px]"
                         :active-key="form.work_order_idx ? Number(form.work_order_idx) : null" empty-text="진행 중인 제품 작업지시가 없습니다." @row-click="pickWo" />
                 </div>
             </section>
 
-            <div class="grid grid-cols-3 gap-x-4 gap-y-3">
+            <!-- 생산완료품 · 공정 중 : 고른 것 | 수량 | 창고 | 입고일 한 줄 ( 12-11 ) -->
+            <div class="grid gap-x-4 gap-y-3" :class="form.mode === 'SHIPPED' ? 'grid-cols-3' : 'grid-cols-[minmax(0,1fr)_6rem_9rem_9rem]'">
                 <!-- 출하품 : 고객사 · 품목 · [출하품 보기]( 큰 창 · 12-11 ) -->
                 <template v-if="form.mode === 'SHIPPED'">
                     <FormField label="고객사" :error="errors.partner_idx">
@@ -76,7 +78,7 @@
                 <FormField label="입고일" required :error="errors.occurred_at">
                     <BaseDatePicker v-model="form.date" class="w-full" />
                 </FormField>
-                <FormField label="사유" :error="errors.remark" :class="form.mode === 'SHIPPED' ? 'col-span-2' : 'col-span-3'">
+                <FormField label="사유" :error="errors.remark" :class="form.mode === 'SHIPPED' ? 'col-span-3' : 'col-span-4'">
                     <BaseInput v-model="form.remark" class="w-full" maxlength="200" placeholder="예 : 고객 요청으로 현물 수정" />
                 </FormField>
             </div>
@@ -109,6 +111,8 @@ import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, withSpec } from '@core/Utils/format';
 import { useModalStore } from '@core/Stores/modalStore';
 import RepairShippedPickModal from '@core/Components/Order/RepairShippedPickModal.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     onSaved: { type: Function, default: null },   // ( 전표 번호, 경고 )
@@ -130,27 +134,28 @@ const ITEM_REMOTE = { types: ['PRODUCT'], use: 'SALE' };
 
 // 고르는 표 ( PickTable · 12-11 )
 const LOT_COLUMNS = [
-    { key: 'item_code', label: '품번', width: 'w-44' },
+    { key: 'item_code', label: '품번' },
     { key: 'item_name', label: '품명', format: r => withSpec(r.item_name, r.item_spec) },
-    { key: 'lot_no', label: 'LOT', width: 'w-40', format: r => r.lot_no || '-' },
-    { key: 'warehouse_name', label: '창고', width: 'w-28' },
-    { key: 'qty', label: '재고', width: 'w-24', align: 'right', format: r => fmtQty(r.qty, r.spec_unit) },
-    { key: 'in_at', label: '입고일', width: 'w-24', align: 'center', cellClass: 'text-gray-500' },
+    { key: 'lot_no', label: 'LOT', width: 'w-36', format: r => r.lot_no || '-' },
+    { key: 'warehouse_name', label: '창고', width: 'w-24' },
+    { key: 'qty', label: '재고', width: 'w-20', align: 'right', format: r => fmtQty(r.qty, r.spec_unit) },
+    { key: 'in_at', label: '입고일', width: 'w-20', align: 'center', cellClass: 'text-gray-500' },
 ];
 const WO_COLUMNS = [
-    { key: 'wo_no', label: '작업지시', width: 'w-40' },
-    { key: 'item_code', label: '품번', width: 'w-44' },
+    { key: 'wo_no', label: '작업지시', width: 'w-32' },
+    { key: 'item_code', label: '품번' },
     { key: 'item_name', label: '품명', format: r => withSpec(r.item_name, r.item_spec) },
-    { key: 'target_qty', label: '지시', width: 'w-28', align: 'right', format: r => fmtNum(r.target_qty) },
-    { key: 'received_qty', label: '생산입고', width: 'w-28', align: 'right', format: r => fmtNum(r.received_qty), cellClass: 'text-gray-500' },
-    { key: 'left_qty', label: '남은 수량', width: 'w-28', align: 'right', format: r => fmtQty(r.left_qty, r.spec_unit), cellClass: 'font-medium' },
-    { key: 'ops', label: '공정', width: 'w-20', align: 'center', format: r => `${r.ops_done} / ${r.ops_total}`, cellClass: 'text-gray-500' },
-    { key: 'due_date', label: '기한', width: 'w-24', align: 'center', cellClass: 'text-gray-500' },
+    { key: 'target_qty', label: '지시', width: 'w-24', align: 'right', format: r => fmtNum(r.target_qty) },
+    { key: 'received_qty', label: '생산입고', width: 'w-24', align: 'right', format: r => fmtNum(r.received_qty), cellClass: 'text-gray-500' },
+    { key: 'left_qty', label: '남은 수량', width: 'w-24', align: 'right', format: r => fmtQty(r.left_qty, r.spec_unit), cellClass: 'font-medium' },
+    { key: 'ops', label: '공정', width: 'w-14', align: 'center', format: r => `${r.ops_done} / ${r.ops_total}`, cellClass: 'text-gray-500' },
+    { key: 'due_date', label: '기한', width: 'w-20', align: 'center', cellClass: 'text-gray-500' },
 ];
 
 const saving   = ref(false);
 const errors   = ref({});
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const warehouses = ref([]);
 const partners   = ref([]);
 const partnerOptions = computed(() => [{ value: '', label: '( 선택 안 함 )' }, ...partners.value.map(p => ({ value: p.partner_idx, label: p.partner_name }))]);

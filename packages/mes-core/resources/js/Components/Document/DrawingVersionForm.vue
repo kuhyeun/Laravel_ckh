@@ -5,7 +5,6 @@
      - 크기 ( 11-27 ) : 창 폭 800 ( 여는 쪽 width ) · 새 버전은 높이를 100 더 ( 최소 높이 · 단추 줄은 맨 아래 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col" :class="version ? '' : 'min-h-[483px]'">
-        <p v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
         <div class="grid grid-cols-3 gap-x-4 gap-y-3">
             <FormField label="품목" class="col-span-2">
                 <p class="h-[30px] flex items-center text-gray-800">{{ item.item_code }} {{ item.item_name }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>

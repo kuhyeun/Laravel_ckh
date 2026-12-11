@@ -18,7 +18,7 @@
                 <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="!processOptions.length" @click="addLine">+ 공정 추가</BaseButton>
             </div>
         </div>
-        <p v-if="errors[errorPrefix]" class="mb-2 text-xs text-red-500">{{ errors[errorPrefix][0] }}</p>
+        <FieldError :error="errors[errorPrefix]" :mark="false" />
 
         <div class="border rounded overflow-x-auto">
             <table class="w-full min-w-[960px] table-fixed text-sm">
@@ -66,12 +66,12 @@
                             <span v-if="l.bom_ref_count" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-amber-50 text-amber-700" :title="'이 줄을 투입 지점으로 쓰는 BOM 라인이 ' + l.bom_ref_count + '건 있습니다. 줄을 지우면 그 투입 지점이 비워집니다.'">
                                 BOM {{ l.bom_ref_count }}건 참조
                             </span>
-                            <p v-if="rowError(i, 'process_idx')" class="text-[11px] text-red-500">{{ rowError(i, 'process_idx') }}</p>
+                            <FieldError :error="rowError(i, 'process_idx')" />
                         </td>
                         <td class="px-1.5 py-1">
                             <!-- 분으로 넣고 초로 저장 ( 11-25 ) — 입력 중 글자( '1.' 등 )는 _cycle_min 에 두고 cycle_time_sec 만 계산해 넣는다 -->
                             <BaseInput :model-value="cycleMinOf(l)" type="number" min="0" step="0.01" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly || isSystemProcess(l)" @update:model-value="v => setCycleMin(l, v)" />
-                            <p v-if="rowError(i, 'cycle_time_sec')" class="text-[11px] text-red-500">{{ rowError(i, 'cycle_time_sec') }}</p>
+                            <FieldError :error="rowError(i, 'cycle_time_sec')" />
                         </td>
                         <!-- 설비 ( 우선순위 ) · 11-30 -->
                         <td class="px-1.5 py-1">
@@ -91,7 +91,7 @@
                                     :title="(l.equipment_idxs ?? []).length ? `지정한 설비 ${(l.equipment_idxs ?? []).length}대 — 눌러서 순서 · 추가 · 빼기` : '설비 지정'"
                                     @click="openEquip(l)">설비 지정<span v-if="(l.equipment_idxs ?? []).length" class="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-blue-600 text-white text-[11px] font-semibold leading-none">{{ (l.equipment_idxs ?? []).length }}</span></button>
                             </div>
-                            <p v-if="rowError(i, 'equipment_idxs')" class="text-[11px] text-red-500">{{ rowError(i, 'equipment_idxs') }}</p>
+                            <FieldError :error="rowError(i, 'equipment_idxs')" />
                         </td>
                         <td class="px-1.5 py-1">
                             <template v-if="iflOk(l)">
@@ -102,7 +102,7 @@
                                         {{ k.label }}
                                     </label>
                                 </div>
-                                <p v-if="rowError(i, 'insp')" class="text-[11px] text-red-500">{{ rowError(i, 'insp') }}</p>
+                                <FieldError :error="rowError(i, 'insp')" />
 
                                 <!-- 선행 진행 : 쓰지 않는다 ( 11-18 ) -->
                                 <div v-if="false" class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
@@ -124,7 +124,7 @@
                                     </label>
                                     <span v-if="l.pre_approved_at" class="text-gray-400">({{ l.pre_approved_at }})</span>
                                 </div>
-                                <p v-if="rowError(i, 'pre_approve')" class="text-[11px] text-red-500">{{ rowError(i, 'pre_approve') }}</p>
+                                <FieldError :error="rowError(i, 'pre_approve')" />
                             </template>
                             <span v-else class="flex items-center h-[30px] text-xs text-gray-300">—</span>
                         </td>
@@ -147,6 +147,7 @@ import { showAlert } from '@core/Utils/message';
 import { secToMin, minToSec } from '@core/Components/Config/routingLines';
 import RoutingLineEquipModal from '@core/Components/Config/RoutingLineEquipModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 // ---- 설비 ( 우선순위 · 11-30 ) ----
 const modalStore = useModalStore();

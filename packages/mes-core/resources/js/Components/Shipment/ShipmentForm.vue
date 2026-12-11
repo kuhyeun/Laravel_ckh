@@ -14,7 +14,6 @@
        수주 줄 · 고객사를 찾아 담고 수량은 1 씩이 아니라 그 LOT 의 출하 가능 전량( 수주 남은 수량까지 ) · 담지 못한 LOT 은 위에 모아 알린다 -->
 <template>
     <div ref="root" class="mt-3 text-sm flex flex-col min-h-0">
-        <div v-if="errorMsg" class="mb-3 text-xs text-red-500 whitespace-pre-line shrink-0">{{ errorMsg }}</div>
         <!-- 선택 품목 출하 결과 ( 11-27 ) -->
         <div v-if="presetNote" class="mb-3 px-3 py-2 rounded border text-xs whitespace-pre-line shrink-0" :class="presetNote.warn ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-green-200 bg-green-50 text-green-800'">{{ presetNote.text }}</div>
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중…</p>
@@ -78,7 +77,7 @@
             <div class="flex items-center gap-2 mt-4 mb-1.5 shrink-0">
                 <span class="text-xs font-semibold text-gray-500">출하 품목</span>
                 <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
-                <p v-if="errors.lines" class="text-xs text-red-500">{{ errors.lines[0] }}</p>
+                <FieldError :error="errors.lines" :mark="false" />
                 <div class="flex-1"></div>
                 <template v-if="editable">
                     <BaseButton size="sm" variant="secondary" @click="openOrderLines">+ 수주 품목</BaseButton>
@@ -141,7 +140,7 @@
                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-24 text-right" :disabled="!editable" />
                         <button v-if="editable" type="button" class="text-gray-400 hover:text-red-500" title="품목 빼기" @click="lines.splice(i, 1)">✕</button>
                     </div>
-                    <p v-if="lineErr(i)" class="px-3 py-1 text-xs text-red-500">{{ lineErr(i) }}</p>
+                    <FieldError :error="lineErr(i)" />
                     <p v-if="pending && l.qty !== '' && Number(l.qty) > available(l) + 1e-9" class="px-3 py-1 text-xs text-amber-600">⚠ 가용 재고( {{ fmtNum(available(l)) }} )보다 많습니다.</p>
                     <p v-if="pending && l.so_remaining !== null && Number(l.qty) > l.so_remaining + 1e-9" class="px-3 py-1 text-xs text-amber-600">⚠ 수주 남은 수량( {{ fmtNum(l.so_remaining) }} )보다 많습니다. ( 추가 납품 )</p>
 
@@ -244,6 +243,8 @@ import { vScanInput } from '@core/Composables/scanInput';   // 스캔 칸 : 한�
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import { toastErrors } from '@core/Composables/useFormErrors';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
     shipmentIdx: { type: Number, default: null },
@@ -262,6 +263,7 @@ const emit = defineEmits(['close']);
 const loading  = ref(true);
 const busy     = ref(false);
 const errorMsg = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const { showFlash } = useToast();
 const errors   = ref({});
 const dirty    = ref(false);

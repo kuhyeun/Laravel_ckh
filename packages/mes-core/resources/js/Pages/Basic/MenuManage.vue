@@ -116,37 +116,37 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">메뉴명 <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.menu_name" class="w-full" placeholder="메뉴 이름" />
-                            <p v-if="errors.menu_name" class="text-xs text-red-500 mt-1">{{ errors.menu_name[0] }}</p>
+                            <FieldError :error="errors.menu_name" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">메뉴 코드 <span v-if="!form.parent_menu_code" class="text-red-400">*</span></label>
                             <BaseInput v-model="form.menu_code" class="w-full" :placeholder="codePlaceholder" />
-                            <p v-if="errors.menu_code" class="text-xs text-red-500 mt-1">{{ errors.menu_code[0] }}</p>
+                            <FieldError :error="errors.menu_code" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">상위 메뉴</label>
                             <BaseSelect v-model="form.parent_menu_code" :options="parentOptions" class="w-full" />
-                            <p v-if="errors.parent_menu_code" class="text-xs text-red-500 mt-1">{{ errors.parent_menu_code[0] }}</p>
+                            <FieldError :error="errors.parent_menu_code" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">모듈 코드 ( 추후 모듈화 시 필요한 그룹 코드 ) <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.module_code" class="w-full" placeholder="예: Basic, Order ..." />
-                            <p v-if="errors.module_code" class="text-xs text-red-500 mt-1">{{ errors.module_code[0] }}</p>
+                            <FieldError :error="errors.module_code" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">페이지 컴포넌트 ( 실제 Vue 파일 위치 )</label>
                             <BaseInput v-model="form.page_component" class="w-full" placeholder="예: Basic/MenuManage" />
-                            <p v-if="errors.page_component" class="text-xs text-red-500 mt-1">{{ errors.page_component[0] }}</p>
+                            <FieldError :error="errors.page_component" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mb-1">URL 경로</label>
                             <BaseInput v-model="form.url_path" class="w-full" placeholder="예: /basic/menu (페이지 없으면 비움)" />
-                            <p v-if="errors.url_path" class="text-xs text-red-500 mt-1">{{ errors.url_path[0] }}</p>
+                            <FieldError :error="errors.url_path" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">화면 옵션 <span class="text-xs font-normal text-gray-400">( JSON — 같은 화면을 메뉴마다 다르게 · 예: {"warehouse_filter": false} )</span></label>
                             <BaseInput v-model="form.page_options" class="w-full" placeholder="비우면 기본" />
-                            <p v-if="errors.page_options" class="text-xs text-red-500 mt-1">{{ errors.page_options[0] }}</p>
+                            <FieldError :error="errors.page_options" />
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">아이콘</label>
@@ -233,6 +233,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import { useToast } from '@core/Composables/useToast';
+import FieldError from '@core/Components/Common/FieldError.vue';
 
 defineOptions({
     layout: AppLayout

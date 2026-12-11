@@ -131,7 +131,6 @@
                 </div>
             </div>
 
-            <p v-if="errorMsg" class="mt-3 text-xs text-red-500 whitespace-pre-line">{{ errorMsg }}</p>
 
             <ModalFooter>
                 <template v-if="claim && canDelete" #left>
@@ -163,6 +162,7 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import { ymd } from '@core/Utils/calendar';
+import { toastErrors } from '@core/Composables/useFormErrors';
 
 // ① 출하 고르기 표 ( PickTable · 12-11 ) — 품목 칸은 출하의 품목 줄마다 한 줄 ( 슬롯 · wrap )
 const SHIP_COLUMNS = [
@@ -187,6 +187,7 @@ const loading   = ref(false);
 const saving    = ref(false);
 const errors    = ref({});
 const errorMsg  = ref('');
+toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const keyword   = ref('');
 const keywordField = ref('');   // 검색 조건 ( 12-02 · KeywordField )
 const SHIP_FIELDS  = [{ value: 'shipment_no', label: '출하번호' }, { value: 'partner_name', label: '고객사' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
