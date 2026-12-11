@@ -32,6 +32,7 @@ export const blankLine = (extra = {}) => ({
     savedMaterials: [],     // 저장된 줄의 자재 사본
     savedItem: '',          // 저장된 품목 이름 ( 지금은 고를 수 없는 품목일 때 표시 )
     production_plan_idx: null, plan_no: '',   // 출처 생산계획 ( 계획에서 만든 지시 )
+    rework: null,           // 부적합품 처리 ( 12-09 ) : { type: REMAKE , defect_idx? } — defect_idx 는 새로 만들 때만
     item_kind: '',          // 품목 소분류 ( SEMI = 반제품 표시 )
     parent_work_order_idx: null, parent_wo_no: '', parent_item: '',   // 저장된 반제품 지시의 부모( 완제품 지시 ) — 이력
     // 반제품 함께 지시 ( 저장 전 화면에서만 ) : _semiOf = 이 반제품을 쓰는 완제품 줄의 _key · _semiPer = 완제품 1개당 · _semiAuto = 자동으로 넣은 수량( 같으면 완제품 수량을 따라간다 )
@@ -48,11 +49,20 @@ export const lineFromServer = (o) => blankLine({
     ops: toOps(o.ops), sources: o.sources.map(s => ({ ...s, qty: String(s.qty_in) })),
     savedMaterials: o.materials ?? [], savedItem: o.item_spec ? `${o.item_code} ${o.item_name} · ${o.item_spec}` : `${o.item_code} ${o.item_name}`,
     production_plan_idx: o.production_plan_idx ?? null, plan_no: o.plan_no ?? '',
+    rework: o.rework ? { type: o.rework } : null,
     item_kind: o.item_kind ?? '',
     spec_unit: o.spec_unit ?? '',
     parent_work_order_idx: o.parent_work_order_idx ?? null,
     parent_wo_no: o.parent_wo_no ?? '', parent_item: o.parent_item ?? '',
+    _origLastOp: o.ops.at(-1)?.work_order_op_idx ?? null,   // 진행 중 지시 : 저장 때 마지막 공정이 바뀌는지 ( 12-09 )
 });
+
+// 진행 중 지시에서 뒤 공정을 빼 시작된 공정이 마지막이 되는가 ( 12-09 ) — 그 공정 · 실적 합 · 모든 공정 완료 여부 ( 아니면 null )
+export const finishInfo = (l) => {
+    const last = l.ops.at(-1);
+    if (l.status !== 'RUN' || !last?.locked || last.work_order_op_idx === l._origLastOp) return null;
+    return { op: last, qty: Number(last.qty) || 0, allDone: l.ops.every(o => o.status === 'DONE') };
+};
 
 // 품목을 고르면 : 품목 공정( ② ) · 사용 중 BOM · 회당 상승 기본값 ( 다른 품목의 수주 줄은 뺀다 )
 //   수주 줄을 주면 그 줄의 수주 공정( ③ ) — docs/라우팅-3단계-설계.md
@@ -104,4 +114,6 @@ export const linePayload = (l) => ({
     })),
     sources: l.sources.map(s => ({ sales_order_line_idx: s.sales_order_line_idx, qty: s.qty === '' ? null : s.qty })),
     production_plan_idx: l.production_plan_idx ?? null,
+    finish_warehouse_idx: l._finishWh ? Number(l._finishWh) : null,   // 시작된 공정에서 마무리할 때 입고 창고 ( 12-09 · 저장 확인창에서 )
+    ...(l.rework?.defect_idx && !l.work_order_idx ? { rework: { defect_idx: l.rework.defect_idx, action: l.rework.type } } : {}),
 });

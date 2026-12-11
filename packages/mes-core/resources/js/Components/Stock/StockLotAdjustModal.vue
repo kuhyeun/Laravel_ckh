@@ -7,7 +7,8 @@
        LOT 전환 세 가지 = adjustLotChange ( StockLotChangeService ) · 새 LOT 번호는 비우면 그 품목 규칙으로 자동
        11-30 : LOT 전환 세 가지는 관리자( user_level 0 · 1 )만 보인다 — 일반 계정은 수량 조정만 ( 서버도 막음 )
      사유 필수( ADJUST_REASON · 기타면 상세 ) · 취소는 재고조정 이력에서
-     재고관리 · 제품재고 LOT 창의 [재고조정] ( 11-25 ) : item · balanceIdx 를 넘기면 그 품목 · LOT 을 고른 채로 연다 -->
+     재고관리 · 제품재고 LOT 창의 [재고조정] ( 11-25 ) : item · balanceIdx 를 넘기면 그 품목 · LOT 을 고른 채로 연다
+     · LOT 재고 표 = PickTable ( 12-11 ) -->
 <template>
     <div class="text-sm flex flex-col gap-3">
         <!-- 1 품목 -->
@@ -24,28 +25,10 @@
                 <KeywordField v-model="filter" v-model:field="filterField" :fields="lotFields" size="sm" select-class="w-28 shrink-0" input-class="w-44" />
             </div>
             <div class="max-h-[200px] overflow-y-auto">
-                <table class="w-full text-[13px]">
-                    <thead class="sticky top-0 bg-white text-gray-500 text-xs">
-                        <tr class="border-b border-gray-100">
-                            <th class="px-2 py-1 text-left">LOT</th><th class="px-2 py-1 text-left w-28">창고</th><th class="px-2 py-1 text-right w-24">재고</th>
-                            <th v-if="!isProduct" class="px-2 py-1 text-left w-28">공급처 LOT</th><th v-if="!isProduct" class="px-2 py-1 text-left w-24">Heat No</th>
-                            <th class="px-2 py-1 w-24">입고일</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-if="loading"><td colspan="6" class="py-6 text-center text-gray-400">불러오는 중…</td></tr>
-                        <tr v-else-if="!shownBalances.length"><td colspan="6" class="py-6 text-center text-gray-400">재고가 있는 LOT 이 없습니다.</td></tr>
-                        <tr v-for="b in shownBalances" :key="b.stock_balance_idx" class="border-t border-gray-100 cursor-pointer"
-                            :class="b.stock_balance_idx === sel?.stock_balance_idx ? 'bg-blue-50 text-blue-800 font-semibold' : 'hover:bg-gray-50'" @click="pickBalance(b)">
-                            <td class="px-2 py-1">{{ b.lot_no || '( LOT 없음 )' }}</td>
-                            <td class="px-2 py-1">{{ b.warehouse_name }}</td>
-                            <td class="px-2 py-1 text-right">{{ qtyText(b.qty, item?.spec_unit, b.spec_value) }}</td>
-                            <td v-if="!isProduct" class="px-2 py-1 text-gray-600">{{ b.external_lot_no || '-' }}</td>
-                            <td v-if="!isProduct" class="px-2 py-1 text-gray-600">{{ b.heat_no || '-' }}</td>
-                            <td class="px-2 py-1 text-center text-gray-500">{{ b.in_at || '-' }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <!-- 불러오는 동안은 목록을 비워 「불러오는 중」 만 ( 예전 표와 같게 ) · 고른 줄 = activeKey + 굵게 -->
+                <PickTable :columns="lotColumns" :rows="loading ? [] : shownBalances" row-key="stock_balance_idx" :loading="loading"
+                    loading-text="불러오는 중…" empty-text="재고가 있는 LOT 이 없습니다." :active-key="sel?.stock_balance_idx ?? null"
+                    :row-class="b => b.stock_balance_idx === sel?.stock_balance_idx ? 'text-blue-800 font-semibold' : ''" @row-click="pickBalance" />
             </div>
         </div>
 
@@ -132,6 +115,7 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { qtyText, STOCK_ROUTES } from '@core/Components/Stock/stockCodes';
 
@@ -183,6 +167,15 @@ const adjustDelta = computed(() => Math.round((Number(form.after_qty || 0) - Num
 const warehouseOptions = computed(() => warehouses.value.map(w => ({ value: w.warehouse_idx, label: w.label })));
 const mergeOptions = computed(() => lots.value.filter(l => l.lot_idx !== sel.value?.lot_idx)
     .map(l => ({ value: l.lot_idx, label: `${l.lot_no} · 재고 ${fmt(l.qty)}${l.in_at ? ` · ${l.in_at}` : ''}` })));
+// LOT 재고 표 칸 ( 12-11 · PickTable ) — 공급처 LOT · Heat No 는 자재만 ( 단위는 고른 품목 )
+const lotColumns = computed(() => [
+    { key: 'lot_no',          label: 'LOT',        format: b => b.lot_no || '( LOT 없음 )' },
+    { key: 'warehouse_name',  label: '창고',       width: 'w-28' },
+    { key: 'qty',             label: '재고',       width: 'w-24', align: 'right', format: b => qtyText(b.qty, item.value?.spec_unit, b.spec_value) },
+    { key: 'external_lot_no', label: '공급처 LOT', width: 'w-28', cellClass: 'text-gray-600', format: b => b.external_lot_no || '-', show: !isProduct },
+    { key: 'heat_no',         label: 'Heat No',    width: 'w-24', cellClass: 'text-gray-600', format: b => b.heat_no || '-', show: !isProduct },
+    { key: 'in_at',           label: '입고일',     width: 'w-24', align: 'center', cellClass: 'text-gray-500', format: b => b.in_at || '-' },
+]);
 const shownBalances = computed(() => {
     return balances.value.filter(b => matchKeyword(b, filter.value, filterField.value, { lot_no: x => x.lot_no, external_lot_no: x => x.external_lot_no, heat_no: x => x.heat_no }));
 });

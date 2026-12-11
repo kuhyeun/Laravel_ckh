@@ -1,5 +1,5 @@
 <!-- 작업지시 공정 실적 창 ( 11-25 · MES_1125 #6 — 공정실적관리 개편 · size: full ) — 공정실적관리( OpResult ) 목록의 줄을 누르면
-     - 위 : 지시 요약 + [모든 공정 완료] · [완료 취소]
+     - 위 : 지시 요약 + [모든 공정 완료] · [현물 전환]( 12-09 · RepairWipModal ) · [완료 취소]
      - 왼쪽 : 공정 목록 ( 기존 화면의 오른쪽 공정 표 ) — 누르면 오른쪽이 공정 종류에 맞게 바뀐다
      - 오른쪽 :
          원자재출고  → 자재 출고 · 반납 화면 ( MaterialIssuePanel 그대로 )
@@ -26,7 +26,10 @@
                     <WarehouseSelect v-if="line.complete_all.needs_warehouse" v-model="allWarehouse" :options="ctx.warehouses ?? []" class="w-40" placeholder="입고 창고" />
                     <BaseButton size="sm" variant="primary" :disabled="busy" title="실적이 지시 수량을 채운 작업지시의 남은 공정을 순서대로 한 번에 완료합니다" @click="completeAll">모든 공정 완료 ( {{ line.complete_all.open }} )</BaseButton>
                 </template>
-                <BaseButton v-if="canDelete && line.status === 'DONE'" size="sm" variant="danger" :disabled="busy" @click="cancelLineDone">완료 취소 ( 제품 입고 되돌림 )</BaseButton>
+                <!-- 현물 전환 ( 12-09 ) — 진행 중 지시를 멈추고 남은 수량을 현물품으로 · 취소는 현물수정관리 [현물 입고] -->
+                <BaseButton v-if="canWrite && line.repair?.can" size="sm" variant="secondary" :disabled="busy" title="이 작업지시를 멈추고( 완료 ) 남은 수량을 현물품으로 입고합니다" @click="openRepairWip">현물 전환</BaseButton>
+                <span v-if="line.repair?.txn_no" class="text-xs text-amber-700" title="되돌리려면 현물수정관리 [현물 입고] 탭에서 입고 취소">현물 전환 {{ line.repair.txn_no }}</span>
+                <BaseButton v-else-if="canDelete && line.status === 'DONE'" size="sm" variant="danger" :disabled="busy" @click="cancelLineDone">완료 취소 ( 제품 입고 되돌림 )</BaseButton>
             </div>
 
             <div class="flex-1 min-h-0 flex gap-3 mt-3">
@@ -299,6 +302,7 @@ import OpSessionPickModal from '@core/Components/Production/OpSessionPickModal.v
 import { pushScanHandler } from '@core/Composables/useScanner';
 import RunIdleModal from '@core/Components/Production/RunIdleModal.vue';
 import SubconOpModal from '@core/Components/Outsourcing/SubconOpModal.vue';
+import RepairWipModal from '@core/Components/Production/RepairWipModal.vue';
 import { subconState, loadSubconIssues } from '@core/Components/Outsourcing/subconOpState';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -624,6 +628,14 @@ function openSubcon() {
         modalTitle: `외주 출고 / 입고 [ ${line.value.wo_no} · ${op.value.name} ]`,
         woNo: line.value.wo_no, op: op.value, urls: urls.value,
         onDone: refresh,
+    }, { size: 'lg', closeOnClickOutside: false });
+}
+// 현물 전환 ( 12-09 )
+function openRepairWip() {
+    modalStore.open(RepairWipModal, {
+        modalTitle: `현물 전환 [ ${line.value.wo_no} ]`,
+        line: line.value, warehouses: props.ctx.warehouses ?? [],
+        onSaved: async (no, warnings) => { showFlash(okMsg(`현물 전환했습니다. ( ${no} )`, warnings)); await refresh(); },
     }, { size: 'lg', closeOnClickOutside: false });
 }
 function openAddInput(r) {

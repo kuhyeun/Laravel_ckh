@@ -120,7 +120,7 @@ const gridOptions = {
 
 const columns = [
     { header: '지시번호', name: 'sheet_no', width: 200, sortable: true, className: 'cursor-pointer' },
-    { header: '사용처', name: 'source', width: 60, align: 'center', className: 'cursor-pointer', formatter: ({ value }) => value ? woSourceLabel(value) : '' },
+    { header: '사용처', name: 'source', width: 60, align: 'center', className: 'cursor-pointer', formatter: ({ value, row }) => row.rework ? '재생산' : value ? woSourceLabel(value) : '' },
     { header: '품목', name: 'item_label', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '규격', name: 'item_spec', width: 110, sortable: true, className: 'cursor-pointer', escapeHTML: true },
     { header: '재질', name: 'item_material', width: 90, sortable: true, className: 'cursor-pointer', escapeHTML: true },

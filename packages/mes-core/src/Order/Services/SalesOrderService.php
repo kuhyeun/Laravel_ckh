@@ -239,6 +239,15 @@ class SalesOrderService {
         if (!in_array($line->order?->status, SalesOrder::EDITABLE_STATUSES, true) || $line->line_status === 'CANCELED') {
             throw ValidationException::withMessages(['line' => ['완료 · 취소된 수주 품목은 공정 · 자재를 바꿀 수 없습니다.']]);
         }
+        // 현물수정( 12-09 ) : 자재는 현물품 1:1 로 정해져 있어 고치지 않는다( RepairOrderService ) · 공정에 원자재출고를 넣지 않는다
+        $repair = $line->order->isRepair();
+        if ($repair) {
+            if ($materialLines) {
+                $errors['material_lines'] = ['현물수정의 자재는 현물품으로 정해져 있어 바꿀 수 없습니다. 다른 자재는 출고관리에서 「BOM 외 자재」로 출고하세요.'];
+            }
+            $errors += RepairOrderService::rmOutErrors(array_values($routingLines ?? []), 'routing_lines');
+            $materialLines = null;
+        }
         $locked = $line->directedQty() > 0;
 
         if ($routingLines !== null) {
@@ -271,10 +280,13 @@ class SalesOrderService {
             throw ValidationException::withMessages($errors);
         }
 
-        DB::transaction(function () use ($line, $routingLines, $materialLines) {
+        DB::transaction(function () use ($line, $routingLines, $materialLines, $repair) {
             $orderNo = $line->order->order_no;
             if ($routingLines !== null) {
                 $this->routings->syncOrderLineRouting($line, $orderNo, array_values($routingLines));
+            }
+            if ($repair) {
+                return;   // 자재는 빈 채로 둔다
             }
             $materials = $materialLines !== null ? $this->boms->absorbIntoItemBom($line, $orderNo, array_values($materialLines)) : null;
             $this->boms->syncOrderLineBom($line, $orderNo, $materials);
@@ -329,7 +341,7 @@ class SalesOrderService {
         return $result;
     }
 
-    // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )
+    // 상태 바꾸기 ( 목록의 [마감] · [다시 열기] )
     public function changeStatus(SalesOrder $order, string $to): void {
         $history = app(SalesOrderHistory::class);
         $before  = $history->snapshot($order);

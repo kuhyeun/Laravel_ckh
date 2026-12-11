@@ -439,7 +439,7 @@ function openOrderMaterials() {
         existing: form.lines.flatMap(l => l.sources.map(s => `${s.sales_order_line_idx}:${l.item_idx}`)),
         onPick: addFromOrders,
         modalTitle: '수주 자재에서 발주',
-    }, { size: 'xl' });
+    }, { size: 'full' });   // 오른쪽 「선택한 것」 칸까지 ( 12-11 )
 }
 // 고른 수주 자재 → 발주 줄 — 빈 줄은 먼저 지운다
 //   [담기]        : 수주 줄마다 따로 · 수량 = 남은 소요 · 단가 = 발주단가

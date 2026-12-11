@@ -4,7 +4,8 @@
         품목관리에 없는 품목은 [+ 새 자재 등록] ( 위 단추 · 품목 칸 검색 아래 — 품목관리 쓰기 권한 ) → 만든 자재가 결과 줄로 바로 들어간다
         남은 토막( 잔재 )도 결과 줄 하나 — 길이가 다르면 다른 규격 품목 ( 12-02 · 같은 품목 구분은 뺐다 )
      ③ 결과를 넣을 창고 ( 기본 = 원 LOT 창고 ) · 절단 일시 · 메모
-     저장하면 결과 줄마다 새 LOT ( 그 품목 LOT 규칙 · 원 LOT 연결 ) — 라벨은 물품표 메뉴에서 -->
+     저장하면 결과 줄마다 새 LOT ( 그 품목 LOT 규칙 · 원 LOT 연결 ) — 라벨은 물품표 메뉴에서
+     · 자를 LOT 표 = PickTable ( 12-11 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
@@ -39,26 +40,9 @@
                         <span class="text-xs text-gray-400">LOT · 품번 · 품명 · 규격 · Heat No ( 띄어 쓰면 모두 포함 ) · 재고 있는 자재 LOT 만</span>
                     </div>
                     <div class="max-h-56 overflow-auto">
-                        <table class="w-full table-fixed text-xs">
-                            <colgroup><col class="w-40"><col><col class="w-28"><col class="w-24"><col class="w-20"><col class="w-24"><col class="w-24"></colgroup>
-                            <thead class="bg-white text-gray-500 sticky top-0">
-                                <tr class="border-b"><th class="px-2 py-1.5 text-left">LOT</th><th class="px-2 py-1.5 text-left">품목</th><th class="px-2 py-1.5 text-left">규격</th>
-                                    <th class="px-2 py-1.5 text-left">Heat No</th><th class="px-2 py-1.5 text-right">길이</th><th class="px-2 py-1.5 text-left">창고</th><th class="px-2 py-1.5 text-right">재고</th></tr>
-                            </thead>
-                            <tbody>
-                                <tr v-if="lotLoading"><td colspan="7" class="px-2 py-4 text-center text-gray-400">불러오는 중…</td></tr>
-                                <tr v-else-if="!lots.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">재고 있는 자재 LOT 이 없습니다.</td></tr>
-                                <tr v-for="r in lots" v-else :key="r.stock_balance_idx" class="border-t cursor-pointer hover:bg-blue-50" @click="pickSrc(r)">
-                                    <td class="px-2 py-1.5 truncate" :title="r.lot_no">{{ r.lot_no }}</td>
-                                    <td class="px-2 py-1.5 truncate" :title="`${r.item_code} ${r.item_name}`">{{ r.item_code }} {{ r.item_name }}</td>
-                                    <td class="px-2 py-1.5 truncate">{{ r.item_spec || '-' }}</td>
-                                    <td class="px-2 py-1.5 truncate">{{ r.heat_no || '-' }}</td>
-                                    <td class="px-2 py-1.5 text-right">{{ r.spec_value ? fmtNum(r.spec_value) : '-' }}</td>
-                                    <td class="px-2 py-1.5 truncate">{{ r.warehouse_name }}</td>
-                                    <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(r.qty) }} {{ r.spec_unit }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        <!-- 불러오는 동안은 목록을 비워 「불러오는 중」 만 ( 예전 표와 같게 ) -->
+                        <PickTable :columns="LOT_COLUMNS" :rows="lotLoading ? [] : lots" row-key="stock_balance_idx" :loading="lotLoading"
+                            loading-text="불러오는 중…" empty-text="재고 있는 자재 LOT 이 없습니다." @row-click="pickSrc" />
                     </div>
                 </div>
             </section>
@@ -140,6 +124,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
 import { fmtNum } from '@core/Utils/format';
 import QuickMaterialForm from '@core/Components/Config/QuickMaterialForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -165,6 +150,15 @@ const lotQ       = ref('');
 const lots       = ref([]);
 const lotLoading = ref(false);
 const src        = ref(null);
+const LOT_COLUMNS = [
+    { key: 'lot_no',         label: 'LOT',     width: 'w-40' },
+    { key: 'item',           label: '품목',    format: r => `${r.item_code} ${r.item_name}` },
+    { key: 'item_spec',      label: '규격',    width: 'w-28', format: r => r.item_spec || '-' },
+    { key: 'heat_no',        label: 'Heat No', width: 'w-24', format: r => r.heat_no || '-' },
+    { key: 'spec_value',     label: '길이',    width: 'w-20', align: 'right', format: r => r.spec_value ? fmtNum(r.spec_value) : '-' },
+    { key: 'warehouse_name', label: '창고',    width: 'w-24' },
+    { key: 'qty',            label: '재고',    width: 'w-24', align: 'right', cellClass: 'font-semibold', format: r => `${fmtNum(r.qty)} ${r.spec_unit ?? ''}` },
+];
 async function loadLots() {
     lotLoading.value = true;
     try {

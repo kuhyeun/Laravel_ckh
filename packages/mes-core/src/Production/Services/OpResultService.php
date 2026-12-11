@@ -204,6 +204,7 @@ class OpResultService {
             }
 
             $run->fill(['is_canceled' => 'Y', 'canceled_by' => Auth::id(), 'canceled_at' => now()])->save();
+            app(\MesCore\Quality\Services\NonconformService::class)->assertCancelable(\MesCore\Quality\Models\Defect::where('run_idx', $run->run_idx)->pluck('defect_idx')->all());   // 재생산을 만든 불량 ( 12-09 )
             // 이 실적에 넣은 불량도 취소 ( 11-25 · 지우지 않고 표시 — 불량이력에 취소분으로 남는다 )
             \MesCore\Quality\Models\Defect::where('run_idx', $run->run_idx)->where('is_canceled', 'N')->update(['is_canceled' => 'Y']);
             $this->wip->reverseRun($run);   // 재공 이력 : 반대 줄
@@ -478,6 +479,10 @@ class OpResultService {
             if ($wo->status !== 'DONE') {
                 throw ValidationException::withMessages(['status' => ["{$wo->wo_no} 는 완료된 작업지시가 아닙니다."]]);
             }
+            // 현물 전환으로 완료된 지시 — 되돌리기는 현물 입고 취소로만 ( 12-09 )
+            if ($no = $this->repairTxnNo($wo)) {
+                throw ValidationException::withMessages(['status' => ["{$wo->wo_no} 는 현물 전환( {$no} )으로 완료된 작업지시입니다. 현물수정관리 [현물 입고] 탭에서 입고 취소하세요."]]);
+            }
 
             // 완료 때 한 입고만 ( 실적마다 한 부분 입고는 실적 취소로 되돌린다 )
             $lines = $this->receiptLines($wo)->whereNotIn('stock_txn_line_idx', array_merge($this->runReceiptIdxs($wo), $this->roundReceiptIdxs($wo)))->lockForUpdate()->get();
@@ -495,6 +500,111 @@ class OpResultService {
             }
             $this->afterChange($wo, $ops);
         });
+    }
+
+    // ---- 진행 중 지시의 공정 수정 뒤 ( 12-09 · WorkOrderService::saveRunning — 같은 트랜잭션 · 지시 행은 잠겨 있다 ) ----
+    //   뒤 공정을 빼서 시작된 공정이 마지막이 되면 ( A B C 에서 C 를 빼고 B 에서 마무리 )
+    //   · 마지막 수량 공정이 바뀜 : 새 마지막 수량 공정의 실적 LOT( 공정 LOT )을 제품 LOT 번호로 바꾼다 ( 같은 LOT 이라 추적은 그대로 · 라벨은 다시 )
+    //   · 마지막 공정이 바뀜     : 그 공정( 수량 공정 )의 실적을 실적마다 제품 입고 ( 앞으로의 실적도 바로 입고 — receivesOnRun )
+    //   · 모든 공정이 완료       : 줄 완료
+    //   · 반대로 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적 LOT( 제품 LOT )을 공정 LOT 번호로 되돌린다 ( 입고 전일 때만 )
+    //   막는 것 : 제품 입고가 있는데 마지막 공정 바꾸기 ( 이미 제품이 나왔다 ) · 검사 기록이 있는 검사 공정에서 마무리 · 수량 공정이 하나도 없음
+    /** @return string[] 경고 */
+    public function afterOpsEdit(WorkOrder $wo, Collection $before, ?int $warehouseIdx): array {
+        $ops      = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->get();
+        $warnings = [];
+        $lastQty  = fn (Collection $c) => $c->filter(fn (WorkOrderOp $o) => $o->isQtyOp())->last();
+        $oldLastQty = $lastQty($before);
+        $newLastQty = $lastQty($ops);
+        $oldLast    = $before->last();
+        $newLast    = $ops->last();
+        $hasRuns    = fn (?WorkOrderOp $o) => $o && WorkOrderOpRun::where('work_order_op_idx', $o->work_order_op_idx)->where('is_canceled', 'N')->exists();
+
+        if (!$newLastQty) {
+            throw ValidationException::withMessages(['ops' => ['수량 공정( 생산 · 포장 등 )이 하나는 있어야 합니다.']]);
+        }
+        if ($oldLast && (int) $oldLast->work_order_op_idx !== (int) $newLast->work_order_op_idx && $this->receivedQty($wo) > self::EPS) {
+            throw ValidationException::withMessages(['ops' => ["마지막 공정( {$this->opName($oldLast)} )에서 이미 제품을 입고해 그 뒤에 공정을 더할 수 없습니다."]]);
+        }
+        if ((int) $oldLastQty?->work_order_op_idx !== (int) $newLastQty->work_order_op_idx) {
+            // 원래 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적의 제품 LOT 을 공정 LOT 으로 되돌린다 ( 입고 전일 때만 )
+            if ($wo->isRunLot() && $hasRuns($oldLastQty)) {
+                if (WorkOrderOpRun::where('work_order_op_idx', $oldLastQty->work_order_op_idx)->where('is_canceled', 'N')->whereNotNull('stock_txn_line_idx')->exists()) {
+                    throw ValidationException::withMessages(['ops' => ["{$this->opName($oldLastQty)} 실적을 이미 제품 입고해 그 뒤에 수량 공정을 더할 수 없습니다."]]);
+                }
+                if ($n = $this->toProcessLots($wo, $oldLastQty)) {
+                    $warnings[] = "{$this->opName($oldLastQty)} 뒤에 수량 공정이 생겨 실적 LOT {$n} 개를 공정 LOT 번호로 바꿨습니다. 붙인 LOT 라벨은 다시 출력하세요.";
+                }
+            }
+            if ($wo->isRunLot() && ($n = $this->toProductLots($wo, $newLastQty))) {
+                $warnings[] = "{$this->opName($newLastQty)} 이 마지막 수량 공정이 되어 실적 LOT {$n} 개를 제품 LOT 번호로 바꿨습니다. 붙인 LOT 라벨은 다시 출력하세요.";
+            }
+        }
+
+        if ($oldLast && (int) $oldLast->work_order_op_idx !== (int) $newLast->work_order_op_idx) {
+            if ($this->inspectionOn($newLast) && $this->inspectedQty($newLast) > self::EPS) {
+                throw ValidationException::withMessages(['ops' => ["검사 기록이 있는 검사 공정( {$this->opName($newLast)} )에서는 마무리할 수 없습니다. 뒤 공정을 남겨 두세요."]]);
+            }
+            if ($this->receivesOnRun($ops, $newLast)) {
+                $runs = WorkOrderOpRun::where('work_order_op_idx', $newLast->work_order_op_idx)->where('is_canceled', 'N')->whereNull('stock_txn_line_idx')
+                    ->orderBy('worked_at')->orderBy('run_idx')->get();
+                if ($runs->isNotEmpty()) {
+                    if (!$warehouseIdx) {
+                        throw ValidationException::withMessages(['finish_warehouse_idx' => ["{$this->opName($newLast)} 이 마지막 공정이 되어 지금까지의 실적을 제품 입고합니다. 넣을 창고를 고르세요."]]);
+                    }
+                    $wh = $this->warehouse($warehouseIdx);
+                    foreach ($runs as $run) {
+                        $line = $this->receive($wo, (float) $run->qty, $wh, now(), "생산 입고 {$wo->wo_no} · {$this->opName($newLast)} 실적 ( 마지막 공정으로 바뀜 )", $run->lot_idx ? (int) $run->lot_idx : null);
+                        $run->stock_txn_line_idx = $line->stock_txn_line_idx;
+                        $run->save();
+                    }
+                    $warnings[] = "{$this->opName($newLast)} 이 마지막 공정이 되어 실적 {$this->num((float) $runs->sum('qty'))} 을 제품 입고했습니다.";
+                }
+            }
+        }
+
+        if ($ops->every(fn (WorkOrderOp $o) => $o->status === 'DONE')) {
+            $warnings = array_merge($warnings, $this->completeLine($wo, $ops, $warehouseIdx));
+            $warnings[] = '남은 공정이 모두 완료되어 작업지시를 완료했습니다.';
+        }
+        $this->afterChange($wo, $ops);
+        return $warnings;
+    }
+
+    // 실적 LOT( 공정 LOT ) → 제품 LOT 번호 ( 지시의 LOT 규칙 · 날짜 = 작업 일시 — issueRunLot 와 같게 ) · LOT 행은 그대로라 투입 · 재공 · 불량 연결이 이어진다
+    private function toProductLots(WorkOrder $wo, WorkOrderOp $op): int {
+        $lots = app(\MesCore\Stock\Services\LotService::class);
+        $rule = $wo->lot_rule_idx ? \MesCore\Config\Models\LotRule::find($wo->lot_rule_idx) : $lots->productionRules()->first();
+        $runs = WorkOrderOpRun::where('work_order_op_idx', $op->work_order_op_idx)->whereNotNull('lot_idx')->orderBy('worked_at')->orderBy('run_idx')->get();   // 취소된 실적도 ( 번호만 )
+        $n = 0;
+        foreach ($runs as $run) {
+            $lot = Lot::whereKey($run->lot_idx)->where('source', 'PROCESS')->lockForUpdate()->first();
+            if (!$lot) continue;
+            $tmp = $lots->issueProductionLot($wo->item ?? $wo->load('item')->item, $rule, Carbon::parse($run->worked_at)->toDateString());
+            if (!$tmp) continue;
+            $no = $tmp->lot_no;
+            $tmp->delete();   // 번호만 받고 ( 순번은 소비 ) 행은 원래 LOT 을 쓴다
+            $lot->fill(['lot_no' => $no, 'source' => 'PRODUCTION', 'lot_rule_idx' => $rule?->lot_rule_idx])->save();
+            $n += $run->is_canceled === 'N' ? 1 : 0;
+        }
+        return $n;
+    }
+
+    // 반대 — 제품 LOT → 공정 LOT 번호 ( issueRunLot 의 공정 LOT 과 같은 모양 · 실적 순 )
+    private function toProcessLots(WorkOrder $wo, WorkOrderOp $op): int {
+        $runs = WorkOrderOpRun::where('work_order_op_idx', $op->work_order_op_idx)->whereNotNull('lot_idx')->orderBy('run_idx')->get();
+        $n = 0;
+        foreach ($runs->values() as $k => $run) {
+            $lot = Lot::whereKey($run->lot_idx)->where('source', 'PRODUCTION')->lockForUpdate()->first();
+            if (!$lot) continue;
+            $lot->fill([
+                'lot_no'       => mb_substr(sprintf('%s-P%s-%03d', $wo->wo_no, \MesCore\Support\OpSeq::label($op->seq, $op->isRmOut()), $k + 1), 0, 50),
+                'source'       => 'PROCESS',
+                'lot_rule_idx' => null,
+            ])->save();
+            $n += $run->is_canceled === 'N' ? 1 : 0;
+        }
+        return $n;
     }
 
     // ---- 화면용 계산 ----
@@ -637,6 +747,12 @@ class OpResultService {
         $last = $ops->filter(fn (WorkOrderOp $o) => $o->isQtyOp() || $o->isInspectionOp())->last();   // 검사 공정이 뒤에 있으면 합격 수량
         $qty  = $last ? (float) $last->qty : (float) $wo->target_qty;
         return max(0, $qty - $this->receivedQty($wo));
+    }
+
+    // 이 지시를 멈춘 현물 전환 전표 번호 ( 취소 안 된 것 · 없으면 null ) — RepairStockService 공정 중 전환 ( 12-09 )
+    public function repairTxnNo(WorkOrder $wo): ?string {
+        return StockTxn::where('txn_type', 'IN_REPAIR')->where('repair_work_order_idx', $wo->work_order_idx)->where('status', '!=', 'CANCELED')
+            ->orderByDesc('stock_txn_idx')->value('txn_no');
     }
 
     public function receivedQty(WorkOrder $wo): float {
@@ -959,6 +1075,7 @@ class OpResultService {
                     $this->unreceive(StockTxnLine::with('lot')->whereKey($l->stock_txn_line_idx)->lockForUpdate()->first());
                 }
             }
+            app(\MesCore\Quality\Services\NonconformService::class)->assertCancelable(DB::table('defect')->where('inspection_idx', $inspection->inspection_idx)->pluck('defect_idx')->all());   // 재생산을 만든 불량 ( 12-09 )
             DB::table('defect')->where('inspection_idx', $inspection->inspection_idx)->update(['is_canceled' => 'Y']);
             $inspection->fill(['is_canceled' => 'Y'])->save();
 

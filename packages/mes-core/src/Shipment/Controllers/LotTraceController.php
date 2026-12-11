@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  *   흐름도 : graph( dir, lot_idx ) — 전체 그래프 { rootId, nodes, edges } 한 번에 · 단계 상한 10 · 노드 상한 300 ( 넘치면 "외 N건" 노드 ) · 이미 그린 노드는 선만 잇고 다시 펼치지 않는다
  *     정추적 ( forward )  : 자재 LOT → 제품 LOT → ( 반제품이면 다음 제품 LOT … ) → 출하 · 재고 · 잔재 LOT ( 11-20 : 작업지시 카드 없이 LOT → LOT )
  *     역추적 ( backward ) : ( 출하 → ) 제품 LOT → 투입 자재 · 반제품 LOT → … → 입고( 공급처 ) · 잔재의 원 LOT
+ *     현물수정 ( 12-09 ) : 원래 LOT → 현물 LOT( parent_lot_idx · 현물 입고 ) → 현물수정 지시에 자재로 투입 → 수정 LOT — 따로 잇지 않고 잔재 · 자재 투입 연결 그대로
  *     process = 공정 LOT 보기 : 자재 LOT → 공정 LOT → 제품 LOT ( 실적마다 LOT 인 지시 )
  *     선의 source 가 위 ( 화면이 dagre TB 로 위에서 아래 배치 )
  *   아래 패널 : history( LOT 원장 ) · ops( 작업지시 공정 ) — 노드를 누를 때 부른다
@@ -628,6 +629,7 @@ class LotTraceController extends Controller {
             $inQty    = DB::table('stock_ledger')->whereIn('lot_idx', $lots)->where('txn_type', 'IN_PURCHASE')->groupBy('lot_idx')->selectRaw('lot_idx, SUM(qty_delta) as n')->pluck('n', 'lot_idx');
             // LOT 기준 나간 수량 ( LOT 를 만든 입고 — 구매 · 생산 · 잔재 — 말고 원장 합 · 반납 · 취소 되돌림은 상쇄 · 이동은 0 · 11-20 ) / 품목 재고 ( 그 품목 모든 LOT · 창고 합 )
             $outQty   = DB::table('stock_ledger')->whereIn('lot_idx', $lots)->whereNotIn('txn_type', ['IN_PURCHASE', 'IN_PRODUCTION', 'IN_LEFTOVER'])
+                ->where(fn ($q) => $q->where('txn_type', '!=', 'IN_REPAIR')->orWhere('qty_delta', '<', 0))   // 현물 입고 + 는 LOT 을 만든 입고 ( 12-09 )
                 ->groupBy('lot_idx')->selectRaw('lot_idx, -SUM(qty_delta) as n')->pluck('n', 'lot_idx');
             $produced = $this->producedBy($lots);
             $made     = DB::query()->fromSub($this->lotWoQuery(), 'lw')->join('work_order as wo', 'wo.work_order_idx', '=', 'lw.work_order_idx')

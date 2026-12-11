@@ -32,6 +32,7 @@ class StockTxn extends Model {
         'OUT_MISC'      => '기타출고',
         'OUT_SUBCON'    => '외주 출고',   // 품목 외주로 보낸 자재 ( 11-26 · SubconItemService )
         'IN_SUBCON'     => '외주 입고',   // 품목 외주에서 받은 새 LOT ( 11-26 )
+        'IN_REPAIR'     => '현물 입고',   // 현물수정 — 제품 재고를 현물품으로 바꾸거나 돌아온 출하품을 현물품으로 받음 ( 12-09 · RepairStockService )
         'SCRAP_INSP'    => '검사 불량 폐기',   // 출하검사 불합격 수량을 재고에서 뺌 ( 12-03 · inspection_idx · 검사 취소하면 되돌림 )
     ];
 
@@ -43,7 +44,8 @@ class StockTxn extends Model {
 
     protected $fillable = ['txn_no', 'txn_type', 'occurred_at', 'recorded_at', 'partner_idx', 'status', 'remark',
         'subcon_order_line_idx', 'subcon_issue_idx',
-        'inspection_idx'];   // 검사 불량 폐기의 검사 ( 12-03 )   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
+        'inspection_idx',
+        'repair_work_order_idx'];   // 현물 입고 · 공정 중 전환으로 멈춘 작업지시 ( 12-09 )   // 검사 불량 폐기의 검사 ( 12-03 )   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
 
     protected function casts(): array {
         return [
@@ -58,6 +60,11 @@ class StockTxn extends Model {
 
     public function partner() {
         return $this->belongsTo(Partner::class, 'partner_idx', 'partner_idx');
+    }
+
+    // 현물 입고 · 공정 중 전환의 작업지시 ( 12-09 · RepairStockService )
+    public function repairWorkOrder() {
+        return $this->belongsTo(\MesCore\Production\Models\WorkOrder::class, 'repair_work_order_idx', 'work_order_idx');
     }
 
     // 등록한 사람 ( 12-02 · 절단관리 목록 「작업자」 )

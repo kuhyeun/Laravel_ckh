@@ -59,7 +59,8 @@ class ItemRules {
             'item_name' => 'required|string|max:100',
             'item_type' => ['required', Rule::in(array_keys(Item::KINDS_BY_TYPE))],
             // E_ITEM_KIND_MISMATCH : 대분류에 속하지 않는 소분류
-            'item_kind' => ['required', Rule::in(Item::KINDS_BY_TYPE[$type] ?? [])],
+            //   현물품( REPAIR · 12-09 )은 자동으로 만든 품목만 — 이미 현물품인 품목을 고칠 때만 통과
+            'item_kind' => ['required', Rule::in(array_merge(Item::KINDS_BY_TYPE[$type] ?? [], $item->item_kind === Item::KIND_REPAIR && $type === 'PRODUCT' ? [Item::KIND_REPAIR] : []))],
             'spec_unit' => [
                 'bail', 'required', 'string', 'max:100',
                 // 단위는 코드 마스터에서만 ( 자유 입력 금지 )

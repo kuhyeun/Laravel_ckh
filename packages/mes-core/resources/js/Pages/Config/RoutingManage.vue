@@ -231,7 +231,7 @@ function openApply(routing, items, fromSave) {
         modalTitle: '품목 라우팅에 반영',
         routingIdx: routing.routing_idx, routingName: routing.routing_name, items, fromSave,
         onDone: (res) => showFlash((res.warnings ?? []).length ? `${res.applied}개 품목에 반영했습니다. ⚠ ${res.warnings.join(' / ')}` : `${res.applied}개 품목에 반영했습니다.`),
-    }, { size: 'lg', closeOnClickOutside: false, closeOnEsc: true });
+    }, { size: 'xl', closeOnClickOutside: false, closeOnEsc: true });
 }
 // [품목에 반영] — 저장된 구성 기준 ( 고치는 중인 값은 먼저 저장 )
 async function openApplyLater() {

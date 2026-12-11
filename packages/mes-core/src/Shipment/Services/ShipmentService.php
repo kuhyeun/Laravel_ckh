@@ -477,7 +477,7 @@ class ShipmentService {
                 if (!$s->shipped_at || !$s->shipped_at->equalTo($at)) {
                     // 출고 전표 : 출하처리가 만든 것 ( 줄 = 출하 줄 · 완료 )
                     $txnIdxs = StockTxnLine::whereIn('shipment_line_idx', $s->lines->pluck('shipment_line_idx')->all() ?: [0])
-                        ->where('line_status', 'DONE')->distinct()->pluck('stock_txn_idx');
+                        ->where('line_status', 'DONE')->whereHas('txn', fn ($q) => $q->where('txn_type', self::TXN_TYPE))->distinct()->pluck('stock_txn_idx');   // 불량 폐기 전표는 빼고 ( 12-09 )
                     foreach ($txnIdxs as $txnIdx) {
                         [, $w] = app(StockTxnDateService::class)->move((int) $txnIdx, [self::TXN_TYPE], $at, 'shipped_at');
                         $warnings = array_merge($warnings, $w);
@@ -514,8 +514,9 @@ class ShipmentService {
             }
             $wasDone = $s->status === 'DONE';   // 알림 ( 11-27 )
             if ($s->status === 'DONE') {
-                // 건 전체 역분개 — 원장 · 수주 출하 수량
-                $txnLines = StockTxnLine::whereIn('shipment_line_idx', $s->lines->pluck('shipment_line_idx'))->where('line_status', 'DONE')->lockForUpdate()->get();
+                // 건 전체 역분개 — 원장 · 수주 출하 수량 ( 출고 전표만 — 12-09 전에는 출하검사 불량 폐기 SCRAP_INSP 까지 되돌려 폐기한 불량이 재고로 살아났다 )
+                $txnLines = StockTxnLine::whereIn('shipment_line_idx', $s->lines->pluck('shipment_line_idx'))->where('line_status', 'DONE')
+                    ->whereHas('txn', fn ($q) => $q->where('txn_type', self::TXN_TYPE))->lockForUpdate()->get();
                 foreach ($txnLines as $tl) {
                     StockLedger::where('stock_txn_line_idx', $tl->stock_txn_line_idx)->whereNull('reverses_idx')->whereNull('reversed_by_idx')->get()
                         ->each(fn (StockLedger $l) => $this->stock->reverse($l, now()));

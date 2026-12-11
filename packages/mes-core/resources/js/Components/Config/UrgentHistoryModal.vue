@@ -3,7 +3,8 @@
      - 10건씩 · [‹ 이전] n / m [다음 ›] ( LOT 입출고이력과 같은 모양 )
      - 찾기 : 내용으로만 ( 띄어 쓴 낱말이 모두 들어간 것 ) — Enter 또는 [찾기] · 비우면 전체
      - 정렬 : 띄운 일시 [최신순 ↓ / 오래된순 ↑] ( LOT 입출고이력 · 수주이력과 같은 단추 ) — 바꾸면 첫 페이지부터
-     - 줄을 누르면 그 내용을 공지 입력 칸에 다시 채운다 ( onReuse — 같은 공지를 또 띄울 때 · 쓰기 권한 ) -->
+     - 줄을 누르면 그 내용을 공지 입력 칸에 다시 채운다 ( onReuse — 같은 공지를 또 띄울 때 · 쓰기 권한 )
+     - 표 = PickTable ( 12-11 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 pb-2">
@@ -17,26 +18,15 @@
         </div>
 
         <div class="border rounded overflow-auto">
-            <table class="w-full table-fixed text-xs">
-                <colgroup><col class="w-36"><col><col class="w-20"><col class="w-28"></colgroup>
-                <thead class="bg-gray-50 text-gray-500">
-                    <tr><th class="px-2 py-1.5 text-left">띄운 일시</th><th class="px-2 py-1.5 text-left">내용</th><th class="px-2 py-1.5 text-right">띄운 시간</th><th class="px-2 py-1.5 text-left">띄운 사람</th></tr>
-                </thead>
-                <tbody>
-                    <tr v-if="loading && !rows.length"><td colspan="4" class="px-2 py-6 text-center text-gray-400">불러오는 중…</td></tr>
-                    <tr v-else-if="error"><td colspan="4" class="px-2 py-6 text-center text-red-500">{{ error }}</td></tr>
-                    <tr v-else-if="!rows.length"><td colspan="4" class="px-2 py-6 text-center text-gray-400">{{ searched ? '찾는 내용의 긴급 공지가 없습니다.' : '띄운 긴급 공지가 없습니다.' }}</td></tr>
-                    <tr v-for="r in rows" v-else :key="r.notice_idx" class="border-t" :class="[onReuse ? 'cursor-pointer hover:bg-blue-50' : '', loading ? 'opacity-50' : '']"
-                        :title="onReuse ? '누르면 이 내용을 입력 칸에 채웁니다' : ''" @click="reuse(r)">
-                        <td class="px-2 py-1.5 tabular-nums text-gray-600 whitespace-nowrap">
-                            <span v-if="r.live" class="mr-1 px-1 rounded bg-red-50 text-red-600 font-semibold">띄우는 중</span>{{ r.start }}
-                        </td>
-                        <td class="px-2 py-1.5 truncate" :title="r.content">{{ r.content }}</td>
-                        <td class="px-2 py-1.5 text-right tabular-nums text-gray-600" :title="r.end ? `~ ${r.end}` : ''">{{ minutesText(r.minutes) }}</td>
-                        <td class="px-2 py-1.5 truncate text-gray-600">{{ r.user_name || '-' }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <!-- 오류면 줄을 비우고 빈 칸 자리에 빨간 글 -->
+            <PickTable :columns="COLUMNS" :rows="error ? [] : rows" row-key="notice_idx" :loading="loading" loading-text="불러오는 중…"
+                :clickable="!!onReuse" :row-class="() => loading ? 'opacity-50' : ''" @row-click="reuse">
+                <template #cell-start="{ row: r }"><span v-if="r.live" class="mr-1 px-1 rounded bg-red-50 text-red-600 font-semibold">띄우는 중</span>{{ r.start }}</template>
+                <template #empty>
+                    <span v-if="error" class="text-red-500">{{ error }}</span>
+                    <template v-else>{{ searched ? '찾는 내용의 긴급 공지가 없습니다.' : '띄운 긴급 공지가 없습니다.' }}</template>
+                </template>
+            </PickTable>
         </div>
 
         <div v-if="!error" class="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
@@ -61,6 +51,7 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
 import { failMsg } from '@core/Composables/useToast';
 
 const props = defineProps({
@@ -77,6 +68,16 @@ const dir      = ref('desc');  // 기본 최신순
 const paging   = reactive({ page: 1, total: 0, last: 1 });
 
 const minutesText = (m) => m === null || m === undefined ? '-' : m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
+
+// 표 칸 ( PickTable ) — 다시 쓸 수 있으면 마우스 설명 = 「누르면 …」 ( 예전 줄 title )
+const REUSE_TIP = '누르면 이 내용을 입력 칸에 채웁니다';
+const reuseTip = () => props.onReuse ? REUSE_TIP : null;
+const COLUMNS = [
+    { key: 'start',     label: '띄운 일시', width: 'w-36', cellClass: 'tabular-nums text-gray-600', tip: reuseTip },
+    { key: 'content',   label: '내용' },
+    { key: 'minutes',   label: '띄운 시간', width: 'w-20', align: 'right', cellClass: 'tabular-nums text-gray-600', format: r => minutesText(r.minutes), tip: r => r.end ? `~ ${r.end}` : reuseTip() },
+    { key: 'user_name', label: '띄운 사람', width: 'w-28', cellClass: 'text-gray-600', format: r => r.user_name || '-', tip: reuseTip },
+];
 
 let seq = 0;
 async function go(page) {

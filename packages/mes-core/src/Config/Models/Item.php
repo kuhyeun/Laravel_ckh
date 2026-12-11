@@ -29,6 +29,9 @@ class Item extends Model {
     // 공구 ( 11-30 · 공구 관리 9003 ) : 대분류 TOOL · 소분류 TOOL — 품목관리에서는 다루지 않는다( KINDS_BY_TYPE 에 없음 )
     //   조달 구분 구매 · 판매 안 함 고정 · 발주 · 입고 품목 고르기에서만 나온다 · LOT · 수입검사 없음( 수량 관리 )
     const TYPE_TOOL = 'TOOL';
+    // 현물품 ( 12-09 · 현물수정 ) : 대분류 PRODUCT · 소분류 REPAIR — 품목을 처음 현물 입고할 때 자동으로 만든다( RepairItemService · 품번-RP )
+    //   품목관리에서 새로 고르지 않는다( KINDS_BY_TYPE 에 없음 ) · 원래 품목 = base_item_idx · 판매 안 함 · 작업지시 품목 X ( 작업지시의 자재로만 )
+    const KIND_REPAIR = 'REPAIR';
 
     // 1개 생산 표준시간( cycle_time_sec ) = 기본 라우팅의 공정별 개당 시간 합계
     //   품목 저장( 라우팅 변경 ) · 라우팅 저장( 줄 변경 ) 때 다시 계산한다. 라우팅이 없으면 0
@@ -59,6 +62,7 @@ class Item extends Model {
         'item_name',
         'item_type',
         'item_kind',
+        'base_item_idx',   // 현물품의 원래 품목 ( 12-09 )
         'procure_type',
         'is_sale',
         'spec_unit',

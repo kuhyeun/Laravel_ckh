@@ -81,7 +81,7 @@
                 <p v-if="errors.lines" class="text-xs text-red-500">{{ errors.lines[0] }}</p>
                 <div class="flex-1"></div>
                 <template v-if="editable">
-                    <BaseButton variant="secondary" :disabled="!form.partner_idx" @click="togglePicker">+ 수주 품목</BaseButton>
+                    <BaseButton size="sm" variant="secondary" @click="openOrderLines">+ 수주 품목</BaseButton>
                     <!-- 11-27 : 고르면 바로 줄 추가 ( [추가] 단추 없앰 — 고른 뒤 칸은 다시 비워 다음 품목을 바로 고른다 ) -->
                     <ItemPicker v-model="addItemIdx" :remote="SALE_REMOTE" show-type class="w-56" placeholder="+ 품목 ( 수주 없이 )" @select="it => it && addItemLine(it)" />
                     <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개 ( 수주 없이 )" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
@@ -112,27 +112,6 @@
                             <td class="px-2 py-1 text-right">{{ fmtNum(o.qty) }}</td>
                             <td class="px-2 py-1 text-right font-semibold">{{ fmtNum(o.remaining) }}</td>
                             <td class="px-2 py-1 text-right"><button type="button" class="px-2 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700" @click="chooseScan(o)">{{ i === 0 ? '이 수주 ( 납기 빠름 )' : '이 수주' }}</button></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- 수주 줄 고르기 -->
-            <div v-if="picker.open" class="mb-2 border rounded border-blue-200 bg-blue-50/40 max-h-48 overflow-y-auto shrink-0">
-                <p v-if="picker.loading" class="px-3 py-3 text-xs text-gray-400">불러오는 중…</p>
-                <p v-else-if="!pickable.length" class="px-3 py-3 text-xs text-gray-500">이 고객사에 출하할 확정 수주 품목이 없습니다.</p>
-                <table v-else class="w-full text-xs">
-                    <thead class="text-gray-400"><tr><th class="text-left font-normal px-2">수주</th><th class="text-left font-normal px-2">품목</th><th class="text-center font-normal px-2">납품일</th><th class="text-right font-normal px-2">수량</th><th class="text-right font-normal px-2">생산</th><th class="text-right font-normal px-2">출하</th><th class="text-right font-normal px-2">남은</th><th></th></tr></thead>
-                    <tbody>
-                        <tr v-for="l in pickable" :key="l.sales_order_line_idx" class="border-t border-blue-100">
-                            <td class="px-2 py-1">{{ l.order_no }} #{{ l.line_no }}</td>
-                            <td class="px-2 py-1">{{ l.item_code }} {{ l.item_name }}</td>
-                            <td class="px-2 py-1 text-center">{{ l.due_date }}</td>
-                            <td class="px-2 py-1 text-right">{{ fmtNum(l.qty) }}</td>
-                            <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.produced_qty) }}</td>
-                            <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.shipped_qty) }}</td>
-                            <td class="px-2 py-1 text-right font-semibold">{{ fmtNum(l.remaining) }}</td>
-                            <td class="px-2 py-1 text-right"><button type="button" class="text-blue-700 hover:underline" @click="addSoLine(l)">담기</button></td>
                         </tr>
                     </tbody>
                 </table>
@@ -260,6 +239,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useLabelAccess } from '@core/Composables/useLabelAccess';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import { vScanInput } from '@core/Composables/scanInput';   // 스캔 칸 : 한글 → 영문 ( 11-26 )
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
@@ -373,19 +353,20 @@ function fillFifo(l) {
     }
 }
 
-const picker = reactive({ open: false, loading: false, lines: [] });
-const pickable = computed(() => picker.lines.filter(p => !lines.value.some(l => l.sales_order_line_idx === p.sales_order_line_idx)));
-async function togglePicker() {
-    if (picker.open) { picker.open = false; return; }
-    picker.open = true; picker.loading = true;
-    try {
-        const { data } = await window.axios.get(route(props.readRoutes.soLines), { params: { partner_idx: form.partner_idx, shipment_idx: form.shipment_idx ?? undefined } });
-        picker.lines = data.lines ?? [];
-    } catch (e) {
-        errorMsg.value = failMsg(e);
-    } finally {
-        picker.loading = false;
-    }
+// 수주 품목 찾기 ( 12-09 · 생산계획 · 작업지시와 같은 큰 창 ) — 고객사를 안 정했으면 전체에서 찾고 고른 줄의 고객사로 정한다
+function openOrderLines() {
+    modalStore.open(OrderLinePick, {
+        modalTitle: '수주 품목 찾기',
+        kind: 'shipment',
+        soRoute: props.readRoutes.soLines,
+        partnerIdx: form.partner_idx ? Number(form.partner_idx) : null,
+        shipmentIdx: form.shipment_idx ?? null,
+        exclude: lines.value.map(l => l.sales_order_line_idx).filter(Boolean),
+        onPickMany: async (list) => {
+            if (!form.partner_idx && list.length) { form.partner_idx = list[0].partner_idx; onPartnerChange(); }
+            for (const l of list) await addSoLine(l);
+        },
+    }, { size: 'xl' });
 }
 async function addSoLine(p) {
     const l = blankLine({

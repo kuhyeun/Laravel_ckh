@@ -249,6 +249,7 @@ class WorkOrderController extends Controller {
                 ])->values(),
             ],
             'workers'   => User::pickable()->orderBy('user_name')->get(['account_idx', 'user_id', 'user_name']),
+            'warehouses' => \MesCore\Config\Models\Warehouse::options(),   // 진행 중 지시를 시작된 공정에서 마무리할 때 입고 창고 ( 12-09 )
             'today'     => now()->toDateString(),
             'run_qty_default' => app(\MesCore\Basic\Services\PolicyService::class)->get('production.run_qty_default'),   // 새 줄의 실적 기본 수량 ( 12-08 )
             // 자재 탭의 [출고] — 자재출고 화면 권한이 있을 때만 그 화면 주소
@@ -288,7 +289,7 @@ class WorkOrderController extends Controller {
     //   없으면 모든 품목( 지시서의 [+ 수주 줄] — 같은 품목 줄에 병합하거나 새 줄로 )
     public function soLines(Request $request) {
         $v = $request->validate(['item_idx' => 'nullable|integer', 'work_order_idx' => 'nullable|integer']);
-        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,order_date,status,partner_idx', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,item_type,is_use'])
+        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,order_type,order_date,status,partner_idx', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,item_type,is_use'])
             ->when($v['item_idx'] ?? null, fn ($q, $item) => $q->where('item_idx', $item))
             ->where('line_status', 'OPEN')
             ->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))
@@ -343,6 +344,10 @@ class WorkOrderController extends Controller {
             'lines.*.sources.*.sales_order_line_idx' => 'required|integer',
             'lines.*.sources.*.qty'                  => 'required|numeric|gt:0|max:999999999999',
             'lines.*.production_plan_idx'            => 'nullable|integer',   // 출처 생산계획 ( 계획에서 만든 지시 )
+            'lines.*.finish_warehouse_idx'           => 'nullable|integer',   // 진행 중 지시 : 뒤 공정을 빼서 시작된 공정에서 마무리할 때 제품 입고 창고 ( 12-09 )
+            'lines.*.rework'                         => 'nullable|array',   // 부적합품 처리에서 만드는 지시 ( 12-09 )
+            'lines.*.rework.defect_idx'              => 'required_with:lines.*.rework|integer',
+            'lines.*.rework.action'                  => 'required_with:lines.*.rework|in:REMAKE',
             // 반제품 지시의 부모 ( 완제품 지시 ) : 저장된 줄이면 parent_work_order_idx · 같이 저장하는 새 줄이면 그 줄의 순번 parent_line
             'lines.*.parent_work_order_idx'          => 'nullable|integer',
             'lines.*.parent_line'                    => 'nullable|integer|min:0',
@@ -414,6 +419,7 @@ class WorkOrderController extends Controller {
             'work_order_idx' => $w->work_order_idx,
             'sheet_no'       => $w->wo_no,
             'source'         => $w->source,
+            'rework'         => $w->rework_action_idx ? (\MesCore\Quality\Services\NonconformService::types([$w->rework_action_idx])[$w->rework_action_idx] ?? null) : null,   // 부적합품 재생산 ( 12-09 )
             'item_code'      => $w->item?->item_code,
             'item_label'     => \MesCore\Config\Models\Item::labelOf($w->item),
             'item_spec'      => $w->item?->spec,
@@ -551,6 +557,7 @@ class WorkOrderController extends Controller {
             'item_spec'            => $l->item?->spec,
             'item_label'           => $l->item ? \MesCore\Config\Models\Item::labelOf($l->item) : null,
             'order_no'             => $l->order?->order_no,
+            'is_repair'            => $l->order?->isRepair() ?? false,   // 현물수정 ( 12-09 )
             'line_no'              => $l->line_no,
             'partner_name'         => $l->order?->partner?->partner_name,
             'due_date'             => $l->due_date?->toDateString(),
@@ -565,6 +572,7 @@ class WorkOrderController extends Controller {
 
     private function toForm(WorkOrder $w): array {
         $assigns = WorkOrderService::opAssignments($w->ops);   // 공정 「설비 - 작업자」 묶음 ( 11-25 )
+        $lockIds = $w->status === 'RUN' ? array_flip(WorkOrderService::lockedOpIdxs($w->ops)) : [];   // 진행 중 : 시작된 공정까지 잠금 ( 12-09 )
         $prio    = $this->routingSvc->lineEquipments($w->ops->pluck('routing_line_idx')->filter()->unique()->values()->all());   // 공정 줄 설비 우선순위 ( 11-30 )
         $stock = DB::table('stock_balance')->whereIn('item_idx', $w->materials->pluck('child_item_idx')->merge($w->materials->flatMap(fn ($m) => $m->substitutes->pluck('child_item_idx'))))
             ->groupBy('item_idx')->selectRaw('item_idx, SUM(qty) AS qty')->pluck('qty', 'item_idx');
@@ -573,6 +581,7 @@ class WorkOrderController extends Controller {
             'work_order_idx' => $w->work_order_idx,
             'wo_no'          => $w->wo_no,
             'source'         => $w->source,
+            'rework'         => $w->rework_action_idx ? (\MesCore\Quality\Services\NonconformService::types([$w->rework_action_idx])[$w->rework_action_idx] ?? null) : null,   // 부적합품 재생산 ( 12-09 )
             'production_plan_idx' => $w->production_plan_idx,
             'plan_no'        => $w->production_plan_idx ? \MesCore\Production\Models\ProductionPlan::whereKey($w->production_plan_idx)->value('plan_no') : null,
             'item_idx'       => $w->item_idx,
@@ -597,7 +606,7 @@ class WorkOrderController extends Controller {
             'due_date'       => $w->due_date?->toDateString(),
             'status'         => $w->status,
             'remark'         => $w->remark,
-            'ops'            => $w->ops->map(function (WorkOrderOp $o) use ($assigns, $prio) { $assign = $assigns[$o->work_order_op_idx] ?? ['equipments' => [], 'workers' => []]; return [
+            'ops'            => $w->ops->map(function (WorkOrderOp $o) use ($assigns, $prio, $lockIds) { $assign = $assigns[$o->work_order_op_idx] ?? ['equipments' => [], 'workers' => []]; return [
                 'eq_priority'       => array_column($prio[$o->routing_line_idx] ?? [], 'equipment_idx'),   // 공정 줄에 지정한 설비 ( 우선순위 순 · 11-30 )
                 'work_order_op_idx' => $o->work_order_op_idx,
                 'seq'               => $o->seq,
@@ -615,6 +624,8 @@ class WorkOrderController extends Controller {
                 'insp_last'         => $o->insp_last,
                 'pre_approve_min'   => $o->pre_approve_min,
                 'status'            => $o->status,
+                'qty'               => (float) $o->qty,   // 실적 합 ( 마무리 확인창 )
+                'locked'            => isset($lockIds[$o->work_order_op_idx]),   // 빼기 · 순서 바꾸기 X ( 12-09 )
                 'remark'            => $o->remark,
             ]; })->values(),
             'materials'      => $w->materials->map(fn ($m) => [

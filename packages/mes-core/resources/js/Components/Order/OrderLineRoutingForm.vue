@@ -42,6 +42,7 @@ const props = defineProps({
     initial:     { type: Array,    default: () => [] },   // 지금 줄 공정 ( 복사해서 고친다 — [취소] 하면 그대로 )
     processes:   { type: Array,    default: () => [] },
     itemIdx:     { type: [Number, String], default: null },
+    reloadRoute: { type: String,   default: 'order.sales.itemRouting' },   // 현물수정은 order.repair.itemRouting ( 원자재출고 빼고 )
     readonly:    { type: Boolean,  default: false },
     locked:      { type: Boolean,  default: false },
     errors:      { type: Object,   default: () => ({}) },   // 수주 저장 422 ( lines.N.routing_lines.* )
@@ -60,7 +61,7 @@ async function reload() {
     busy.value = true;
     errorMsg.value = '';
     try {
-        const { data } = await window.axios.get(route('order.sales.itemRouting', props.itemIdx));
+        const { data } = await window.axios.get(route(props.reloadRoute, props.itemIdx));
         lines.splice(0, lines.length, ...(data.lines ?? []));
     } catch (e) {
         errorMsg.value = '품목 공정을 불러오지 못했습니다.';

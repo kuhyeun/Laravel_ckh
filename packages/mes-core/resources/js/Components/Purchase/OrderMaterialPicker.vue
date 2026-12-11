@@ -5,7 +5,9 @@
      - 남은 소요가 있는 줄만 ( [남은 소요 없는 줄도] 로 전부 ) · 현재고는 참고로만
      - [담기] : 고른 줄을 onPick 으로 넘긴다 ( 발주 줄은 수주 줄마다 따로 — 합치기는 나중 )
      - [합쳐서 담기] ( 11-24 ) : 자재마다 한 줄 · 수량 = 필요 발주 · 출처 = 묶은 수주 줄 여럿 — onPick( 줄들, true )
-     - 고른 자재 합계 ( 11-24 · 참고용 ) : 체크한 줄을 자재로 묶어 남은 소요 합 · 현재고 · 필요 발주 수량( = 남은 소요 합 − 현재고 · 0 아래면 0 ) -->
+     - 고른 자재 합계 ( 11-24 · 참고용 ) : 고른 줄을 자재로 묶어 남은 소요 합 · 현재고 · 필요 발주 수량( = 남은 소요 합 − 현재고 · 0 아래면 0 )
+     - 표 = PickTable ( 12-11 · 고른 자재 합계 표는 그대로 )
+     · 고르기 = 줄 누르기 → 오른쪽 선택 목록 ( 12-11 · PickedList · 담은 줄은 못 누름 · 다시 찾아도 남는다 · 보내는 순서 = 고른 순서 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
@@ -15,62 +17,32 @@
                 <input v-model="includeDone" type="checkbox" class="accent-blue-600" @change="load" />남은 수량 0 포함
             </label>
             <span class="flex-1"></span>
-            <span class="text-xs text-gray-400">고른 자재 {{ picked.size }}</span>
+            <span class="text-xs text-gray-400">고른 자재 {{ picked.length }}</span>
         </div>
         <p v-if="errorMsg" class="mb-2 text-xs text-red-500">{{ errorMsg }}</p>
 
-        <div class="flex-1 min-h-0 overflow-auto border rounded" :class="pickedSum.length ? 'max-h-[42vh]' : 'max-h-[60vh]'">
-            <table class="w-full table-fixed min-w-[1052px] text-xs">
-                <colgroup>
-                    <col class="w-8">
-                    <col class="w-36">
-                    <col class="w-[120px]">
-                    <col class="w-[180px]">
-                    <col class="w-24">
-                    <col>
-                    <col class="w-20">
-                    <col class="w-20">
-                    <col class="w-20">
-                    <col class="w-20">
-                </colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0">
-                    <tr>
-                        <th class="px-2 py-1.5"><input type="checkbox" class="accent-blue-600" :checked="allPicked" :disabled="!pickable.length" @change="toggleAll" /></th>
-                        <th class="px-2 py-1.5 text-left">수주</th>
-                        <th class="px-2 py-1.5 text-left">고객</th>
-                        <th class="px-2 py-1.5 text-left">제품</th>
-                        <th class="px-2 py-1.5">납기</th>
-                        <th class="px-2 py-1.5 text-left">자재</th>
-                        <th class="px-2 py-1.5 text-right">필요 수량</th>
-                        <th class="px-2 py-1.5 text-right">발주됨</th>
-                        <th class="px-2 py-1.5 text-right">남은 수량</th>
-                        <th class="px-2 py-1.5 text-right">현재고</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="loading"><td colspan="10" class="px-2 py-6 text-center text-gray-400">불러오는 중…</td></tr>
-                    <tr v-else-if="!rows.length"><td colspan="10" class="px-2 py-6 text-center text-gray-400">발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )</td></tr>
-                    <tr v-for="r in rows" v-else :key="keyOf(r)" class="border-t" :class="inForm(r) ? 'text-gray-400' : 'hover:bg-blue-50 cursor-pointer'" @click="toggle(r)">
-                        <td class="px-2 py-1 text-center">
-                            <input type="checkbox" class="accent-blue-600" :checked="picked.has(keyOf(r))" :disabled="inForm(r)" @click.stop="toggle(r)" />
-                        </td>
-                        <td class="px-2 py-1 whitespace-nowrap">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span></td>
-                        <td class="px-2 py-1 truncate" :title="r.partner_name">{{ r.partner_name }}</td>
-                        <td class="px-2 py-1 truncate" :title="`${r.product_name} [${r.product_code}]`">{{ r.product_name }} <span class="text-gray-400">[{{ r.product_code }}]</span> · {{ fmtNum(r.order_qty) }}</td>
-                        <td class="px-2 py-1 text-center">{{ r.due_date }}</td>
-                        <td class="px-2 py-1">
-                            {{ r.item_name }} <span class="text-gray-400">[{{ r.item_code }}]</span>
-                            <span v-if="r.item_spec" class="shrink-0 whitespace-nowrap ml-1 px-1 rounded bg-gray-100 text-gray-600">{{ r.item_spec }}</span>
-                            <span v-if="inForm(r)" class="ml-1 text-[11px]">( 담음 )</span>
-                            <span v-if="r.via" class="block text-[11px] text-gray-400 truncate" :title="`경유 · ${r.via}`">경유 · {{ r.via }}</span>
-                        </td>
-                        <td class="px-2 py-1 text-right">{{ fmtNum(r.need_qty) }} <span class="text-gray-400">{{ r.spec_unit }}</span></td>
-                        <td class="px-2 py-1 text-right">{{ fmtNum(r.ordered_qty) }}</td>
-                        <td class="px-2 py-1 text-right font-semibold" :class="r.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(r.remain_qty) }}</td>
-                        <td class="px-2 py-1 text-right" :class="r.stock_qty < r.remain_qty ? 'text-amber-600' : 'text-gray-500'">{{ fmtNum(r.stock_qty) }}</td>
-                    </tr>
-                </tbody>
-            </table>
+        <div class="flex gap-3 min-h-0">
+            <div class="flex-1 min-w-0 overflow-auto border rounded" :class="boxH">
+                <PickTable :columns="columns" :rows="rows" :row-key="keyOf" :picked="pickedKeys" :row-disabled="inForm" :loading="loading"
+                    loading-text="불러오는 중…" min-width="min-w-[1052px]"
+                    empty-text="발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )" @row-click="pick">
+                    <template #cell-order_no="{ row: r }">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span></template>
+                    <template #cell-product="{ row: r }">{{ r.product_name }} <span class="text-gray-400">[{{ r.product_code }}]</span> · {{ fmtNum(r.order_qty) }}</template>
+                    <template #cell-item="{ row: r }">
+                        {{ r.item_name }} <span class="text-gray-400">[{{ r.item_code }}]</span>
+                        <span v-if="r.item_spec" class="shrink-0 whitespace-nowrap ml-1 px-1 rounded bg-gray-100 text-gray-600">{{ r.item_spec }}</span>
+                        <span v-if="inForm(r)" class="ml-1 text-[11px]">( 담음 )</span>
+                        <span v-if="r.via" class="block text-[11px] text-gray-400 truncate" :title="`경유 · ${r.via}`">경유 · {{ r.via }}</span>
+                    </template>
+                    <template #cell-need_qty="{ row: r }">{{ fmtNum(r.need_qty) }} <span class="text-gray-400">{{ r.spec_unit }}</span></template>
+                </PickTable>
+            </div>
+            <PickedList class="w-72 shrink-0" :class="boxH" :items="picked" :item-key="keyOf" @remove="unpick" @clear="picked = []">
+                <template #item="{ item: r }">
+                    <p class="truncate font-medium" :title="`${r.item_code} ${r.item_name}`">{{ r.item_code }} <span class="font-normal text-gray-600">{{ r.item_name }}</span></p>
+                    <p class="truncate text-gray-400" :title="`${r.order_no} #${r.line_no} · ${r.partner_name ?? ''}`">{{ r.order_no }} #{{ r.line_no }} · 남은 <b class="text-gray-700">{{ fmtNum(r.remain_qty) }}</b> {{ r.spec_unit }}</p>
+                </template>
+            </PickedList>
         </div>
         <p class="mt-1 text-xs text-gray-400">수량은 남은 소요로 채웁니다( 고칠 수 있음 ). 현재고는 참고용입니다 — 같은 재고를 여러 수주가 나눠 쓰므로 빼지 않습니다. 대체 자재는 대상이 아닙니다. 반제품은 그 BOM 의 자재로 펼쳐 보여 줍니다.</p>
 
@@ -110,19 +82,20 @@
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
-            <BaseButton variant="secondary" size="sm" :disabled="!picked.size" title="수주 품목마다 따로 ( 수량 = 그 수주의 남은 소요 )" @click="apply(false)">담기 ( {{ picked.size }} )</BaseButton>
-            <BaseButton variant="primary" size="sm" :disabled="!picked.size" title="자재마다 하나 ( 수량 = 남은 소요 합 − 현재고 · 수주는 출처로 )" @click="apply(true)">합쳐서 담기 ( 자재 {{ pickedSum.length }} )</BaseButton>
+            <BaseButton variant="secondary" size="sm" :disabled="!picked.length" title="수주 품목마다 따로 ( 수량 = 그 수주의 남은 소요 )" @click="apply(false)">담기 ( {{ picked.length }} )</BaseButton>
+            <BaseButton variant="primary" size="sm" :disabled="!picked.length" title="자재마다 하나 ( 수량 = 남은 소요 합 − 현재고 · 수주는 출처로 )" @click="apply(true)">합쳐서 담기 ( 자재 {{ pickedSum.length }} )</BaseButton>
         </ModalFooter>
     </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
-import BaseInput from '@core/Components/Base/BaseInput.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
+import PickedList from '@core/Components/Common/PickedList.vue';
 import { fmtNum } from '@core/Utils/format';
 
 const props = defineProps({
@@ -139,18 +112,31 @@ const includeDone = ref(false);
 const rows        = ref([]);
 const loading     = ref(false);
 const errorMsg    = ref('');
-const picked      = reactive(new Set());
+const picked      = ref([]);   // 오른쪽 「선택한 것」 ( 줄 그대로 — 다시 찾아도 남는다 · 담은 줄은 고를 수 없음 )
 
 const keyOf  = (r) => `${r.sales_order_line_idx}:${r.item_idx}`;
 const inForm = (r) => props.existing.includes(keyOf(r));
-const pickable = computed(() => rows.value.filter(r => !inForm(r)));
-const allPicked = computed(() => pickable.value.length > 0 && pickable.value.every(r => picked.has(keyOf(r))));
+const pickedKeys = computed(() => picked.value.map(keyOf));
+const boxH = computed(() => pickedSum.value.length ? 'h-[42vh]' : 'h-[60vh]');   // 합계 표가 보이면 위 칸을 줄인다
+
+const columns = [
+    { key: 'order_no',     label: '수주', width: 'w-36', format: r => `${r.order_no} #${r.line_no}` },
+    { key: 'partner_name', label: '고객', width: 'w-[120px]' },
+    { key: 'product',      label: '제품', width: 'w-[180px]', tip: r => `${r.product_name} [${r.product_code}]` },
+    { key: 'due_date',     label: '납기', width: 'w-24', align: 'center' },
+    { key: 'item',         label: '자재', wrap: true },
+    { key: 'need_qty',     label: '필요 수량', width: 'w-20', align: 'right', tip: r => `${fmtNum(r.need_qty)} ${r.spec_unit ?? ''}`.trim() },
+    { key: 'ordered_qty',  label: '발주됨',   width: 'w-20', align: 'right', format: r => fmtNum(r.ordered_qty) },
+    { key: 'remain_qty',   label: '남은 수량', width: 'w-20', align: 'right', format: r => fmtNum(r.remain_qty),
+      cellClass: r => ['font-semibold', r.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'] },
+    { key: 'stock_qty',    label: '현재고',   width: 'w-20', align: 'right', format: r => fmtNum(r.stock_qty),
+      cellClass: r => r.stock_qty < r.remain_qty ? 'text-amber-600' : 'text-gray-500' },
+];
 
 // 고른 줄 → 자재별 ( 남은 소요 합 · 현재고 · 필요 발주 ) — 참고용 ( 11-24 )
 const pickedSum = computed(() => {
     const by = new Map();
-    for (const r of rows.value) {
-        if (!picked.has(keyOf(r))) continue;
+    for (const r of picked.value) {
         let g = by.get(r.item_idx);
         if (!g) by.set(r.item_idx, g = { item_idx: r.item_idx, item_code: r.item_code, item_name: r.item_name, item_spec: r.item_spec, spec_unit: r.spec_unit,
             lines: 0, orders: [], remain: 0, stock: Number(r.stock_qty) || 0 });
@@ -161,16 +147,6 @@ const pickedSum = computed(() => {
     return [...by.values()].map(g => ({ ...g, remain: Math.round(g.remain * 1e6) / 1e6, need: Math.max(0, Math.round((g.remain - g.stock) * 1e6) / 1e6) }))
         .sort((a, b) => String(a.item_code).localeCompare(String(b.item_code)));
 });
-
-function toggle(r) {
-    if (inForm(r)) return;
-    const k = keyOf(r);
-    picked.has(k) ? picked.delete(k) : picked.add(k);
-}
-function toggleAll() {
-    if (allPicked.value) pickable.value.forEach(r => picked.delete(keyOf(r)));
-    else pickable.value.forEach(r => picked.add(keyOf(r)));
-}
 
 async function load() {
     loading.value  = true;
@@ -183,7 +159,6 @@ async function load() {
             include_done: includeDone.value ? 1 : undefined,
         } });
         rows.value = data.rows ?? [];
-        [...picked].forEach(k => { if (!rows.value.some(r => keyOf(r) === k)) picked.delete(k); });
     } catch (e) {
         errorMsg.value = '수주 자재를 불러오지 못했습니다.';
     } finally {
@@ -192,8 +167,12 @@ async function load() {
 }
 onMounted(load);
 
+function pick(r) {
+    if (!inForm(r) && !pickedKeys.value.includes(keyOf(r))) picked.value.push(r);
+}
+const unpick = (r) => { picked.value = picked.value.filter(x => keyOf(x) !== keyOf(r)); };
 function apply(merged = false) {
-    props.onPick?.(rows.value.filter(r => picked.has(keyOf(r))), merged);
+    props.onPick?.([...picked.value], merged);
     emit('close');
 }
 </script>

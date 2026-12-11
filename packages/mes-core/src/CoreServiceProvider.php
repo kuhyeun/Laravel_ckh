@@ -69,7 +69,7 @@ class CoreServiceProvider extends ServiceProvider {
             $service = new AttachmentService();
             $service->register('item', 'Config/ItemManage', Item::class);
             $service->register('partner', 'Config/PartnerManage', Partner::class);
-            $service->register('sales_order', ['Order/SalesOrderManage', 'Document/CertManage'], SalesOrder::class);   // 성적서 관리 [수주] 탭에서도 ( 12-01 · 같은 파일 )
+            $service->register('sales_order', ['Order/SalesOrderManage', 'Document/CertManage', 'Order/RepairOrderManage'], SalesOrder::class);   // 성적서 관리 [수주] 탭에서도 ( 12-01 · 같은 파일 )
             $service->register('purchase_order', 'Purchase/PurchaseOrderManage', PurchaseOrder::class);
             // 입고 줄 ( 성적서 등 ) — 검사 전에도 붙인다. 입고검사 · 입고관리 어느 쪽 권한으로도
             $service->register('receipt_line', ['Quality/IncomingInspection', 'Purchase/ReceiptManage'], StockTxnLine::class);

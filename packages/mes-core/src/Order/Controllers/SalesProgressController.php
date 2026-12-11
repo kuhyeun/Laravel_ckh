@@ -263,6 +263,7 @@ class SalesProgressController extends Controller {
         return [
             'sales_order_idx' => $o->sales_order_idx,
             'order_no'        => $o->order_no,
+            'is_repair'       => $o->isRepair(),   // 현물수정 표시 ( 12-09 )
             'order_date'      => $o->order_date?->toDateString(),
             'partner_name'    => $o->partner_name,
             'order_name'      => $o->order_name,

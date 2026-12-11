@@ -125,6 +125,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             Route::post('/cancelInput', [OpResultController::class, 'cancelInput'])->name('cancelInput');
             Route::post('/complete', [OpResultController::class, 'complete'])->name('complete');
             Route::post('/completeAll', [OpResultController::class, 'completeAll'])->name('completeAll');   // 모든 공정 완료 ( 11-12 )
+            Route::post('/repairWip', [OpResultController::class, 'repairWip'])->name('repairWip');         // 현물 전환 ( 12-09 · 취소는 현물수정관리 )
             Route::post('/issueSave', [MaterialIssueController::class, 'save'])->name('issueSave');
             Route::post('/issueExtraAdd', [MaterialIssueController::class, 'extraAdd'])->name('issueExtraAdd');           // BOM 외 자재 줄 ( 11-13 )
             Route::post('/issueExtraRemove', [MaterialIssueController::class, 'extraRemove'])->name('issueExtraRemove');

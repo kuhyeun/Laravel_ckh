@@ -57,7 +57,7 @@ class ResetTransactionsCommand extends Command {
         // 클레임
         'claim', 'claim_line',
         // 검사 · 불량
-        'inspection', 'defect', 'inspection_lot', 'inspection_measure',
+        'inspection', 'defect', 'nonconform_action', 'inspection_lot', 'inspection_measure',
         // 설비 · 계측기 점검 기록 · 공구 입출 ( 12-02 — 대상 설비 · 계측기 · 공구 자체는 기준정보라 남김 )
         'equipment_check', 'gauge_check', 'tool_txn',
         // 알림 ( 받은 알림 — 사용자별 받기 설정 notification_pref 는 남김 )

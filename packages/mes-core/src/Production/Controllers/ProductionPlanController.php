@@ -84,7 +84,7 @@ class ProductionPlanController extends Controller {
     public function orderLines(Request $request) {
         $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30', 'item_idx' => 'nullable|integer', 'exclude_plan_idx' => 'nullable|integer']);
         $planned = DB::table('production_plan_source as s')->join('production_plan as p', 'p.production_plan_idx', '=', 's.production_plan_idx')
-            ->where('p.status', '!=', 'CANCELED')
+            ->where('p.status', '!=', 'CANCELED')->whereNull('p.rework_action_idx')   // 부적합품 재생산은 세지 않는다 ( 12-09 )
             ->when($v['exclude_plan_idx'] ?? null, fn ($q, $id) => $q->where('p.production_plan_idx', '!=', $id))
             ->groupBy('s.sales_order_line_idx')->selectRaw('s.sales_order_line_idx, SUM(s.qty) qty')->pluck('qty', 'sales_order_line_idx');
 
@@ -126,6 +126,9 @@ class ProductionPlanController extends Controller {
             'start_date'                     => 'required|date_format:Y-m-d',
             'end_date'                       => 'required|date_format:Y-m-d',
             'remark'                         => 'nullable|string|max:200',
+            'rework'                         => 'nullable|array',   // 부적합품 처리에서 만드는 계획 ( 12-09 · 새로 생산만 )
+            'rework.defect_idx'              => 'required_with:rework|integer',
+            'rework.action'                  => 'required_with:rework|in:REMAKE',
         ], [
             'sources.required' => '수주 품목이나 품목을 하나 이상 담으세요.',
             'sources.min'      => '수주 품목이나 품목을 하나 이상 담으세요.',
@@ -234,6 +237,7 @@ class ProductionPlanController extends Controller {
             'sales_order_line_idx' => $l->sales_order_line_idx,
             'sales_order_idx'      => $l->sales_order_idx,
             'order_no'             => $l->order?->order_no,
+            'is_repair'            => $l->order?->isRepair() ?? false,   // 현물수정 ( 12-09 )
             'line_no'              => $l->line_no,
             'partner_name'         => $l->order?->partner?->partner_name,
             'due_date'             => $l->due_date?->toDateString(),
@@ -326,6 +330,7 @@ class ProductionPlanController extends Controller {
                 'directed_qty'        => $d,
                 'remain_qty'          => max(0, round((float) $p->qty - $d, 6)),
                 'remark'              => $p->remark,
+                'is_rework'           => (bool) $p->rework_action_idx,   // 부적합품 재생산 ( 12-09 )
                 'item_idx'            => $p->item_idx,
                 'item_code'           => $p->item?->item_code,
                 'item_name'           => $p->item?->item_name,

@@ -56,17 +56,22 @@ class WorkOrderService {
             throw ValidationException::withMessages(['status' => [WorkOrder::STATUSES[$wo->status] . ' 상태의 작업지시는 고칠 수 없습니다.']]);
         }
         if ($wo && $wo->status === 'RUN') {
-            return [$this->saveRunning($wo, $data), []];
+            return $this->saveRunning($wo, $data);
         }
 
         $wo       = $wo ?? new WorkOrder();
         $errors   = [];
         $warnings = [];
 
+        // 부적합품 처리로 만드는 지시 ( 12-09 · 새로 생산 ) — 수주 지시 수량에 세지 않는다
+        $nc     = app(\MesCore\Quality\Services\NonconformService::class);
+        $rework = $nc->context($data, $wo);
+
         // 품목 : 제품 대분류 · 사용 중 ( 수정할 때 원래 품목이면 통과 )
         $item = Item::find($data['item_idx']);
         $sameItem = $wo->exists && (int) $wo->item_idx === (int) $data['item_idx'];
-        if (!$item || (!$sameItem && ($item->item_type !== 'PRODUCT' || $item->is_use !== 'Y'))) {
+        //   현물품( REPAIR · 12-09 )은 지시 품목이 아니라 현물수정 지시의 자재
+        if (!$item || (!$sameItem && ($item->item_type !== 'PRODUCT' || $item->item_kind === Item::KIND_REPAIR || $item->is_use !== 'Y'))) {
             $errors['item_idx'] = ['작업지시할 수 있는 품목이 아닙니다. ( 제품 대분류의 사용 중 품목 )'];   // E_WO_ITEM_NOT_PRODUCT
         }
 
@@ -90,30 +95,7 @@ class WorkOrderService {
         $ops          = array_values($data['ops']);
         $processes    = Process::whereIn('process_idx', array_column($ops, 'process_idx'))->get()->keyBy('process_idx');
         $routingLines = RoutingLine::whereIn('routing_line_idx', array_filter(array_column($ops, 'routing_line_idx')))->get()->keyBy('routing_line_idx');
-        $candidates   = ProcessEquipment::whereIn('process_idx', $processes->keys())->get()->groupBy('process_idx');
-        foreach ($ops as $i => $op) {
-            $proc = $processes->get($op['process_idx']);
-            if (!$proc) {
-                $errors["ops.{$i}.process_idx"] = ['공정을 찾을 수 없습니다.'];
-                continue;
-            }
-            // 공정 기간 ( 시작 ~ 기한 · 11-27 )
-            if (!empty($op['start_date']) && !empty($op['due_date']) && $op['start_date'] > $op['due_date']) {
-                $errors["ops.{$i}.due_date"] = ['공정 시작이 기한보다 늦습니다.'];
-            }
-            // 설비 여러 개 ( 11-25 ) — 모두 그 공정의 설비 후보여야 한다 · 같은 설비 두 번 X
-            $eqList = self::opEquipments($op);
-            if (count($eqList) !== count(array_unique($eqList))) {
-                $errors["ops.{$i}.equipment_idx"] = ['같은 설비가 두 번 있습니다.'];
-            }
-            foreach ($eqList as $eq) {
-                if (!($candidates->get($proc->process_idx) ?? collect())->contains('equipment_idx', $eq)) {
-                    $errors["ops.{$i}.equipment_idx"] = ['그 공정의 설비 후보가 아닙니다.'];   // E_WO_EQUIP
-                    break;
-                }
-            }
-            // 초 · 중 · 종 ( 11-18 ) : 생산 공정의 옵션 — 안 켜도 된다
-        }
+        $errors      += $this->checkOps($ops);
 
         // 수주 연결
         $sources = array_values($data['sources'] ?? []);
@@ -134,7 +116,7 @@ class WorkOrderService {
                 continue;
             }
             $remain = $this->remainingQty($line, $wo->work_order_idx);
-            if ((float) $s['qty'] > $remain) {
+            if (!$rework && (float) $s['qty'] > $remain) {
                 $warnings[] = "{$line->order->order_no} #{$line->line_no} : 남은 지시 수량( " . $this->num(max(0, $remain)) . ' )보다 많이 담았습니다. ( 초과 생산 )';   // E_WO_SOURCE_OVER — 경고
             }
             $sumSrc += (float) $s['qty'];
@@ -187,6 +169,9 @@ class WorkOrderService {
                 $warnings[] = "{$plan->plan_no} : 계획의 남은 수량( " . $this->num(max(0, $left)) . ' )보다 많이 지시합니다.';   // W_WO_OVER_PLAN
             }
         }
+        if ($rework) {
+            $errors += $nc->check($rework, (int) $data['item_idx'], (float) $data['target_qty'], $sources, $wo, 'target_qty');
+        }
 
         if ($errors) {
             throw ValidationException::withMessages($errors);
@@ -194,8 +179,10 @@ class WorkOrderService {
 
         // 경고
         // 자재 원본 : 수주에서 온 지시 = 첫 수주 줄의 수주 자재 ( 없으면 품목 BOM ) / 재고 · 수동 = 품목 활성 BOM
+        //   현물수정 수주( 12-09 재설계 4단계 )의 수주 자재 = 현물품 1:1 ( RepairOrderService ) — 자재출고로 현물 출고
         $bom = ($sources ? $this->boms->orderLineBom((int) $sources[0]['sales_order_line_idx']) : null)
             ?? Bom::itemBoms()->where('item_idx', $item->item_idx)->where('is_active', 'Y')->first();
+        $fromRepair = $sources && SalesOrderLine::with('order:sales_order_idx,order_type')->find((int) $sources[0]['sales_order_line_idx'])?->order?->isRepair();
         $bom?->load('lines.substitutes');
         if ($issued) {
             if ($bom?->bom_idx !== $wo->bom_idx) {
@@ -208,7 +195,7 @@ class WorkOrderService {
         // 원자재출고 공정 없음 : 자재가 있는 지시면 알린다 ( 막지 않음 — 11-11 )
         //   출고는 자재출고 화면에서 따로 · 출고 전에도 첫 공정 진행 · 완료 때 덜 나간 자재 확인이 없다
         $hasMaterials = $issued || ($bom && $bom->lines->isNotEmpty());
-        if ($hasMaterials && !$processes->contains(fn (Process $p) => $p->isRmOut())) {
+        if ($hasMaterials && !$fromRepair && !$processes->contains(fn (Process $p) => $p->isRmOut())) {   // 현물수정은 원자재출고 없이 자재출고로
             $warnings[] = '공정에 원자재출고가 없습니다. 자재는 자재출고 화면에서 따로 출고하세요.';   // W_WO_NO_RM_OUT
         }
         if ($data['due_date'] < $data['start_date']) {
@@ -224,7 +211,7 @@ class WorkOrderService {
         // 이력 비교 기준 : 고치기 전 공정 ( 처음이면 불러온 라우팅 )
         $beforeOps = $wo->exists ? WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->get() : null;
 
-        $saved = DB::transaction(function () use ($wo, $sheet, $data, $item, $rule, $ops, $routingLines, $sources, $source, $bom, $issued, $beforeOps) {
+        $saved = DB::transaction(function () use ($wo, $sheet, $data, $item, $rule, $ops, $routingLines, $sources, $source, $bom, $issued, $beforeOps, $nc, $rework) {
             // 고치는 지시는 행을 잠근 뒤 다시 확인 ( 자재출고도 같은 행을 잠근다 — 위 검사와 저장 사이에 출고 · 상태 변경이 끼면 막는다 )
             //   끼었는데 그대로 저장하면 자재 줄을 다시 만들면서 출고 기록이 지워진 줄을 가리켰다
             if ($wo->exists) {
@@ -282,6 +269,9 @@ class WorkOrderService {
             $issued ? $this->remapMaterials($wo, $opMap) : $this->copyMaterials($wo, $bom, $opMap);
             $this->syncSources($wo, $sources);
             $this->logOps($wo, $beforeOps, $data['routing_idx'] ?? null);
+            if ($rework) {
+                $nc->attach($rework, $wo, (float) $data['target_qty'], 'target_qty');
+            }
 
             return $wo;
         });
@@ -308,34 +298,86 @@ class WorkOrderService {
         });
     }
 
-    // 수주 줄의 남은 지시 수량 = 줄 수량 − 그 줄을 담은 지시들( 취소 제외 · 지금 고치는 지시 제외 )의 담은 수량
+    // 수주 줄의 남은 지시 수량 = 줄 수량 − 그 줄을 담은 지시들( 취소 제외 · 지금 고치는 지시 · 부적합품 재생산 제외 )의 담은 수량
     public function remainingQty(SalesOrderLine $line, ?int $exceptWo = null): float {
         $directed = (float) WorkOrderSource::where('sales_order_line_idx', $line->sales_order_line_idx)
             ->when($exceptWo, fn ($q) => $q->where('work_order_idx', '!=', $exceptWo))
-            ->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'CANCELED'))
+            ->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'CANCELED')->whereNull('rework_action_idx'))
             ->sum('qty');
         return (float) $line->qty - $directed;
     }
 
     // ---- 내부 ----
 
-    // 진행 중 : 날짜 · 비고 · 실적 기본 수량( 12-08 ) · 공정별 기한 · 작업자만 ( 수량 · 공정 구성은 잠금 — E_WO_LOCKED )
-    private function saveRunning(WorkOrder $wo, array $data): WorkOrder {
+    /**
+     * 진행 중 : 날짜 · 비고 · 실적 기본 수량( 12-08 ) · 공정 ( 품목 · 수량은 잠금 — E_WO_LOCKED )
+     *   공정 ( 12-09 ) : 손댄 공정까지( lockedOpIdxs )는 빼거나 순서를 바꿀 수 없고 기간 · 작업자만 / 그 뒤 공정은 더하기 · 빼기 · 순서 · 설비 모두
+     *   마지막 공정이 바뀌면 ( 뒤 공정을 빼서 시작된 공정에서 마무리 ) — OpResultService::afterOpsEdit 가 입고 · LOT · 완료를 맞춘다
+     * @return array{0: WorkOrder, 1: string[]}
+     */
+    private function saveRunning(WorkOrder $wo, array $data): array {
         if ((float) $data['target_qty'] != (float) $wo->target_qty || (int) $data['item_idx'] !== (int) $wo->item_idx) {
             throw ValidationException::withMessages(['target_qty' => ['진행 중인 작업지시는 품목 · 수량을 바꿀 수 없습니다.']]);
         }
-        DB::transaction(function () use ($wo, $data) {
-            $wo->fill(['start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'remark' => $data['remark'] ?? null, 'run_qty_mode' => ($data['run_qty_mode'] ?? null) ?: $wo->run_qty_mode])->save();
-            $byIdx = collect($data['ops'])->keyBy('work_order_op_idx');
-            foreach ($wo->ops as $op) {
-                if ($row = $byIdx->get($op->work_order_op_idx)) {
-                    $crews = self::opCrews($row);
-                    $op->fill(['start_date' => ($row['start_date'] ?? null) ?: null, 'due_date' => $row['due_date'] ?? null, 'worker_idx' => self::opWorkers($row)[0] ?? null])->save();
-                    $this->syncCrews($op->work_order_op_idx, $crews, true);   // 진행 중 : 설비 줄은 그대로 · 작업자만
+        $warnings = DB::transaction(function () use ($wo, $data) {
+            // 공정실적과 같은 행을 잠근 뒤 다시 읽어 판단 ( 그 사이 실적이 끼면 잠긴 공정이 달라진다 )
+            $locked = WorkOrder::whereKey($wo->work_order_idx)->lockForUpdate()->first();
+            if (!$locked || $locked->status !== 'RUN') {
+                throw ValidationException::withMessages(['status' => ['그 사이 다른 사람이 이 작업지시를 바꿨습니다. 다시 열어 저장하세요.']]);
+            }
+            $before  = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
+            $lockIds = self::lockedOpIdxs($before);
+            $rows    = array_values($data['ops']);
+
+            // 잠긴 공정 : 앞에서부터 그대로 ( 빼기 · 순서 바꾸기 · 사이에 끼우기 X )
+            foreach ($lockIds as $i => $id) {
+                if ((int) ($rows[$i]['work_order_op_idx'] ?? 0) !== $id) {
+                    $op = $before->firstWhere('work_order_op_idx', $id);
+                    throw ValidationException::withMessages(['ops' => [
+                        "시작된 공정( " . \MesCore\Support\OpSeq::name($op->seq, $op->isRmOut(), $op->process?->process_name) . " )까지는 빼거나 순서를 바꾸거나 사이에 공정을 넣을 수 없습니다. 그 뒤 공정만 고치세요.",
+                    ]]);
                 }
             }
+            foreach (array_slice($rows, count($lockIds), null, true) as $i => $row) {
+                if (in_array((int) ($row['work_order_op_idx'] ?? 0), $lockIds, true)) {
+                    throw ValidationException::withMessages(["ops.{$i}.process_idx" => ['시작된 공정이 두 번 있습니다. 다시 열어 저장하세요.']]);
+                }
+            }
+            if ($errors = $this->checkOps($rows, count($lockIds))) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $wo->fill(['start_date' => $data['start_date'], 'due_date' => $data['due_date'], 'remark' => $data['remark'] ?? null, 'run_qty_mode' => ($data['run_qty_mode'] ?? null) ?: $wo->run_qty_mode])->save();
+
+            $routingLines = RoutingLine::whereIn('routing_line_idx', array_filter(array_column($rows, 'routing_line_idx')))->get()->keyBy('routing_line_idx');
+            $opsBefore    = $this->materialOps($wo);
+            $opMap        = $this->syncOps($wo, $rows, $routingLines, $lockIds);
+            $this->remapMaterials($wo, $opMap);   // 진행 중 : 자재 줄은 그대로 ( 출고 · 사용 기록 ) — 투입 지점만
+            $warnings = $this->consumeMoved($wo, $opsBefore);
+            $this->logOps($wo, $before, $wo->routing_idx);
+
+            return array_merge($warnings, app(OpResultService::class)->afterOpsEdit($wo, $before, ($data['finish_warehouse_idx'] ?? null) ?: null));
         });
-        return $wo->fresh(self::FORM_RELATIONS);
+        return [$wo->fresh(self::FORM_RELATIONS), $warnings];
+    }
+
+    // 자재 줄 → 투입 공정 ( 비어 있으면 첫 수량 공정 — MaterialIssueService::consumeForOp 와 같은 규칙 )
+    private function materialOps(WorkOrder $wo): array {
+        $ops   = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->get();
+        $first = $ops->first(fn (WorkOrderOp $o) => $o->isQtyOp())?->work_order_op_idx;
+        return WorkOrderMaterial::where('work_order_idx', $wo->work_order_idx)->where('is_extra', 'N')->get()
+            ->mapWithKeys(fn (WorkOrderMaterial $m) => [$m->work_order_material_idx => (int) ($m->work_order_op_idx ?: $first)])->all();
+    }
+
+    // 투입 공정이 「이미 시작된 공정」으로 옮겨진 자재 : 보유분을 바로 사용처리 ( 시작할 때 했어야 할 일 — 지운 공정의 자재가 첫 수량 공정으로 가는 경우 )
+    private function consumeMoved(WorkOrder $wo, array $before): array {
+        $after    = $this->materialOps($wo);
+        $targets  = array_unique(array_filter(array_map(fn ($k) => ($before[$k] ?? null) !== $after[$k] ? $after[$k] : null, array_keys($after))));
+        $warnings = [];
+        foreach (WorkOrderOp::whereIn('work_order_op_idx', $targets ?: [0])->where('status', '!=', 'WAIT')->get() as $op) {
+            $warnings = array_merge($warnings, app(MaterialIssueService::class)->consumeForOp($wo, $op));
+        }
+        return $warnings;
     }
 
     // ---- 공정 「설비 - 작업자」 묶음 ( 11-25 · MES_1125 #5 ) ----
@@ -440,19 +482,38 @@ class WorkOrderService {
         return $out;
     }
 
-    /** @return array<int,int> routing_line_idx → work_order_op_idx */
-    private function syncOps(WorkOrder $wo, array $ops, $routingLines): array {
+    /**
+     * @param int[] $locked 진행 중 지시의 잠긴 공정 ( 앞쪽 — 기간 · 작업자만 고치고 순번 · 공정 · 설비는 그대로 · 12-09 )
+     * @return array<int,int> routing_line_idx → work_order_op_idx
+     */
+    private function syncOps(WorkOrder $wo, array $ops, $routingLines, array $locked = []): array {
         $existing = WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->get()->keyBy('work_order_op_idx');
         $procs    = Process::whereIn('process_idx', array_column($ops, 'process_idx'))->get()->keyBy('process_idx');   // 한 번에 ( 전에는 공정마다 )
         $keep     = [];
         $map      = [];
         // 순번 : 원자재출고를 뺀 공정 10 · 20 … / 원자재출고는 그 사이 ( 11-26 · OpSeq )
         $seqs     = \MesCore\Support\OpSeq::assign(array_map(fn ($r) => (bool) $procs->get($r['process_idx'])?->isRmOut(), array_values($ops)));
+        // 잠긴 공정은 순번을 그대로 두므로 ( 예전 규칙으로 매긴 지시 ) 뒤 공정이 그보다 커지게 민다
+        if ($locked) {
+            $lastSeq = (int) $existing->get(end($locked))->seq;
+            $shift   = max(0, $lastSeq - $seqs[count($locked) - 1]);
+            $seqs    = array_map(fn ($s) => $s + $shift, $seqs);
+        }
 
         foreach (array_values($ops) as $n => $row) {
             $op = (!empty($row['work_order_op_idx']) && $existing->has($row['work_order_op_idx']))
                 ? $existing->get($row['work_order_op_idx'])
                 : new WorkOrderOp(['work_order_idx' => $wo->work_order_idx]);
+            if ($op->exists && in_array((int) $op->work_order_op_idx, $locked, true)) {
+                $op->fill(['start_date' => ($row['start_date'] ?? null) ?: null, 'due_date' => ($row['due_date'] ?? null) ?: null, 'worker_idx' => self::opWorkers($row)[0] ?? null])->save();
+                $this->syncCrews($op->work_order_op_idx, self::opCrews($row), true);   // 설비 줄은 그대로 · 작업자만
+                $keep[] = $op->work_order_op_idx;
+                if ($op->routing_line_idx && $rl = RoutingLine::find($op->routing_line_idx)) {
+                    $map[$rl->routing_line_idx] = $op->work_order_op_idx;
+                    if ($rl->source_routing_line_idx) $map[$rl->source_routing_line_idx] ??= $op->work_order_op_idx;
+                }
+                continue;
+            }
             $rl   = !empty($row['routing_line_idx']) ? $routingLines->get($row['routing_line_idx']) : null;
             $proc = $procs->get($row['process_idx']);
             $ifl  = $this->isIfl($proc);
@@ -600,6 +661,60 @@ class WorkOrderService {
             $keep[] = (int) $s['sales_order_line_idx'];
         }
         WorkOrderSource::where('work_order_idx', $wo->work_order_idx)->whereNotIn('sales_order_line_idx', $keep ?: [0])->delete();
+    }
+
+    // 공정 줄 검사 — 공정 · 기간 · 설비 후보 ( $from : 이 순번부터만 — 진행 중 지시는 시작 안 된 뒤 공정만 )
+    private function checkOps(array $ops, int $from = 0): array {
+        $errors     = [];
+        $processes  = Process::whereIn('process_idx', array_column($ops, 'process_idx'))->get()->keyBy('process_idx');
+        $candidates = ProcessEquipment::whereIn('process_idx', $processes->keys())->get()->groupBy('process_idx');
+        foreach ($ops as $i => $op) {
+            if ($i < $from) continue;
+            $proc = $processes->get($op['process_idx']);
+            if (!$proc) {
+                $errors["ops.{$i}.process_idx"] = ['공정을 찾을 수 없습니다.'];
+                continue;
+            }
+            // 공정 기간 ( 시작 ~ 기한 · 11-27 )
+            if (!empty($op['start_date']) && !empty($op['due_date']) && $op['start_date'] > $op['due_date']) {
+                $errors["ops.{$i}.due_date"] = ['공정 시작이 기한보다 늦습니다.'];
+            }
+            // 설비 여러 개 ( 11-25 ) — 모두 그 공정의 설비 후보여야 한다 · 같은 설비 두 번 X
+            $eqList = self::opEquipments($op);
+            if (count($eqList) !== count(array_unique($eqList))) {
+                $errors["ops.{$i}.equipment_idx"] = ['같은 설비가 두 번 있습니다.'];
+            }
+            foreach ($eqList as $eq) {
+                if (!($candidates->get($proc->process_idx) ?? collect())->contains('equipment_idx', $eq)) {
+                    $errors["ops.{$i}.equipment_idx"] = ['그 공정의 설비 후보가 아닙니다.'];   // E_WO_EQUIP
+                    break;
+                }
+            }
+            // 초 · 중 · 종 ( 11-18 ) : 생산 공정의 옵션 — 안 켜도 된다
+        }
+        return $errors;
+    }
+
+    /**
+     * 진행 중 지시의 잠긴 공정 ( 12-09 ) — 처음부터 「손댄 공정」 중 마지막 것까지 ( 그 사이의 시작 안 된 공정도 잠근다 — 사이에 끼우기 X )
+     *   손댄 공정 = 대기가 아님 · 실적( 취소 포함 ) · 작업 세션 · 불량 · 외주 발주 · 출고 · 재공 이력 · 공정검사 기록이 있음
+     * @return int[] work_order_op_idx ( 순서대로 )
+     */
+    public static function lockedOpIdxs($ops): array {
+        $ops = collect($ops)->sortBy('seq')->values();
+        $ids = $ops->pluck('work_order_op_idx')->all();
+        if (!$ids) return [];
+        $used = collect();
+        foreach (['work_order_op_run', 'work_order_op_session', 'defect', 'subcon_order_line', 'subcon_issue', 'wip_txn'] as $t) {
+            $used = $used->merge(DB::table($t)->whereIn('work_order_op_idx', $ids)->distinct()->pluck('work_order_op_idx'));
+        }
+        $used = $used->merge(DB::table('inspection')->where('ref_type', 'work_order_op')->whereIn('ref_idx', $ids)->distinct()->pluck('ref_idx'))
+            ->map(fn ($v) => (int) $v)->flip();
+        $last = -1;
+        foreach ($ops as $i => $o) {
+            if ($o->status !== 'WAIT' || (float) $o->qty > 0 || $used->has((int) $o->work_order_op_idx)) $last = $i;
+        }
+        return $ops->take($last + 1)->pluck('work_order_op_idx')->map(fn ($v) => (int) $v)->all();
     }
 
     // 초 · 중 · 종 검사를 붙일 수 있는 공정 ( 생산 · 설비생산 — Process::isIfl )

@@ -2,7 +2,7 @@
      - 검색 : 공통 검색바( CMP-02 ) — 기간( 수주일 / 납품일, 기본값은 정책 ) + 검색어 + 고객사 + 상태( 기본 진행 중 )
      - 목록 : 서버 페이징 · 서버 정렬. 한 행 = 수주 한 건, ▸ 로 품목 줄 펼침( 트리, 줄은 함께 내려온다 )
      - 행 클릭( 줄 포함 ) → 수정 모달( SalesOrderForm ) / [+ 등록] → 빈 모달
-     - 체크 → [마감] : 확정 · 미확정 → 완료 / [삭제] : 생산 · 출하가 없으면 지우고, 있으면 취소 ( §6 )
+     - 체크 → [마감] : 확정 · 미확정 → 완료 / [다시 열기] : 완료 → 확정 / [삭제] : 생산 · 출하가 없으면 지우고, 있으면 취소 ( §6 )
      - 엑셀 : 줄 단위로 펼쳐서 검색 조건 전체( export=1 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
@@ -11,6 +11,7 @@
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openModal(null)">+ 등록</BaseButton>
             <BaseButton v-if="canDelete" size="sm" variant="danger" :disabled="!checkedRows.length || busy" @click="deleteChecked">삭제</BaseButton>
             <BaseButton v-if="canWrite" size="sm" variant="secondary" :disabled="!checkedRows.length || busy" @click="closeChecked">마감</BaseButton>
+            <BaseButton v-if="canWrite" size="sm" variant="secondary" :disabled="!checkedRows.length || busy" @click="reopenChecked">다시 열기</BaseButton>
         </div>
 
         <!-- 검색바 ( CMP-02 ) -->
@@ -262,7 +263,7 @@ function openModal(row) {
     );
 }
 
-// ---- 마감 · 삭제 ----
+// ---- 마감 · 다시 열기 · 삭제 ----
 const pickedText = (list) => pickedTextOf(list, 'order_no');
 
 async function closeChecked() {
@@ -271,7 +272,7 @@ async function closeChecked() {
         showFlash('마감할 수 있는 수주( 미확정 · 확정 )가 없습니다.', true);
         return;
     }
-    const result = await showAlert('수주 마감', `선택한 ${pickedText(target)}을 완료 처리합니다.\n수정 화면의 [다시 열기]로 되돌릴 수 있습니다.`, 'question', 'confirm');
+    const result = await showAlert('수주 마감', `선택한 ${pickedText(target)}을 완료 처리합니다.\n[다시 열기]로 되돌릴 수 있습니다.`, 'question', 'confirm');
     if (!result.isConfirmed) return;
 
     await run(async () => {
@@ -280,6 +281,24 @@ async function closeChecked() {
             status: 'CLOSED',
         });
         showFlash(`${data.changed}건을 완료 처리했습니다.`);
+    });
+}
+
+async function reopenChecked() {
+    const target = checkedRows.value.filter(r => r.status === 'CLOSED');
+    if (!target.length) {
+        showFlash('다시 열 수 있는 수주( 완료 )가 없습니다.', true);
+        return;
+    }
+    const result = await showAlert('다시 열기', `선택한 ${pickedText(target)}을 확정 상태로 되돌립니다.`, 'question', 'confirm');
+    if (!result.isConfirmed) return;
+
+    await run(async () => {
+        const { data } = await window.axios.post(route('order.sales.status'), {
+            sales_order_idxs: target.map(r => r.sales_order_idx),
+            status: 'CONFIRMED',
+        });
+        showFlash(`${data.changed}건을 확정 상태로 되돌렸습니다.`);
     });
 }
 

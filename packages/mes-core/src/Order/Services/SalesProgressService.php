@@ -31,7 +31,7 @@ class SalesProgressService {
             ->whereIn('s.sales_order_line_idx', $lineIdxs)
             ->where('w.status', '!=', 'CANCELED')
             ->orderBy('w.wo_no')
-            ->get(['s.sales_order_line_idx', 's.qty', 'w.work_order_idx', 'w.wo_no', 'w.status'])
+            ->get(['s.sales_order_line_idx', 's.qty', 'w.work_order_idx', 'w.wo_no', 'w.status', 'w.rework_action_idx'])
             ->groupBy('sales_order_line_idx');
         $woIdxs = $src->flatten()->pluck('work_order_idx')->unique()->values()->all();
 
@@ -126,7 +126,7 @@ class SalesProgressService {
                 'wo_count'         => $wos->count(),
                 'wo_done'          => $woDone,
                 'wo_label'         => $wos->isEmpty() ? '' : $wos->first()->wo_no . ($wos->count() > 1 ? ' 외 ' . ($wos->count() - 1) . '건' : ''),
-                'directed_qty'     => (float) $wos->sum('qty'),
+                'directed_qty'     => (float) $wos->whereNull('rework_action_idx')->sum('qty'),   // 부적합품 재생산 제외 ( 12-09 )
                 'mat_count'        => $matCnt,
                 'mat_done'         => $matDone,
                 'mat_in_at'        => $lotInAt ? substr($lotInAt, 0, 10) : null,

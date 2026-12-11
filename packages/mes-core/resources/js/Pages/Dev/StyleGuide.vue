@@ -123,6 +123,30 @@
                         </table>
                     </div>
                 </ShowcaseCard>
+                <ShowcaseCard title="PickTable · PickedList — 고르는 얇은 표 ( 줄 누르기 · 오른쪽 선택 목록 · 더 불러오기 — 체크박스 없음 ) · 12-11" :code="code.pickTable" class="mt-4">
+                    <div class="w-full grid md:grid-cols-2 gap-3">
+                        <div>
+                            <p class="mb-1 text-xs text-gray-500">하나 고르기 / 작은 표 : 줄 누르기 = 고르기 · 바로 넣기 ( activeKey 강조 ) · 흐린 줄 = 고를 수 없음 ( rowDisabled )</p>
+                            <div class="border rounded max-h-56 overflow-auto bg-white">
+                                <PickTable :columns="PICK_COLUMNS" :rows="PICK_ROWS.slice(0, 6)" row-key="id" :active-key="pickActive" :row-disabled="r => r.qty <= 0"
+                                    @row-click="r => pickActive = r.id" />
+                            </div>
+                        </div>
+                        <div>
+                            <p class="mb-1 text-xs text-gray-500">큰 창 여러 개 : 줄 누르기 → 오른쪽 PickedList ( 체크박스 없음 ) · 10 개씩 [더 불러오기]</p>
+                            <div class="flex gap-2">
+                                <div class="flex-1 min-w-0 border rounded max-h-56 overflow-auto bg-white">
+                                    <PickTable :columns="PICK_COLUMNS" :rows="PICK_ROWS.slice(0, pickShown)" row-key="id" :picked="pickSel.map(r => r.id)"
+                                        :row-disabled="r => r.qty <= 0" :has-more="pickShown < PICK_ROWS.length" :total="PICK_ROWS.length"
+                                        @row-click="r => pickSel.push(r)" @load-more="pickShown += 10" />
+                                </div>
+                                <PickedList class="w-44 shrink-0 max-h-56" :items="pickSel" item-key="id" :title="r => r.lot" :sub="r => `${r.item} · ${fmtQty(r.qty, 'EA')}`"
+                                    @remove="r => pickSel = pickSel.filter(x => x.id !== r.id)" @clear="pickSel = []" />
+                            </div>
+                            <div class="mt-1 flex justify-end"><BaseButton variant="primary" :disabled="!pickSel.length" @click="showFlash(`${pickSel.length} 개를 넣었습니다. ( 예시 )`); pickSel = []">선택한 것 넣기{{ pickSel.length ? ` ( ${pickSel.length} )` : '' }}</BaseButton></div>
+                        </div>
+                    </div>
+                </ShowcaseCard>
             </section>
 
             <!-- 3. 모달 -->
@@ -424,6 +448,8 @@ import GanttTimeline from '@core/Components/Common/GanttTimeline.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
 import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
 import SpecField from '@core/Components/Common/SpecField.vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
+import PickedList from '@core/Components/Common/PickedList.vue';
 import { thisMonth, addDays, monthLabel as monthLabelOf, shiftMonth as shiftOf } from '@core/Utils/calendar';
 import StyleGuideDemoForm from '@core/Components/Dev/StyleGuideDemoForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -646,6 +672,22 @@ const text     = ref('');
 const num      = ref(0);
 
 // ---- 복사용 코드 ----
+// PickTable 예시 ( 12-11 )
+const PICK_ROWS = Array.from({ length: 23 }, (_, i) => ({
+    id: i + 1, lot: `L2612${String(23 - i).padStart(3, '0')}`, item: `예시 자재 ${(i % 5) + 1}`, wh: i % 2 ? 'A동' : '제1 창고',
+    qty: i % 7 === 3 ? 0 : (i * 13) % 90 + 5, in_at: `2026-12-${String(Math.max(1, 23 - i)).padStart(2, '0')}`, new: i < 2,
+}));
+const PICK_COLUMNS = [
+    { key: 'lot', label: 'LOT', width: 'w-32' },
+    { key: 'item', label: '품목' },
+    { key: 'wh', label: '창고', width: 'w-20' },
+    { key: 'qty', label: '재고', width: 'w-16', align: 'right', format: r => fmtQty(r.qty, 'EA'), cellClass: r => r.qty <= 0 ? '' : 'font-semibold' },
+    { key: 'in_at', label: '입고일', width: 'w-24', align: 'center', cellClass: 'text-gray-500' },
+];
+const pickActive = ref(null);
+const pickSel    = ref([]);   // 오른쪽 PickedList ( 줄 그대로 )
+const pickShown  = ref(10);
+
 const code = {
     // ---- 고르기 · 입력 · 파일 · 일정 ( 12-01 ) ----
     choose: `<PartnerSelect v-model="form.partner_idx" :options="ctx.partners" placeholder="거래처 선택" class="w-full"
@@ -762,6 +804,31 @@ const canDelete = computed(() => page.props.permissions?.[menuCode]?.can_delete 
     </div>
 </div>`,
 
+    pickTable: `<!-- 고르는 얇은 표 : 칸은 columns 로만 · 특별한 칸은 슬롯 #cell-{key} · 스크롤 · 높이 · 테두리는 감싼 div 가 -->
+<div class="border rounded max-h-64 overflow-auto">
+    <PickTable :columns="COLUMNS" :rows="rows" row-key="stock_balance_idx" min-width="min-w-[860px]"
+        :loading="loading" empty-text="고를 재고가 없습니다."
+        :active-key="form.stock_balance_idx" :row-disabled="r => r.qty <= 0" @row-click="pick" />
+</div>
+
+<!-- 큰 창에서 여러 개 : 줄 누르기 → 오른쪽 PickedList ( 체크박스 · [선택한 것 넣기] 표 버튼 없음 ) + 10 개씩 더 불러오기 ( 서버 : offset · limit → rows · total · has_more ) -->
+<div class="flex gap-3 min-h-0">
+    <div class="flex-1 min-w-0 border rounded h-[60vh] overflow-auto">
+        <PickTable :columns="COLUMNS" :rows="rows" row-key="id" :picked="picked.map(r => r.id)" :row-disabled="r => r.added"
+            :has-more="hasMore" :loading-more="loadingMore" :total="total" @row-click="r => picked.push(r)" @load-more="load(false)" />
+    </div>
+    <PickedList class="w-72 shrink-0 h-[60vh]" :items="picked" item-key="id" :title="r => r.item_code" :sub="r => r.item_name"
+        @remove="r => picked = picked.filter(x => x.id !== r.id)" @clear="picked = []" />
+</div>
+<!-- ModalFooter : [선택한 것 줄에 넣기 ( n )] → 한 번에 넣고 닫기 -->
+
+// script
+const COLUMNS = [
+    { key: 'lot_no', label: 'LOT', width: 'w-40', format: r => r.lot_no || '-' },
+    { key: 'item_name', label: '품명', format: r => withSpec(r.item_name, r.item_spec) },   // 너비 없음 = 남는 폭
+    { key: 'qty', label: '재고', width: 'w-24', align: 'right', format: r => fmtQty(r.qty, r.spec_unit),
+      cellClass: r => r.qty < 0 ? 'text-red-500' : '', title: '모든 창고 합' },
+];`,
     thin: `<!-- 패널 아래에 붙는 짧은 목록 : 머리( 제목 · 건수 · 동작 ) + 표( text-xs · 머리줄 sticky ) -->
 <!-- 너비를 정하는 표는 table-fixed + colgroup — 너비는 <col> 에만, 남는 폭을 받는 칸 하나는 너비 없음,
      표에 min-w 를 두고 감싼 div 는 overflow-x-auto. 너비 지정이 없는 단순 표는 자동 배치 그대로 -->

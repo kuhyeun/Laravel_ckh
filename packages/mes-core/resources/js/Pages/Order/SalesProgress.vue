@@ -139,7 +139,7 @@ const qtyOf = (done, total, color, unit = '') => `${tint(color, fmtNum(done))} $
 
 const columns = [
     { header: '수주번호', name: 'order_no', width: 200, sortable: true, className: 'cursor-pointer', lockHide: true,
-      formatter: ({ row }) => row.is_wo ? muted(`└ ${escapeHtml(row.wo_no)}`) : row.is_line ? `${row.order_no} - ${row.line_no}` : row.order_no },
+      formatter: ({ row }) => row.is_wo ? muted(`└ ${escapeHtml(row.wo_no)}`) : row.is_line ? `${row.order_no} - ${row.line_no}` : row.is_repair ? `${row.order_no} ${muted('현물수정')}` : row.order_no },
     { header: '수주일', name: 'order_date', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: ditto(r => r.order_date ?? '') },
     { header: '고객사', name: 'partner_name', width: 130, sortable: true, className: 'cursor-pointer',

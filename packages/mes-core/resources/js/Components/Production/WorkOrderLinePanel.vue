@@ -51,7 +51,7 @@
 
                 <div class="col-span-2">
                     <label class="lbl">품목 <span class="text-red-500">*</span></label>
-                    <ItemPicker v-model="line.item_idx" :remote="{ types: ['PRODUCT'] }" size="md" :disabled="!structEditable" :current="line.savedItem ? { item_name: line.savedItem } : null"
+                    <ItemPicker v-model="line.item_idx" :remote="{ types: ['PRODUCT'] }" size="md" :disabled="!structEditable || !!line.rework" :current="line.savedItem ? { item_name: line.savedItem } : null"
                         @select="row => { if (row) line.savedItem = withSpec(`${row.item_code} ${row.item_name}`, row.spec); }" @update:model-value="onItemChange" />
                     <p v-if="errors.item_idx" class="err">{{ errors.item_idx[0] }}</p>
                     <!-- 출처 생산계획 ( 계획에서 만든 지시 ) -->
@@ -103,7 +103,7 @@
                     <span class="text-xs font-semibold text-gray-500">수주 연결</span>
                     <span class="text-xs text-gray-400">( 분할 · 병합 — 수주 품목마다 이 품목에 담는 수량 )</span>
                     <div class="flex-1"></div>
-                    <BaseButton v-if="structEditable" size="sm" variant="secondary" :disabled="!line.item_idx" @click="openOrderLines">+ 수주 품목</BaseButton>
+                    <BaseButton v-if="structEditable && !line.rework" size="sm" variant="secondary" :disabled="!line.item_idx" @click="openOrderLines">+ 수주 품목</BaseButton>
                 </div>
                 <div class="border rounded overflow-x-auto">
                     <table class="w-full min-w-[832px] table-fixed text-xs">
@@ -119,14 +119,14 @@
                                 <td class="px-2 py-1">{{ s.order_no }} #{{ s.line_no }}</td>
                                 <td class="px-2 py-1 truncate" :title="s.partner_name">{{ s.partner_name }}</td>
                                 <td class="px-2 py-1 text-center">{{ s.due_date }}</td>
-                                <td class="px-2 py-1 text-right">{{ fmt(s.remaining) }}</td>
+                                <td class="px-2 py-1 text-right">{{ line.rework ? '재생산' : fmt(s.remaining) }}</td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!structEditable" />
                                     <p v-if="errors[`sources.${i}.qty`]" class="err">{{ errors[`sources.${i}.qty`][0] }}</p>
-                                    <p v-else-if="num(s.qty) > num(s.remaining)" class="text-[11px] text-amber-600">남은 지시 수량 초과</p>
+                                    <p v-else-if="!line.rework && num(s.qty) > num(s.remaining)" class="text-[11px] text-amber-600">남은 지시 수량 초과</p>
                                 </td>
                                 <td class="px-2 py-1 text-gray-500 truncate" :title="s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : ''">{{ s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : '저장 전' }}</td>
-                                <td class="px-1 text-center"><button v-if="structEditable" type="button" class="text-gray-400 hover:text-red-500" @click="line.sources.splice(i, 1)">✕</button></td>
+                                <td class="px-1 text-center"><button v-if="structEditable && !line.rework" type="button" class="text-gray-400 hover:text-red-500" @click="line.sources.splice(i, 1)">✕</button></td>
                             </tr>
                         </tbody>
                     </table>
@@ -156,8 +156,11 @@
                         <tr v-if="!line.ops.length"><td colspan="9" class="px-2 py-4 text-center text-gray-400">품목을 고르면 라우팅의 공정이 채워집니다. [+ 공정]으로 더할 수 있습니다.</td></tr>
                         <tr v-for="(o, i) in line.ops" :key="o._key" class="border-t"
                             :class="dragIndex === i ? 'opacity-40' : ''"
-                            :draggable="structEditable" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
-                            <td class="px-1 text-center text-gray-300" :class="structEditable ? 'cursor-move' : ''">≡</td>
+                            :draggable="opEditable(o)" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
+                            <td class="px-1 text-center text-gray-300" :class="opEditable(o) ? 'cursor-move' : ''">
+                                <LockClosedIcon v-if="isLocked(o)" class="w-3.5 h-3.5 mx-auto text-gray-400" title="시작된 공정 — 빼거나 순서를 바꿀 수 없습니다" />
+                                <template v-else>≡</template>
+                            </td>
                             <td class="px-2 py-1 text-center text-gray-500">{{ seqLabels[i] }}</td>
                             <td class="px-2 py-1">{{ procOf(o)?.process_name }} <span class="text-gray-400 whitespace-nowrap">{{ procOf(o)?.process_code }}</span>
                                 <span v-if="!o.routing_line_idx" class="ml-1 text-[10px] text-blue-600">추가</span>
@@ -169,14 +172,14 @@
                             <td class="px-1.5 py-1">
                                 <div v-for="(c, ci) in o.crews" :key="c._k" class="flex items-center gap-1" :class="ci ? 'mt-1' : ''">
                                     <template v-if="procOf(o)?.equipments?.length">
-                                        <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-28 shrink-0" :disabled="!structEditable" />
+                                        <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-28 shrink-0" :disabled="!opEditable(o)" />
                                         <span class="text-gray-300 shrink-0">-</span>
                                     </template>
                                     <MultiSelect v-model="c.worker_idxs" :options="workerOptions" :first-tag="ci === 0 ? '대표' : ''" placeholder="작업자" empty-text="고를 수 있는 작업자가 없습니다." class="flex-1 min-w-0" :disabled="!runEditable" />
                                     <span v-if="ci === 0 && o.crews.length > 1" class="shrink-0 text-[10px] px-1 rounded bg-blue-50 text-blue-700" title="실적 등록의 기본 설비 · 작업자">대표</span>
-                                    <button v-if="structEditable && o.crews.length > 1" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 설비 빼기" @click="o.crews.splice(ci, 1)">✕</button>
+                                    <button v-if="opEditable(o) && o.crews.length > 1" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 설비 빼기" @click="o.crews.splice(ci, 1)">✕</button>
                                 </div>
-                                <button v-if="structEditable && procOf(o)?.equipments?.length > o.crews.length" type="button" class="mt-1 text-[11px] text-blue-600 hover:underline" @click="o.crews.push(blankCrew())">+ 설비 추가</button>
+                                <button v-if="opEditable(o) && procOf(o)?.equipments?.length > o.crews.length" type="button" class="mt-1 text-[11px] text-blue-600 hover:underline" @click="o.crews.push(blankCrew())">+ 설비 추가</button>
                                 <p v-if="errors[`ops.${i}.equipment_idx`]" class="err">{{ errors[`ops.${i}.equipment_idx`][0] }}</p>
                                 <p v-for="k in crewErrorKeys(i)" :key="k" class="err">{{ errors[k][0] }}</p>
                             </td>
@@ -188,21 +191,26 @@
                             </td>
                             <td class="px-2 py-1 text-center">
                                 <template v-if="isIfl(procOf(o))">
-                                    <input v-for="k in IFL_KEYS" :key="k.key" type="checkbox" class="accent-blue-600 w-4 h-4 mx-1.5 align-middle cursor-pointer" true-value="Y" false-value="N" v-model="o[k.key]" :disabled="!structEditable" :title="`${k.label} 검사 — 판정은 품질관리 > 공정검사에서`" />
+                                    <input v-for="k in IFL_KEYS" :key="k.key" type="checkbox" class="accent-blue-600 w-4 h-4 mx-1.5 align-middle cursor-pointer" true-value="Y" false-value="N" v-model="o[k.key]" :disabled="!opEditable(o)" :title="`${k.label} 검사 — 판정은 품질관리 > 공정검사에서`" />
                                     <p v-if="errors[`ops.${i}.insp_first`]" class="err">{{ errors[`ops.${i}.insp_first`][0] }}</p>
                                 </template>
                             </td>
-                            <td class="px-1 text-center"><button v-if="structEditable" type="button" class="text-gray-400 hover:text-red-500" @click="line.ops.splice(i, 1)">✕</button></td>
+                            <td class="px-1 text-center"><button v-if="opEditable(o)" type="button" class="text-gray-400 hover:text-red-500" @click="line.ops.splice(i, 1)">✕</button></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <div v-if="structEditable" class="flex items-center gap-2 mt-2">
+            <div v-if="opsEditable" class="flex items-center gap-2 mt-2">
                 <!-- 11-25 : 찾기 · 큰 창이 되는 공정 고르기 -->
                 <ProcessPicker v-model="addProcessIdx" :processes="ctx.processes" class="w-64" placeholder="더할 공정" />
                 <BaseButton size="sm" variant="secondary" :disabled="!addProcessIdx" @click="addOp">+ 공정</BaseButton>
                 <span class="text-xs text-gray-400">줄을 끌어 순서를 바꿉니다. 라우팅 원본은 바뀌지 않습니다.</span>
             </div>
+            <!-- 진행 중 ( 12-09 ) : 시작된 공정까지는 잠금 · 그 뒤만 더하기 · 빼기 · 순서 -->
+            <p v-if="line.status === 'RUN' && opsEditable" class="mt-1 text-xs text-gray-500">
+                <LockClosedIcon class="inline w-3.5 h-3.5 -mt-0.5 text-gray-400" /> 시작된 공정( 그 앞 공정 포함 )은 빼거나 순서를 바꿀 수 없습니다. 그 뒤로만 공정을 더하고 빼고 순서를 바꿉니다.
+                뒤 공정을 모두 빼면 시작된 공정에서 마무리합니다 ( 저장할 때 제품 입고 창고를 묻습니다 ).
+            </p>
         </div>
 
         <!-- 자재 -->
@@ -274,6 +282,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { woStatusLabel, woStatusColor, processKindLabel, isIfl, opSeqLabels } from '@core/Components/Production/productionCodes';
 import { usePage } from '@inertiajs/vue3';
+import { LockClosedIcon } from '@heroicons/vue/24/outline';
 const IFL_KEYS = [{ key: 'insp_first', label: '초물' }, { key: 'insp_middle', label: '중물' }, { key: 'insp_last', label: '종물' }];
 import { blankOp, blankCrew, toOps, applyItemDefaults, applyOrderRouting } from '@core/Components/Production/workOrderLine';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
@@ -309,9 +318,16 @@ watch(() => props.errors, (e) => {
     if (first) tab.value = TAB_OF(first);
 });
 
-// 대기면 전부, 진행이면 공정 기한 · 작업자만, 완료 · 취소는 읽기 전용
+// 대기면 전부, 진행이면 공정 기한 · 작업자 + 시작 안 된 뒤 공정( 12-09 ), 완료 · 취소는 읽기 전용
 const structEditable = computed(() => props.canWrite && props.line.status === 'WAIT');
+// 부적합품 재생산( 12-09 ) : 수주 품목이 하나뿐이라 담은 수량은 지시 수량을 따라간다
+watch(() => props.line.target_qty, (v) => { if (props.line.rework && structEditable.value && props.line.sources.length === 1) props.line.sources[0].qty = v; });
 const runEditable    = computed(() => props.canWrite && ['WAIT', 'RUN'].includes(props.line.status));
+// 공정 구성 ( 12-09 ) : 대기 = 전부 / 진행 = 시작된 공정( locked · 서버가 정함 )까지는 잠그고 그 뒤만
+const opsEditable    = computed(() => structEditable.value || (props.canWrite && props.line.status === 'RUN'));
+const isLocked       = (o) => props.line.status === 'RUN' && !!o.locked;
+const opEditable     = (o) => opsEditable.value && !isLocked(o);
+const lockedCount    = computed(() => props.line.ops.filter(isLocked).length);
 const isSaved        = computed(() => !!props.line.work_order_idx);
 
 // ---- 선택지 ----
@@ -371,6 +387,7 @@ const dragIndex = ref(null);
 function dropOn(i) {
     const from = dragIndex.value;
     if (from === null || from === i) return;
+    if (i < lockedCount.value) { dragIndex.value = null; return; }   // 시작된 공정 사이 · 앞으로는 못 옮긴다
     const [moved] = props.line.ops.splice(from, 1);
     props.line.ops.splice(i, 0, moved);
     dragIndex.value = null;

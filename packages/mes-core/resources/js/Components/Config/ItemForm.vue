@@ -45,10 +45,10 @@
                 <BaseInput v-model="form.item_name" class="w-full" :disabled="!canWrite" />
             </FormField>
             <FormField label="대분류" required :error="errors.item_type">
-                <BaseSelect v-model="form.item_type" :options="typeOptions" class="w-full" :disabled="!canWrite" @update:model-value="onTypeChange" />
+                <BaseSelect v-model="form.item_type" :options="typeOptions" class="w-full" :disabled="!canWrite || isRepair" @update:model-value="onTypeChange" />
             </FormField>
             <FormField v-if="!isSet" label="소분류" required :error="errors.item_kind">
-                <BaseSelect v-model="form.item_kind" :options="kindOptions" class="w-full" :disabled="!canWrite" />
+                <BaseSelect v-model="form.item_kind" :options="kindOptions" class="w-full" :disabled="!canWrite || isRepair" />
             </FormField>
             <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) · 라벨 옆 Φ 복사 ( SpecField ) -->
             <SpecField v-model="form.spec" :error="errors.spec" :can-create="canWrite" :disabled="!canWrite" />
@@ -677,7 +677,9 @@ async function loadFormData() {
 
 onMounted(loadFormData);
 
-const kindOptions = computed(() => ITEM_KINDS[form.item_type] ?? []);
+// 현물품( REPAIR · 12-09 ) : 자동으로 만든 품목 — 소분류는 고르지 않고 보이기만 ( 대분류 · 소분류 잠금 )
+const isRepair    = computed(() => form.item_kind === 'REPAIR');
+const kindOptions = computed(() => isRepair.value ? [{ value: 'REPAIR', label: '현물' }] : (ITEM_KINDS[form.item_type] ?? []));
 // 대분류 선택지 ( onlyTypes 를 주면 그것만 — 수주에서 등록하는 품목은 제품만 )
 const typeOptions = computed(() => props.onlyTypes ? ITEM_TYPES.filter(t => props.onlyTypes.includes(t.value)) : ITEM_TYPES);
 

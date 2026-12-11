@@ -7,7 +7,9 @@ use MesCore\Quality\Controllers\ProcessInspectionController;
 use MesCore\Quality\Controllers\DefectHistoryController;
 use MesCore\Quality\Controllers\InspectionDefectController;
 use MesCore\Quality\Controllers\EquipmentDefectController;
-use MesCore\Quality\Controllers\InspectionReportController;use MesCore\Auth\Middleware\MenuAuth;
+use MesCore\Quality\Controllers\InspectionReportController;
+use MesCore\Quality\Controllers\NonconformController;
+use MesCore\Auth\Middleware\MenuAuth;
 use MesCore\Auth\Middleware\UserAuth;
 
 // 품질 ( config('mes.modules') 의 Quality ) 엔드포인트
@@ -70,6 +72,14 @@ Route::prefix('quality')->name('quality.')->middleware([UserAuth::class])->group
         Route::get('/formData', [InspectionDefectController::class, 'formData'])->name('formData');
         Route::get('/list', [InspectionDefectController::class, 'list'])->name('list');
         Route::get('/summary', [InspectionDefectController::class, 'summary'])->name('summary');
+    });
+
+    // 부적합품 처리 ( Quality/NonconformManage · 6012 · 12-09 ) — 재생산은 작업지시 · 생산계획 저장이 맡는다
+    Route::prefix('nonconform')->name('nonconform.')->middleware(MenuAuth::class . ':Quality/NonconformManage,can_read')->group(function() {
+        Route::get('/list', [NonconformController::class, 'list'])->name('list');
+        Route::get('/show/{defectIdx}', [NonconformController::class, 'show'])->whereNumber('defectIdx')->name('show');
+        Route::post('/scrap', [NonconformController::class, 'scrap'])->middleware(MenuAuth::class . ':Quality/NonconformManage,can_write')->name('scrap');
+        Route::post('/cancel', [NonconformController::class, 'cancel'])->middleware(MenuAuth::class . ':Quality/NonconformManage,can_delete')->name('cancel');
     });
 
     // 설비별 불량분석 ( Quality/EquipmentDefect · 6009 · 조회만 )

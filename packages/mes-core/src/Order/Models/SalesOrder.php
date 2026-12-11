@@ -32,8 +32,13 @@ class SalesOrder extends Model {
     // 커스텀 컬럼 예비 슬롯 ( 화면 입력은 Phase 2 )
     const SLOTS = ['ext_c01', 'ext_c02', 'ext_c03', 'ext_n01', 'ext_n02', 'ext_d01', 'ext_d02'];
 
+    // 구분 ( 12-09 ) — 현물수정은 현물수정관리( RepairOrderController )에서만 고친다
+    const TYPE_NORMAL = 'NORMAL';
+    const TYPE_REPAIR = 'REPAIR';
+
     protected $fillable = [
         'order_no',
+        'order_type',
         'order_date',
         'partner_idx',
         'manager_name',
@@ -48,6 +53,7 @@ class SalesOrder extends Model {
     ];
 
     protected $attributes = [
+        'order_type'      => self::TYPE_NORMAL,
         'status'          => 'CONFIRMED',
         'approval_status' => 'NONE',
         'total_amount'    => 0,
@@ -69,6 +75,18 @@ class SalesOrder extends Model {
         static::updating(function (self $m) {
             $m->update_account_idx = Auth::id();
         });
+    }
+
+    public function scopeNormal($query) {
+        return $query->where('sales_order.order_type', self::TYPE_NORMAL);
+    }
+
+    public function scopeRepair($query) {
+        return $query->where('sales_order.order_type', self::TYPE_REPAIR);
+    }
+
+    public function isRepair(): bool {
+        return $this->order_type === self::TYPE_REPAIR;
     }
 
     public function partner() {

@@ -91,13 +91,13 @@ class SalesOrderLine extends Model {
             ->sum('qty');
     }
 
-    // 이 줄을 담은 작업지시( 취소 제외 )의 담은 수량 합
-    public function directedQty(): float {
+    // 이 줄을 담은 작업지시( 취소 제외 )의 담은 수량 합 — $rework = false 면 부적합품 재생산( 12-09 )을 뺀다 ( 남은 지시 수량 계산 )
+    public function directedQty(bool $rework = true): float {
         if (!$this->sales_order_line_idx) {
             return 0;
         }
         return (float) WorkOrderSource::where('sales_order_line_idx', $this->sales_order_line_idx)
-            ->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'CANCELED'))
+            ->whereHas('workOrder', fn ($q) => $q->where('status', '!=', 'CANCELED')->when(!$rework, fn ($w) => $w->whereNull('rework_action_idx')))
             ->sum('qty');
     }
 
@@ -129,6 +129,7 @@ class SalesOrderLine extends Model {
         }
         return WorkOrderSource::where('sales_order_line_idx', $id)->exists()
             || \MesCore\Shipment\Models\ShipmentLine::where('sales_order_line_idx', $id)->exists()
+            || \Illuminate\Support\Facades\DB::table('production_plan_source')->where('sales_order_line_idx', $id)->exists()   // 생산계획도 restrictOnDelete ( 12-09 )
             || \Illuminate\Support\Facades\DB::table('purchase_order_line_source')->where('sales_order_line_idx', $id)->exists();
     }
 

@@ -41,6 +41,7 @@
                     <span class="text-xs font-semibold text-gray-500">품목 리스트 <span class="text-red-500">*</span></span>
                     <span v-if="groups.length > 1" class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 {{ groups.length }}건</span>
                     <span v-else class="text-xs text-gray-400">( {{ form.sources.length }} ) · 계획 수량 <b class="text-gray-700">{{ fmtNum(totalQty) }}</b> {{ unit }}</span>
+                    <span v-if="isRework" class="text-xs px-1 rounded bg-amber-50 text-amber-700">부적합품 재생산</span>
                     <span v-if="directed > 0" class="text-xs text-gray-400">· 지시됨 {{ fmtNum(directed) }} ( 담긴 품목은 바꿀 수 없고 수량만 )</span>
                     <div class="flex-1"></div>
                     <template v-if="!readonly && canChangeLines">
@@ -146,10 +147,12 @@ import { toLinePayload } from '@core/Components/Config/routingLines';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
+import { todayYmd } from '@core/Utils/calendar';
 import { withSpec, fmtNum } from '@core/Utils/format';
 
 const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
+    rework:     { type: Object,   default: null },    // 부적합품 처리에서 ( 12-09 ) : { defect_idx, row } — 그 불량의 재생산 계획 · 담긴 품목은 바꿀 수 없다
     presetDate: { type: String,   default: '' },      // 달력 빈 칸을 눌러 열면 그 날짜
     canWrite:   { type: Boolean,  default: false },
     canDelete:  { type: Boolean,  default: false },
@@ -169,7 +172,8 @@ const form = reactive({
 const item     = ref(null);   // 품목 ( 첫 줄 )
 const directed = ref(0);
 const readonly = computed(() => !props.canWrite || form.status === 'CANCELED');
-const canChangeLines = computed(() => directed.value <= 0);
+const isRework       = ref(!!props.rework);
+const canChangeLines = computed(() => directed.value <= 0 && !isRework.value);
 const itemLabel = computed(() => item.value ? withSpec(`${item.value.item_code} ${item.value.item_name}`, item.value.item_spec) : '');
 const unit      = computed(() => item.value?.spec_unit ?? '');
 const totalQty  = computed(() => form.sources.reduce((a, s) => a + (Number(s.qty) || 0), 0));
@@ -336,7 +340,12 @@ onMounted(async () => {
             });
             item.value     = { item_idx: p.item_idx, item_code: p.item_code, item_name: p.item_name, item_spec: p.item_spec, spec_unit: p.spec_unit };
             directed.value = p.directed_qty ?? 0;
+            isRework.value = !!p.is_rework;
             loadSetup();
+        } else if (props.rework) {
+            form.start_date ||= todayYmd();
+            form.end_date   ||= form.start_date;
+            addRows([{ ...props.rework.row, directed_qty: 0 }]);
         }
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '계획을 찾을 수 없습니다. 새로고침하세요.' : '계획을 불러오지 못했습니다.';
@@ -355,6 +364,7 @@ async function save() {
             start_date: form.start_date || null,
             end_date: form.end_date || null,
             remark: form.remark || null,
+            ...(props.rework && !isEdit.value ? { rework: { defect_idx: props.rework.defect_idx, action: 'REMAKE' } } : {}),
         });
         props.onSaved?.(data.plan, data.warnings ?? [], data.plans ?? []);
         emit('close');

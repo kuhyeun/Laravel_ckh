@@ -7,6 +7,7 @@
      - 취소 : [줄 취소] 대기 줄 하나 / [지시서 취소] 모든 줄이 대기일 때 전부 ( 저장 안 한 줄은 ✕ 로 지움 )
      - 수주에서 열면( prefill ) 그 수주 줄을 담은 줄 하나짜리 지시서
      - 생산계획에서 열면( prefill.lines ) 계획마다 줄 하나 ( 출처 계획 · 그 계획의 수주 줄 · 남은 계획 수량 ) · 착수 = 가장 이른 시작일 · 기한 = 가장 늦은 완료 예정일
+     - 부적합품 처리에서 열면( prefill.rework · 12-09 ) 그 불량의 수정 · 재생산 지시 — 품목 · 수주는 바꿀 수 없다
      - 반제품 함께 지시 ( 기본 켬 · 11-10 ) : 완제품 줄을 담으면 BOM 의 하위 반제품( 만드는 것만 · 깊은 것부터 ) 재고 지시 줄을 그 위에 → 줄 번호 1 반제품 · 2 완제품
        반제품 재고가 충분하면 체크를 끄거나 그 줄만 ✕ · 수량은 완제품 1개당 × 완제품 수량 ( 손대지 않으면 따라간다 ) · 재고 부족 경고는 없다 ( 자재출고에서 막힌다 )
        저장하면 반제품 지시에 부모( 그 완제품 지시 — parent_work_order_idx )가 남는다 ( 이력 · 수주 수량과 무관 ) → 다시 열어도 '0N 완제품 용'
@@ -92,6 +93,7 @@
                         </div>
                         <div class="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
                             <!-- 지시 수량 + 단위 · LOT ( 12-02 · 실제 LOT 번호가 있을 때만 — 실적마다 생기는 방식은 표시 안 함 ) -->
+                            <span v-if="l.rework" class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50 text-amber-700">재생산</span>
                             <span class="shrink-0">{{ l.target_qty ? `${fmt(l.target_qty)} ${l.spec_unit || ''}`.trim() : '—' }}</span>
                             <span v-if="l.lot_no && l.lot_no !== '실적마다 생성'" class="min-w-0 truncate" :title="`LOT ${l.lot_no}`">LOT {{ l.lot_no }}</span>
                             <span class="ml-auto shrink-0 whitespace-nowrap font-semibold" :style="{ color: woStatusColor(l.status) }">{{ woStatusLabel(l.status) }}</span>
@@ -154,7 +156,8 @@ import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
-import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting } from '@core/Components/Production/workOrderLine';
+import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting, finishInfo } from '@core/Components/Production/workOrderLine';
+import Swal from 'sweetalert2';
 import { fmtNum } from '@core/Utils/format';
 
 const props = defineProps({
@@ -177,7 +180,7 @@ const current  = computed(() => lines.value[selected.value] ?? null);
 const sheetEditable = computed(() => props.canWrite && ['WAIT', 'RUN'].includes(sheet.status));
 
 // ---- 선택지 ( 줄 패널과 함께 ) ----
-const ctx = reactive({ routings: [], processes: [], workers: [], lot: { enabled: true, rules: [] }, issueUrl: null, runQtyDefault: '' });
+const ctx = reactive({ routings: [], processes: [], workers: [], warehouses: [], lot: { enabled: true, rules: [] }, issueUrl: null, runQtyDefault: '' });
 const lotRuleMissing = computed(() => ctx.lot.enabled && !ctx.lot.rules.length && !lines.value.some(l => l.lot_no));
 
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
@@ -304,7 +307,7 @@ watch(() => lines.value.map(l => `${l._key}:${l.target_qty}`).join(','), () => {
 
 // ---- 수주 줄 ( 모든 품목 ) ----
 // 병합 대상 : 같은 품목 · 대기 · 수주를 담은 줄 중 공정 순서가 같은 줄 ( 공정이 다른 수주 줄 · 재고 지시 줄은 새 줄로 )
-const mergeTarget = (l) => lines.value.find(x => Number(x.item_idx) === Number(l.item_idx) && x.status === 'WAIT' && x.sources.length && sameRouting(x, l));
+const mergeTarget = (l) => lines.value.find(x => Number(x.item_idx) === Number(l.item_idx) && x.status === 'WAIT' && !x.rework && x.sources.length && sameRouting(x, l));
 // 채울 빈 줄 : 저장 전 · 품목 미선택 · 수주 연결 없음 ( 기본으로 만든 줄 ) — 고른 줄이 비었으면 그 줄, 아니면 첫 빈 줄
 const isEmptyLine = (x) => !x.work_order_idx && !x.item_idx && !x.sources.length;
 const emptyLine = () => (lines.value[selected.value] && isEmptyLine(lines.value[selected.value])) ? lines.value[selected.value] : lines.value.find(isEmptyLine);
@@ -443,7 +446,7 @@ onMounted(async () => {
         if (isEdit.value) reqs.push(window.axios.get(route('production.workOrder.show', sheet.sheet_idx)));
         const [fd, show] = await Promise.all(reqs);
         Object.assign(ctx, {
-            routings: fd.data.routings ?? [], processes: fd.data.processes ?? [], workers: fd.data.workers ?? [],
+            routings: fd.data.routings ?? [], processes: fd.data.processes ?? [], workers: fd.data.workers ?? [], warehouses: fd.data.warehouses ?? [],
             lot: fd.data.lot ?? { enabled: true, rules: [] }, issueUrl: fd.data.issue_url ?? null,
             runQtyDefault: fd.data.run_qty_default ?? '',
         });
@@ -468,6 +471,7 @@ onMounted(async () => {
                 line.sources    = (p.sources ?? []).map(s => ({ ...s, qty: String(s.qty) }));
                 line.production_plan_idx = p.production_plan_idx ?? null;
                 line.plan_no    = p.plan_no ?? '';
+                line.rework     = p.rework ?? null;
                 built.push(line);
                 parts.set(line._key, d?.semi_parts);
             }
@@ -489,11 +493,51 @@ onMounted(async () => {
     }
 });
 
+// ---- 진행 중 지시를 시작된 공정에서 마무리 ( 12-09 ) — 저장 전에 한 번 묻는다 ( 실적이 있으면 입고 창고 ) ----
+const WH_KEY = 'mes.opResult.warehouse';   // 공정실적 완료창과 같은 기억
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function confirmFinish(l) {
+    const f = finishInfo(l);
+    l._finishWh = null;
+    if (!f) return true;
+    const name = ctx.processes.find(p => Number(p.process_idx) === Number(f.op.process_idx))?.process_name ?? '';
+    const notes = [
+        `<b>${escHtml(l.wo_no)}</b> : ${escHtml(name)} 이 마지막 공정이 됩니다.`,
+        f.qty > 0 ? `지금까지의 실적 <b>${fmtNum(f.qty)}</b> 을 제품으로 입고합니다.</br>( 공정 LOT의 경우 제품 LOT 번호로 변경됩니다 )` : '앞으로 이 공정의 실적은 바로 제품으로 입고됩니다.',
+        f.allDone ? '남은 공정이 모두 완료되어 <b>작업지시도 완료</b>합니다.' : '',
+        '입고처리가 된 후에는 현재 마지막 공정 뒤에 다른 공정을 추가할 수 없습니다.',
+    ].filter(Boolean);
+    let saved = '';
+    try { saved = localStorage.getItem(WH_KEY) ?? ''; } catch (e) { /* 무시 */ }
+    const def = saved || (ctx.warehouses[0]?.warehouse_idx ?? '');
+    const select = `<label style="display:block;text-align:left;font-size:13px;color:#6b7280;margin:12px 0 4px">입고 창고 <span style="color:#ef4444">*</span></label>`
+        + `<select id="wo-finish-wh" class="base-select w-full"><option value="">창고 선택</option>`
+        + ctx.warehouses.map(w => `<option value="${escHtml(w.warehouse_idx)}"${String(w.warehouse_idx) === String(def) ? ' selected' : ''}>${escHtml(w.label ?? w.name)}</option>`).join('') + '</select>';
+    const r = await showAlert('시작된 공정에서 마무리', '', 'question', 'confirm', {
+        html: `<div style="font-size:14px;line-height:1.6">${notes.map(t => `<div>${t}</div>`).join('')}</div>` + (f.qty > 0 ? select : ''),
+        confirmButtonText: '저장', focusConfirm: false,
+        preConfirm: () => {
+            const wh = f.qty > 0 ? document.getElementById('wo-finish-wh')?.value ?? '' : '';
+            if (f.qty > 0 && !wh) { Swal.showValidationMessage('입고 창고를 고르세요.'); return false; }
+            return wh;
+        },
+    });
+    if (!r.isConfirmed) return false;
+    if (r.value) {
+        l._finishWh = r.value;
+        try { localStorage.setItem(WH_KEY, String(r.value)); } catch (e) { /* 무시 */ }
+    }
+    return true;
+}
+
 // ---- 저장 ----
 async function save() {
-    saving.value = true; errors.value = {}; errorMsg.value = '';
     // 완료 · 취소 줄은 보내지 않는다 ( 서버도 건드리지 않음 ) — 보낸 순서로 오류 키( lines.{n} )가 오므로 화면 순번과 맞춘다
     const sent = lines.value.map((l, i) => ({ l, i })).filter(({ l }) => !['DONE', 'CANCELED'].includes(l.status));
+    for (const { l } of sent) {
+        if (!(await confirmFinish(l))) return;
+    }
+    saving.value = true; errors.value = {}; errorMsg.value = '';
     try {
         const payload = {
             sheet_idx:   sheet.sheet_idx,

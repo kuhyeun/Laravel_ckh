@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use MesCore\Order\Controllers\RepairOrderController;
+use MesCore\Order\Controllers\RepairStockController;
 use MesCore\Order\Controllers\SalesOrderController;
 use MesCore\Order\Controllers\SalesProgressController;
 use MesCore\Auth\Middleware\UserAuth;
@@ -39,6 +41,37 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
 
         Route::middleware($delete)->group(function() {
             Route::post('/delete', [SalesOrderController::class, 'delete'])->name('del');
+        });
+    });
+
+    // 현물수정관리 ( Order/RepairOrderManage · 2005 · 12-09 )
+    Route::prefix('repair')->name('repair.')->controller(RepairOrderController::class)->group(function() {
+        Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_read')->group(function() {
+            Route::get('/list', 'list')->name('list');
+            Route::get('/show/{orderIdx}', 'show')->whereNumber('orderIdx')->name('show');
+            Route::get('/formData', 'formData')->name('formData');
+            Route::get('/itemRouting/{itemIdx}', 'itemRouting')->whereNumber('itemIdx')->name('itemRouting');
+            Route::get('/stockBoard', 'stockBoard')->name('stockBoard');   // 현물 재고 표 ( 12-11 · 등록 창 )
+        });
+        Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_write')->group(function() {
+            Route::post('/save', 'save')->name('save');
+            Route::post('/status', 'status')->name('status');
+        });
+        Route::post('/delete', 'delete')->middleware(MenuAuth::class . ':Order/RepairOrderManage,can_delete')->name('del');
+    });
+
+    // 현물수정관리 [현물 입고] 탭 ( 12-09 · 2단계 ) — 제품 재고 → 현물품 · 돌아온 출하품 → 현물품
+    Route::prefix('repair/stock')->name('repair.stock.')->controller(RepairStockController::class)->group(function() {
+        Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_read')->group(function() {
+            Route::get('/formData', 'formData')->name('formData');
+            Route::get('/list', 'list')->name('list');
+            Route::get('/lots', 'stockLots')->name('lots');
+            Route::get('/shipped', 'shipped')->name('shipped');
+            Route::get('/workOrders', 'workOrders')->name('workOrders');   // 공정 중 전환 ( 5단계 )
+        });
+        Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_write')->group(function() {
+            Route::post('/save', 'save')->name('save');
+            Route::post('/cancel', 'cancel')->name('cancel');
         });
     });
 

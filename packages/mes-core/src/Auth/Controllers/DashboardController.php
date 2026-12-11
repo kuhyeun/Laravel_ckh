@@ -88,7 +88,7 @@ class DashboardController extends Controller {
 
     // 이번 달 수주 ( 수주일 기준 · 취소 제외 ) — 상태별 건수
     private function monthOrders(Carbon $today): array {
-        $by = DB::table('sales_order')->where('status', '!=', 'CANCELED')
+        $by = DB::table('sales_order')->where('status', '!=', 'CANCELED')->where('order_type', 'NORMAL')   // 현물수정 빼고 ( 수주관리와 같게 · 12-09 )
             ->whereBetween('order_date', [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()])
             ->groupBy('status')->selectRaw('status, COUNT(*) AS c')->pluck('c', 'status');
         return ['total' => (int) $by->sum(), 'draft' => (int) ($by['DRAFT'] ?? 0), 'confirmed' => (int) ($by['CONFIRMED'] ?? 0), 'closed' => (int) ($by['CLOSED'] ?? 0)];

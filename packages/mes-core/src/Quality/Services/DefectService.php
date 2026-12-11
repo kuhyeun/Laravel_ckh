@@ -138,6 +138,7 @@ class DefectService {
     }
 
     public function cancel(Inspection $inspection): void {
+        app(NonconformService::class)->assertCancelable(Defect::where('inspection_idx', $inspection->inspection_idx)->pluck('defect_idx')->all());   // 재생산을 만든 불량 ( 12-09 )
         Defect::where('inspection_idx', $inspection->inspection_idx)->update(['is_canceled' => 'Y']);
     }
 

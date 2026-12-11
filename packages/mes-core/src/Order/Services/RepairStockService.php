@@ -1,0 +1,280 @@
+<?php
+
+namespace MesCore\Order\Services;
+
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use MesCore\Config\Models\Item;
+use MesCore\Config\Models\Warehouse;
+use MesCore\Production\Models\WorkOrder;
+use MesCore\Production\Models\WorkOrderOp;
+use MesCore\Production\Services\OpResultService;
+use MesCore\Production\Services\WorkOrderSheetService;
+use MesCore\Stock\Models\Lot;
+use MesCore\Stock\Models\StockBalance;
+use MesCore\Stock\Models\StockLedger;
+use MesCore\Stock\Models\StockTxn;
+use MesCore\Stock\Models\StockTxnLine;
+use MesCore\Stock\Services\LotService;
+use MesCore\Stock\Services\StockService;
+
+/**
+ * 현물 입고 ( 12-09 · 현물수정 재설계 2단계 · 현물수정관리 [현물 입고] 탭 ) — 전표 IN_REPAIR
+ *
+ *   mode STOCK   : 생산완료품 ( 창고에 있는 제품 A 의 LOT ) → A 를 빼고( − ) 현물품 A-RP 를 넣는다( + ) · 두 줄
+ *                  현물 LOT 의 parent_lot_idx = 원래 A LOT ( LOT 추적이 이어진다 )
+ *        SHIPPED : 출하품 ( 고객에게서 돌아온 물건 ) → 현물품 A-RP 만 넣는다( + ) · 한 줄 · 원래 출하와 잇지 않는다 ( 「출하된 품목 보기」는 참고만 )
+ *        WIP     : 공정 중 ( 5단계 ) — 진행 중 작업지시를 멈추고( 완료 ) 남은 수량을 현물품으로 넣는다( + ) · 한 줄 · 이미 입고된 제품은 A 그대로
+ *                  수량 ≤ 지시 수량 − 제품 입고 · 작업 중 세션이 있으면 막음 · 지시 = 전표 repair_work_order_idx
+ *                  남은 공정은 완료로 ( 미달 사유 「현물 전환 전표번호」 — 취소할 때 이 표시로 되돌린다 )
+ *                  현물 LOT 의 부모 = 지시 LOT( 지시 방식 ) · 마지막 실적 LOT( 실적 방식 ) · 없으면 없음
+ *   현물품 = RepairItemService::itemFor ( 처음이면 품번-RP 로 자동 생성 ) · 새 LOT 출처 REPAIR ( LOT 기능이 꺼져 있으면 LOT 없이 )
+ *   전표 remark = 구분( MODES ) · 줄 remark = 사유( 넣었을 때만 ) · 고객사( partner_idx ) 는 출하품에만 ( 고르면 )
+ *   취소 : 모든 줄 역분개 — 받은 현물 LOT · 창고에 받은 만큼 남아 있어야 ( 현물 LOT 은 재고 0 으로 남는다 ) · 공정 중 전환이면 지시를 다시 연다
+ *   「현물수정 사용」( feature.repair ) 이 꺼져 있으면 막는다
+ */
+class RepairStockService {
+    use \MesCore\Support\FormatsQty;
+
+    public const TXN_TYPE  = 'IN_REPAIR';
+    public const NO_PREFIX = 'RI';
+    public const MODES     = ['STOCK' => '재고 전환', 'SHIPPED' => '출하품 입고', 'WIP' => '공정 중 전환'];
+    public const WIP_MARK  = '현물 전환';   // 멈출 때 남은 공정의 미달 사유 앞말
+
+    private const EPS = 0.000001;
+
+    public function __construct(private StockService $stock, private LotService $lots, private RepairItemService $items) {}
+
+    /**
+     * @param array{mode:string, stock_balance_idx:?int, item_idx:?int, partner_idx:?int, qty:string, warehouse_idx:?int, occurred_at:string, remark:?string} $data
+     * @return array{0: StockTxn, 1: string[]}
+     */
+    public function receive(array $data): array {
+        $this->items->assertEnabled();
+        $mode = $data['mode'] ?? '';
+        if (!isset(self::MODES[$mode])) {
+            throw ValidationException::withMessages(['mode' => ['구분( 재고 전환 · 출하품 입고 · 공정 중 전환 )을 고르세요.']]);
+        }
+        $occurredAt = Carbon::parse($data['occurred_at']);
+        $warnings   = array_filter([$this->stock->checkBackdate($occurredAt)]);
+
+        $txn = DB::transaction(fn () => match ($mode) {
+            'STOCK'   => $this->fromStock($data, $occurredAt),
+            'SHIPPED' => $this->fromShipped($data, $occurredAt),
+            'WIP'     => $this->fromWip($data, $occurredAt),
+        });
+
+        return [$txn, array_values($warnings)];
+    }
+
+    // 생산완료품 — A LOT 재고 − / 현물 LOT +
+    private function fromStock(array $data, Carbon $at): StockTxn {
+        $bal = StockBalance::whereKey((int) ($data['stock_balance_idx'] ?? 0))->lockForUpdate()->first();
+        if (!$bal || (float) $bal->qty <= self::EPS) {
+            throw ValidationException::withMessages(['stock_balance_idx' => ['바꿀 재고를 고르세요. ( 재고가 없으면 새로고침하세요 )']]);
+        }
+        $item = $this->baseItem((int) $bal->item_idx, 'stock_balance_idx');
+        $book = (float) $bal->qty;
+        $qty  = $this->qty($data);
+        if ($qty - $book > self::EPS) {
+            throw ValidationException::withMessages(['qty' => ["재고( {$this->num($book)} )보다 많이 바꿀 수 없습니다."]]);
+        }
+        $toWh = $this->warehouse((int) ($data['warehouse_idx'] ?? 0) ?: (int) $bal->warehouse_idx);
+
+        $src    = $bal->lot_idx ? Lot::find($bal->lot_idx) : null;
+        $repair = $this->items->itemFor($item);
+        $toLot  = $this->newLot($repair, $src, $at, $item->item_code);
+        $toBook = $this->stock->balanceQty($repair->item_idx, (int) $toLot?->lot_idx, $toWh);
+        $note   = ($data['remark'] ?? null) ?: null;
+
+        $txn = $this->header('STOCK', $at, null);
+        $this->line($txn, 1, $item->item_idx, (int) $bal->lot_idx, (int) $bal->warehouse_idx, $book, -$qty, $note, $at);
+        $this->line($txn, 2, $repair->item_idx, (int) $toLot?->lot_idx, $toWh, $toBook, $qty, $note, $at);
+        return $txn;
+    }
+
+    // 출하품 — 현물 LOT + 만
+    private function fromShipped(array $data, Carbon $at): StockTxn {
+        $item   = $this->baseItem((int) ($data['item_idx'] ?? 0), 'item_idx');
+        $qty    = $this->qty($data);
+        if (!(int) ($data['warehouse_idx'] ?? 0)) {
+            throw ValidationException::withMessages(['warehouse_idx' => ['받을 창고를 고르세요.']]);
+        }
+        $toWh   = $this->warehouse((int) $data['warehouse_idx']);
+        $partner = (int) ($data['partner_idx'] ?? 0) ?: null;
+        if ($partner && !DB::table('partner')->where('partner_idx', $partner)->exists()) {
+            throw ValidationException::withMessages(['partner_idx' => ['고객사를 찾을 수 없습니다.']]);
+        }
+
+        $repair = $this->items->itemFor($item);
+        $toLot  = $this->newLot($repair, null, $at, $item->item_code);
+        $toBook = $this->stock->balanceQty($repair->item_idx, (int) $toLot?->lot_idx, $toWh);
+
+        $txn = $this->header('SHIPPED', $at, $partner);
+        $this->line($txn, 1, $repair->item_idx, (int) $toLot?->lot_idx, $toWh, $toBook, $qty, ($data['remark'] ?? null) ?: null, $at);
+        return $txn;
+    }
+
+    // 공정 중 — 진행 중 지시를 멈추고 남은 수량을 현물 LOT + ( 5단계 )
+    private function fromWip(array $data, Carbon $at): StockTxn {
+        $wo = WorkOrder::whereKey((int) ($data['work_order_idx'] ?? 0))->lockForUpdate()->first();
+        if (!$wo || $wo->status !== 'RUN') {
+            throw ValidationException::withMessages(['work_order_idx' => ['진행 중인 작업지시를 고르세요. ( 새로고침하세요 )']]);
+        }
+        $item = $this->baseItem((int) $wo->item_idx, 'work_order_idx');
+        $ops  = WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
+        if (DB::table('work_order_op_session')->whereIn('work_order_op_idx', $ops->pluck('work_order_op_idx'))->whereNull('ended_at')->exists()) {
+            throw ValidationException::withMessages(['work_order_idx' => ["{$wo->wo_no} 에 작업 중인 공정이 있습니다. 작업을 먼저 끝내세요."]]);
+        }
+        $qty  = $this->qty($data);
+        $left = (float) $wo->target_qty - app(OpResultService::class)->receivedQty($wo);
+        if ($qty - $left > self::EPS) {
+            throw ValidationException::withMessages(['qty' => ["지시 수량에서 입고된 제품을 뺀 {$this->num(max(0, $left))} 까지 넣을 수 있습니다."]]);
+        }
+        if (!(int) ($data['warehouse_idx'] ?? 0)) {
+            throw ValidationException::withMessages(['warehouse_idx' => ['받을 창고를 고르세요.']]);
+        }
+        $toWh = $this->warehouse((int) $data['warehouse_idx']);
+
+        $repair = $this->items->itemFor($item);
+        $toLot  = $this->newLot($repair, $this->wipLot($wo, $ops), $at, $item->item_code);
+        $toBook = $this->stock->balanceQty($repair->item_idx, (int) $toLot?->lot_idx, $toWh);
+
+        $txn = $this->header('WIP', $at, null, (int) $wo->work_order_idx);
+        $this->line($txn, 1, $repair->item_idx, (int) $toLot?->lot_idx, $toWh, $toBook, $qty, ($data['remark'] ?? null) ?: null, $at);
+
+        // 지시 멈춤 : 남은 공정 완료( 표시 ) · 지시 완료
+        foreach ($ops->where('status', '!=', 'DONE') as $op) {
+            $op->fill(['status' => 'DONE', 'done_at' => $at, 'short_reason' => self::WIP_MARK . " {$txn->txn_no}"])->save();
+        }
+        $wo->status = 'DONE';
+        $wo->save();
+        app(WorkOrderSheetService::class)->refreshStatus($wo->sheet);
+        return $txn;
+    }
+
+    // 공정 중 전환의 원래 LOT — 지시 LOT( 지시 방식 ) · 가장 뒤 공정의 마지막 실적 LOT( 실적 방식 )
+    private function wipLot(WorkOrder $wo, $ops): ?Lot {
+        $idx = $wo->isRunLot() ? null : $wo->lot_idx;
+        $idx ??= DB::table('work_order_op_run as r')->join('work_order_op as o', 'o.work_order_op_idx', '=', 'r.work_order_op_idx')
+            ->where('o.work_order_idx', $wo->work_order_idx)->where('r.is_canceled', 'N')->whereNotNull('r.lot_idx')
+            ->orderByDesc('o.seq')->orderByDesc('r.run_idx')->value('r.lot_idx');
+        return $idx ? Lot::find($idx) : null;
+    }
+
+    // 공정 중 전환 취소 — 멈춘 지시를 다시 연다 ( 그 전환이 완료로 바꾼 공정만 · 시작했으면 진행 · 아니면 대기 )
+    private function reopenWip(StockTxn $txn): void {
+        $wo = WorkOrder::whereKey($txn->repair_work_order_idx)->lockForUpdate()->first();
+        if (!$wo || $wo->status !== 'DONE') {
+            return;
+        }
+        $ops = WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
+        foreach ($ops->where('short_reason', self::WIP_MARK . " {$txn->txn_no}") as $op) {
+            $started = (float) $op->qty > self::EPS || $op->started_at;
+            $op->fill(['status' => $started ? 'RUN' : 'WAIT', 'done_at' => null, 'short_reason' => null])->save();
+        }
+        $wo->status = $ops->contains(fn (WorkOrderOp $o) => $o->status !== 'WAIT') ? 'RUN' : 'WAIT';
+        $wo->save();
+        app(WorkOrderSheetService::class)->refreshStatus($wo->sheet);
+    }
+
+    public function cancel(int $txnIdx): StockTxn {
+        return DB::transaction(function () use ($txnIdx) {
+            $txn = StockTxn::whereKey($txnIdx)->lockForUpdate()->first();
+            if (!$txn || $txn->txn_type !== self::TXN_TYPE || $txn->status === 'CANCELED') {
+                throw ValidationException::withMessages(['txn' => ['취소할 수 있는 현물 입고가 아닙니다. 새로고침하세요.']]);
+            }
+            // 받은 쪽( + 줄 )에 그만큼 남아 있어야 되돌릴 수 있다 ( 작업지시 자재로 나갔거나 옮겼으면 막힘 )
+            foreach ($txn->lines()->where('pass_qty', '>', 0)->get() as $line) {
+                $have = $this->stock->balanceQty($line->item_idx, $line->lot_idx, $line->warehouse_idx);
+                if ($have + self::EPS < (float) $line->pass_qty) {
+                    $no = $line->lot_idx ? Lot::whereKey($line->lot_idx)->value('lot_no') : Item::whereKey($line->item_idx)->value('item_code');
+                    throw ValidationException::withMessages(['txn' => [
+                        "{$txn->txn_no} : 받은 현물( {$no} )의 재고가 줄어 취소할 수 없습니다. ( 받은 {$this->num((float) $line->pass_qty)} · 현재고 {$this->num($have)} )",
+                    ]]);
+                }
+            }
+            StockLedger::where('stock_txn_idx', $txn->stock_txn_idx)
+                ->whereNull('reverses_idx')->whereNull('reversed_by_idx')->get()
+                ->each(fn (StockLedger $l) => $this->stock->reverse($l, now()));
+            $txn->lines()->update(['line_status' => 'CANCELED']);
+            $txn->fill(['status' => 'CANCELED'])->save();
+            if ($txn->repair_work_order_idx) {
+                $this->reopenWip($txn);
+            }
+            return $txn;
+        });
+    }
+
+    // 원래 품목 — 사용 중 제품 ( 현물품 · 세트 · 공구 · 자재는 안 됨 )
+    private function baseItem(int $itemIdx, string $field): Item {
+        $item = Item::find($itemIdx);
+        if (!$item || $item->is_use !== 'Y') {
+            throw ValidationException::withMessages([$field => ['품목을 고르세요. ( 사용 중 품목 )']]);
+        }
+        if ($item->item_type !== 'PRODUCT') {
+            throw ValidationException::withMessages([$field => ["{$item->item_code} 은 제품이 아니라 현물로 바꿀 수 없습니다."]]);
+        }
+        if ($item->item_kind === Item::KIND_REPAIR) {
+            throw ValidationException::withMessages([$field => ["{$item->item_code} 은 이미 현물품입니다."]]);
+        }
+        return $item;
+    }
+
+    private function qty(array $data): float {
+        $qty = round((float) ($data['qty'] ?? 0), 6);
+        if ($qty <= self::EPS) {
+            throw ValidationException::withMessages(['qty' => ['수량을 넣으세요.']]);
+        }
+        return $qty;
+    }
+
+    private function warehouse(int $whIdx): int {
+        if (!Warehouse::whereKey($whIdx)->where('is_use', 'Y')->exists()) {
+            throw ValidationException::withMessages(['warehouse_idx' => ['받을 창고를 고르세요. ( 사용 중 창고 )']]);
+        }
+        return $whIdx;
+    }
+
+    // 현물 LOT — LOT 기능이 꺼져 있으면 없음( lot_idx 0 )
+    private function newLot(Item $repair, ?Lot $src, Carbon $at, string $baseCode): ?Lot {
+        if (!$this->lots->enabled()) {
+            return null;
+        }
+        return $this->lots->issueChangeLot($repair, $src, $at->format('Y-m-d H:i:s'), null, 'REPAIR', $repair->item_code ?: $baseCode);
+    }
+
+    private function header(string $mode, Carbon $at, ?int $partnerIdx, ?int $woIdx = null): StockTxn {
+        return StockTxn::create([
+            'txn_no'      => $this->stock->nextTxnNo(self::NO_PREFIX, $at),
+            'txn_type'    => self::TXN_TYPE,
+            'occurred_at' => $at,
+            'recorded_at' => now(),
+            'partner_idx' => $partnerIdx,
+            'repair_work_order_idx' => $woIdx,   // 공정 중 전환
+            'status'      => 'DONE',
+            'remark'      => self::MODES[$mode],   // 구분 ( 이력 「구분」 )
+        ]);
+    }
+
+    private function line(StockTxn $txn, int $no, int $itemIdx, int $lotIdx, int $whIdx, float $before, float $delta, ?string $note, Carbon $at): void {
+        $line = StockTxnLine::create([
+            'stock_txn_idx' => $txn->stock_txn_idx,
+            'line_no'       => $no,
+            'item_idx'      => $itemIdx,
+            'lot_idx'       => $lotIdx,
+            'warehouse_idx' => $whIdx,
+            'qty'           => $this->str($before + $delta),   // 뒤 수량 ( LOT 전환 줄과 같게 )
+            'book_qty'      => $this->str($before),
+            'line_status'   => 'DONE',
+            'pass_qty'      => $this->str($delta),
+            'done_at'       => $at,
+            'remark'        => $note !== null ? mb_substr($note, 0, 200) : null,
+        ]);
+        $this->stock->post([
+            'stock_txn_idx' => $txn->stock_txn_idx, 'stock_txn_line_idx' => $line->stock_txn_line_idx,
+            'item_idx' => $itemIdx, 'lot_idx' => $lotIdx, 'warehouse_idx' => $whIdx, 'txn_type' => self::TXN_TYPE,
+        ], $this->str($delta), $at);
+    }
+}

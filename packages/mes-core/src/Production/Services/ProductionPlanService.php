@@ -37,6 +37,9 @@ class ProductionPlanService {
             throw ValidationException::withMessages(['status' => ['취소된 계획은 고칠 수 없습니다.']]);
         }
 
+        $nc     = app(\MesCore\Quality\Services\NonconformService::class);   // 부적합품 처리로 만드는 계획 ( 12-09 ) — 수주 계획 수량에 세지 않는다
+        $rework = $nc->context($data, $plan);
+
         $sources  = array_values($data['sources'] ?? []);
         $itemRows = array_filter($sources, fn ($s) => empty($s['sales_order_line_idx']));   // 수주 없는 품목 줄 ( 12-08 )
         $lineIdxs = array_map(fn ($s) => (int) $s['sales_order_line_idx'], array_values(array_diff_key($sources, $itemRows)));
@@ -90,10 +93,10 @@ class ProductionPlanService {
             }
             // 같은 수주 줄의 다른 계획 몫 + 이 몫 > 수주 수량 → 경고
             $others = (float) ProductionPlanSource::where('sales_order_line_idx', $line->sales_order_line_idx)
-                ->whereHas('plan', fn ($q) => $q->where('status', '!=', 'CANCELED')
+                ->whereHas('plan', fn ($q) => $q->where('status', '!=', 'CANCELED')->whereNull('rework_action_idx')
                     ->when($plan->exists, fn ($w) => $w->where('production_plan_idx', '!=', $plan->production_plan_idx)))
                 ->sum('qty');
-            if ($others + (float) $s['qty'] > (float) $line->qty + 1e-9) {
+            if (!$rework && $others + (float) $s['qty'] > (float) $line->qty + 1e-9) {
                 $warnings[] = "{$label} : 계획 합( " . $this->num($others + (float) $s['qty']) . ' )이 수주 수량( ' . $this->num((float) $line->qty) . ' )보다 많습니다.';   // W_PLAN_OVER
             }
             if ($line->due_date && $data['end_date'] > $line->due_date->toDateString()) {
@@ -123,6 +126,9 @@ class ProductionPlanService {
         if ($total + 1e-9 < $directed) {
             $errors['sources'] = ['이미 지시된 수량( ' . $this->num($directed) . ' )보다 줄일 수 없습니다.'];
         }
+        if ($rework && !$errors) {
+            $errors += $nc->check($rework, $itemIdx, (float) $total, $sources, $plan, 'sources');
+        }
         if ($data['end_date'] < $data['start_date']) {
             $errors['end_date'] = ['완료 예정일이 시작일보다 앞입니다.'];
         }
@@ -130,7 +136,7 @@ class ProductionPlanService {
             throw ValidationException::withMessages($errors);
         }
 
-        DB::transaction(function () use ($plan, $data, $sources, $itemIdx, $total) {
+        DB::transaction(function () use ($plan, $data, $sources, $itemIdx, $total, $nc, $rework) {
             $plan->fill([
                 'item_idx'   => $itemIdx,
                 'qty'        => (string) $total,
@@ -155,6 +161,9 @@ class ProductionPlanService {
                 $keep[] = $row->production_plan_source_idx;
             }
             ProductionPlanSource::where('production_plan_idx', $plan->production_plan_idx)->whereNotIn('production_plan_source_idx', $keep ?: [0])->delete();
+            if ($rework) {
+                $nc->attach($rework, $plan, (float) $total, 'sources');
+            }
         });
 
         return [$plan->fresh(), $warnings];

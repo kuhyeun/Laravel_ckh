@@ -3,6 +3,7 @@
      - 수정 : 출하는 바꿀 수 없다 · 줄 수량 · 내용 · 접수일 · 비고
      - 수량 : 출하 수량 − 다른 클레임 합 까지 ( 서버가 최종 판단 )
      - 출하 없이 등록 ( 11-12 ) : ① 에서 [출하 없이 등록] → 고객사( 선택 ) · 품목 줄을 직접 넣는다 ( 품목 · 수량 · 유형 · 내용 — 출하 수량과 견주지 않음 )
+     - ① 출하 고르기 표 = PickTable ( 12-11 )
      - 첨부 : 저장한 뒤 품목 줄마다 ( 사진 · 고객 문서 — 첨부 대상 claim_line ) — 새로 저장하면 창이 수정 모드로 남아 바로 첨부 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
@@ -17,22 +18,14 @@
                 <BaseButton v-if="canWrite" size="sm" variant="primary" title="출하를 고르지 않고 품목만 넣어 클레임을 등록합니다" @click="startDirect">출하 없이 등록</BaseButton>
             </div>
             <div class="max-h-[420px] overflow-auto border border-gray-200 rounded">
-                <table class="w-full table-fixed text-sm">
-                    <colgroup><col class="w-36"><col class="w-36"><col class="w-40"><col></colgroup>
-                    <thead class="bg-gray-50 text-gray-500 sticky top-0"><tr><th class="px-2 py-1.5 text-left font-normal">출하번호</th><th class="px-2 py-1.5 text-left font-normal">출하 일시</th><th class="px-2 py-1.5 text-left font-normal">고객사</th><th class="px-2 py-1.5 text-left font-normal">품목 ( 출하 수량 )</th></tr></thead>
-                    <tbody>
-                        <tr v-if="!shipments.length"><td colspan="4" class="px-2 py-6 text-center text-gray-400">{{ loading ? '불러오는 중…' : '출하 완료 건이 없습니다.' }}</td></tr>
-                        <tr v-for="s in shipments" :key="s.shipment_idx" class="border-t cursor-pointer hover:bg-blue-50 align-top" @click="pickShipment(s)">
-                            <td class="px-2 py-1.5">{{ s.shipment_no }}</td><td class="px-2 py-1.5">{{ s.shipped_at }}</td>
-                            <td class="px-2 py-1.5 truncate">{{ s.partner_name }}</td>
-                            <td class="px-2 py-1.5">
-                                <p v-for="(it, k) in s.items" :key="k" class="truncate" :title="`${it.item_code} ${it.item_name}`">
-                                    <span class="text-gray-500">{{ it.item_code }}</span> {{ it.item_name }} <span class="text-gray-400">· {{ fmtQty(it.qty, it.spec_unit) }}</span>
-                                </p>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <PickTable :columns="SHIP_COLUMNS" :rows="shipments" row-key="shipment_idx" :loading="loading" loading-text="불러오는 중…"
+                    empty-text="출하 완료 건이 없습니다." :row-class="() => 'align-top'" @row-click="pickShipment">
+                    <template #cell-items="{ row: s }">
+                        <p v-for="(it, k) in s.items" :key="k" class="truncate" :title="`${it.item_code} ${it.item_name}`">
+                            <span class="text-gray-500">{{ it.item_code }}</span> {{ it.item_name }} <span class="text-gray-400">· {{ fmtQty(it.qty, it.spec_unit) }}</span>
+                        </p>
+                    </template>
+                </PickTable>
             </div>
             <div class="modal-foot flex justify-end mt-4 pt-4 border-t"><BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton></div>
         </template>
@@ -153,6 +146,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PickTable from '@core/Components/Common/PickTable.vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
@@ -169,6 +163,14 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import { ymd } from '@core/Utils/calendar';
+
+// ① 출하 고르기 표 ( PickTable · 12-11 ) — 품목 칸은 출하의 품목 줄마다 한 줄 ( 슬롯 · wrap )
+const SHIP_COLUMNS = [
+    { key: 'shipment_no', label: '출하번호', width: 'w-36' },
+    { key: 'shipped_at', label: '출하 일시', width: 'w-36' },
+    { key: 'partner_name', label: '고객사', width: 'w-40' },
+    { key: 'items', label: '품목 ( 출하 수량 )', wrap: true },
+];
 
 const props = defineProps({
     claimIdx:  { type: Number,   default: null },   // 있으면 수정

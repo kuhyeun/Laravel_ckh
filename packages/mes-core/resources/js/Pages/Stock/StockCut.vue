@@ -84,7 +84,7 @@ const columns = [
     { header: '결과 수량', name: 'qty', width: 90, align: 'right', className: 'cursor-pointer', formatter: pick(r => `${r.out_count}건`, r => qtyText(r.qty, r.spec_unit)) },
     { header: '결과 LOT', name: 'lot_no', width: 150, className: 'cursor-pointer', formatter: pick(() => '', r => escapeHtml(r.lot_no)) },
     { header: '창고', name: 'warehouse_name', width: 90, className: 'cursor-pointer', formatter: pick(() => '', r => escapeHtml(r.warehouse_name)) },
-    { header: '메모', name: 'remark', minWidth: 100, className: 'cursor-pointer', formatter: pick(r => escapeHtml(r.remark ?? ''), r => escapeHtml(r.line_remark ?? '')) },
+    // { header: '메모', name: 'remark', minWidth: 100, className: 'cursor-pointer', formatter: pick(r => escapeHtml(r.remark ?? ''), r => escapeHtml(r.line_remark ?? '')) },
     { header: '작업자', name: 'user_name', width: 80, className: 'cursor-pointer', formatter: ditto(r => escapeHtml(r.user_name ?? '')) },
     { header: '상태', name: 'status', width: 60, align: 'center', className: 'cursor-pointer',
       formatter: ({ row }) => row.status === 'CANCELED' ? `<span style="color:${COLORS.gray400}">취소</span>` : `<span style="color:${COLORS.green600};font-weight:600">완료</span>` },

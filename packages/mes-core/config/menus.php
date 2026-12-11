@@ -290,6 +290,17 @@ return [
                 'read_only' => 'Y',
                 'menu_level' => 99,
             ],
+            [
+                // 현물수정관리 ( 12-09 ) — 출하한 품목이 수정하러 돌아온 것 ( 설치된 곳은 migration 000094 )
+                'menu_code' => '2005',
+                'menu_name' => '현물수정관리',
+                'menu_icon' => null,
+                'module_code' => 'Order',
+                'url_path' => '/order/repair',
+                'page_component' => 'Order/RepairOrderManage',
+                'feature_key' => 'feature.repair',   // 시스템 설정 「현물수정 사용」이 켜져야 보인다 ( 12-09 )
+                'menu_level' => 99,
+            ],
         ],
     ],
     [
@@ -728,6 +739,15 @@ return [
                 'menu_icon' => null,
                 'module_code' => 'Quality',
                 'is_display' => 'N',
+                'menu_level' => 99,
+            ],
+            [
+                'menu_code' => '6012',
+                'menu_name' => '부적합품 처리',
+                'menu_icon' => null,
+                'module_code' => 'Quality',
+                'url_path' => '/quality/nonconform',
+                'page_component' => 'Quality/NonconformManage',
                 'menu_level' => 99,
             ],
         ],

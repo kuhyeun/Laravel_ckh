@@ -166,12 +166,12 @@ class ShipmentController extends Controller {
         ]);
     }
 
-    // 수주 줄 고르기 : 그 고객사 · 확정 · 진행 줄 · 남은 출하 > 0 ( 납품일 이른 순 )
+    // 수주 줄 고르기 : 그 고객사( 비우면 전체 · 12-09 ) · 확정 · 진행 줄 · 남은 출하 > 0 ( 납품일 이른 순 )
     public function soLines(Request $request) {
-        $v = $request->validate(['partner_idx' => 'required|integer', 'shipment_idx' => 'nullable|integer']);
-        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,partner_idx,status', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,spec_unit'])
+        $v = $request->validate(['partner_idx' => 'nullable|integer', 'shipment_idx' => 'nullable|integer']);
+        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,order_type,partner_idx,status', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,spec_unit'])
             ->where('line_status', 'OPEN')
-            ->whereHas('order', fn ($q) => $q->where('partner_idx', $v['partner_idx'])->where('status', 'CONFIRMED'))
+            ->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED')->when($v['partner_idx'] ?? null, fn ($p, $id) => $p->where('partner_idx', $id)))
             ->orderBy('due_date')->orderBy('sales_order_line_idx')->get();
         return response()->json(['lines' => $this->soLineRows($lines, $v['shipment_idx'] ?? null)]);
     }
@@ -185,6 +185,7 @@ class ShipmentController extends Controller {
                 'partner_idx'  => $l->order?->partner_idx,
                 'partner_name' => $l->order?->partner?->partner_name,
                 'order_no'     => $l->order?->order_no,
+                'is_repair'    => $l->order?->isRepair() ?? false,   // 현물수정 ( 12-09 )
                 'line_no'      => $l->line_no,
                 'item_idx'     => $l->item_idx,
                 'item_code'    => $l->item?->item_code,
@@ -220,7 +221,7 @@ class ShipmentController extends Controller {
             ->whereIn('tl.lot_idx', $lots)->whereNotNull('tl.work_order_idx')->pluck('tl.work_order_idx')
             ->merge(DB::table('work_order')->whereIn('lot_idx', $lots)->pluck('work_order_idx'))->unique()->values();
         $soLineIdxs = DB::table('work_order_source')->whereIn('work_order_idx', $wos->all() ?: [0])->pluck('sales_order_line_idx')->unique()->values();
-        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,partner_idx,status', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,spec_unit'])
+        $lines = SalesOrderLine::with(['order:sales_order_idx,order_no,order_type,partner_idx,status', 'order.partner:partner_idx,partner_name', 'item:item_idx,item_code,item_name,spec,material,spec_unit'])
             ->whereIn('sales_order_line_idx', $soLineIdxs->all() ?: [0])
             ->where('line_status', 'OPEN')
             ->whereHas('order', fn ($q) => $q->where('status', 'CONFIRMED'))

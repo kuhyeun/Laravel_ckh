@@ -80,7 +80,7 @@ class SalesOrderController extends Controller {
             'status'      => ['nullable', Rule::in(array_merge(['OPEN'], array_keys(SalesOrder::STATUSES)))],
         ], [], ['from' => '시작일', 'to' => '종료일']);
 
-        $query = SalesOrder::query()
+        $query = SalesOrder::normal()   // 현물수정은 현물수정관리에서 ( 12-09 )
             ->select('sales_order.*')
             ->addSelect([
                 'partner_name'  => Partner::select('partner_name')->whereColumn('partner.partner_idx', 'sales_order.partner_idx'),
@@ -99,7 +99,7 @@ class SalesOrderController extends Controller {
     }
 
     public function show(int $orderIdx) {
-        $order = SalesOrder::with(['partner', 'lines.item'])->find($orderIdx);
+        $order = SalesOrder::normal()->with(['partner', 'lines.item'])->find($orderIdx);
         if (!$order) {
             return response()->json(['message' => 'NotFound'], 404);
         }
@@ -137,7 +137,7 @@ class SalesOrderController extends Controller {
 
     public function save(Request $request) {
         $idx   = $request->input('sales_order_idx');
-        $order = $idx ? SalesOrder::find($idx) : null;
+        $order = $idx ? SalesOrder::normal()->find($idx) : null;
         if ($idx && !$order) {
             return response()->json(['message' => 'NotFound'], 404);
         }
@@ -194,7 +194,7 @@ class SalesOrderController extends Controller {
             'sales_order_idxs.*' => 'integer',
         ]);
 
-        $orders = SalesOrder::with('lines')->whereIn('sales_order_idx', $v['sales_order_idxs'])->get();
+        $orders = SalesOrder::normal()->with('lines')->whereIn('sales_order_idx', $v['sales_order_idxs'])->get();
         if ($orders->isEmpty()) {
             return response()->json(['message' => 'NotFound'], 404);
         }
@@ -222,7 +222,7 @@ class SalesOrderController extends Controller {
             'status'             => 'required|in:CLOSED,CONFIRMED',
         ]);
 
-        $orders = SalesOrder::whereIn('sales_order_idx', $v['sales_order_idxs'])->get();
+        $orders = SalesOrder::normal()->whereIn('sales_order_idx', $v['sales_order_idxs'])->get();
         if ($orders->isEmpty()) {
             return response()->json(['message' => 'NotFound'], 404);
         }
@@ -239,7 +239,7 @@ class SalesOrderController extends Controller {
     // 날짜만 고치기 ( 완료 수주의 [수정] · 11-25 ) — 수주일 order_date · 줄 납품일 due_{줄 IDX}. 상태 · 번호 · 수량은 그대로
     public function editDate(Request $request) {
         $v     = $request->validate(['sales_order_idx' => 'required|integer']);
-        $order = SalesOrder::find($v['sales_order_idx']);
+        $order = SalesOrder::normal()->find($v['sales_order_idx']);
         if (!$order) {
             return response()->json(['message' => 'NotFound'], 404);
         }
@@ -407,7 +407,7 @@ class SalesOrderController extends Controller {
                 'line_status'          => $l->line_status,
                 'locked'               => $l->hasDownstream(),
                 'min_qty'              => $l->minQty(),
-                'directed_qty'         => $l->directedQty(),   // 작업지시에 담긴 수량 ( 수주 창의 [작업지시] )
+                'directed_qty'         => $l->directedQty(false),   // 작업지시에 담긴 수량 ( 수주 창의 [작업지시] )
                 'work_orders'          => $l->directedWorkOrders(),   // 담은 작업지시 ( 있으면 그 지시를 연다 · 11-25 )
                 'remark'               => $l->remark,
                 'routing'              => $this->routingPayload($l),
