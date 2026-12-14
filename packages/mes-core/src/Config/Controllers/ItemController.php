@@ -33,6 +33,12 @@ use Illuminate\Validation\ValidationException;
 //     item.routing_idx = ② · 미사용 처리하면 ② 도 미사용
 class ItemController extends Controller {
     use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
+    use \MesCore\Http\Concerns\RespondsWithList;  // 서버 페이징 · 정렬 · 엑셀 ( 12-14 · page 없으면 예전처럼 { items } )
+
+    // 같은 값끼리 순서 고정 ( 페이지마다 흔들리지 않게 )
+    protected function listTieBreaker(): ?string {
+        return 'item_idx';
+    }
 
     public function __construct(private RoutingService $routings, private BomService $boms, private SpecCodeService $specs) {}
 
@@ -57,6 +63,7 @@ class ItemController extends Controller {
     ];
 
     // 목록 : 검색어( 품번·품명 ) + 대분류 + 사용 여부( Y / N / 전체 )
+    //   page 가 오면 서버 페이징 { rows, total, page, perPage } · export=1 이면 엑셀 전체 · 둘 다 없으면 { items } ( 다른 화면 호환 )
     public function list(Request $request) {
         $validated = $request->validate([
             'keyword'   => 'nullable|string|max:100',
@@ -64,7 +71,7 @@ class ItemController extends Controller {
             'is_use'    => 'nullable|in:Y,N',
         ]);
 
-        $items = Item::query()
+        $query = Item::query()
             ->where('item_type', '!=', Item::TYPE_TOOL)   // 공구는 공구 관리에서만 ( 11-30 )
             ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
                 'item_code' => fn ($q, $kw) => $q->where('item_code', 'like', $kw),
@@ -75,9 +82,12 @@ class ItemController extends Controller {
             ->when($validated['item_type'] ?? null, fn ($q, $type) => $q->where('item_type', $type))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('item_code')
-            ->get();
+            ->orderBy('item_idx');
 
-        return response()->json(['items' => $items]);
+        return $this->listResponse($request, $query, [
+            'item_code', 'item_name', 'item_type', 'item_kind', 'spec_unit', 'spec', 'material',
+            'safety_stock', 'std_sale_price', 'procure_type', 'is_sale', 'is_use',
+        ], 'items');
     }
 
     public function show(int $itemIdx) {

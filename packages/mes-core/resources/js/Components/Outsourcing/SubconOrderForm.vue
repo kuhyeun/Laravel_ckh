@@ -216,8 +216,10 @@ const overBase    = (l) => l.has_prev && num(l.qty) > num(l.base_qty) + 0.000001
 
 // 고친 내용 ( [출고] 전에 저장했는지 )
 const snapshot = ref('');
+// 12-14 : 외주처 · 담당자는 숫자로 맞춰 견준다 — BaseSelect 가 고른 값을 글자( "3" )로 줘서, 바꿨다 되돌려도 「고친 내용 있음」으로 남았다
+const idOf  = (v) => (v === '' || v === null || v === undefined ? '' : Number(v));
 const shape = () => JSON.stringify({
-    p: form.partner_idx, m: form.manager_idx, o: form.order_date, d: form.due_date, r: form.remark,
+    p: idOf(form.partner_idx), m: idOf(form.manager_idx), o: form.order_date, d: form.due_date, r: form.remark,
     l: form.lines.map(l => [l.subcon_order_line_idx, l.work_order_op_idx, l.item_idx, l.work_name, String(l.qty), String(l.unit_price), l.due_date, l.remark]),
 });
 const dirty = computed(() => shape() !== snapshot.value);

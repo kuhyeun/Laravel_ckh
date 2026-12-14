@@ -80,7 +80,7 @@
                         <td class="px-2 py-1 text-right">{{ fmtNum(p.qty) }} <span class="text-gray-400">{{ p.spec_unit }}</span></td>
                         <td class="px-2 py-1 text-right">{{ fmtNum(p.directed_qty) }} <span class="text-gray-400">{{ p.spec_unit }}</span></td>
                         <td class="px-2 py-1 text-right font-semibold" :class="p.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(p.remain_qty) }} <span class="text-gray-400 font-normal">{{ p.spec_unit }}</span></td>
-                        <td class="px-2 py-1 text-center font-semibold" :style="{ color: planStatusColor(p.display_status) }">{{ planStatusLabel(p.display_status) }}</td>
+                        <td class="px-2 py-1 text-center font-semibold"><span v-if="p.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">{{ planStatusLabel(p.display_status) }}</span><span v-else :style="{ color: planStatusColor(p.display_status) }">{{ planStatusLabel(p.display_status) }}</span></td>
                     </tr>
                 </tbody>
             </table>

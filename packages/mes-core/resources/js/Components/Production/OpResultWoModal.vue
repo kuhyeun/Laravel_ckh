@@ -4,8 +4,9 @@
      - 오른쪽 :
          원자재출고  → 자재 출고 · 반납 화면 ( MaterialIssuePanel 그대로 )
          생산 공정   → 위 : 요약( 기준 · 실적 · 남음 ) + [실적 등록]( OpRunFormModal ) · [검사]( 초중종 ) · [공정 완료] / 아래 : 실적 이력
-         외주 공정   → 위 : 요약 + [외주 출고 / 입고]( SubconOpModal — 둘을 하나로 ) · [공정 완료] / 아래 : 외주 이력( 출고 중 · 일부 입고 · 입고 완료 )
-         검사 공정   → [검사]( 공정검사 창 )
+         외주 공정   → 위 : 요약( 12-14 · 앞 공정 · 출고 · 입고 합격 · 외주처에 있음 · 불량 ) + [외주 출고 / 입고]( SubconOpModal — 둘을 하나로 ) · [공정 완료]
+                       아래 : 외주 발주( 12-14 · 발주번호 · 외주처 · 단가 · 금액 · 납기 지남 빨강 ) · 외주 이력( 출고 중 · 일부 입고 · 입고 완료 · 줄 누르면 입고 내역 )
+         검사 공정   → [검사]( 공정검사 창 ) / 아래 : 불량 유형별 합 · 검사 이력( 12-14 · 검사 건마다 일시 · 검사자 · 판정 · 수량 · 불량 유형 · 기준서 · 비고 )
      - 처리 로직은 기존 OpResult.vue 와 같다 ( 같은 API ) -->
 <template>
     <div class="flex flex-col min-h-0 text-sm text-gray-800" @click="clearRunSel">
@@ -14,7 +15,7 @@
             <!-- 지시 요약 -->
             <div class="shrink-0 px-3 py-2 rounded bg-gray-50 border border-gray-200 flex items-center gap-x-4 gap-y-1 flex-wrap">
                 <span class="font-semibold">{{ line.wo_no }}</span>
-                <span class="text-gray-600">{{ line.item_label }} · 지시 <b>{{ fmtNum(line.target_qty) }}</b> {{ line.spec_unit }}</span>
+                <span class="text-gray-600">{{ line.item_label }} · 지시 <b>{{ fmtNum(line.target_qty) }}</b> {{ line.spec_unit }}<!-- 12-14 : 공정 중 현물 전환분은 만들 수량에서 뺀다 --><template v-if="line.repair_qty > 0"> <span class="text-amber-700" title="공정 중 현물 전환으로 지시에서 뺀 수량">− 현물 전환 {{ fmtNum(line.repair_qty) }} = 만들 수량 <b>{{ fmtNum(line.target_qty - line.repair_qty) }}</b></span></template></span>
                 <span v-if="line.lot_no" class="text-xs text-gray-500">LOT {{ line.lot_no }}</span>
                 <span v-if="line.due_date" class="text-xs text-gray-500">기한 {{ line.due_date }}</span>
                 <span v-if="line.received_qty" class="text-xs text-blue-700">입고 {{ fmtNum(line.received_qty) }} {{ line.spec_unit }}</span>
@@ -103,7 +104,7 @@
                         <!-- 생산 · 외주 · 검사 : 요약 + 이력 -->
                         <div v-else class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
                             <!-- 요약 카드 -->
-                            <div v-if="op.is_qty || op.is_inspection" class="grid grid-cols-4 gap-2">
+                            <div v-if="(op.is_qty || op.is_inspection) && !subcon" class="grid grid-cols-4 gap-2">
                                 <div class="card"><p class="card-l">{{ op.is_first_qty ? '지시 수량' : '앞 공정 실적' }}</p><p class="card-v">{{ op.base_qty === null ? '—' : fmtNum(op.base_qty) }}</p></div>
                                 <div class="card"><p class="card-l">{{ kind === 'INSP' ? '합격' : '실적 ( 양품 )' }}</p><p class="card-v text-blue-700">{{ fmtNum(op.qty) }}</p></div>
                                 <div class="card"><p class="card-l">남은 수량</p><p class="card-v" :class="leftQty > 0 ? 'text-amber-700' : 'text-gray-400'">{{ op.base_qty === null ? '—' : fmtNum(leftQty) }}</p></div>
@@ -111,8 +112,54 @@
                                 <div class="card" title="이 공정에 기록된 불량 합계 ( 초 · 중 · 종 검사 · 검사 · 실적 불량 )"><p class="card-l">불량</p><p class="card-v" :class="op.defect_qty > 0 ? 'text-red-600' : 'text-gray-400'">{{ fmtNum(op.defect_qty ?? 0) }}</p></div>
                             </div>
                             <p v-if="kind === 'RUN' && op.receives_on_run" class="text-xs text-blue-700">마지막 공정 — 실적을 넣으면 그 수량만큼 바로 제품을 입고합니다.</p>
+                            <!-- 외주 요약 카드 ( 12-14 ) — 출고 · 입고( 합격 ) · 외주처에 있는 수량 -->
+                            <div v-if="subcon" class="grid grid-cols-5 gap-2">
+                                <div class="card"><p class="card-l">{{ op.is_first_qty ? '지시 수량' : '앞 공정 실적' }}</p><p class="card-v">{{ op.base_qty === null ? '—' : fmtNum(op.base_qty) }}</p></div>
+                                <div class="card"><p class="card-l">외주 출고</p><p class="card-v">{{ fmtNum(subcon.issued) }}</p></div>
+                                <div class="card" :title="subcon.waiting > 0 ? `검사 대기 ${fmtNum(subcon.waiting)} 포함 안 함` : null">
+                                    <p class="card-l">입고 ( 합격 )<span v-if="subcon.waiting > 0" class="ml-1 text-amber-600">검사 대기 {{ fmtNum(subcon.waiting) }}</span></p>
+                                    <p class="card-v text-blue-700">{{ fmtNum(subcon.passed) }}</p>
+                                </div>
+                                <div class="card" title="출고 − 입고 ( 아직 외주처에 있는 수량 )"><p class="card-l">외주처에 있음</p><p class="card-v" :class="subcon.out > 0 ? 'text-amber-700' : 'text-gray-400'">{{ fmtNum(subcon.out) }}</p></div>
+                                <div class="card" title="이 공정에 기록된 불량 합계"><p class="card-l">불량</p><p class="card-v" :class="op.defect_qty > 0 ? 'text-red-600' : 'text-gray-400'">{{ fmtNum(op.defect_qty ?? 0) }}</p></div>
+                            </div>
+                            <!-- 불량 유형별 ( 12-14 ) -->
+                            <div v-if="op.defect_types?.length" class="flex flex-wrap items-center gap-1 text-xs">
+                                <span class="mr-1 text-gray-500">불량 유형</span>
+                                <span v-for="d in op.defect_types" :key="d.name" class="px-1.5 py-0.5 rounded bg-red-50 text-red-700">{{ d.name }} <b>{{ fmtNum(d.qty) }}</b></span>
+                            </div>
                             <p v-if="kind === 'INSP'" class="text-xs text-gray-500">판정 · 합격 수량 · 불량은 [검사] 창에서 넣습니다. 합격 수량이 다음 공정의 기준이 됩니다.</p>
                             <p v-if="kind === 'ETC'" class="text-xs text-gray-500">수량을 받지 않는 공정입니다. 끝나면 [완료] 를 누르세요.</p>
+
+                            <!-- 검사 이력 ( 12-14 ) — 검사 창에서 넣은 건마다 · 오래된 것부터 · 취소는 줄 긋기 -->
+                            <section v-if="kind === 'INSP'">
+                                <div class="mb-1 text-xs font-semibold text-gray-500">검사 이력 <span class="font-normal text-gray-400">{{ inspRows.length }}</span></div>
+                                <div class="border rounded overflow-auto">
+                                    <table class="w-full table-fixed text-xs min-w-[760px]">
+                                        <colgroup><col class="w-10"><col class="w-32"><col class="w-24"><col class="w-20"><col class="w-16"><col class="w-16"><col class="w-16"><col><col class="w-32"><col class="w-32"></colgroup>
+                                        <thead class="text-gray-500 bg-gray-50"><tr>
+                                            <th class="px-2 py-1.5">#</th><th class="px-2 py-1.5">검사 일시</th><th class="px-2 py-1.5 text-left">검사자</th><th class="px-2 py-1.5">판정</th>
+                                            <th class="px-2 py-1.5 text-right">검사</th><th class="px-2 py-1.5 text-right">합격</th><th class="px-2 py-1.5 text-right">불합격</th>
+                                            <th class="px-2 py-1.5 text-left">불량 유형</th><th class="px-2 py-1.5 text-left">기준서</th><th class="px-2 py-1.5 text-left">비고</th>
+                                        </tr></thead>
+                                        <tbody>
+                                            <tr v-if="!inspRows.length"><td colspan="10" class="py-4 text-center text-gray-400">검사 기록이 없습니다. [검사] 로 넣으세요.</td></tr>
+                                            <tr v-for="(h, n) in inspRows" :key="h.inspection_idx" class="border-t" :class="h.is_canceled ? 'text-gray-400 line-through' : ''">
+                                                <td class="px-2 py-1.5 text-center text-gray-400">{{ n + 1 }}</td>
+                                                <td class="px-2 py-1.5 text-center tabular-nums">{{ h.inspected_at }}</td>
+                                                <td class="px-2 py-1.5 truncate">{{ h.inspector || '—' }}</td>
+                                                <td class="px-2 py-1.5 text-center"><span class="inline-block px-1.5 py-0.5 rounded no-underline" :class="h.is_canceled ? 'bg-red-50 text-red-600' : INSP_RESULT[h.result]?.cls">{{ h.is_canceled ? '취소' : (INSP_RESULT[h.result]?.label ?? h.result) }}</span></td>
+                                                <td class="px-2 py-1.5 text-right">{{ fmtNum(h.pass_qty + h.fail_qty) }}</td>
+                                                <td class="px-2 py-1.5 text-right text-blue-700">{{ fmtNum(h.pass_qty) }}</td>
+                                                <td class="px-2 py-1.5 text-right" :class="h.fail_qty > 0 && !h.is_canceled ? 'text-red-600 font-semibold' : ''">{{ fmtNum(h.fail_qty) }}</td>
+                                                <td class="px-2 py-1.5 truncate" :title="defectText(h.defects)">{{ defectText(h.defects) || '—' }}</td>
+                                                <td class="px-2 py-1.5 truncate" :title="h.spec_name">{{ h.spec_name || '—' }}</td>
+                                                <td class="px-2 py-1.5 truncate" :title="h.remark">{{ h.remark || '' }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
 
                             <!-- 진행 중 작업 ( 12-01 · 작업 시작 / 종료 ) — 카드마다 설비 · 경과 시간( 크게 ) · 작업자 · 시작 시각 · [작업 종료]( 실적 등록 창 · 시작 시각이 채워짐 ) · [취소]
                                  — 내 작업은 초록 테두리 · 종료 / 취소는 시작한 사람 · 그 작업자 · 관리자만 -->
@@ -249,29 +296,68 @@
                             </section>
 
                             <!-- 외주 : 외주 이력 ( 출고 건마다 출고 중 · 일부 입고 · 입고 완료 ) -->
+                            <!-- 외주 발주 ( 12-14 ) — 이 공정의 발주 줄 · 납기 지나면 빨강 -->
+                            <section v-if="subcon">
+                                <div class="mb-1 text-xs font-semibold text-gray-500">외주 발주 <span class="font-normal text-gray-400">{{ subcon.orders.length }}</span></div>
+                                <p v-if="!subcon.orders.length" class="text-xs text-gray-400">발주 없이 출고한 공정입니다.</p>
+                                <div v-for="o in subcon.orders" :key="o.order_no" class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 rounded border border-purple-100 bg-purple-50/40 text-xs">
+                                    <span class="font-semibold text-gray-800">{{ o.order_no }}</span>
+                                    <span class="text-gray-700">{{ o.partner_name || '—' }}</span>
+                                    <span class="text-gray-500">수량 <b class="text-gray-800">{{ fmtNum(o.qty) }}</b></span>
+                                    <span class="text-gray-500">단가 <b class="text-gray-800">{{ fmtNum(o.unit_price, 0) }}</b></span>
+                                    <span class="text-gray-500">금액 <b class="text-gray-800">{{ fmtNum(o.amount, 0) }}</b></span>
+                                    <span class="text-gray-500">납기 <b :class="isLate(o) ? 'text-red-600' : 'text-gray-800'">{{ o.due_date || '—' }}</b><span v-if="isLate(o)" class="ml-1 text-red-600">지남</span></span>
+                                    <span class="ml-auto px-1.5 py-0.5 rounded" :class="ORDER_STATUS[o.status]?.cls">{{ ORDER_STATUS[o.status]?.label ?? o.status }}</span>
+                                </div>
+                            </section>
+
                             <section v-if="kind === 'SUBCON'">
-                                <div class="mb-1 text-xs font-semibold text-gray-500">외주 이력 <span class="font-normal text-gray-400">{{ subconIssues.length }}</span></div>
+                                <div class="mb-1 text-xs font-semibold text-gray-500">외주 이력 <span class="font-normal text-gray-400">{{ subconIssues.length }}</span>
+                                    <span v-if="subcon" class="ml-2 font-normal text-gray-400">줄을 누르면 입고 내역</span></div>
                                 <p v-if="!urls.receipt" class="text-xs text-gray-400">외주 입고 조회 권한이 없어 이력을 볼 수 없습니다.</p>
                                 <div v-else class="border rounded overflow-auto">
                                     <table class="w-full table-fixed text-xs min-w-[720px]">
-                                        <colgroup><col class="w-32"><col class="w-32"><col><col class="w-20"><col class="w-20"><col class="w-24"><col class="w-20"><col class="w-24"></colgroup>
+                                        <colgroup><col class="w-32"><col class="w-32"><col><col class="w-20"><col class="w-20"><col class="w-24"><col class="w-20"><col class="w-24"><col v-if="urls.cancel" class="w-24"></colgroup>
                                         <thead class="text-gray-500 bg-gray-50"><tr>
                                             <th class="px-2 py-1.5 text-left">출고 번호</th><th class="px-2 py-1.5">출고 일시</th><th class="px-2 py-1.5 text-left">외주처</th>
-                                            <th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">입고</th><th class="px-2 py-1.5 text-right">합격 / 불량</th><th class="px-2 py-1.5 text-right">남음</th><th class="px-2 py-1.5">상태</th>
+                                            <th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">입고</th><th class="px-2 py-1.5 text-right">합격 / 불량</th><th class="px-2 py-1.5 text-right">남음</th><th class="px-2 py-1.5">상태</th><th v-if="urls.cancel"></th>
                                         </tr></thead>
                                         <tbody>
-                                            <tr v-if="subconLoading"><td colspan="8" class="py-4 text-center text-gray-400">불러오는 중…</td></tr>
-                                            <tr v-else-if="!subconIssues.length"><td colspan="8" class="py-4 text-center text-gray-400">외주 출고 건이 없습니다. [외주 출고 / 입고] 로 내보내세요.</td></tr>
-                                            <tr v-for="s in subconIssues" :key="s.subcon_issue_idx" class="border-t" :class="s.is_canceled ? 'text-gray-400 line-through' : ''">
-                                                <td class="px-2 py-1.5 truncate">{{ s.issue_no }}</td>
+                                            <tr v-if="subconLoading"><td :colspan="urls.cancel ? 9 : 8" class="py-4 text-center text-gray-400">불러오는 중…</td></tr>
+                                            <tr v-else-if="!subconIssues.length"><td :colspan="urls.cancel ? 9 : 8" class="py-4 text-center text-gray-400">외주 출고 건이 없습니다. [외주 출고 / 입고] 로 내보내세요.</td></tr>
+                                            <template v-for="s in subconIssues" :key="s.subcon_issue_idx">
+                                            <tr class="border-t" :class="[s.is_canceled ? 'text-gray-400 line-through' : '', receiptsOf(s).length ? 'cursor-pointer hover:bg-blue-50' : '']" @click="toggleReceipts(s)">
+                                                <td class="px-2 py-1.5 truncate">
+                                                    <ChevronRightIcon v-if="receiptsOf(s).length" class="inline w-3 h-3 -mt-0.5 mr-0.5 text-gray-400 transition-transform" :class="receiptOpen.has(s.subcon_issue_idx) ? 'rotate-90' : ''" />{{ s.issue_no }}
+                                                </td>
                                                 <td class="px-2 py-1.5 text-center tabular-nums">{{ s.issued_at }}</td>
                                                 <td class="px-2 py-1.5 truncate" :title="s.partner_name">{{ s.partner_name }}</td>
                                                 <td class="px-2 py-1.5 text-right">{{ fmtNum(s.qty) }}</td>
                                                 <td class="px-2 py-1.5 text-right">{{ fmtNum(s.received_qty) }}</td>
                                                 <td class="px-2 py-1.5 text-right">{{ fmtNum(s.passed_qty) }} / <span :class="s.failed_qty ? 'text-red-600' : ''">{{ fmtNum(s.failed_qty) }}</span></td>
                                                 <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(s.left_qty) }}</td>
-                                                <td class="px-2 py-1.5 text-center"><span class="px-1.5 py-0.5 rounded no-underline" :class="subconState(s).cls">{{ subconState(s).label }}</span></td>
+                                                <td class="px-2 py-1.5 text-center"><span class="inline-block px-1.5 py-0.5 rounded no-underline" :class="subconState(s).cls">{{ subconState(s).label }}</span></td>
+                                                <!-- 출고 취소 ( 12-14 ) — 외주 출고 삭제 권한 · 입고가 없을 때만 -->
+                                                <td v-if="urls.cancel" class="px-2 py-1 text-center no-underline">
+                                                    <button v-if="canCancelIssue(s)" type="button" class="text-gray-400 hover:text-red-500 disabled:opacity-50" :disabled="cancellingIssue" @click.stop="cancelIssue(s)">출고 취소</button>
+                                                </td>
                                             </tr>
+                                            <!-- 입고 내역 ( 12-14 ) — 출고 한 건을 나눠 받은 것 -->
+                                            <tr v-if="receiptOpen.has(s.subcon_issue_idx)" class="bg-gray-50/70">
+                                                <td :colspan="urls.cancel ? 9 : 8" class="pl-8 pr-2 py-1.5">
+                                                    <div v-for="r in receiptsOf(s)" :key="r.receipt_no" class="flex items-center gap-3 py-0.5" :class="r.status === 'CANCELED' ? 'text-gray-400 line-through' : 'text-gray-700'">
+                                                        <span class="w-32 shrink-0">{{ r.receipt_no }}</span>
+                                                        <span class="w-32 shrink-0 tabular-nums">{{ r.received_at }}</span>
+                                                        <span class="w-20 shrink-0 text-right">입고 <b>{{ fmtNum(r.qty) }}</b></span>
+                                                        <span class="w-28 shrink-0 text-right">{{ r.pass_qty === null ? '—' : fmtNum(r.pass_qty) }} / <span :class="r.fail_qty ? 'text-red-600' : ''">{{ r.fail_qty === null ? '—' : fmtNum(r.fail_qty) }}</span></span>
+                                                        <span class="inline-block px-1.5 py-0.5 rounded no-underline" :class="RECEIPT_STATUS[r.status]?.cls">{{ RECEIPT_STATUS[r.status]?.label ?? r.status }}</span>
+                                                        <span class="flex-1 min-w-0 truncate text-gray-500" :title="r.remark">{{ r.remark || '' }}</span>
+                                                        <!-- 검사 대기 → [검사] ( 12-14 · 외주 검사 사용 + 품질검사 쓰기 권한 ) -->
+                                                        <BaseButton v-if="urls.inspect && r.status === 'WAIT' && !s.is_canceled" size="sm" variant="primary" class="no-underline" :disabled="inspecting" @click.stop="inspectReceipt(r)">검사</BaseButton>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            </template>
                                         </tbody>
                                     </table>
                                 </div>
@@ -303,12 +389,13 @@ import { pushScanHandler } from '@core/Composables/useScanner';
 import RunIdleModal from '@core/Components/Production/RunIdleModal.vue';
 import SubconOpModal from '@core/Components/Outsourcing/SubconOpModal.vue';
 import RepairWipModal from '@core/Components/Production/RepairWipModal.vue';
-import { subconState, loadSubconIssues } from '@core/Components/Outsourcing/subconOpState';
+import { subconState, loadSubconIssues, openSubconInspection, canCancelIssue, cancelSubconIssue } from '@core/Components/Outsourcing/subconOpState';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, runTimeText } from '@core/Utils/format';
+import { ChevronRightIcon } from '@heroicons/vue/24/outline';
 
 const props = defineProps({
     woIdx:     { type: Number, required: true },
@@ -333,7 +420,7 @@ const ISSUE_ROUTES = {
     leftoverSave: 'production.opResult.leftoverSave', leftoverCancel: 'production.opResult.leftoverCancel',
     editDate: 'production.opResult.issue.editDate',
 };
-const urls = computed(() => ({ issue: props.ctx.subcon_issue_url ?? null, receipt: props.ctx.subcon_receipt_url ?? null }));
+const urls = computed(() => ({ issue: props.ctx.subcon_issue_url ?? null, receipt: props.ctx.subcon_receipt_url ?? null, inspect: !!props.ctx.subcon_inspect, cancel: !!props.ctx.subcon_cancel }));
 
 // ---- 공정 종류 ----
 const kindOf = (o) => o.is_rm_out ? 'RM_OUT' : o.is_subcon ? 'SUBCON' : o.is_inspection ? 'INSP' : o.is_qty ? 'RUN' : 'ETC';
@@ -350,6 +437,49 @@ const op      = computed(() => line.value?.ops.find(o => o.work_order_op_idx ===
 const kind    = computed(() => op.value ? kindOf(op.value) : '');
 const runLot  = computed(() => line.value?.lot_mode === 'RUN');
 const leftQty = computed(() => Math.max(0, Number(op.value?.base_qty ?? 0) - Number(op.value?.qty ?? 0)));
+
+// ---- 검사 · 외주 공정 오른쪽 ( 12-14 ) ----
+const subcon   = computed(() => kind.value === 'SUBCON' ? (op.value?.subcon ?? null) : null);   // 외주 화면 권한이 없으면 null → 예전 카드
+const inspRows = computed(() => op.value?.insp_history ?? []);
+const INSP_RESULT    = { PASS: { label: '합격', cls: 'bg-green-50 text-green-700' }, PARTIAL: { label: '일부 합격', cls: 'bg-amber-50 text-amber-700' }, FAIL: { label: '불합격', cls: 'bg-red-50 text-red-700' } };
+const ORDER_STATUS   = { ORDERED: { label: '발주', cls: 'bg-gray-100 text-gray-600' }, RUN: { label: '진행', cls: 'bg-blue-50 text-blue-700' }, DONE: { label: '완료', cls: 'bg-green-50 text-green-700' } };
+const RECEIPT_STATUS = { WAIT: { label: '검사 대기', cls: 'bg-amber-50 text-amber-700' }, DONE: { label: '입고 완료', cls: 'bg-green-50 text-green-700' }, CANCELED: { label: '취소', cls: 'bg-red-50 text-red-600' } };
+const defectText = (list) => (list ?? []).map(d => `${d.name} ${fmtNum(d.qty)}`).join(' · ');
+const todayStr   = () => new Date().toLocaleDateString('sv');   // YYYY-MM-DD ( 현지 )
+const isLate     = (o) => !!o.due_date && o.status !== 'DONE' && op.value?.status !== 'DONE' && o.due_date < todayStr();
+const receiptsOf = (s) => subcon.value?.receipts?.[s.subcon_issue_idx] ?? [];
+const receiptOpen = ref(new Set());   // 입고 내역을 펼친 출고
+function toggleReceipts(s) {
+    if (!receiptsOf(s).length) return;
+    const next = new Set(receiptOpen.value);
+    next.has(s.subcon_issue_idx) ? next.delete(s.subcon_issue_idx) : next.add(s.subcon_issue_idx);
+    receiptOpen.value = next;
+}
+watch(selectedIdx, () => { receiptOpen.value = new Set(); });
+// 검사 대기 입고 → 외주 품질검사 창 ( 12-14 ) — 검사완료하면 합격분이 실적으로 → 다시 읽기
+// [출고 취소] ( 12-14 ) — 입고가 없는 출고만 · 취소하면 앞 공정으로 수량이 돌아간다 → 다시 읽기
+const cancellingIssue = ref(false);
+async function cancelIssue(s) {
+    cancellingIssue.value = true;
+    try {
+        if (await cancelSubconIssue(s, showFlash)) { loadDetail(); loadSubcon(); }
+    } finally {
+        cancellingIssue.value = false;
+    }
+}
+const inspecting = ref(false);
+async function inspectReceipt(r) {
+    inspecting.value = true;
+    try {
+        const ok = await openSubconInspection(modalStore, { woNo: line.value.wo_no, opIdx: op.value.work_order_op_idx, receiptIdx: r.subcon_receipt_idx },
+            (msg) => { showFlash(msg); loadDetail(); loadSubcon(); });
+        if (!ok) { showFlash('이미 검사했거나 취소된 입고입니다. 새로고침합니다.', true); loadDetail(); loadSubcon(); }
+    } catch (e) {
+        showFlash(e.response?.status === 403 ? '외주 품질검사 권한이 없습니다.' : '검사 창을 열지 못했습니다.', true);
+    } finally {
+        inspecting.value = false;
+    }
+}
 // 진행 중 작업은 내 것만 ( 12-03 · 내가 시작했거나 작업자가 나 — 건수 · 카드 · 종료 코드 고르기 모두 )
 //   관리자는 다른 사람 작업도 ( 서버 can_handle = 시작한 사람 · 그 작업자 · 관리자 → 일반 사용자는 mine 과 같다 )
 const mySessions = (o) => (o?.sessions ?? []).filter(x => x.mine || x.can_handle);

@@ -54,6 +54,8 @@ class DocTemplateController extends Controller {
     ];
     // QR · 바코드로 그릴 수 있는 표 열 ( 11-26 )
     private const CODE_COLUMNS = ['op_code'];
+    // 합계 줄에서 더할 수 있는 열 ( 12-14 · docDesign COLUMNS 의 sum )
+    private const SUM_COLUMNS = ['qty', 'amount'];
     // 품목 표의 열
     private const COLUMNS = [
         'PURCHASE_ORDER' => ['no', 'item_code', 'item_name', 'item_spec', 'name_spec', 'unit', 'qty', 'unit_price', 'amount', 'due_date', 'remark', 'blank'],
@@ -159,6 +161,8 @@ class DocTemplateController extends Controller {
                 'scale'   => in_array($c['field'], self::CODE_COLUMNS, true) ? self::codeScale($c['scale'] ?? null) : null,   // 코드 크기 % ( 11-26 · QR )
                 'scale_w' => in_array($c['field'], self::CODE_COLUMNS, true) ? self::codeScale($c['scale_w'] ?? $c['scale'] ?? null) : null,   // 바코드 가로 %
                 'scale_h' => in_array($c['field'], self::CODE_COLUMNS, true) ? self::codeScale($c['scale_h'] ?? $c['scale'] ?? null) : null,   // 세로 %
+                // 합계 줄 칸 ( 12-14 ) : BLANK · LABEL · SUM( 더하는 열만 ) · null = 안 정함( 옛 양식 — 첫 열 글자 + 더하는 열 )
+                'sum_cell' => self::sumCell($c['sum_cell'] ?? null, $c['field']),
             ];
         }
         if (!$cols) {
@@ -176,6 +180,8 @@ class DocTemplateController extends Controller {
             'head_h_mm'     => $this->clamp($t['head_h_mm'] ?? 7, 4, 30),
             'size'          => $this->clamp($t['size'] ?? 9, 5, 20),
             'sum'           => ($t['sum'] ?? 'Y') === 'N' ? 'N' : 'Y',
+            'sum_label'     => mb_substr(trim((string) ($t['sum_label'] ?? '')), 0, 20),   // 합계 글자 ( 12-14 · 비우면 「합계」 )
+            'sum_pages'     => ($t['sum_pages'] ?? 'ALL') === 'LAST' ? 'LAST' : 'ALL',      // 장마다 · 마지막 장만
             'columns'       => $cols,
         ];
 
@@ -188,6 +194,14 @@ class DocTemplateController extends Controller {
         $stamps = StampDesign::clean($d['stamps'] ?? [], $pageW, $pageH);   // 장( A4 · 여백 포함 ) 왼쪽 위 기준 mm
 
         return ['margin_mm' => $margin, 'head' => $head, 'table' => $table, 'foot' => $foot, 'stamps' => $stamps];
+    }
+
+    // 합계 줄 칸 ( 12-14 )
+    private static function sumCell($v, string $field): ?string {
+        if (!in_array($v, ['BLANK', 'LABEL', 'SUM'], true)) {
+            return null;
+        }
+        return $v === 'SUM' && !in_array($field, self::SUM_COLUMNS, true) ? 'BLANK' : $v;
     }
 
     // 격자 영역 하나 — 범위 · 겹침 · 항목 키

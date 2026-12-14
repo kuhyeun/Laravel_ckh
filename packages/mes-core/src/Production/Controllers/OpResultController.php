@@ -82,6 +82,7 @@ class OpResultController extends Controller {
             'item_spec'      => $w->item?->spec,
             'item_material'  => $w->item?->material,
             'target_qty'     => (float) $w->target_qty,
+            'repair_qty'     => (float) $w->repair_qty,   // 공정 중 현물 전환 수량 ( 12-14 )
             'spec_unit'      => $w->item?->spec_unit,
             'lot_no'         => $w->isRunLot() ? '실적마다 생성' : $w->lot?->lot_no,
             'due_date'       => $w->sheet?->due_date?->toDateString(),
@@ -158,7 +159,14 @@ class OpResultController extends Controller {
         // 작업지시에서 정한 설비 · 작업자 묶음 ( 12-02 · 실적 등록 · 작업 시작 창이 미리 채운다 )
         $assign = \MesCore\Production\Services\WorkOrderService::opAssignments($ops);
 
-        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin, $assign) {
+        // 오른쪽 채우기 ( 12-14 ) — 불량 유형별 합 · 검사 공정의 검사 이력 · 외주 공정의 발주 · 입고
+        $defectTypes = $this->opDefectTypes($ops->pluck('work_order_op_idx')->all());
+        $inspHist    = $this->opInspections($ops->filter(fn (WorkOrderOp $o) => $o->isInspectionOp())->pluck('work_order_op_idx')->all());
+        $subconInfo  = ($this->pageUrl('Outsourcing/SubconIssue') || $this->pageUrl('Outsourcing/SubconReceipt'))
+            ? $this->opSubcon($ops->filter(fn (WorkOrderOp $o) => $o->isSubconOp())->pluck('work_order_op_idx')->all())
+            : [];
+
+        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin, $assign, $defectTypes, $inspHist, $subconInfo) {
             $first = $ops->first(fn (WorkOrderOp $x) => $x->isQtyOp());
             return [
                 'work_order_op_idx' => $o->work_order_op_idx,
@@ -173,6 +181,9 @@ class OpResultController extends Controller {
                 'ifl'               => $iflOf($o),             // 초 · 중 · 종 판정 ( 보기만 )
                 'ifl_fail'          => (float) ($iflFail[$o->work_order_op_idx] ?? 0),   // 초 · 중 · 종 불량 수량 합 ( 11-23 )
                 'defect_qty'        => (float) ($defectQty[$o->work_order_op_idx] ?? 0), // 공정 불량 합 ( 모든 불량 기록 · 11-25 )
+                'defect_types'      => $defectTypes[$o->work_order_op_idx] ?? [],   // 불량 유형별 합 [{ name, qty }] ( 12-14 )
+                'insp_history'      => $inspHist[$o->work_order_op_idx] ?? [],      // 검사 공정의 검사 이력 ( 12-14 )
+                'subcon'            => $subconInfo[$o->work_order_op_idx] ?? null,   // 외주 공정 : 발주 줄 · 출고 / 입고 합 · 출고별 입고 ( 12-14 · 외주 화면 권한 있을 때만 )
                 'is_first_qty'      => $first && $first->work_order_op_idx === $o->work_order_op_idx,
                 'base_qty'          => $this->results->baseQty($wo, $ops, $o),
                 'qty'               => (float) $o->qty,
@@ -226,6 +237,7 @@ class OpResultController extends Controller {
             'item_label'     => \MesCore\Config\Models\Item::labelOf($wo->item),
             'spec_unit'      => $wo->item?->spec_unit,
             'target_qty'     => (float) $wo->target_qty,
+            'repair_qty'     => (float) $wo->repair_qty,   // 공정 중 현물 전환 수량 ( 12-14 · 만들 수량 = 지시 − 이것 )
             'lot_no'         => $wo->isRunLot() ? '실적마다 생성' : $wo->lot?->lot_no,
             'lot_mode'       => $wo->lot_mode,
             'run_qty_mode'   => $wo->run_qty_mode,   // 실적 등록 창의 양품 수량 기본값 ( 12-08 )
@@ -269,10 +281,105 @@ class OpResultController extends Controller {
             // 외주 공정 줄의 [외주 출고 →] · [외주 입고 →] — 그 화면 권한이 있을 때만 주소 ( 11-10 )
             'subcon_issue_url'   => $this->pageUrl('Outsourcing/SubconIssue'),
             'subcon_receipt_url' => $this->pageUrl('Outsourcing/SubconReceipt'),
+            // 검사 대기 줄의 [검사] ( 12-14 ) — 외주 검사 사용이 켜져 있고 외주 품질검사 쓰기 권한이 있을 때만
+            'subcon_inspect'     => app(\MesCore\Outsourcing\Services\SubconService::class)->inspectionOn()
+                && app(MenuPermissionService::class)->canPageForMe('Outsourcing/SubconInspection', 'can_write'),
+            // 외주 이력의 [출고 취소] ( 12-14 ) — 외주 출고 삭제 권한 · 입고가 없는 출고만 ( 서버 SubconService::cancelIssue 가 다시 본다 )
+            'subcon_cancel'      => app(MenuPermissionService::class)->canPageForMe('Outsourcing/SubconIssue', 'can_delete'),
         ]);
     }
 
     // 화면 주소 ( 읽기 권한이 있을 때만 · 메뉴의 url_path )
+    // ---- 오른쪽 채우기 ( 12-14 ) ----
+
+    // 불량 유형별 합 ( 취소 제외 ) — [ op => [{ name, qty }] ] 많은 순
+    private function opDefectTypes(array $opIds): array {
+        if (!$opIds) return [];
+        return DB::table('defect as d')
+            ->leftJoin('system_code as c', fn ($j) => $j->on('c.system_code_key', '=', 'd.defect_type_code')->where('c.system_code_group_key', \MesCore\Quality\Services\DefectService::TYPE_GROUP))
+            ->whereIn('d.work_order_op_idx', $opIds)->where('d.is_canceled', 'N')
+            ->groupBy('d.work_order_op_idx', 'd.defect_type_code', 'c.system_code_name')
+            ->selectRaw("d.work_order_op_idx, COALESCE(c.system_code_name, d.defect_type_code, '유형 없음') AS name, SUM(d.qty) AS qty")
+            ->orderByDesc('qty')->get()
+            ->groupBy('work_order_op_idx')
+            ->map(fn ($g) => $g->map(fn ($r) => ['name' => $r->name, 'qty' => (float) $r->qty])->values()->all())
+            ->all();
+    }
+
+    // 검사 공정의 검사 이력 ( PROCESS · 취소 포함 · 오래된 것부터 ) — 검사자 · 기준서 · 불량 유형
+    private function opInspections(array $opIds): array {
+        if (!$opIds) return [];
+        $rows = DB::table('inspection as i')
+            ->leftJoin('account_member as a', 'a.account_idx', '=', 'i.inspector_idx')
+            ->leftJoin('inspection_spec as s', 's.inspection_spec_idx', '=', 'i.inspection_spec_idx')
+            ->where('i.ref_type', \MesCore\Quality\Services\ProcessInspectionService::REF_TYPE)->where('i.insp_type', 'PROCESS')
+            ->whereIn('i.ref_idx', $opIds)
+            ->orderBy('i.inspected_at')->orderBy('i.inspection_idx')
+            ->get(['i.inspection_idx', 'i.ref_idx', 'i.result', 'i.pass_qty', 'i.fail_qty', 'i.inspected_at', 'i.remark', 'i.is_canceled',
+                'a.user_name', 'a.user_id', 's.inspection_spec_name']);
+        if ($rows->isEmpty()) return [];
+        $defects = DB::table('defect as d')
+            ->leftJoin('system_code as c', fn ($j) => $j->on('c.system_code_key', '=', 'd.defect_type_code')->where('c.system_code_group_key', \MesCore\Quality\Services\DefectService::TYPE_GROUP))
+            ->whereIn('d.inspection_idx', $rows->pluck('inspection_idx')->all())
+            ->groupBy('d.inspection_idx', 'd.defect_type_code', 'c.system_code_name')
+            ->selectRaw("d.inspection_idx, COALESCE(c.system_code_name, d.defect_type_code, '유형 없음') AS name, SUM(d.qty) AS qty")
+            ->get()->groupBy('inspection_idx');
+        return $rows->groupBy('ref_idx')->map(fn ($g) => $g->map(fn ($r) => [
+            'inspection_idx' => $r->inspection_idx,
+            'inspected_at'   => $r->inspected_at ? substr((string) $r->inspected_at, 0, 16) : null,
+            'inspector'      => $r->user_name ?: $r->user_id,
+            'result'         => $r->result,
+            'pass_qty'       => (float) $r->pass_qty,
+            'fail_qty'       => (float) $r->fail_qty,
+            'spec_name'      => $r->inspection_spec_name,
+            'remark'         => $r->remark,
+            'is_canceled'    => $r->is_canceled === 'Y',
+            'defects'        => ($defects[$r->inspection_idx] ?? collect())->map(fn ($d) => ['name' => $d->name, 'qty' => (float) $d->qty])->values()->all(),
+        ])->values()->all())->all();
+    }
+
+    // 외주 공정 — 발주 줄( 발주번호 · 외주처 · 수량 · 단가 · 금액 · 납기 ) · 출고 / 입고 합 · 출고별 입고
+    private function opSubcon(array $opIds): array {
+        if (!$opIds) return [];
+        $lines = DB::table('subcon_order_line as l')
+            ->join('subcon_order as o', 'o.subcon_order_idx', '=', 'l.subcon_order_idx')
+            ->leftJoin('partner as p', 'p.partner_idx', '=', 'o.partner_idx')
+            ->whereIn('l.work_order_op_idx', $opIds)->where('o.status', '!=', 'CANCELED')
+            ->orderBy('o.order_date')->orderBy('l.subcon_order_line_idx')
+            ->get(['l.work_order_op_idx', 'o.order_no', 'o.status', 'p.partner_name', 'l.qty', 'l.unit_price', 'l.amount', DB::raw('COALESCE(l.due_date, o.due_date) AS due_date')])
+            ->groupBy('work_order_op_idx');
+        $issues = DB::table('subcon_issue')->whereIn('work_order_op_idx', $opIds)->where('is_canceled', 'N')
+            ->get(['subcon_issue_idx', 'work_order_op_idx', 'qty'])->groupBy('work_order_op_idx');
+        $receipts = DB::table('subcon_receipt as r')->join('subcon_issue as i', 'i.subcon_issue_idx', '=', 'r.subcon_issue_idx')
+            ->whereIn('i.work_order_op_idx', $opIds)
+            ->orderBy('r.received_at')->orderBy('r.subcon_receipt_idx')
+            ->get(['r.subcon_receipt_idx', 'r.subcon_issue_idx', 'i.work_order_op_idx', 'i.is_canceled as issue_canceled', 'r.receipt_no', 'r.qty', 'r.pass_qty', 'r.fail_qty', 'r.status', 'r.received_at', 'r.remark']);
+        $out = [];
+        foreach ($opIds as $id) {
+            $mine  = $receipts->where('work_order_op_idx', $id);
+            $live  = $mine->where('status', '!=', 'CANCELED')->where('issue_canceled', 'N');
+            $issued   = (float) ($issues[$id] ?? collect())->sum('qty');
+            $received = (float) $live->sum('qty');
+            $out[$id] = [
+                'orders'   => ($lines[$id] ?? collect())->map(fn ($l) => [
+                    'order_no' => $l->order_no, 'status' => $l->status, 'partner_name' => $l->partner_name,
+                    'qty' => (float) $l->qty, 'unit_price' => (float) $l->unit_price, 'amount' => (float) $l->amount, 'due_date' => $l->due_date,
+                ])->values()->all(),
+                'issued'   => $issued,
+                'received' => $received,
+                'passed'   => (float) $live->where('status', 'DONE')->sum('pass_qty'),
+                'waiting'  => (float) $live->where('status', 'WAIT')->sum('qty'),   // 검사 대기
+                'out'      => max(0, $issued - $received),                        // 외주처에 있는 수량
+                'receipts' => $mine->groupBy('subcon_issue_idx')->map(fn ($g) => $g->map(fn ($r) => [
+                    'subcon_receipt_idx' => $r->subcon_receipt_idx, 'receipt_no' => $r->receipt_no, 'received_at' => substr((string) $r->received_at, 0, 16), 'qty' => (float) $r->qty,
+                    'pass_qty' => $r->pass_qty === null ? null : (float) $r->pass_qty, 'fail_qty' => $r->fail_qty === null ? null : (float) $r->fail_qty,
+                    'status' => $r->status, 'remark' => $r->remark,
+                ])->values()->all())->all(),
+            ];
+        }
+        return $out;
+    }
+
     private function pageUrl(string $pageComponent): ?string {
         return app(MenuPermissionService::class)->canPageForMe($pageComponent, 'can_read')
             ? Menu::where('page_component', $pageComponent)->value('url_path')
@@ -505,7 +612,7 @@ class OpResultController extends Controller {
     // [현물 전환] 버튼 상태 — can : 기능 켜짐 · 진행 · 제품( 현물품 아님 ) · 남은 수량 > 0 / txn_no : 이미 현물 전환으로 완료된 지시
     private function repairState(WorkOrder $wo): array {
         $txnNo = $this->results->repairTxnNo($wo);
-        $left  = round(max(0, (float) $wo->target_qty - $this->results->receivedQty($wo)), 6);
+        $left  = round(max(0, $wo->planQty() - $this->results->receivedQty($wo)), 6);   // 12-14 : 이미 현물 전환한 수량은 뺀다
         $can   = !$txnNo && $wo->status === 'RUN' && $left > 0
             && $wo->item?->item_type === 'PRODUCT' && $wo->item?->item_kind !== 'REPAIR'
             && app(RepairItemService::class)->enabled();

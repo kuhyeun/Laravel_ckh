@@ -5,6 +5,9 @@
      - 품목 외주 ( 11-26 ) : [출고 대상] 에 품목 외주 발주 줄( 출고 < 발주 )도 — 지시번호 칸 「품목 외주」 · 공정 칸 = 작업 내용 · 행 클릭 → 자재 LOT 을 골라 출고 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
+        <!-- 탭 ( 12-14 — 맨 위 : 탭 → 버튼 → 검색 → 목록 · 폴더 모양 PageTabs ) -->
+        <PageTabs :tabs="TABS" :model-value="tab" @update:model-value="changeTab" />
+
         <div v-if="tab === 'issues' && (canDelete || canWrite)" class="flex items-center gap-1 pb-2 shrink-0">
             <BaseButton v-if="canDelete" size="sm" variant="danger" :disabled="!checked.length || busy" @click="cancelChecked">출고 취소</BaseButton>
             <BaseButton v-if="canWrite" size="sm" variant="secondary" :disabled="!editTarget || busy" title="하나만 체크" @click="editDate">출고 일시 수정</BaseButton>
@@ -14,12 +17,6 @@
             <PartnerSelect v-if="tab === 'issues'" v-model="search.partner_idx" :options="partners" all-label="외주처 전체" class="w-40" />
             <BaseCheckbox v-if="tab === 'issues'" v-model="search.include_canceled" variant="checkbox" true-value="Y" false-value="N">취소 포함</BaseCheckbox>
         </SearchBar>
-
-        <div class="flex gap-1 border-b shrink-0 mb-2">
-            <button v-for="t in TABS" :key="t.key" type="button" class="px-3 py-1.5 -mb-px border-b-2 text-sm transition-colors"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                @click="changeTab(t.key)">{{ t.label }}</button>
-        </div>
 
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
@@ -41,6 +38,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';

@@ -7,7 +7,7 @@
      - [합쳐서 담기] ( 11-24 ) : 자재마다 한 줄 · 수량 = 필요 발주 · 출처 = 묶은 수주 줄 여럿 — onPick( 줄들, true )
      - 고른 자재 합계 ( 11-24 · 참고용 ) : 고른 줄을 자재로 묶어 남은 소요 합 · 현재고 · 필요 발주 수량( = 남은 소요 합 − 현재고 · 0 아래면 0 )
      - 표 = PickTable ( 12-11 · 고른 자재 합계 표는 그대로 )
-     · 고르기 = 줄 누르기 → 오른쪽 선택 목록 ( 12-11 · PickedList · 담은 줄은 못 누름 · 다시 찾아도 남는다 · 보내는 순서 = 고른 순서 ) -->
+     · 고르기 = 줄 누르기 → 오른쪽 선택 목록 ( 12-11 · PickedList · 담은 줄을 다시 누르면 빼기 ( 12-14 ) · 다시 찾아도 남는다 · 보내는 순서 = 고른 순서 ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-2">
@@ -24,7 +24,7 @@
             <div class="flex-1 min-w-0 overflow-auto border rounded" :class="boxH">
                 <PickTable :columns="columns" :rows="rows" :row-key="keyOf" :picked="pickedKeys" :row-disabled="inForm" :loading="loading"
                     loading-text="불러오는 중…" min-width="min-w-[1052px]"
-                    empty-text="발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )" @row-click="pick">
+                    empty-text="발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )" @row-click="pick" @unpick="unpick">
                     <template #cell-order_no="{ row: r }">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span></template>
                     <template #cell-product="{ row: r }">{{ r.product_name }} <span class="text-gray-400">[{{ r.product_code }}]</span> · {{ fmtNum(r.order_qty) }}</template>
                     <template #cell-item="{ row: r }">

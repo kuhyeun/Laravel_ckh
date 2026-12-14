@@ -13,7 +13,7 @@
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 border rounded h-[60vh] overflow-auto">
                 <PickTable :columns="columns" :rows="rows" row-key="work_order_op_idx" :picked="pickedKeys" :loading="loading"
-                    empty-text="발주할 외주 공정이 없습니다. ( 대기 · 진행 중 지시의 외주 공정 )" @row-click="pick" />
+                    empty-text="발주할 외주 공정이 없습니다. ( 대기 · 진행 중 지시의 외주 공정 )" @row-click="pick" @unpick="unpick" />
             </div>
             <PickedList class="w-72 shrink-0 h-[60vh]" :items="picked" item-key="work_order_op_idx" @remove="unpick" @clear="picked = []">
                 <template #item="{ item: r }">

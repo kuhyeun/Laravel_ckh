@@ -31,7 +31,7 @@
         <!-- 템플릿 탭 = 줄 누르기 → 오른쪽 선택 목록 ( 12-11 ) -->
         <div v-else class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 border rounded h-[46vh] overflow-auto">
-                <PickTable :columns="COLUMNS" :rows="shown" row-key="account_idx" :picked="checkedIds" empty-text="붙일 수 있는 사용자가 없습니다." @row-click="pick">
+                <PickTable :columns="COLUMNS" :rows="shown" row-key="account_idx" :picked="checkedIds" empty-text="붙일 수 있는 사용자가 없습니다." @row-click="pick" @unpick="unpick">
                     <template #cell-user="{ row: u }">{{ u.user_name || u.user_id }} <span class="text-gray-400">{{ u.user_id }}</span></template>
                     <template #cell-override="{ row: u }"><span v-if="u.override_count > 0" class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50 text-amber-600">{{ u.override_count }}</span></template>
                 </PickTable>

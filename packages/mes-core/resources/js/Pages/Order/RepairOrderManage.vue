@@ -5,11 +5,7 @@
      - 탭 ( 12-09 · 재설계 2단계 ) : [현물수정] · [현물 입고]( RepairStockTab — 제품 재고 · 돌아온 출하품을 현물품으로 ) · 처음 열 때 불러오고 그 뒤로는 숨겨 둔다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
-        <div class="flex items-end gap-0.5 border-b border-gray-300 shrink-0 mb-2">
-            <button v-for="t in TABS" :key="t.key" type="button" class="h-9 px-5 -mb-px rounded-t border text-[13px]"
-                :class="tab === t.key ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-transparent text-gray-500 hover:bg-gray-200'"
-                @click="openTab(t.key)">{{ t.label }}</button>
-        </div>
+        <PageTabs :tabs="TABS" :model-value="tab" @update:model-value="openTab" />
 
         <RepairStockTab v-if="opened.stock" v-show="tab === 'stock'" :can-write="canWrite" />
 
@@ -58,6 +54,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';

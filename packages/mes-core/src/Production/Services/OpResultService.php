@@ -103,8 +103,8 @@ class OpResultService {
                         ? "앞 공정( {$this->opName($prev)} )에 실적이 없습니다. 앞 공정 실적만큼만 넣을 수 있습니다."
                         : "앞 공정( {$this->opName($prev)} ) 실적 {$this->num((float) $prev->qty)} 을 넘을 수 없습니다. ( 더 넣을 수 있는 수량 {$this->num($left)} )"]]);   // E_OP_OVER
                 }
-            } elseif ($sum > (float) $wo->target_qty + self::EPS) {
-                $warnings[] = "지시 수량( {$this->num((float) $wo->target_qty)} )보다 많습니다. ( 초과 생산 )";   // W_OP_OVER
+            } elseif ($sum > $wo->planQty() + self::EPS) {   // 12-14 : 현물 전환한 수량은 뺀다
+                $warnings[] = ((float) $wo->repair_qty > self::EPS ? "만들 수량( 지시 {$this->num((float) $wo->target_qty)} − 현물 전환 {$this->num((float) $wo->repair_qty)} = {$this->num($wo->planQty())} )" : "지시 수량( {$this->num((float) $wo->target_qty)} )") . "보다 많습니다. ( 초과 생산 )";   // W_OP_OVER
             }
 
             // 투입 LOT ( RUN 방식 — 실적LOT-설계 §5 ) : 실적을 만들기 전에 검사 · 외주 입고로 들어오는 실적은 5단계
@@ -420,8 +420,8 @@ class OpResultService {
         if (!$last) {
             return $no(null);
         }
-        if ((float) $last->qty + self::EPS < (float) $wo->target_qty) {
-            return $no("마지막 공정( {$this->opName($last)} ) 실적 {$this->num((float) $last->qty)} 이 지시 수량 {$this->num((float) $wo->target_qty)} 에 못 미칩니다.");
+        if ((float) $last->qty + self::EPS < $wo->planQty()) {   // 12-14 : 현물 전환한 수량은 뺀다
+            return $no("마지막 공정( {$this->opName($last)} ) 실적 {$this->num((float) $last->qty)} 이 " . ((float) $wo->repair_qty > self::EPS ? "만들 수량( 현물 전환 뺌 ) {$this->num($wo->planQty())}" : "지시 수량 {$this->num((float) $wo->target_qty)}") . " 에 못 미칩니다.");
         }
         // 검사 창에서만 끝낼 수 있는 검사 공정이 남아 있으면 거기서 멈춘다 → 줄 완료까지 가지 않으니 창고도 묻지 않는다
         $stops = $this->qualityOn() && $open->contains(fn (WorkOrderOp $o) => $o->isInspectionOp());
@@ -620,7 +620,7 @@ class OpResultService {
             return null;
         }
         $prev = $this->prevQtyOp($ops, $op);
-        return $prev ? (float) $prev->qty : (float) $wo->target_qty;
+        return $prev ? (float) $prev->qty : $wo->planQty();   // 첫 공정 = 만들 수량 ( 12-14 · 현물 전환 뺌 )
     }
 
     // 지금 이 공정에 실적 · 완료를 할 수 없는 이유 ( 없으면 null ) — 바로 앞 공정 기준
@@ -745,7 +745,7 @@ class OpResultService {
     // 줄 완료 때 입고할 수량
     public function receiveLeft(WorkOrder $wo, Collection $ops): float {
         $last = $ops->filter(fn (WorkOrderOp $o) => $o->isQtyOp() || $o->isInspectionOp())->last();   // 검사 공정이 뒤에 있으면 합격 수량
-        $qty  = $last ? (float) $last->qty : (float) $wo->target_qty;
+        $qty  = $last ? (float) $last->qty : $wo->planQty();
         return max(0, $qty - $this->receivedQty($wo));
     }
 

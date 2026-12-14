@@ -142,6 +142,7 @@ class SalesProgressService {
                 'scrapped_qty'     => (float) ($scrapped[$id] ?? 0),   // 출하검사 불량 폐기 ( 12-03 )
                 'pending_ship_qty' => $pending,
                 'shipped_qty'      => (float) $line->shipped_qty,
+                'repair_qty'       => (float) $line->repair_qty,   // 공정 중 현물 전환 ( 12-14 )
                 'shipped_at'       => $shippedAt ? substr($shippedAt, 0, 10) : null,
                 'late'             => $line->line_status === 'OPEN' && $line->due_date && $line->due_date->toDateString() < $today,
             ];

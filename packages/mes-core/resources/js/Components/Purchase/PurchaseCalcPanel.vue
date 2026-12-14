@@ -1,5 +1,6 @@
 <!-- 발주 계산 ( 발주 등록 [계산] 탭 · 11-20 ) — PurchaseOrderForm 안
-     - 입력 : 계산기간( 일 · 오늘 ~ 오늘 + N · 오늘 포함 ) · 계산 기준( 수주 / 생산계획 ) · 리드타임( 일 ) · [ ] 이미 생산한 수량 빼기 ( 기본 꺼짐 = 수주 · 계획 수량 그대로 )
+     - 입력 : 계산기간( 일 · 오늘 ~ 오늘 + N · 오늘 포함 ) · 계산 기준( 수주 / 생산계획 / 작업지시 ) · 리드타임( 일 ) · [ ] 이미 생산한 수량 빼기 ( 12-14 : 기본 켬 )
+     - 작업지시 ( 12-14 ) : 대기 · 진행 지시의 지시 자재 ( 소요 − 출고 ) · 착수일 − 리드타임 · 착수일이 지났어도 넣으니 두 체크는 숨긴다
      - 기준일 = 수주 납기 − 리드타임 / 생산계획 시작일 − 리드타임 → 기간 끝까지면 그 품목을 BOM 끝까지 풀어 자재별 필요 ( 서버 PurchaseCalcService )
        11-23 : 기준일이 이미 지났어도 넣는다( 발주가 늦은 것 ) — 납기 · 시작일 자체가 지난 것만 뺀다 · [ ] 납기 지난 줄도 를 켜면 그것도
      - 줄 : 필요 · 현재고 · 입고 대기 · 안전재고 → 발주 수량 ( 최소 수량 · 배수로 올림 ) · 발주 수량 0 인 줄은 기본으로 숨김
@@ -29,24 +30,27 @@
                     <span class="text-gray-500">일</span>
                 </div>
             </FormField>
-            <div class="h-[30px] flex items-center">
-                <BaseCheckbox v-model="subtract" label="이미 생산한 수량 빼기" />
-            </div>
-            <div class="h-[30px] flex items-center">
-                <BaseCheckbox v-model="overdue" :label="basis === 'PLAN' ? '시작일 지난 계획도' : '납기 지난 품목도'" />
-            </div>
+            <template v-if="basis !== 'WO'">
+                <div class="h-[30px] flex items-center">
+                    <BaseCheckbox v-model="subtract" label="이미 생산한 수량 빼기" />
+                </div>
+                <div class="h-[30px] flex items-center">
+                    <BaseCheckbox v-model="overdue" :label="basis === 'PLAN' ? '시작일 지난 계획도' : '납기 지난 품목도'" />
+                </div>
+            </template>
             <BaseButton variant="primary" :disabled="loading" @click="run">{{ loading ? '계산 중…' : '계산' }}</BaseButton>
         </div>
         <p class="text-xs text-gray-500">
-            기준일 = {{ basis === 'PLAN' ? '생산계획 시작일' : '수주 납기' }} − 리드타임 — 기준일이 <b class="text-gray-700">{{ range.to }}</b> 까지인 {{ basis === 'PLAN' ? '생산계획' : '수주' }}을 계산합니다
-            <template v-if="range.dueTo"> ( {{ basis === 'PLAN' ? '시작일' : '납기' }} {{ range.dueFrom ? `${range.dueFrom} ` : '' }}~ {{ range.dueTo }} )</template> / 발주 수량 = 필요 − 현재고 − 입고 대기 + 안전재고
+            기준일 = {{ B.dateFull }} − 리드타임 — 기준일이 <b class="text-gray-700">{{ range.to }}</b> 까지인 {{ B.name }}{{ basis === 'WO' ? '를' : '을' }} 계산합니다
+            <template v-if="range.dueTo"> ( {{ B.date }} {{ range.dueFrom ? `${range.dueFrom} ` : '' }}~ {{ range.dueTo }} )</template> / 발주 수량 = 필요 − 현재고 − 입고 대기 + 안전재고
+            <template v-if="basis === 'WO'"><br>작업지시 : 대기 · 진행 지시 ( 착수일이 지난 것도 ) · 필요 = 지시 자재의 소요 − 출고 — 수주 · 생산계획 기준과 같은 날 함께 계산해 발주하면 겹칠 수 있습니다</template>
         </p>
 
         <!-- 결과 -->
         <template v-if="result">
             <div class="flex items-center gap-3">
                 <span class="text-xs font-semibold text-gray-600">발주 필요 {{ needCount }}건</span>
-                <span class="text-xs text-gray-400">( 대상 {{ basis === 'PLAN' ? '생산계획' : '수주' }} {{ sourceCount }}건 · 자재 {{ result.rows.length }}종 )</span>
+                <span class="text-xs text-gray-400">( 대상 {{ B.name }} {{ sourceCount }}건 · 자재 {{ result.rows.length }}종 )</span>
                 <BaseCheckbox v-model="showZero" label="발주 수량 0 도 보기" />
                 <div class="flex-1"></div>
                 <BaseButton size="sm" variant="primary" :disabled="!picked.size" @click="addPicked">선택 추가 ( {{ picked.size }} )</BaseButton>
@@ -63,15 +67,15 @@
                             <th class="px-2 py-1.5 text-right w-20">입고 대기</th>
                             <th class="px-2 py-1.5 text-right w-20">안전재고</th>
                             <th class="px-2 py-1.5 text-right w-20">발주 수량</th>
-                            <th class="px-2 py-1.5 text-left w-40">{{ basis === 'PLAN' ? '생산계획번호' : '수주명' }}</th>
+                            <th class="px-2 py-1.5 text-left w-40">{{ B.col }}</th>
                             <th class="px-2 py-1.5 text-left w-40">생산 품목</th>
-                            <th class="px-2 py-1.5 w-24">{{ basis === 'PLAN' ? '시작일' : '납기일' }}</th>
+                            <th class="px-2 py-1.5 w-24">{{ B.dateCol }}</th>
                             <th class="px-2 py-1.5 w-16"></th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-if="!visible.length">
-                            <td colspan="12" class="px-2 py-6 text-center text-gray-400">{{ result.rows.length ? '발주할 자재가 없습니다. ( 재고 · 입고 대기로 충분 )' : '기간 안에 계산할 ' + (basis === 'PLAN' ? '생산계획' : '수주') + '이 없습니다.' }}</td>
+                            <td colspan="12" class="px-2 py-6 text-center text-gray-400">{{ result.rows.length ? '발주할 자재가 없습니다. ( 재고 · 입고 대기로 충분 )' : `기간 안에 계산할 ${B.name}${basis === 'WO' ? '가' : '이'} 없습니다.` }}</td>
                         </tr>
                         <tr v-for="r in visible" :key="r.item_idx" class="border-t"
                             :class="canAdd(r) ? 'cursor-pointer hover:bg-blue-50/60' : 'text-gray-400'"
@@ -133,12 +137,18 @@ const props = defineProps({
 });
 const emit = defineEmits(['add']);
 
-const BASES = [{ value: 'ORDER', label: '수주' }, { value: 'PLAN', label: '생산계획' }];
+const BASES = [{ value: 'ORDER', label: '수주' }, { value: 'PLAN', label: '생산계획' }, { value: 'WO', label: '작업지시' }];
+// 기준마다 글자 ( 12-14 — 작업지시 추가 )
+const BASIS_TEXT = {
+    ORDER: { name: '수주',     col: '수주명',       date: '납기',   dateCol: '납기일', dateFull: '수주 납기' },
+    PLAN:  { name: '생산계획', col: '생산계획번호', date: '시작일', dateCol: '시작일', dateFull: '생산계획 시작일' },
+    WO:    { name: '작업지시', col: '지시번호',     date: '착수일', dateCol: '착수일', dateFull: '작업지시 착수일' },
+};
 
 const days     = ref('14');
 const basis    = ref('ORDER');
 const lead     = ref('');
-const subtract = ref(false);
+const subtract = ref(true);    // 이미 생산한 수량 빼기 ( 12-14 : 기본 켬 )
 const overdue  = ref(false);   // 납기 · 시작일이 지난 줄도 ( 11-23 · 기본 꺼짐 )
 const loading  = ref(false);
 const error    = ref('');
@@ -146,6 +156,7 @@ toastErrors(error);   // 오류 문구는 Toast ( 12-11 )
 const result   = ref(null);
 const showZero = ref(false);
 const picked   = ref(new Set());
+const B        = computed(() => BASIS_TEXT[basis.value]);
 
 // 입력이 바뀌면 지난 결과는 지운다 ( 다른 조건의 결과를 보고 추가하지 않게 )
 watch([days, basis, lead, subtract, overdue], () => { result.value = null; picked.value = new Set(); });
@@ -158,7 +169,7 @@ const range = computed(() => {
     const n = Math.max(0, parseInt(days.value, 10) || 0), l = Math.max(0, parseInt(lead.value, 10) || 0);
     return result.value
         ? { from: result.value.from, to: result.value.to, dueFrom: result.value.due_from, dueTo: result.value.due_to }
-        : { from: overdue.value ? '' : addDays(base, -l), to: addDays(base, n), dueFrom: overdue.value ? '' : base, dueTo: addDays(base, n + l) };
+        : { from: overdue.value || basis.value === 'WO' ? '' : addDays(base, -l), to: addDays(base, n), dueFrom: overdue.value || basis.value === 'WO' ? '' : base, dueTo: addDays(base, n + l) };
 });
 
 async function run() {

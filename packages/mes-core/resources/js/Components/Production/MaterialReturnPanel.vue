@@ -2,18 +2,20 @@
      - 반납 = 출고한 그대로( 같은 LOT · 같은 규격 )를 창고로. 품목 줄이 완료 · 취소여도 된다
      - LOT 마다 출고 · 사용 · 보유 · 반납 · 반납 가능 → 처리( 그대로 반납 — 잔재 재입고 · 폐기는 자리만 ) · 수량 · 창고 → [반납]
      - 아래 : 반납 이력 — 체크 → [반납 취소] ( 그 LOT · 창고에 재고가 남아 있을 때 )
-     - 잔재 입고 ( 11-12 ) : 쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 — 원 자재( 출고 LOT ) · 잔재 품목( 검색 · 새 자재 등록 ) · 수량 · 창고 → [잔재 입고]
+     - 잔재 입고 ( 11-12 · 12-14 부터 머리줄 [잔재 입고] 창 — MaterialLeftoverModal ) : 쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 — 원 자재( 출고 LOT ) · 잔재 품목( 검색 · 새 자재 등록 ) · 수량 · 창고 → [잔재 입고]
        원 자재 수량은 그대로( 통째로 소모 ) · 잔재 수량은 사람이 넣는다( 견주지 않음 ) · 새 LOT 이 원 LOT 의 잔재로 이어진다( LOT 추적 ) · 이력 체크 → [잔재 입고 취소]
      - [남은 수량 계산] ( 11-18 ) : 지금까지의 실적 × 개당 소요로 쓴 수량을 어림해, 남은 수량을 반납 수량 칸에 넣는다 ( 제안값 — 고칠 수 있다 · 누를 때 실적을 다시 읽는다 )
        늦게 낸 LOT 부터 담는다 · 대체 자재는 주 자재 기준으로 합쳐 본다 · BOM 외 자재는 계산하지 않는다 · 아래에 계산 근거를 보여 준다
      - MaterialIssuePanel 의 [반납] 탭. routes : { returnPlan, returnSave, returnCancel, leftoverSave, leftoverCancel, editDate }
      - 반납 · 잔재 입고 이력의 일시 옆 [수정] ( 11-25 · routes.editDate · 칸에서 그 자리에서 — InlineDateEdit ) : 그 전표의 일시만 — 같은 전표의 다른 줄도 같이 · 잔재 LOT 의 입고일도 같이
-     - 단추 배치 ( 11-24 ) : 영역마다 보조 단추( 계산 · + 잔재 ) → 목록 → 실행 단추( 반납 · 잔재 입고 · 취소 — 목록 아래 오른쪽 ) · 잔재 줄이 없으면 [잔재 입고] 숨김 -->
+     - 단추 배치 ( 11-24 ) : 영역마다 보조 단추( 계산 · + 잔재 ) → 목록 → 실행 단추( 반납 · 잔재 입고 · 취소 — 목록 아래 오른쪽 ) · 잔재 줄이 없으면 [잔재 입고] 숨김
+       12-14 ( 출고 탭과 같게 ) : [반납] 은 목록 밑 파란 바 ( 스크롤 밖 · 「이번 반납 n 건」 · [반납 ( n )] ) · [반납 취소 ( n )] · [잔재 입고 취소 ( n )] 는 이력 제목줄 오른쪽 · 반납 이력은 제목줄을 눌러 접기 -->
 <template>
     <div class="flex flex-col min-h-0">
         <div class="px-3 py-2 bg-gray-50/70 shrink-0 flex items-center gap-3 flex-wrap">
             <span class="text-xs text-gray-500">쓰고 남은 자재를 그대로 창고로 돌려놓습니다.</span>
             <div class="flex-1"></div>
+            <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 넣습니다. 원 자재 수량은 그대로입니다." @click="openLeft">잔재 입고</BaseButton>
             <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="지금까지의 실적 수량 × 개당 소요로 쓴 자재를 계산해, 남은 수량을 반납 수량 칸에 넣습니다. 넣은 뒤 고칠 수 있습니다." @click="fillSuggest">남은 수량 계산</BaseButton>
         </div>
 
@@ -71,49 +73,14 @@
                 </p>
             </div>
 
-            <!-- 반납 실행 ( 목록 아래 오른쪽 · 11-24 ) -->
-            <div v-if="canWrite && !loading && lots.length" class="mt-2 flex items-center justify-end gap-2">
-                <label class="text-xs text-gray-500">반납일시</label>
-                <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
-                <BaseInput v-model="form.remark" size="md" class="w-48" placeholder="반납 사유( 메모 )" maxlength="200" />
-                <BaseButton variant="primary" :disabled="saving || loading || !fillTotal" @click="save">반납</BaseButton>
-            </div>
-
-            <!-- 잔재 입고 ( 다른 품목으로 · 11-12 ) -->
-            <div v-if="!loading && lots.length && (canWrite || leftovers.length)" class="mt-4">
-                <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-sm font-semibold text-gray-600">잔재 입고</span>
-                    <span class="text-xs text-gray-400">쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 넣습니다. 원 자재 수량은 그대로입니다.</span>
-                    <div class="flex-1"></div>
-                    <BaseButton v-if="canWrite" variant="secondary" @click="addLeft">+ 잔재</BaseButton>
-                </div>
-                <table v-if="leftRows.length" class="w-full min-w-[840px] table-fixed text-xs mb-2">
-                    <colgroup><!-- 원 자재 : 잔재 품목 = 1 : 1 ( 11-24 ) --><col><col><col class="w-28"><col class="w-36"><col class="w-10"></colgroup>
-                    <thead class="bg-gray-50 text-gray-500">
-                        <tr>
-                            <th class="text-left px-2 py-1.5">원 자재 ( 출고한 LOT ) *</th><th class="text-left px-2 py-1.5">잔재 품목 * <span class="font-normal text-gray-400">— 찾거나 새 자재로 등록</span></th>
-                            <th class="text-right px-2 py-1.5">수량 *</th><th class="text-left px-2 py-1.5">창고 *</th><th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(r, i) in leftRows" :key="r._key" class="border-t border-gray-100 align-top">
-                            <td class="px-1.5 py-1"><BaseSelect v-model="r.source" :options="sourceOptions" size="md" class="w-full" placeholder="원 자재" /></td>
-                            <td class="px-1.5 py-1">
-                                <ItemPicker v-model="r.item_idx" :remote="MATERIAL_ONLY" :exclude="sourceItemOf(r) ? [sourceItemOf(r)] : []" :can-create="canCreateItem" placeholder="잔재 품목 선택" />
-                            </td>
-                            <td class="px-1.5 py-1"><BaseInput v-model="r.qty" type="number" min="0" size="md" class="w-full text-right" /></td>
-                            <td class="px-1.5 py-1"><WarehouseSelect v-model="r.warehouse_idx" :options="warehouses" size="md" class="w-full" /></td>
-                            <td class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="잔재 삭제" @click="leftRows.splice(i, 1)">✕</button></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <div v-if="canWrite && leftRows.length" class="mb-3 flex justify-end">
-                    <BaseButton variant="primary" :disabled="saving" @click="saveLeft">잔재 입고</BaseButton>
-                </div>
-
+            <!-- 잔재 입고 이력 ( 다른 품목으로 · 11-12 ) — 12-14 : 입력은 머리줄 [잔재 입고] 창( MaterialLeftoverModal ) -->
+            <div v-if="!loading && leftovers.length" class="mt-4">
                 <div v-if="leftovers.length">
                     <div class="flex items-center gap-2 mb-1">
                         <span class="text-xs font-semibold text-gray-500">잔재 입고 이력 <span class="font-normal text-gray-400">{{ leftovers.length }}건</span></span>
+                        <span v-if="canCancel" class="text-xs text-gray-400">· 취소할 줄을 체크하세요</span>
+                        <div class="flex-1"></div>
+                        <BaseButton v-if="canCancel" size="sm" variant="danger" :disabled="!leftChecked.length || saving" @click="cancelLeft">잔재 입고 취소{{ leftChecked.length ? ` ( ${leftChecked.length} )` : '' }}</BaseButton>
                     </div>
                     <table class="w-full min-w-[1072px] table-fixed text-xs">
                         <colgroup><col class="w-8"><col class="w-32"><col class="w-48"><col><col class="w-56"><col class="w-56"><col class="w-28"><col class="w-24"><col class="w-14"><col class="w-24"></colgroup>
@@ -138,24 +105,39 @@
                                 <td class="truncate px-2 py-1.5 text-gray-500" :title="h.source">{{ (h.source ?? '').replace('원 자재 ', '') }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                 <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}</td>
-                                <td class="text-center px-2 py-1.5">{{ h.status === 'CANCELED' ? '취소' : '입고' }}</td>
+                                <td class="text-center px-2 py-1.5"><span v-if="h.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span><template v-else>입고</template></td>
                                 <td class="px-2 py-1.5">{{ h.user_name }}</td>
                             </tr>
                         </tbody>
                     </table>
-                    <div v-if="canCancel" class="mt-1.5 flex justify-end">
-                        <BaseButton variant="danger" :disabled="!leftChecked.length || saving" @click="cancelLeft">잔재 입고 취소</BaseButton>
-                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- 반납 이력 -->
-        <div class="shrink-0 border-t border-gray-200 max-h-72 flex flex-col">
-            <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70">
+        <!-- 반납 실행 : 목록 아래 파란 바 ( 12-14 · 출고 탭과 같게 — 스크롤 밖이라 늘 보인다 ) -->
+        <div v-if="canWrite && !loading && lots.length" class="shrink-0 flex items-center justify-end gap-2 px-3 py-2.5 border-t-2 border-blue-200 bg-blue-50">
+            <span class="mr-auto text-sm" :class="fillTotal ? 'text-blue-800 font-semibold' : 'text-gray-500'">
+                {{ fillTotal ? `이번 반납 ${fillCount} 건` : '위 [수량] 칸에 반납할 수량을 넣거나 [남은 수량 계산] 을 누르세요' }}
+                <span v-if="lots.some(over)" class="ml-1 text-xs font-normal text-red-500">· 반납 가능보다 많은 칸이 있습니다</span>
+            </span>
+            <label class="text-xs text-gray-600">반납일시</label>
+            <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
+            <BaseInput v-model="form.remark" size="md" class="w-48" placeholder="반납 사유( 메모 )" maxlength="200" />
+            <BaseButton variant="primary" class="min-w-[6rem]" :disabled="saving || loading || !fillTotal" @click="save">{{ fillTotal ? `반납 ( ${fillCount} )` : '반납' }}</BaseButton>
+        </div>
+
+        <!-- 반납 이력 ( 12-14 : 제목줄을 눌러 접기 · [반납 취소] 는 제목줄 오른쪽 ) -->
+        <div class="shrink-0 mt-3 border-t border-gray-200 max-h-72 flex flex-col">
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70 cursor-pointer select-none" @click="historyOpen = !historyOpen">
+                <span class="text-gray-400 text-xs w-3">{{ historyOpen ? '▾' : '▸' }}</span>
                 <span class="text-sm font-semibold text-gray-600">반납 이력 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
+                <span v-if="canCancel && historyOpen && history.length" class="text-xs text-gray-400">· 취소할 줄을 체크하세요</span>
+                <div class="flex-1"></div>
+                <BaseButton v-if="canCancel && history.length" size="sm" variant="danger" :disabled="!checked.length || saving" @click.stop="cancelChecked">
+                    반납 취소{{ checked.length ? ` ( ${checked.length} )` : '' }}
+                </BaseButton>
             </div>
-            <div class="overflow-auto">
+            <div v-show="historyOpen" class="overflow-auto">
                 <table class="w-full min-w-[1024px] table-fixed text-xs">
                     <colgroup>
                         <col class="w-8"><col class="w-32"><col class="w-48">
@@ -183,14 +165,11 @@
                             <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                             <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                             <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}</td>
-                            <td class="text-center px-2 py-1.5">{{ h.status === 'CANCELED' ? '취소' : '반납' }}</td>
+                            <td class="text-center px-2 py-1.5"><span v-if="h.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span><template v-else>반납</template></td>
                             <td class="px-2 py-1.5">{{ h.user_name }}</td>
                         </tr>
                     </tbody>
                 </table>
-            </div>
-            <div v-if="canCancel && history.length" class="shrink-0 flex justify-end px-3 py-1.5 border-t border-gray-100">
-                <BaseButton variant="danger" :disabled="!checked.length || saving" @click="cancelChecked">반납 취소</BaseButton>
             </div>
         </div>
     </div>
@@ -207,7 +186,8 @@ import { showAlert } from '@core/Utils/message';
 import { failMsg } from '@core/Composables/useFlash';
 import { fmtNum, fmtQty } from '@core/Utils/format';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
-import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import MaterialLeftoverModal from '@core/Components/Production/MaterialLeftoverModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import { useLatest } from '@core/Composables/useLatest';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
@@ -240,6 +220,8 @@ const form       = reactive({ occurred_at: '', remark: '' });
 const num  = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const over = (l) => num(l.fill) > l.returnable + 1e-9;
 const fillTotal = computed(() => lots.value.reduce((s, l) => s + num(l.fill), 0));
+const fillCount = computed(() => lots.value.filter(l => num(l.fill) > 0).length);   // 이번 반납 줄( LOT ) 수 ( 12-14 · 반납 바 · 단추 )
+const historyOpen = ref(true);   // 반납 이력 펼침 ( 12-14 )
 
 // ---- 남은 수량 계산 ( 11-18 ) — 서버가 낸 제안값( suggest )을 반납 수량 칸에 · 근거는 품목마다 한 줄 ----
 const calcShown = ref(false);
@@ -261,43 +243,32 @@ async function fillSuggest() {
 }
 
 // ---- 잔재 입고 ( 다른 품목으로 · 11-12 ) ----
-const MATERIAL_ONLY = { types: ['MATERIAL'] };
+//   12-14 : 입력은 머리줄 [잔재 입고] 창( MaterialLeftoverModal ) — 창의 [잔재 입고] 가 saveLeft 를 부른다
+const modalStore    = useModalStore();
 const leftovers     = ref([]);
-const leftRows      = ref([]);
 const leftChecked   = ref([]);
-const leftError     = ref('');
-toastErrors(leftError);   // 오류 문구는 Toast ( 12-11 )
 const canCreateItem = ref(false);
-let leftSeq = 0;
-// 원 자재 선택지 = 이 지시가 출고한 ( 품목 · LOT )
-const sourceOptions = computed(() => lots.value.map(l => ({ value: l.key, label: `${l.item_code} ${l.item_name}${l.lot_no ? ' · ' + l.lot_no : ''}` })));
-const sourceOf      = (r) => lots.value.find(l => l.key === r.source) ?? null;
-const sourceItemOf  = (r) => sourceOf(r)?.item_idx ?? null;
-function addLeft() {
-    const first = lots.value[0];
-    leftRows.value.push(reactive({ _key: ++leftSeq, source: lots.value.length === 1 ? first.key : '', item_idx: '', qty: '', warehouse_idx: first?.warehouse_idx ?? warehouses.value[0]?.warehouse_idx ?? '' }));
-}
-async function saveLeft() {
+function openLeft() {
     if (loading.value || loadedWo.value !== props.woIdx) return;
-    leftError.value = '';
-    const bad = leftRows.value.findIndex(r => !sourceOf(r) || !r.item_idx || !(num(r.qty) > 0) || r.warehouse_idx === '');
-    if (bad >= 0) { leftError.value = `${bad + 1}번째 잔재 : 원 자재 · 잔재 품목 · 수량 · 창고를 모두 넣으세요.`; return; }
+    modalStore.open(MaterialLeftoverModal, {
+        modalTitle: '잔재 입고', lots: lots.value, warehouses: warehouses.value, canCreateItem: canCreateItem.value, now: form.occurred_at,
+        onSave: saveLeft,
+    }, { size: 'lg', closeOnClickOutside: false });
+}
+// 창의 [잔재 입고] — 성공하면 '' · 실패하면 오류 문구 ( 창이 Toast 로 보이고 열린 채 )
+async function saveLeft({ occurred_at, remark, lines }) {
+    const woIdx = props.woIdx;
+    if (loadedWo.value !== woIdx) return '작업지시가 바뀌었습니다. 다시 열어 주세요.';
     saving.value = true;
     try {
-        const { data } = await window.axios.post(route(props.routes.leftoverSave), {
-            work_order_idx: props.woIdx, occurred_at: form.occurred_at, remark: form.remark || null,
-            lines: leftRows.value.map(r => ({
-                source_item_idx: sourceOf(r).item_idx, source_lot_idx: sourceOf(r).lot_idx,
-                item_idx: Number(r.item_idx), qty: String(r.qty), warehouse_idx: Number(r.warehouse_idx),
-            })),
-        });
-        const base = `${data.txn_no} 잔재 ${leftRows.value.length}건을 입고했습니다.`;
+        const { data } = await window.axios.post(route(props.routes.leftoverSave), { work_order_idx: woIdx, occurred_at, remark, lines });
+        const base = `${data.txn_no} 잔재 ${lines.length}건을 입고했습니다.`;
         emit('flash', data.warnings?.length ? `${base} ⚠ ${data.warnings.join(' / ')}` : base, false);
-        leftRows.value = [];
         await load();
         emit('changed');
+        return '';
     } catch (e) {
-        leftError.value = failMsg(e);
+        return failMsg(e);
     } finally {
         saving.value = false;
     }
@@ -409,7 +380,7 @@ async function cancelChecked() {
     }
 }
 
-watch(() => props.woIdx, () => { form.remark = ''; leftRows.value = []; leftError.value = ''; calcShown.value = false; load(); }, { immediate: true });
+watch(() => props.woIdx, () => { form.remark = ''; calcShown.value = false; load(); }, { immediate: true });
 
 defineExpose({ reload: load });
 </script>

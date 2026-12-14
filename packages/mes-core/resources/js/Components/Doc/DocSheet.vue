@@ -1,6 +1,6 @@
 <!-- 문서 한 장 ( A4 · 11-18 ) — 문서 양식의 배치대로 : 머리 영역( 격자 ) + 품목 표 + 아래 영역( 격자 )
      - 장 = 용지 그대로( 세로 210 × 297 · 가로 297 × 210 ) · 여백은 안쪽 padding ( 인쇄는 @page margin 0 — DocPages )
-     - 품목 표 : 줄 높이 · 한 장 줄 수 고정 ( 빈 줄도 그린다 ) · 합계 줄 = 문서 전체 합계 ( 더하는 열만 )
+     - 품목 표 : 줄 높이 · 한 장 줄 수 고정 ( 빈 줄도 그린다 ) · 합계 줄 = 문서 전체 합계 ( 열마다 비움 · 글자 · 더하기 — 12-14 · docDesign sumRowCells )
        줄바꿈 열( wrap · 11-24 ) : 칸 안에서 아랫줄로 · 줄마다 높이 = page.heights ( paginate ) · 표 영역 높이는 늘 같다( 아래 영역 위치 고정 )
      - editable : 편집 화면 — 머리 · 아래 칸을 누르면 pick( 영역, 칸, 이벤트 ) · 표를 누르면 pick( 'table' ) · active 영역에 테두리
      - 도장( design.stamps · 11-25 ) : 장 위에 떠 있는 그림 — 장 왼쪽 위( 여백 포함 ) 기준 mm · 모든 장에 같은 자리 ( StampLayer )
@@ -34,9 +34,15 @@
                         <div v-else class="ds-clip">{{ lineValue(docType, l, c.field) }}</div>
                     </td>
                 </tr>
-                <tr v-if="design.table.sum === 'Y'" class="ds-sum" :style="{ height: `${design.table.row_h_mm}mm` }">
-                    <td v-for="(c, i) in design.table.columns" :key="i" :style="{ textAlign: i === 0 ? 'center' : c.align }">{{ i === 0 ? '합계' : sumValue(docType, page.doc.lines, c.field) }}</td>
-                </tr>
+                <!-- 합계 줄 ( 12-14 설정 — 열마다 비움 · 글자 · 더하기 · 마지막 장만이면 앞 장은 빈 줄로 자리만 ) -->
+                <template v-if="design.table.sum === 'Y'">
+                    <tr v-if="sumShown" class="ds-sum" :style="{ height: `${design.table.row_h_mm}mm` }">
+                        <td v-for="(s, i) in sumCells" :key="i" :colspan="s.span" :style="{ textAlign: s.align }">{{ s.text }}</td>
+                    </tr>
+                    <tr v-else :style="{ height: `${design.table.row_h_mm}mm` }">
+                        <td v-for="(c, i) in design.table.columns" :key="i"></td>
+                    </tr>
+                </template>
                 </tbody>
             </table>
         </div>
@@ -53,7 +59,7 @@
 import { computed } from 'vue';
 import DocGrid from '@core/Components/Doc/DocGrid.vue';
 import StampLayer from '@core/Components/Common/StampLayer.vue';
-import { PAGE, lineValue, sumValue, codeOfLine } from '@core/Components/Doc/docDesign';
+import { PAGE, lineValue, sumRowCells, codeOfLine } from '@core/Components/Doc/docDesign';
 import QrCode from '@core/Components/Label/QrCode.vue';
 import Barcode from '@core/Components/Label/Barcode.vue';
 import { columnWidths } from '@core/Components/Doc/measureLines';
@@ -76,6 +82,9 @@ defineEmits(['pick', 'stamp-select']);
 const size   = computed(() => PAGE[props.orientation] ?? PAGE.P);
 const values = computed(() => ({ ...props.page.fields, page_no: `${props.page.no} / ${props.page.of}` }));
 const widths = computed(() => columnWidths(props.design.table.columns));
+// 합계 줄 ( 12-14 ) — 칸 · 이 장에 보이는지
+const sumCells = computed(() => sumRowCells(props.docType, props.design.table, props.page.doc.lines));
+const sumShown = computed(() => props.design.table.sum_pages !== 'LAST' || props.page.no === props.page.of);
 // 표 영역 높이 = 머리글 + 줄 높이 × 한 장 줄 수 ( + 합계 ) — 줄바꿈으로 줄 높이가 달라도 늘 같다
 const zoneH = computed(() => {
     const t = props.design.table;

@@ -133,11 +133,11 @@ class ShipmentService {
             ->mapWithKeys(fn ($r) => ["{$r->item_idx}:{$r->lot_idx}:{$r->warehouse_idx}" => (float) $r->qty])->all();
     }
 
-    // 수주 줄의 남은 출하 = 수량 − 출하 − 다른 출하대기의 그 줄 수량
+    // 수주 줄의 남은 출하 = 수량 − 출하 − 공정 중 현물 전환( 12-14 ) − 다른 출하대기의 그 줄 수량
     //   $waiting : 미리 읽어 둔 출하대기 합 ( waitingByLine() — 여러 줄이면 한 번에 읽어 넘긴다 )
     public function soRemaining(SalesOrderLine $line, ?int $exceptShipmentIdx = null, ?float $waiting = null): float {
         $waiting ??= $this->waitingByLine([$line->sales_order_line_idx], $exceptShipmentIdx)[$line->sales_order_line_idx] ?? 0.0;
-        return (float) $line->qty - (float) $line->shipped_qty - $waiting;
+        return (float) $line->qty - $line->closedQty() - $waiting;
     }
 
     /** 수주 줄별 출하대기( 아직 안 나간 출하 ) 수량 합 — @return array<int, float> */
@@ -540,16 +540,14 @@ class ShipmentService {
 
     // ---- 내부 ----
 
-    // 수주 줄 출하 수량 ± · 줄 상태( 출하 ≥ 수량 → 완료 / 아니면 진행 )
+    // 수주 줄 출하 수량 ± · 줄 상태( 출하 + 현물 전환 ≥ 수량 → 완료 / 아니면 진행 · 12-14 )
     private function bumpShipped(int $soLineIdx, float $delta): void {
         $so = SalesOrderLine::whereKey($soLineIdx)->lockForUpdate()->first();
         if (!$so) {
             return;
         }
         $so->shipped_qty = $this->str(max(0, (float) $so->shipped_qty + $delta));
-        if ($so->line_status !== 'CANCELED') {
-            $so->line_status = (float) $so->shipped_qty + self::EPS >= (float) $so->qty ? 'DONE' : 'OPEN';
-        }
+        $so->refreshShipStatus();
         $so->save();
     }
 
@@ -557,17 +555,22 @@ class ShipmentService {
     private function refreshOrders(Shipment $s): void {
         $orderIdxs = SalesOrderLine::whereIn('sales_order_line_idx', $s->lines->pluck('sales_order_line_idx')->filter())->pluck('sales_order_idx')->unique();
         foreach ($orderIdxs as $oi) {
-            $o = SalesOrder::with('lines')->whereKey($oi)->lockForUpdate()->first();
-            if (!$o || !in_array($o->status, ['CONFIRMED', 'CLOSED'], true)) {
-                continue;
-            }
-            $live = $o->lines->where('line_status', '!=', 'CANCELED');
-            $done = $live->count() > 0 && $live->every(fn ($l) => $l->line_status === 'DONE');
-            $next = $done ? 'CLOSED' : 'CONFIRMED';
-            if ($o->status !== $next) {
-                $o->status = $next;
-                $o->save();
-            }
+            $this->refreshOrderStatus((int) $oi);
+        }
+    }
+
+    // 수주 하나의 완료 / 확정 — 공정 중 현물 전환( RepairStockService · 12-14 )도 부른다
+    public function refreshOrderStatus(int $orderIdx): void {
+        $o = SalesOrder::with('lines')->whereKey($orderIdx)->lockForUpdate()->first();
+        if (!$o || !in_array($o->status, ['CONFIRMED', 'CLOSED'], true)) {
+            return;
+        }
+        $live = $o->lines->where('line_status', '!=', 'CANCELED');
+        $done = $live->count() > 0 && $live->every(fn ($l) => $l->line_status === 'DONE');
+        $next = $done ? 'CLOSED' : 'CONFIRMED';
+        if ($o->status !== $next) {
+            $o->status = $next;
+            $o->save();
         }
     }
 

@@ -25,9 +25,12 @@ use MesCore\Stock\Services\StockService;
  *   mode STOCK   : 생산완료품 ( 창고에 있는 제품 A 의 LOT ) → A 를 빼고( − ) 현물품 A-RP 를 넣는다( + ) · 두 줄
  *                  현물 LOT 의 parent_lot_idx = 원래 A LOT ( LOT 추적이 이어진다 )
  *        SHIPPED : 출하품 ( 고객에게서 돌아온 물건 ) → 현물품 A-RP 만 넣는다( + ) · 한 줄 · 원래 출하와 잇지 않는다 ( 「출하된 품목 보기」는 참고만 )
- *        WIP     : 공정 중 ( 5단계 ) — 진행 중 작업지시를 멈추고( 완료 ) 남은 수량을 현물품으로 넣는다( + ) · 한 줄 · 이미 입고된 제품은 A 그대로
- *                  수량 ≤ 지시 수량 − 제품 입고 · 작업 중 세션이 있으면 막음 · 지시 = 전표 repair_work_order_idx
- *                  남은 공정은 완료로 ( 미달 사유 「현물 전환 전표번호」 — 취소할 때 이 표시로 되돌린다 )
+ *        WIP     : 공정 중 ( 5단계 ) — 진행 중 작업지시의 남은 수량 중 일부 · 전부를 현물품으로 넣는다( + ) · 한 줄 · 이미 입고된 제품은 A 그대로
+ *                  수량 ≤ 만들 수량( 지시 − 이미 전환 ) − 제품 입고 · 작업 중 세션이 있으면 막음 · 지시 = 전표 repair_work_order_idx
+ *                  12-14 : 전환한 수량만 지시에서 뺀다( work_order.repair_qty + ) — 남은 수량이 있으면 지시는 그대로 진행
+ *                          남은 수량을 다 넘길 때만 지시 완료 · 남은 공정은 완료로 ( 미달 사유 「현물 전환 전표번호」 — 취소할 때 이 표시로 되돌린다 )
+ *                          수주에서 만든 지시면 그 수주 줄에도 전환 수량( sales_order_line.repair_qty + · 출처 줄 work_order_source.repair_qty + )
+ *                          → 남은 출하에서 빠진다 · 다 끝났으면 줄 · 수주 완료 ( 다시 만든 현물은 현물수정 수주로 출하 )
  *                  현물 LOT 의 부모 = 지시 LOT( 지시 방식 ) · 마지막 실적 LOT( 실적 방식 ) · 없으면 없음
  *   현물품 = RepairItemService::itemFor ( 처음이면 품번-RP 로 자동 생성 ) · 새 LOT 출처 REPAIR ( LOT 기능이 꺼져 있으면 LOT 없이 )
  *   전표 remark = 구분( MODES ) · 줄 remark = 사유( 넣었을 때만 ) · 고객사( partner_idx ) 는 출하품에만 ( 고르면 )
@@ -128,9 +131,9 @@ class RepairStockService {
             throw ValidationException::withMessages(['work_order_idx' => ["{$wo->wo_no} 에 작업 중인 공정이 있습니다. 작업을 먼저 끝내세요."]]);
         }
         $qty  = $this->qty($data);
-        $left = (float) $wo->target_qty - app(OpResultService::class)->receivedQty($wo);
+        $left = $wo->planQty() - app(OpResultService::class)->receivedQty($wo);   // 12-14 : 이미 전환한 수량도 뺀다
         if ($qty - $left > self::EPS) {
-            throw ValidationException::withMessages(['qty' => ["지시 수량에서 입고된 제품을 뺀 {$this->num(max(0, $left))} 까지 넣을 수 있습니다."]]);
+            throw ValidationException::withMessages(['qty' => ["지시 수량에서 입고된 제품 · 이미 현물 전환한 수량을 뺀 {$this->num(max(0, $left))} 까지 넣을 수 있습니다."]]);
         }
         if (!(int) ($data['warehouse_idx'] ?? 0)) {
             throw ValidationException::withMessages(['warehouse_idx' => ['받을 창고를 고르세요.']]);
@@ -144,14 +147,56 @@ class RepairStockService {
         $txn = $this->header('WIP', $at, null, (int) $wo->work_order_idx);
         $this->line($txn, 1, $repair->item_idx, (int) $toLot?->lot_idx, $toWh, $toBook, $qty, ($data['remark'] ?? null) ?: null, $at);
 
-        // 지시 멈춤 : 남은 공정 완료( 표시 ) · 지시 완료
-        foreach ($ops->where('status', '!=', 'DONE') as $op) {
-            $op->fill(['status' => 'DONE', 'done_at' => $at, 'short_reason' => self::WIP_MARK . " {$txn->txn_no}"])->save();
+        // 전환한 수량만 지시에서 뺀다 ( 12-14 ) · 수주 줄에도
+        $wo->repair_qty = $this->str((float) $wo->repair_qty + $qty);
+        $this->bumpOrderRepair($wo, $qty);
+
+        // 남은 수량을 다 넘겼으면 지시 멈춤 : 남은 공정 완료( 표시 ) · 지시 완료 — 아니면 그대로 진행
+        if ($left - $qty <= self::EPS) {
+            foreach ($ops->where('status', '!=', 'DONE') as $op) {
+                $op->fill(['status' => 'DONE', 'done_at' => $at, 'short_reason' => self::WIP_MARK . " {$txn->txn_no}"])->save();
+            }
+            $wo->status = 'DONE';
         }
-        $wo->status = 'DONE';
         $wo->save();
         app(WorkOrderSheetService::class)->refreshStatus($wo->sheet);
         return $txn;
+    }
+
+    // 지시의 현물 전환 수량을 그 지시가 담은 수주 줄에 ± ( 12-14 )
+    //   + : 나중에 담은 출처 줄부터 ( 그 줄에서 아직 안 만든 몫 = 담은 − 생산 − 이미 전환 까지 )
+    //   − ( 취소 ) : 전환이 붙어 있는 출처 줄에서 나중 것부터 되돌린다
+    //   줄 상태 · 수주 상태를 다시 맞춘다 ( 출하 + 전환 ≥ 수량 → 줄 완료 · 모든 줄 완료 → 수주 완료 )
+    private function bumpOrderRepair(WorkOrder $wo, float $qty): void {
+        $sources = \MesCore\Production\Models\WorkOrderSource::where('work_order_idx', $wo->work_order_idx)
+            ->orderByDesc('work_order_source_idx')->lockForUpdate()->get();
+        $left    = abs($qty);
+        $orders  = [];
+        foreach ($sources as $src) {
+            if ($left <= self::EPS) {
+                break;
+            }
+            $take = $qty > 0
+                ? min($left, max(0.0, (float) $src->qty - (float) $src->produced_qty - (float) $src->repair_qty))
+                : min($left, (float) $src->repair_qty);
+            if ($take <= self::EPS) {
+                continue;
+            }
+            $sign = $qty > 0 ? 1 : -1;
+            DB::table('work_order_source')->where('work_order_source_idx', $src->work_order_source_idx)
+                ->update(['repair_qty' => $this->str(max(0.0, (float) $src->repair_qty + $sign * $take))]);
+            $line = \MesCore\Order\Models\SalesOrderLine::whereKey($src->sales_order_line_idx)->lockForUpdate()->first();
+            if ($line) {
+                $line->repair_qty = $this->str(max(0.0, (float) $line->repair_qty + $sign * $take));
+                $line->refreshShipStatus();
+                $line->save();
+                $orders[(int) $line->sales_order_idx] = true;
+            }
+            $left -= $take;
+        }
+        foreach (array_keys($orders) as $oi) {
+            app(\MesCore\Shipment\Services\ShipmentService::class)->refreshOrderStatus($oi);
+        }
     }
 
     // 공정 중 전환의 원래 LOT — 지시 LOT( 지시 방식 ) · 가장 뒤 공정의 마지막 실적 LOT( 실적 방식 )
@@ -163,13 +208,26 @@ class RepairStockService {
         return $idx ? Lot::find($idx) : null;
     }
 
-    // 공정 중 전환 취소 — 멈춘 지시를 다시 연다 ( 그 전환이 완료로 바꾼 공정만 · 시작했으면 진행 · 아니면 대기 )
+    // 공정 중 전환 취소 — 전환 수량을 지시 · 수주 줄에 되돌리고( 12-14 ) · 그 전환이 지시를 멈췄으면 다시 연다
+    //   ( 그 전환이 완료로 바꾼 공정만 · 시작했으면 진행 · 아니면 대기 )
     private function reopenWip(StockTxn $txn): void {
         $wo = WorkOrder::whereKey($txn->repair_work_order_idx)->lockForUpdate()->first();
-        if (!$wo || $wo->status !== 'DONE') {
+        if (!$wo) {
+            return;
+        }
+        $qty = (float) $txn->lines()->where('pass_qty', '>', 0)->sum('pass_qty');
+        if ($qty > self::EPS) {
+            $wo->repair_qty = $this->str(max(0.0, (float) $wo->repair_qty - $qty));
+            $wo->save();
+            $this->bumpOrderRepair($wo, -$qty);
+        }
+        if ($wo->status !== 'DONE') {
             return;
         }
         $ops = WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
+        if (!$ops->contains(fn (WorkOrderOp $o) => $o->short_reason === self::WIP_MARK . " {$txn->txn_no}")) {
+            return;   // 이 전환이 멈춘 지시가 아니다 ( 그 뒤 정상으로 끝난 지시 )
+        }
         foreach ($ops->where('short_reason', self::WIP_MARK . " {$txn->txn_no}") as $op) {
             $started = (float) $op->qty > self::EPS || $op->started_at;
             $op->fill(['status' => $started ? 'RUN' : 'WAIT', 'done_at' => null, 'short_reason' => null])->save();

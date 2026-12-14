@@ -126,7 +126,7 @@
                                 <tr v-if="!form.lines.length">
                                     <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">품목을 추가하세요.</td>
                                 </tr>
-                                <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
+                                <tr v-for="(l, i) in form.lines" :key="l._key" class="align-top">
                                     <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                                     <td class="px-1.5 py-1">
                                         <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0 || l.requests.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />

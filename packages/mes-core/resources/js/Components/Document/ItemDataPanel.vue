@@ -38,8 +38,7 @@
                         <p class="text-xs text-gray-500">{{ [picked.item_spec, KIND_LABEL[picked.item_kind]].filter(Boolean).join(' · ') }}</p>
                     </div>
                     <div class="flex-1 min-h-0 overflow-y-auto p-3">
-                        <AttachFiles :key="picked.item_idx" :ref-type="refType" :ref-id="picked.item_idx" :category="kind" fixed-category :readonly="!canWrite" @change="onFiles" />
-                        <p class="mt-2 text-xs text-gray-400">{{ hint }}</p>
+                        <AttachFiles :key="picked.item_idx" :ref-type="refType" :ref-id="picked.item_idx" :category="kind" :hint="hint" fixed-category :readonly="!canWrite" @change="onFiles" />
                     </div>
                 </template>
             </div>
@@ -72,8 +71,8 @@ const canWrite = computed(() => myPerm.value.can_write === true);
 const refType   = computed(() => ({ CAD: 'item_cad', NC: 'item_nc' })[props.kind]);
 const listRoute = computed(() => ({ CAD: 'document.cad.items', NC: 'document.nc.items' })[props.kind]);
 const hint = computed(() => props.kind === 'CAD'
-    ? 'CAD 파일( STEP · IGES · DWG · DXF · SolidWorks · Inventor · CATIA · STL · ZIP 등 )을 올립니다. 파일당 50MB · 한 번에 10개.'
-    : 'NC 프로그램( NC · TAP · NGC · G-code · MPF · EIA · TXT · ZIP 등 )을 올립니다. 파일당 50MB · 한 번에 10개.');
+    ? 'CAD 파일( STEP · IGES · DWG · DXF · SolidWorks · Inventor · CATIA · STL · ZIP 등 )을 올립니다.'
+    : 'NC 프로그램( NC · TAP · NGC · G-code · MPF · EIA · TXT · ZIP 등 )을 올립니다.');
 
 const KIND_OPTIONS = [{ value: '', label: '구분 전체' }, { value: 'FINISHED', label: '완제품' }, { value: 'SEMI', label: '반제품' }];
 const KIND_LABEL   = { FINISHED: '완제품', SEMI: '반제품' };

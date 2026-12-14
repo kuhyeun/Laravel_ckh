@@ -7,12 +7,7 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 ( 11-27 ) -->
-        <div class="flex items-end gap-1 border-b border-gray-200 shrink-0 mb-2">
-            <button v-for="t in TABS" :key="t.key" type="button"
-                class="px-4 py-2 text-sm border-b-2 -mb-px transition-colors"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                @click="tab = t.key">{{ t.label }}</button>
-        </div>
+        <PageTabs v-model="tab" :tabs="TABS" />
 
         <div class="flex items-center gap-1 pb-2 shrink-0">
             <BaseButton v-if="canWrite" variant="primary" @click="openForm(null)">+ 출하 등록</BaseButton>
@@ -67,6 +62,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';

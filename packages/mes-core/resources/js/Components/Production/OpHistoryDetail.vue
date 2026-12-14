@@ -93,7 +93,7 @@
                                 <td class="px-2 py-1">{{ r.occurred_at }}</td>
                                 <td class="px-2 py-1">{{ r.warehouse_name }}</td>
                                 <td class="px-2 py-1 text-right font-semibold">{{ fmtQty(r.qty, line.spec_unit) }}</td>
-                                <td class="px-2 py-1 text-center">{{ r.is_canceled ? '취소' : r.kind }}</td>
+                                <td class="px-2 py-1 text-center"><span v-if="r.is_canceled" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span><template v-else>{{ r.kind }}</template></td>
                             </tr>
                         </tbody>
                     </table>
@@ -161,7 +161,7 @@ const RunTable = (p) => h('table', { class: 'w-full text-xs' }, [
         h('td', { class: 'px-2 py-1.5' }, [r.operator, r.creator ? h('span', { class: 'text-gray-400' }, ` ( 입력 : ${r.creator} )`) : null]),
         h('td', { class: 'px-2 py-1.5 text-right font-semibold' }, [fmtQty(r.qty, p.unit), r.received ? h('span', { class: 'ml-1 px-1 rounded bg-blue-50 text-blue-700 font-normal' }, '입고') : null]),
         h('td', { class: 'px-2 py-1.5 text-gray-500' }, r.remark ?? ''),
-        h('td', { class: 'px-2 py-1.5' }, r.canceled_text ?? ''),
+        h('td', { class: 'px-2 py-1.5' }, r.canceled_text ? h('span', { class: 'inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline' }, r.canceled_text) : ''),   // 12-14 : 취소 배지 ( 줄 취소선 안 넘어옴 )
     ]))),
 ]);
 RunTable.props = ['runs', 'focus', 'unit', 'showOp'];

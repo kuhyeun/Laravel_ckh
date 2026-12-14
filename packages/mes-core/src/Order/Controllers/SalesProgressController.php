@@ -310,7 +310,7 @@ class SalesProgressController extends Controller {
     private function shipAvail(SalesOrder $o, SalesOrderLine $l, array $p): float {
         if ($o->status !== 'CONFIRMED' || $l->line_status !== 'OPEN') return 0.0;
         $shipped = (float) ($p['shipped_qty'] ?? 0) + (float) ($p['pending_ship_qty'] ?? 0);
-        $v = min((float) ($p['produced_qty'] ?? 0) - (float) ($p['scrapped_qty'] ?? 0) - $shipped, (float) $l->qty - $shipped);
+        $v = min((float) ($p['produced_qty'] ?? 0) - (float) ($p['scrapped_qty'] ?? 0) - $shipped, (float) $l->qty - (float) $l->repair_qty - $shipped);   // 12-14 : 현물 전환분은 남은 수량에서 뺀다
         return $v > 0.000001 ? round($v, 6) : 0.0;
     }
 }

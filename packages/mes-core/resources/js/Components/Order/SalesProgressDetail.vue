@@ -222,8 +222,8 @@ const steps = computed(() => {
           color: inspectColor(p.ship_insp) },
         { label: '출하', on: p.shipped_qty > 0 || p.pending_ship_qty > 0,
           text: `${fmtNum(p.shipped_qty)} / ${fmtNum(qty)}`,
-          sub: [p.shipped_at, p.pending_ship_qty > 0 && `대기 ${fmtNum(p.pending_ship_qty)}`].filter(Boolean).join(' · '),
-          color: p.shipped_qty + 0.000001 >= qty ? STATUS_COLOR.done : p.shipped_qty > 0 || p.pending_ship_qty > 0 ? STATUS_COLOR.attention : STATUS_COLOR.idle },
+          sub: [p.shipped_at, p.pending_ship_qty > 0 && `대기 ${fmtNum(p.pending_ship_qty)}`, p.repair_qty > 0 && `현물 전환 ${fmtNum(p.repair_qty)}`].filter(Boolean).join(' · '),   // 12-14
+          color: p.shipped_qty + (p.repair_qty ?? 0) + 0.000001 >= qty ? STATUS_COLOR.done : p.shipped_qty > 0 || p.pending_ship_qty > 0 ? STATUS_COLOR.attention : STATUS_COLOR.idle },
     ].filter(Boolean);   // 출하검사를 쓰지 않으면 그 단계는 빠진다
 });
 

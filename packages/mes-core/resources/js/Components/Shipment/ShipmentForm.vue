@@ -41,7 +41,7 @@
 
             <!-- 출하검사가 꺼져 있을 때 안내 ( 12-03 ) — 아직 안 나간 건만 · 품목별로 켠 줄이 있으면 띄우지 않는다 -->
             <p v-if="pending && !ctx.inspection_on && !lines.some(l => l.inspect_required)" class="mb-3 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 text-xs text-gray-500 shrink-0">
-                출하검사를 사용하지 않아 검사 없이 출하합니다. 출하검사를 하려면 시스템 설정의 「출하검사 사용」을 켜세요.
+                출하검사를 사용하지 않아 검사 없이 출하합니다.
             </p>
 
             <!-- 머리 -->
@@ -69,7 +69,7 @@
                     <BaseSelect v-model="form.site_idx" :options="siteOptions" class="w-full" :disabled="!editable || !form.partner_idx" @update:model-value="onSiteChange" />
                 </FormField>
                 <FormField label="주소" :error="errors.ship_address" class="col-span-3">
-                    <BaseInput v-model="form.ship_address" class="w-full" maxlength="200" placeholder="출고지를 고르면 그 주소로 채웁니다" :disabled="!editable" />
+                    <BaseInput v-model="form.ship_address" class="w-full" maxlength="200" :placeholder="addressHint" :disabled="!editable" />
                 </FormField>
             </div>
 
@@ -282,7 +282,7 @@ const label = useLabelAccess();
 const partnerSites = computed(() => ctx.sites?.[form.partner_idx] ?? []);
 const siteOptions  = computed(() => {
     const opts = [{ value: '', label: partnerSites.value.length ? '— 선택 안 함 —' : '등록된 출고지 없음' }, ...partnerSites.value.map(x => ({ value: x.site_idx, label: x.site_name }))];
-    if (form.site_idx && !partnerSites.value.some(x => x.site_idx === form.site_idx)) opts.push({ value: form.site_idx, label: form.site_name || '( 출고지 )' });
+    if (form.site_idx && !partnerSites.value.some(x => Number(x.site_idx) === Number(form.site_idx))) opts.push({ value: form.site_idx, label: form.site_name || '( 출고지 )' });
     return opts;
 });
 // 고객사를 바꾸면 : 출고지는 첫 출고지( 하나뿐이면 ), 주소는 그 주소 → 없으면 거래처 주소
@@ -292,9 +292,20 @@ function onPartnerChange() {
     form.ship_address = (list.length === 1 && list[0].address) || ctx.partner_addresses?.[form.partner_idx] || '';
 }
 function onSiteChange() {
-    const site = partnerSites.value.find(x => x.site_idx === form.site_idx);
+    // 12-14 : BaseSelect 는 고른 값을 글자( "3" )로 준다 → 숫자로 맞춘다 ( 안 맞추면 출고지를 못 찾아 주소가 안 바뀌고 「( 출고지 )」 선택지가 덧붙었다 )
+    form.site_idx = form.site_idx === '' || form.site_idx === null ? '' : Number(form.site_idx);
+    const site = partnerSites.value.find(x => Number(x.site_idx) === form.site_idx);
     form.ship_address = site?.address || ctx.partner_addresses?.[form.partner_idx] || form.ship_address;
 }
+// 12-14 : 출고지가 없거나 고르지 않았으면 거래처 주소 — 주소 칸이 비어 있을 때만 채운다 ( 사람이 넣은 주소는 덮지 않음 )
+function fillPartnerAddress() {
+    if (form.ship_address || !form.partner_idx) return;
+    const site = partnerSites.value.find(x => Number(x.site_idx) === Number(form.site_idx));
+    form.ship_address = site?.address || ctx.partner_addresses?.[form.partner_idx] || '';
+}
+// 주소 칸 안내 : 고객사 전 / 거래처 주소도 없음 / 보통
+const addressHint = computed(() => !form.partner_idx ? '고객사를 고르면 거래처 주소로 채웁니다'
+    : (ctx.partner_addresses?.[form.partner_idx] ? '출고지를 고르면 그 주소 · 안 고르면 거래처 주소' : '거래처에 주소가 없습니다 — 직접 넣거나 거래처관리에서 등록하세요'));
 
 const editable = computed(() => props.canWrite && (!form.shipment_idx || (form.status === 'WAIT' && form.approval_status !== 'PENDING')));
 // 아직 나가지 않은 건 ( 신규 · 출하대기 ) — 가용 · 수주 남은 수량 경고는 여기서만 ( 완료 건은 이미 재고 · 출하 수량에 반영돼 0 과 비교하게 된다 )
@@ -428,6 +439,7 @@ async function load() {
             });
             // 고객사가 미사용이 됐으면 선택지에 덧붙인다
             if (!ctx.partners.some(p => p.partner_idx === s.partner_idx)) ctx.partners.push({ partner_idx: s.partner_idx, partner_name: s.partner_name });
+            if (s.status === 'WAIT') fillPartnerAddress();   // 12-14 : 저장된 주소가 비어 있으면 출고지 · 거래처 주소로 ( 출하 대기만 )
             lines.value = s.lines.map(x => blankLine({
                 _open: false, shipment_line_idx: x.shipment_line_idx, sales_order_line_idx: x.sales_order_line_idx, item_idx: x.item_idx, item_label: x.item_label,
                 spec_unit: x.spec_unit, order_label: x.order_label, due_date: x.due_date, so_remaining: x.so_remaining, qty: String(x.qty), remark: x.remark ?? '',

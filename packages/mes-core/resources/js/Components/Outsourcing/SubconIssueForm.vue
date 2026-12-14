@@ -132,7 +132,8 @@ const isItem = computed(() => props.target.kind === 'ITEM');   // 품목 외주 
 const orderOptions = computed(() => [{ value: '', label: '발주 없이' }, ...(props.target.order_lines ?? [])
     .filter(l => Number(l.partner_idx) === Number(form.partner_idx))
     .map(l => ({ value: l.subcon_order_line_idx, label: `${l.order_no} · 발주 ${fmtNum(l.qty)} · 단가 ${fmtNum(l.unit_price)}` }))]);
-watch(() => form.partner_idx, () => { if (!orderOptions.value.some(o => o.value === form.order_line_idx)) form.order_line_idx = ''; });
+// 12-14 : BaseSelect 는 고른 값을 글자( "12" )로 준다 → 숫자로 견준다 ( 전에는 늘 틀려 외주처를 바꾸면 맞는 발주 줄도 지워졌다 )
+watch(() => form.partner_idx, () => { if (!orderOptions.value.some(o => o.value === Number(form.order_line_idx))) form.order_line_idx = ''; });
 const curOrder = computed(() => props.orderLine
     ?? (props.target.order_lines ?? []).find(l => l.subcon_order_line_idx === Number(form.order_line_idx)) ?? null);
 const num = (v) => (v === '' || v === null || isNaN(Number(v)) ? 0 : Number(v));

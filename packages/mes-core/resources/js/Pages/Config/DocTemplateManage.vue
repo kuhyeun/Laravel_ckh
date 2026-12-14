@@ -2,7 +2,7 @@
      - 좌 : 양식 목록 ( 문서 종류별 · 기본 양식 표시 ) / 가운데 : 종이 미리 보기( 예시 문서 · 인쇄와 같은 부품 DocSheet ) / 우 : 고른 영역의 설정
      - 양식 = 머리 영역( 격자 ) + 품목 표( 열 목록 ) + 아래 영역( 격자 ) — 종이에서 영역을 누르거나 오른쪽 위 단추로 고른다
        머리 · 아래 : 칸을 눌러 고르고( Shift + 클릭 = 여러 칸 ) [합치기] · [나누기] — 칸마다 항목 · 글자와 글자 모양
-       품목 표    : 열을 더하고 빼고 순서를 바꾼다 ( 머리글 · 너비 · 정렬 · 줄바꿈 ) · 한 장 줄 수 · 줄 높이 · 합계 줄
+       품목 표    : 열을 더하고 빼고 순서를 바꾼다 ( 머리글 · 너비 · 정렬 · 줄바꿈 ) · 한 장 줄 수 · 줄 높이 · 합계 줄 ( 12-14 — 글자 · 나오는 장 · 열마다 비움 / 글자 / 더하기 )
                     줄바꿈( 11-24 ) : 칸 폭을 넘으면 아랫줄로 → 그 행만 높아지고 한 장에 들어가는 줄이 줄어든다 · 넘치면 다음 장 ( 새 열 · 새 양식은 품명 · 규격 · 비고가 켜진 채 )
      - 도장( 11-25 ) : 「도장」 탭 — 그림 올리기 · 자사 직인 / 로고( 자사정보관리 ) · 목록 [삭제] / 종이에서 끌어 옮기고 오른쪽 아래 네모로 크기
                        칸과 상관없이 글자 위에 겹친다 · 여러 장인 문서는 장마다 같은 자리 ( 예전 칸 그림( IMAGE )을 대신한다 )
@@ -92,7 +92,13 @@
                                 <div><label class="lbl">머리글 높이 mm</label><BaseInput v-model="tbl.head_h_mm" type="number" min="4" max="30" class="w-full text-right" :disabled="!canWrite" /></div>
                                 <div><label class="lbl">글자 크기 pt</label><BaseInput v-model="tbl.size" type="number" min="5" class="w-full text-right" :disabled="!canWrite" /></div>
                             </div>
-                            <BaseCheckbox variant="switch" v-model="tbl.sum" true-value="Y" false-value="N" :disabled="!canWrite">합계 줄 ( 수량 · 금액 열 )</BaseCheckbox>
+                            <BaseCheckbox variant="switch" v-model="tbl.sum" true-value="Y" false-value="N" :disabled="!canWrite">합계 줄</BaseCheckbox>
+                            <!-- 합계 줄 설정 ( 12-14 ) : 글자 · 나오는 장 — 칸마다는 아래 열 카드에서 -->
+                            <div v-if="tbl.sum === 'Y'" class="grid grid-cols-2 gap-2 -mt-1">
+                                <div><label class="lbl">합계 글자</label><BaseInput v-model="tbl.sum_label" class="w-full" placeholder="합계" maxlength="20" :disabled="!canWrite" /></div>
+                                <div><label class="lbl">나오는 장</label><BaseSelect :model-value="tbl.sum_pages || 'ALL'" @update:model-value="v => tbl.sum_pages = v" :options="SUM_PAGES" class="w-full" :disabled="!canWrite" /></div>
+                                <p class="col-span-2 text-[11px] text-gray-400">열마다 합계 줄 칸을 고릅니다 ( 비움 · 글자 · 더하기 ) · 나란히 붙은 「글자」 열은 한 칸으로 합칩니다</p>
+                            </div>
 
                             <div>
                                 <div class="flex items-center mb-1">
@@ -130,6 +136,17 @@
                                             <BaseInput v-model="c.scale" type="number" min="20" max="100" step="5" size="sm" class="w-16 text-right" placeholder="100" :disabled="!canWrite" />
                                         </template>
                                         <span class="text-[11px] text-gray-500">%</span>
+                                    </div>
+                                    <!-- 합계 줄 칸 ( 12-14 ) -->
+                                    <div v-if="tbl.sum === 'Y'" class="flex items-center gap-1">
+                                        <span class="text-[11px] text-gray-500 w-12 shrink-0">합계 줄</span>
+                                        <div class="inline-flex p-0.5 rounded bg-gray-100">
+                                            <button v-for="m in SUM_CELLS" :key="m.key" type="button" class="px-2 py-0.5 rounded text-[11px]"
+                                                :class="[sumModeList[i] === m.key ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-700', 'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-500']"
+                                                :disabled="!canWrite || (m.key === 'SUM' && !canSum(form.doc_type, c.field))"
+                                                :title="m.key === 'SUM' && !canSum(form.doc_type, c.field) ? '수량 · 금액 열만 더할 수 있습니다' : ''"
+                                                @click="setSumCell(i, m.key)">{{ m.label }}</button>
+                                        </div>
                                     </div>
                                 </div>
                                 <p class="text-[11px] text-gray-400">너비는 비율입니다 ( 열끼리 견줘 나눕니다 ) · 「빈 칸」 열은 손으로 적는 확인란 등에 씁니다</p>
@@ -257,7 +274,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import DocSheet from '@core/Components/Doc/DocSheet.vue';
 import StampPanel from '@core/Components/Common/StampPanel.vue';
-import { DOC_TYPES, FIELDS, COLUMNS, CODE_FIELDS, CODE_COLUMNS, SAMPLE, PAGE, MAX_COLS, MAX_ROWS, docTypeLabel, columnDef, starterDesign, paginate, neededHeight, defaultWrap } from '@core/Components/Doc/docDesign';
+import { DOC_TYPES, FIELDS, COLUMNS, CODE_FIELDS, CODE_COLUMNS, SAMPLE, PAGE, MAX_COLS, MAX_ROWS, docTypeLabel, columnDef, starterDesign, paginate, neededHeight, defaultWrap, SUM_CELLS, canSum, sumModes } from '@core/Components/Doc/docDesign';
 import { measureLineHeights } from '@core/Components/Doc/measureLines';
 import { useGridEdit } from '@core/Components/Doc/useGridEdit';
 import { showAlert } from '@core/Utils/message';
@@ -393,6 +410,7 @@ function setColumnField(c, key) {
     c.field = key;
     c.align = d.align;
     c.wrap  = defaultWrap(key);   // 품명 · 규격 · 비고 = 줄바꿈 ( 11-24 )
+    if (c.sum_cell === 'SUM' && !d.sum) c.sum_cell = 'BLANK';   // 더할 수 없는 열로 바뀌면 합계 칸은 비움 ( 12-14 )
     c.code    = CODE_COLUMNS.includes(key) ? (c.code ?? 'QR') : null;   // 코드 열 ( 11-26 )
     c.show_no = CODE_COLUMNS.includes(key) ? (c.show_no ?? true) : null;
     c.scale   = CODE_COLUMNS.includes(key) ? (c.scale ?? 100) : null;
@@ -402,7 +420,19 @@ function setColumnField(c, key) {
 function addColumn() {
     const used = new Set(tbl.value.columns.map(c => c.field));
     const d = COLUMNS[form.doc_type].find(c => !used.has(c.key)) ?? columnDef(form.doc_type, 'blank');
-    tbl.value.columns.push({ field: d.key, label: d.key === 'blank' ? '' : d.head, width: 1, align: d.align, wrap: defaultWrap(d.key) });
+    const col = { field: d.key, label: d.key === 'blank' ? '' : d.head, width: 1, align: d.align, wrap: defaultWrap(d.key) };
+    if (tbl.value.columns.some(c => c.sum_cell)) col.sum_cell = d.sum ? 'SUM' : 'BLANK';   // 합계 줄을 정한 양식이면 새 열도 정해 둔다 ( 12-14 )
+    tbl.value.columns.push(col);
+}
+
+// ---- 합계 줄 ( 12-14 ) ----
+const SUM_PAGES   = [{ value: 'ALL', label: '장마다' }, { value: 'LAST', label: '마지막 장만' }];
+const sumModeList = computed(() => sumModes(form.doc_type, tbl.value.columns));
+// 처음 고칠 때 지금 보이는 칸( 옛 양식 = 첫 열 글자 + 수량 · 금액 더하기 )을 열마다 적어 두고 바꾼다
+function setSumCell(i, mode) {
+    const modes = sumModeList.value;
+    tbl.value.columns.forEach((c, k) => { c.sum_cell = modes[k]; });
+    tbl.value.columns[i].sum_cell = mode;
 }
 function moveColumn(i, step) {
     const list = tbl.value.columns;

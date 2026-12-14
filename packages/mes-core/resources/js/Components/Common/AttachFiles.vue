@@ -33,6 +33,7 @@
                 </BaseButton>
             </div>
 
+            <p v-if="hint" class="ml-2 mb-1 text-xs text-gray-400">{{ hint }}</p>
 
             <!-- 목록 -->
             <div class="overflow-x-auto">
@@ -119,6 +120,7 @@ const props = defineProps({
     readonly: { type: Boolean, default: false },
     accept:   { type: String,  default: '' },      // 파일 선택창 형식 ( 비우면 허용 형식 전부 )
     deferred: { type: Boolean, default: false },   // 저장 전에도 골라 둔다 → 저장 뒤 flush( 번호 ) ( 신규 등록 창 )
+    hint:     { type: String,  default: '' },
 });
 const emit = defineEmits(['uploaded', 'deleted', 'change']);
 

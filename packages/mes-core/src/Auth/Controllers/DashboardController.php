@@ -120,7 +120,7 @@ class DashboardController extends Controller {
             ->leftJoin('partner as p', 'p.partner_idx', '=', 'o.partner_idx')
             ->where('o.status', 'CONFIRMED')
             ->where('l.line_status', 'OPEN')
-            ->whereColumn('l.shipped_qty', '<', 'l.qty')
+            ->whereRaw('l.shipped_qty + l.repair_qty < l.qty')   // 12-14 : 공정 중 현물 전환분은 출하하지 않는다
             ->orderByRaw('l.due_date IS NULL, l.due_date, o.order_no, l.line_no')
             ->get(['l.sales_order_line_idx as id', 'o.sales_order_idx', 'l.due_date', 'o.order_no', 'p.partner_name as partner',
                 'l.item_idx', 'i.item_code', 'i.item_name', 'l.qty', 'l.shipped_qty as shipped']);

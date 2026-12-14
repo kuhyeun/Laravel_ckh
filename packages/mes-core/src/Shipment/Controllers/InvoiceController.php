@@ -154,7 +154,7 @@ class InvoiceController extends Controller {
             'item_spec'  => $l->item?->spec,
             'unit'       => $l->item?->spec_unit,
             'qty'        => (float) $l->qty,
-            'remaining'  => max(0, (float) $l->qty - (float) $l->shipped_qty),
+            'remaining'  => max(0, (float) $l->qty - $l->closedQty()),   // 12-14 : 현물 전환분 뺌
             'unit_price' => (float) ($l->unit_price ?? 0),
         ])->values()]);
     }

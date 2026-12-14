@@ -10,13 +10,9 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 -->
-        <div class="flex items-end gap-1 border-b border-gray-200 shrink-0">
-            <button v-for="t in TABS" :key="t.key" type="button"
-                class="px-4 py-2 text-sm border-b-2 -mb-px transition-colors"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                @click="switchTab(t.key)">{{ t.label }}</button>
-            <span class="ml-auto pb-2 text-xs text-gray-400">템플릿을 고치면 그 템플릿을 쓰는 사용자 전원에게 바로 반영됩니다 — 다시 적용할 필요가 없습니다.</span>
-        </div>
+        <PageTabs :tabs="TABS" :model-value="tab" class="!mb-0" @update:model-value="switchTab">
+            <span class="text-xs text-gray-400">템플릿을 고치면 그 템플릿을 쓰는 사용자 전원에게 바로 반영됩니다 — 다시 적용할 필요가 없습니다.</span>
+        </PageTabs>
 
         <PermissionTemplateTab v-if="tab === 'template'" ref="templateTab" class="pt-4"
             :users="users" :templates="templates" :can-write="canWrite" :can-delete="canDelete" @changed="reloadAll" />
@@ -111,6 +107,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { showAlert } from '@core/Utils/message.js';

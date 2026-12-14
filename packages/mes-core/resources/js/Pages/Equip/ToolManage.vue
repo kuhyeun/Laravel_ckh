@@ -9,13 +9,12 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 -->
-        <div class="flex items-center gap-1 border-b border-gray-200 mb-2 shrink-0">
-            <button v-for="t in TABS" :key="t.key" type="button" class="px-4 py-2 text-sm border-b-2 -mb-px"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'" @click="switchTab(t.key)">
+        <PageTabs :tabs="TABS" :model-value="tab" @update:model-value="switchTab">
+            <template #label="{ tab: t }">
                 {{ t.label }}
                 <span v-if="t.key === 'tools' && shortCount" class="ml-1 px-1.5 rounded-full bg-red-50 text-red-600 text-xs font-semibold">부족 {{ shortCount }}</span>
-            </button>
-        </div>
+            </template>
+        </PageTabs>
 
         <!-- ===== 공구 목록 ===== -->
         <template v-if="tab === 'tools'">
@@ -113,6 +112,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -135,7 +135,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
-import { COLORS } from '@core/Utils/colors';
+import { COLORS, cancelBadgeHtml } from '@core/Utils/colors';
 
 defineOptions({ layout: AppLayout });
 
@@ -375,7 +375,7 @@ const histColumns = [
     { header: '일시', name: 'occurred_at', width: 130, align: 'center', sortable: true, formatter: ({ row }) => struck(row, row.occurred_at) },
     { header: '전표번호', name: 'txn_no', width: 130, sortable: true, formatter: ({ row }) => struck(row, escapeHtml(row.txn_no)) },
     { header: '구분', name: 'kind', width: 80, align: 'center', sortable: true,
-      formatter: ({ row }) => row.canceled ? `<span style="color:${COLORS.gray400}">${row.kind_label} · 취소</span>` : `<span class="${KIND_CLASS[row.kind] ?? ''}" style="font-weight:600">${row.kind_label}</span>` },
+      formatter: ({ row }) => row.canceled ? `<span style="color:${COLORS.gray400};text-decoration:line-through">${row.kind_label}</span> ${cancelBadgeHtml()}` : `<span class="${KIND_CLASS[row.kind] ?? ''}" style="font-weight:600">${row.kind_label}</span>` },
     { header: '사유', name: 'reason_label', width: 70, align: 'center' },
     { header: '공구', name: 'item_code', minWidth: 240, sortable: true, formatter: ({ row }) => struck(row, `${escapeHtml(row.item_name)} [${escapeHtml(row.item_code)}]`) },
     { header: '규격', name: 'spec', width: 110, escapeHTML: true },

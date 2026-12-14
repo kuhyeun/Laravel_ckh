@@ -112,7 +112,7 @@
                                             <td class="px-1 truncate" :title="r.item">{{ r.item }}</td>
                                             <td class="px-1">{{ r.lot }}</td>
                                             <td class="px-1 text-right">{{ fmtQty(r.qty, 'EA') }}</td>
-                                            <td class="px-1 text-center">{{ r.status === 'CANCELED' ? '취소' : '반납' }}</td>
+                                            <td class="px-1 text-center"><span v-if="r.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span><template v-else>반납</template></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -133,12 +133,12 @@
                             </div>
                         </div>
                         <div>
-                            <p class="mb-1 text-xs text-gray-500">큰 창 여러 개 : 줄 누르기 → 오른쪽 PickedList ( 체크박스 없음 ) · 10 개씩 [더 불러오기]</p>
+                            <p class="mb-1 text-xs text-gray-500">큰 창 여러 개 : 줄 누르기 → 오른쪽 PickedList ( 체크박스 없음 · 다시 누르면 빼기 ) · 10 개씩 [더 불러오기]</p>
                             <div class="flex gap-2">
                                 <div class="flex-1 min-w-0 border rounded max-h-56 overflow-auto bg-white">
                                     <PickTable :columns="PICK_COLUMNS" :rows="PICK_ROWS.slice(0, pickShown)" row-key="id" :picked="pickSel.map(r => r.id)"
                                         :row-disabled="r => r.qty <= 0" :has-more="pickShown < PICK_ROWS.length" :total="PICK_ROWS.length"
-                                        @row-click="r => pickSel.push(r)" @load-more="pickShown += 10" />
+                                        @row-click="r => pickSel.push(r)" @unpick="r => pickSel = pickSel.filter(x => x.id !== r.id)" @load-more="pickShown += 10" />
                                 </div>
                                 <PickedList class="w-44 shrink-0 max-h-56" :items="pickSel" item-key="id" :title="r => r.lot" :sub="r => `${r.item} · ${fmtQty(r.qty, 'EA')}`"
                                     @remove="r => pickSel = pickSel.filter(x => x.id !== r.id)" @clear="pickSel = []" />
@@ -816,7 +816,7 @@ const canDelete = computed(() => page.props.permissions?.[menuCode]?.can_delete 
 <div class="flex gap-3 min-h-0">
     <div class="flex-1 min-w-0 border rounded h-[60vh] overflow-auto">
         <PickTable :columns="COLUMNS" :rows="rows" row-key="id" :picked="picked.map(r => r.id)" :row-disabled="r => r.added"
-            :has-more="hasMore" :loading-more="loadingMore" :total="total" @row-click="r => picked.push(r)" @load-more="load(false)" />
+            :has-more="hasMore" :loading-more="loadingMore" :total="total" @row-click="r => picked.push(r)" @unpick="r => picked = picked.filter(x => x.id !== r.id)" @load-more="load(false)" />
     </div>
     <PickedList class="w-72 shrink-0 h-[60vh]" :items="picked" item-key="id" :title="r => r.item_code" :sub="r => r.item_name"
         @remove="r => picked = picked.filter(x => x.id !== r.id)" @clear="picked = []" />

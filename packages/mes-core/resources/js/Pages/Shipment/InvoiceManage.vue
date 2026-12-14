@@ -70,7 +70,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import InvoiceForm from '@core/Components/Shipment/InvoiceForm.vue';
 import { usePage } from '@inertiajs/vue3';
 import { showAlert } from '@core/Utils/message';
-import { COLORS } from '@core/Utils/colors';
+import { COLORS, cancelBadgeHtml } from '@core/Utils/colors';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
@@ -112,7 +112,7 @@ const columns = [
     money('tax', '세액'),
     money('total', '합계', true),
     { header: '상태', name: 'status', width: 60, align: 'center', className: 'cursor-pointer',
-      formatter: ({ value }) => value === 'CANCELED' ? `<span style="color:${COLORS.red600};font-weight:600">취소</span>` : `<span style="color:${COLORS.green600}">정상</span>` },
+      formatter: ({ value }) => value === 'CANCELED' ? cancelBadgeHtml() : `<span style="color:${COLORS.green600}">정상</span>` },
 ];
 
 const rows        = ref([]);

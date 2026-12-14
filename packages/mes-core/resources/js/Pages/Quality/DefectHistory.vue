@@ -90,7 +90,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import BasicChart from '@core/Components/Basic/BasicChart.vue';
 import { fmtNum } from '@core/Utils/format';
 import { useToast, failMsg } from '@core/Composables/useToast';
-import { COLORS, CHART } from '@core/Utils/colors';
+import { COLORS, CHART, cancelBadgeHtml } from '@core/Utils/colors';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);
@@ -274,6 +274,6 @@ const columns = [
     { header: '상세', name: 'reason', minWidth: 150, formatter: ({ row, value }) => strike(row, esc(value)) },
     { header: '검사자', name: 'inspector', width: 90, align: 'center', formatter: ({ row, value }) => strike(row, esc(value)) },
     { header: '참고', name: 'ref_no', width: 170, formatter: ({ row, value }) => strike(row, esc(value)) },
-    { header: '취소', name: 'is_canceled', width: 55, align: 'center', formatter: ({ value }) => value ? `<span style="color:${COLORS.gray400}">취소</span>` : '' },
+    { header: '취소', name: 'is_canceled', width: 55, align: 'center', formatter: ({ value }) => value ? cancelBadgeHtml() : '' },
 ];
 </script>

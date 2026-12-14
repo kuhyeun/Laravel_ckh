@@ -460,12 +460,15 @@ class MaterialIssueService {
 
             foreach ($lines as $line) {
                 $back = (float) $line->qty - (float) $line->consumed_qty;   // 보유에서 빠질 몫
-                $held = (float) DB::table('wo_stock')->where(['work_order_idx' => $wo->work_order_idx, 'item_idx' => $line->item_idx, 'lot_idx' => $line->lot_idx])
-                    ->lockForUpdate()->value('qty');
+                $ws   = DB::table('wo_stock')->where(['work_order_idx' => $wo->work_order_idx, 'item_idx' => $line->item_idx, 'lot_idx' => $line->lot_idx])
+                    ->lockForUpdate()->first(['qty', 'returned_qty']);
+                $held = (float) ($ws->qty ?? 0);
                 if ($held + self::EPS < $back) {
                     $lot = $line->lot?->lot_no ?? '';
-                    throw ValidationException::withMessages(['lines' => [
-                        "{$lot} 은 이미 사용처리되어 되돌릴 수 없습니다. ( 출고 {$this->num((float) $line->qty)} · 보유 {$this->num($held)} )",
+                    // 12-14 : 반납 때문이면 반납 취소부터 ( 전에는 반납해도 「사용처리」라고 나왔다 )
+                    throw ValidationException::withMessages(['lines' => [(float) ($ws->returned_qty ?? 0) > self::EPS
+                        ? "{$lot} 은 반납된 자재입니다. 출고를 취소하려면 [반납] 탭에서 반납 취소를 먼저 하세요. ( 출고 {$this->num((float) $line->qty)} · 반납 {$this->num((float) $ws->returned_qty)} · 보유 {$this->num($held)} )"
+                        : "{$lot} 은 이미 사용처리되어 되돌릴 수 없습니다. ( 출고 {$this->num((float) $line->qty)} · 보유 {$this->num($held)} )",
                     ]]);
                 }
 

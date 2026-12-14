@@ -26,19 +26,19 @@
             <BaseSelect v-model="search.is_use" :options="USE_FILTER_OPTIONS" class="w-28" size="md" />
             <!-- 검색 조건 · 검색어 ( 11-30 · 구매관리와 같은 순서 — 통합검색 = 전부 · 서버 SearchesKeyword ) -->
             <BaseSelect v-model="search.search_field" :options="SEARCH_FIELD_OPTIONS" class="w-32" size="md" />
-            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadPartners" />
-            <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadPartners">조회</BaseButton>
+            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadPartnersFirst" />
+            <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadPartnersFirst">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="resetSearch">초기화</BaseButton>
         </div>
 
         <!-- 목록 -->
         <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">거래처 목록 · <span class="text-xs text-gray-400">{{ partners.length }} 건</span></span>
+                <span class="text-sm font-semibold text-gray-600">거래처 목록 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-2">
                     <div class="flex items-center gap-1.5">
                         <GridSettingButton :grid="mainGrid" />
-                        <ExcelExportButton :grid="mainGrid" layout="partner.list" :rows="partners" :columns="partnerColumns" filename="거래처목록" />
+                        <ExcelExportButton :grid="mainGrid" layout="partner.list" :rows="exportRows" :columns="partnerColumns" filename="거래처목록" />
                     </div>
                 </div>
             </div>
@@ -49,11 +49,14 @@
                     setting-key="main"
                     class="h-full"
                     :data="partners"
+                    :pagination="paging"
                     :columns="partnerColumns"
                     :options="gridOptions"
                     empty-text="등록된 거래처가 없습니다."
                     @row-click="openModal"
                     @select="sel => checkedRows = sel"
+                    @page="onPage"
+                    @sort="onSort"
                 />
             </div>
         </div>
@@ -116,12 +119,12 @@ const partnerColumns = [
     { header: '거래처코드', name: 'partner_code', minWidth: 120, className: 'cursor-pointer', sortable: true },
     { header: '거래처명',   name: 'partner_name', minWidth: 200, className: 'cursor-pointer', sortable: true },
     { header: '구분',       name: 'roles',        minWidth: 150, align: 'center', className: 'cursor-pointer', formatter: ({ row }) => partnerRoleText(row) },
-    { header: '사업자번호', name: 'biz_no',       width: 130, align: 'center', className: 'cursor-pointer' },
-    { header: '대표자',     name: 'ceo_name',     width: 100, align: 'center', className: 'cursor-pointer' },
-    { header: '거래처 전화번호', name: 'tel',     width: 130, align: 'center', className: 'cursor-pointer' },
-    { header: '대표자 전화번호', name: 'ceo_tel', width: 130, align: 'center', className: 'cursor-pointer' },
-    { header: 'FAX',        name: 'fax',          width: 120, align: 'center', className: 'cursor-pointer' },
-    { header: '이메일',     name: 'email',        width: 180, className: 'cursor-pointer' },
+    { header: '사업자번호', name: 'biz_no', sortable: true,       width: 130, align: 'center', className: 'cursor-pointer' },
+    { header: '대표자',     name: 'ceo_name', sortable: true,     width: 100, align: 'center', className: 'cursor-pointer' },
+    { header: '거래처 전화번호', name: 'tel', sortable: true,     width: 130, align: 'center', className: 'cursor-pointer' },
+    { header: '대표자 전화번호', name: 'ceo_tel', sortable: true, width: 130, align: 'center', className: 'cursor-pointer' },
+    { header: 'FAX',        name: 'fax', sortable: true,          width: 120, align: 'center', className: 'cursor-pointer' },
+    { header: '이메일',     name: 'email', sortable: true,        width: 180, className: 'cursor-pointer' },
     {
         // 입고검사 덮어쓰기 ( 없으면 업체 설정을 따름 · 입고가 없는 거래처는 빈칸 )
         header: '입고검사', name: 'incoming_inspection', width: 90, align: 'center', className: 'cursor-pointer',
@@ -129,10 +132,10 @@ const partnerColumns = [
             ? ''
             : ({ NONE: '검사 안 함', FULL: '검사함' }[value] ?? `<span style="color:${COLORS.gray400}">설정에 맞춤</span>`),
     },
-    { header: '담당자',     name: 'contacts_count', width: 70, align: 'right', className: 'cursor-pointer' },
-    { header: '출고지',     name: 'sites_count',    width: 70, align: 'right', className: 'cursor-pointer' },
+    { header: '담당자',     name: 'contacts_count', sortable: true, width: 70, align: 'right', className: 'cursor-pointer' },
+    { header: '출고지',     name: 'sites_count', sortable: true,    width: 70, align: 'right', className: 'cursor-pointer' },
     {
-        header: '사용', name: 'is_use', width: 70, align: 'center', className: 'cursor-pointer',
+        header: '사용', name: 'is_use', sortable: true, width: 70, align: 'center', className: 'cursor-pointer',
         // 미사용은 회색 텍스트
         formatter: ({ value }) => value === 'Y' ? '사용' : `<span style="color:${COLORS.gray400}">미사용</span>`,
     },
@@ -157,12 +160,33 @@ function onImported(result) {
     loadPartners();
 }
 
+// ---- 서버 페이징 · 정렬 · 엑셀 ( 12-14 · 데이터가 많아지면 전부 내려받지 않게 ) ----
+const paging = reactive({ page: 1, perPage: 50, total: 0 });
+const sort   = reactive({ key: '', dir: '' });
+function listParams(extra = {}) {
+    const p = Object.fromEntries(Object.entries(search).filter(([, v]) => v !== ''));
+    if (sort.key) { p.sort = sort.key; p.dir = sort.dir || 'asc'; }
+    return { ...p, ...extra };
+}
+// 엑셀 = 지금 조건 전체 ( export=1 )
+async function exportRows() {
+    const { data } = await window.axios.get(route('config.partner.list'), { params: listParams({ export: 1 }) });
+    return data.rows ?? [];
+}
+function loadPartnersFirst() { paging.page = 1; loadPartners(); }
+function onPage({ page: pg, perPage }) { paging.page = pg; paging.perPage = perPage; loadPartners(); }
+function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadPartnersFirst(); }
+
+// 지금 페이지 다시 ( 저장 · 삭제 뒤 ) — 조회 · 검색은 loadPartnersFirst
 async function loadPartners() {
     loading.value = true;
     try {
-        const params = Object.fromEntries(Object.entries(search).filter(([, v]) => v !== ''));
-        const { data } = await window.axios.get(route('config.partner.list'), { params });
-        partners.value = data.partners ?? [];
+        const { data } = await window.axios.get(route('config.partner.list'), { params: listParams({ page: paging.page, perPage: paging.perPage }) });
+        partners.value     = data.rows ?? [];
+        paging.total   = data.total ?? 0;
+        paging.page    = data.page ?? 1;
+        paging.perPage = data.perPage ?? paging.perPage;
+        checkedRows.value = [];
     } catch (e) {
         showFlash('거래처 목록을 불러오지 못했습니다', true);
     } finally {
@@ -172,7 +196,8 @@ async function loadPartners() {
 
 function resetSearch() {
     Object.assign(search, blankSearch());
-    loadPartners();
+    sort.key = ''; sort.dir = '';
+    loadPartnersFirst();
 }
 
 // 모달 열기 ( partner 있으면 수정, 없으면 등록 )

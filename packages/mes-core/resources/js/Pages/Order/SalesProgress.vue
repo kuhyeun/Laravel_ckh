@@ -172,8 +172,10 @@ const columns = [
     { header: '출하검사', name: 'ship_insp', width: 100, align: 'center', className: 'cursor-pointer',
       formatter: onLine(r => r.ship_insp === 'NONE' ? '' : `<span style="text-decoration:underline;text-underline-offset:2px" title="누르면 출하검사 보기">${tint(inspectColor(r.ship_insp), inspectLabel(r.ship_insp), true)}</span>`) },
     { header: '출하', name: 'shipped_qty', width: 160, align: 'right', className: 'cursor-pointer',
+      // 12-14 : 공정 중 현물 전환분( repair_qty )은 현물수정 수주로 나간다 — 출하 + 전환 ≥ 수량이면 완료 색 · 「현물 n」 을 앞에
       formatter: onLine(r => (r.pending_ship_qty > 0 ? tint(STATUS_COLOR.attention, `대기 ${fmtNum(r.pending_ship_qty)} · `) : '')
-          + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
+          + (r.repair_qty > 0 ? `<span title="공정 중 현물 전환 — 현물수정 수주로 출하">${muted(`현물 ${fmtNum(r.repair_qty)} · `)}</span>` : '')
+          + qtyOf(r.shipped_qty, r.qty, r.shipped_qty + (r.repair_qty ?? 0) + 0.000001 >= r.qty ? STATUS_COLOR.done : COLORS.gray700, r.spec_unit)) },
     { header: '출하일', name: 'shipped_at', width: 95, align: 'center', sortable: true, className: 'cursor-pointer',
       formatter: onLine(r => r.shipped_at ?? '') },
     // 출하 가능 ( 12-01 ) = 생산 − 출하 − 출하대기 ( 수주 남은 수량까지 · 확정 수주의 진행 중 줄 ) — 있으면 [선택 품목 출하] 로 바로

@@ -217,7 +217,19 @@ class SubconController extends Controller {
         if (!$op) {
             return response()->json(['message' => 'NotFound'], 404);
         }
-        return response()->json($results->inputCandidates($op));
+        // 이미 외주로 내보낸 수량 ( 12-14 ) — 입고 전이면 실적 연결( linked_qty )이 없어 다 남은 것처럼 보였다
+        //   sent_qty = 외주 출고 합 · linked_qty = 둘 중 큰 쪽( 기본 수량 = 남은 수량 ) · blocked = 다 내보냄( 고를 수 없음 )
+        $cand = $results->inputCandidates($op);
+        $sent = $this->subcon->sentLots($op->work_order_op_idx);
+        $cand['runs'] = array_map(function ($r) use ($sent) {
+            $s = (float) ($sent[$r['lot_idx']] ?? 0);
+            return array_merge($r, [
+                'sent_qty'   => $s,
+                'blocked'    => $s > 0 && $s >= (float) $r['qty'] - 0.000001,
+                'linked_qty' => max((float) $r['linked_qty'], $s),
+            ]);
+        }, $cand['runs']);
+        return response()->json($cand);
     }
 
     // 출고 일시만 수정 ( 11-25 · DateEdit ) — 재공 이력( 앞 공정 − )도 함께

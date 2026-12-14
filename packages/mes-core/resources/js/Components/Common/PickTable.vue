@@ -4,7 +4,7 @@
        특별한 칸은 슬롯 #cell-{key}="{ row, index }" ( 배지 · 버튼 · 입력 )
      - 고르기 : 줄 누르기 = row-click · 더블클릭 = row-dblclick / selectable 이면 왼쪽 체크( v-model:selected = 키 배열 · 고를 수 없는 줄은 체크박스를 그리지 않는다 ( showLocked 면 골라진 줄만 잠긴 체크 ) · 줄 누르기도 체크 )
        activeKey = 지금 고른 줄 강조 · rowDisabled( row ) = 흐리게 · 누를 수 없음
-     - 큰 창 고르기 ( 12-11 · 체크 대신 ) : 줄 누르기 → 화면이 오른쪽 PickedList 에 담고 picked( 키 )를 넘긴다 → 그 줄은 옅은 주황 · 「선택함」 · 다시 못 누름
+     - 큰 창 고르기 ( 12-11 · 체크 대신 ) : 줄 누르기 → 화면이 오른쪽 PickedList 에 담고 picked( 키 )를 넘긴다 → 그 줄은 옅은 주황 · 「선택함」 · 다시 누르면 unpick( row ) ( 12-14 — 화면이 오른쪽 목록에서 뺀다 )
      - [더 불러오기] : hasMore 면 맨 아래 줄 — 누르면 load-more ( 화면이 다음 묶음을 받아 rows 에 이어 붙인다 · total 이 있으면 「10 / 37」 )
      - 스크롤 · 높이 · 테두리는 감싸는 쪽이 정한다 ( 머리줄은 sticky ) -->
 <template>
@@ -32,7 +32,7 @@
                 </td>
                 <td v-for="(c, ci) in cols" :key="c.key" class="px-2 py-1" :class="[alignOf(c), c.wrap ? 'break-words' : 'truncate', cellClassOf(c, r)]" :title="c.wrap ? null : tipOf(c, r)">
                     <slot :name="`cell-${c.key}`" :row="r" :index="i">{{ textOf(c, r) }}</slot>
-                    <span v-if="ci === 0 && isPicked(r)" class="ml-1 text-[10px] px-1 rounded bg-amber-100 text-amber-700">{{ pickedLabel }}</span>
+                    <span v-if="ci === 0 && isPicked(r)" class="ml-1 inline-block align-top leading-4 text-[10px] px-1 rounded bg-amber-100 text-amber-700">{{ pickedLabel }}</span>
                 </td>
             </tr>
             <tr v-if="hasMore && rows.length">
@@ -65,13 +65,13 @@ const props = defineProps({
     selected:    { type: Array,   default: () => [] },          // v-model:selected ( 키 )
     canSelect:   { type: Function, default: null },             // row → 체크할 수 있나 ( 기본 = 누를 수 있는 줄 )
     showLocked:  { type: Boolean, default: false },             // 체크할 수 없지만 골라진 줄 = 잠긴 체크 표시 ( 잠금 모드에서 누가 골라졌는지 보이게 )
-    picked:      { type: Array,   default: () => [] },          // 오른쪽 「선택한 것」( PickedList )에 담긴 키 — 옅은 주황 · 「선택함」 · 다시 못 누름
+    picked:      { type: Array,   default: () => [] },          // 오른쪽 「선택한 것」( PickedList )에 담긴 키 — 옅은 주황 · 「선택함」 · 다시 누르면 unpick
     pickedLabel: { type: String,  default: '선택함' },
     hasMore:     { type: Boolean, default: false },             // [더 불러오기]
     loadingMore: { type: Boolean, default: false },
     total:       { type: Number,  default: null },
 });
-const emit = defineEmits(['row-click', 'row-dblclick', 'update:selected', 'load-more']);
+const emit = defineEmits(['row-click', 'row-dblclick', 'update:selected', 'load-more', 'unpick']);
 
 const cols = computed(() => props.columns.filter(c => c.show !== false));
 const span = computed(() => cols.value.length + (props.selectable ? 1 : 0));
@@ -100,6 +100,7 @@ function toggleAll(on) {
     emit('update:selected', on ? [...new Set([...props.selected, ...keys])] : props.selected.filter(k => !keys.includes(k)));
 }
 function onClick(r) {
+    if (isPicked(r)) { emit('unpick', r); return; }   // 담은 줄을 다시 누르면 빼기 ( 12-14 — 오른쪽 ✕ 대신 )
     if (disabled(r)) return;
     if (props.selectable && canSelectRow(r)) toggle(r);
     emit('row-click', r);
@@ -110,7 +111,7 @@ function onDblClick(r) {
 function rowClasses(r) {
     const off = disabled(r);
     const active = props.activeKey != null && rowKeyOf(r) === props.activeKey;
-    if (isPicked(r)) return ['bg-amber-50/70', props.rowClass?.(r) ?? ''];
+    if (isPicked(r)) return ['bg-amber-50/70', 'cursor-pointer hover:bg-amber-100', props.rowClass?.(r) ?? ''];
     return [
         off ? 'text-gray-400' : (props.clickable ? 'cursor-pointer' : ''),
         active ? 'bg-blue-100' : (!off && props.clickable ? 'hover:bg-blue-50' : ''),

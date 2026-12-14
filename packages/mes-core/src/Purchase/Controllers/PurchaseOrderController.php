@@ -73,11 +73,11 @@ class PurchaseOrderController extends Controller {
         return response()->json(['rows' => $this->demand->rows($v['keyword'] ?? null, $v['purchase_order_idx'] ?? null, !empty($v['include_done']), null, $v['search_field'] ?? null)]);
     }
 
-    // [계산] 탭 ( 11-20 ) : 기간 안에 발주해야 할 수주 · 생산계획의 자재 → 필요 · 재고 · 입고 대기 · 안전재고 · 발주 수량 ( PurchaseCalcService )
+    // [계산] 탭 ( 11-20 ) : 기간 안에 발주해야 할 수주 · 생산계획 · 작업지시( 12-14 )의 자재 → 필요 · 재고 · 입고 대기 · 안전재고 · 발주 수량 ( PurchaseCalcService )
     public function calc(Request $request) {
         $v = $request->validate([
             'days'               => 'required|integer|min:0|max:365',
-            'basis'              => 'required|in:ORDER,PLAN',
+            'basis'              => 'required|in:ORDER,PLAN,WO',   // WO : 작업지시 ( 12-14 )
             'lead'               => 'required|integer|min:0|max:365',
             'subtract_produced'  => 'nullable|boolean',
             'include_overdue'    => 'nullable|boolean',   // 납기 · 시작일이 지난 줄도 ( 11-23 )

@@ -67,3 +67,8 @@ export const CHART = {
     faded:  '#c9d9ee',   // 고르지 않은 막대
     ink:    '#0b0b0b',   // 축 · 제목 글자
 };
+
+// 취소 배지 ( 12-14 ) — 취소 줄( 회색 · 취소선 ) 안의 상태 「취소」 : 선이 안 그어지게 inline-block · 연한 빨강
+//   template 은 클래스 그대로( inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline ) · DataGrid formatter 는 이 HTML
+export const cancelBadgeHtml = (text = '취소') =>
+    `<span style="display:inline-block;padding:0 6px;border-radius:4px;background:${COLORS.red50};color:${COLORS.red600};text-decoration:none">${text}</span>`;

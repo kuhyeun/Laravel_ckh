@@ -102,12 +102,12 @@
                     </div>
 
                     <div v-if="canWrite" class="flex items-center gap-2 px-2 py-1.5 border border-dashed border-gray-300 rounded">
-                        <!-- 11-24 : 고르기 → [추가] ( 고르자마자 더하지 않는다 · UI 통일 ) -->
+                        <!-- 12-14 : 고르자마자 더한다( 예전 [추가] 와 같음 → 카드 · LOT 후보 ) · [추가] 단추 없앰 · 칸은 남는 폭 -->
                         <!-- 🔍 큰 창 첫 탭 = 이 작업지시 BOM 전체 ( 11-25 · MES_1125 #12 — 자재 · 반제품 · 제품 확인용 · 눌러서 고를 수도 ) -->
-                        <ItemPicker v-model="add.item_idx" :remote="ITEM_REMOTE" :exclude="materials.map(m => m.item_idx)" class="w-72" placeholder="자재 선택" :disabled="add.busy"
-                            :pinned="plan?.bom?.length ? { title: '이 작업지시 BOM', rows: plan.bom, multi: true } : null" @select="it => add.item = it" @select-many="addMaterials" />
-                        <span class="flex-1 min-w-0 text-xs text-gray-400 truncate">외주처로 보낼 자재를 고르고 [추가] · 지시에 없는 자재는 이 외주 공정의 추가 자재로 남습니다</span>
-                        <BaseButton size="sm" variant="secondary" class="shrink-0" :disabled="add.busy || !add.item_idx" @click="addMaterial(add.item)">추가</BaseButton>
+                        <ItemPicker v-model="add.item_idx" :remote="ITEM_REMOTE" :exclude="materials.map(m => m.item_idx)" class="flex-1 min-w-0" placeholder="자재 선택 — 고르면 LOT 후보가 바로 보입니다" :disabled="add.busy"
+                            :pinned="plan?.bom?.length ? { title: '이 작업지시 BOM', rows: plan.bom, multi: true } : null" @select="it => it && addMaterial(it)" @select-many="addMaterials" />
+                        <span v-if="add.busy" class="shrink-0 text-xs text-gray-400">불러오는 중…</span>
+                        <span v-else class="shrink min-w-0 max-w-[40%] text-xs text-gray-400 truncate" title="지시에 없는 자재는 이 외주 공정의 추가 자재로 남습니다">지시에 없는 자재는 이 외주 공정의 추가 자재로 남습니다</span>
                     </div>
                 </div>
 
@@ -142,7 +142,7 @@
                                     <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                     <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                     <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}<span v-if="h.consumed_qty" class="text-gray-400"> ( 사용 {{ fmtNum(h.consumed_qty) }} )</span></td>
-                                    <td class="text-center px-2 py-1.5">{{ h.status === 'CANCELED' ? '취소' : '출고' }}</td>
+                                    <td class="text-center px-2 py-1.5"><span v-if="h.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span><template v-else>출고</template></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -213,7 +213,7 @@ toastErrors(errorText);   // 오류 문구는 Toast ( 12-11 )
 const checked     = ref([]);
 const saving      = ref(false);
 const form        = reactive({ occurred_at: '', remark: '' });
-const add         = reactive({ item_idx: '', item: null, busy: false });   // item = 고른 품목 ( [추가] 때 )
+const add         = reactive({ item_idx: '', item: null, busy: false });   // 자재 고르기 칸 ( 12-14 · 고르자마자 addMaterial )
 
 const head      = computed(() => plan.value?.head ?? {});
 const materials = computed(() => plan.value?.materials ?? []);

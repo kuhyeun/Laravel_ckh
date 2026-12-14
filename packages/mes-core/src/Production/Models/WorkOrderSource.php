@@ -22,7 +22,8 @@ class WorkOrderSource extends Model {
 
     protected function casts(): array {
         return [
-            'qty' => 'decimal:6',
+            'qty'        => 'decimal:6',
+            'repair_qty' => 'decimal:6',   // 이 수주 줄에서 현물 전환으로 뺀 수량 ( 12-14 )
         ];
     }
 

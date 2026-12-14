@@ -6,15 +6,15 @@
         <div class="flex items-center gap-2">
             <BaseInput v-model="kw" class="w-80" placeholder="현물품 · 품번 · 품명 · 고객사" @keydown.enter.prevent="load(true)" />
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="load(true)">조회</BaseButton>
-            <label class="flex items-center gap-1 text-xs" :class="partnerIdx ? 'text-gray-600' : 'text-gray-300'" title="현물 입고 「출하품」으로 이 고객사에서 들어온 현물만 ( 생산완료품 · 공정 중 전환은 고객사가 없다 )">
-                <input v-model="onlyPartner" type="checkbox" :disabled="!partnerIdx" @change="load(true)"> 이 고객사에서 들어온 것만
+            <label class="flex items-center gap-1 text-xs cursor-pointer" :class="partnerIdx ? 'text-gray-600' : 'text-gray-300'" title="현물 입고 「출하품」으로 이 고객사에서 들어온 현물만 ( 생산완료품 · 공정 중 전환은 고객사가 없다 )">
+                <input v-model="onlyPartner" type="checkbox" class="cursor-pointer" :disabled="!partnerIdx" @change="load(true)"> 이 고객사에서 들어온 것만
             </label>
             <span class="text-xs text-gray-400">줄을 누르면 오른쪽에 담깁니다 · 최근 입고 순 · 남음 = 재고 − 접수 중 − 이번 건</span>
         </div>
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 border rounded h-[60vh] overflow-auto">
                 <RepairStockBoardTable :rows="rows" :calc="calc" :picked="pickedKeys" :loading="loading" :empty-text="emptyText"
-                    :has-more="hasMore" :loading-more="loadingMore" :total="total" @add="pick" @load-more="load(false)" />
+                    :has-more="hasMore" :loading-more="loadingMore" :total="total" @add="pick" @remove="unpick" @load-more="load(false)" />
             </div>
             <!-- 선택한 것 ( 12-11 · PickedList ) — 왼쪽 줄을 누르면 여기로 · ✕ 로 빼기 · [선택한 것 줄에 넣기] 로 한 번에 -->
             <PickedList class="w-72 shrink-0 h-[60vh]" :items="picked" item-key="repair_item_idx" @remove="unpick" @clear="picked = []">

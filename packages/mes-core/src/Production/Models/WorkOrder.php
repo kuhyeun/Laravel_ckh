@@ -47,6 +47,7 @@ class WorkOrder extends Model {
     protected function casts(): array {
         return [
             'target_qty' => 'decimal:6',
+            'repair_qty' => 'decimal:6',   // 공정 중 현물 전환 수량 ( 12-14 )
             'scan_qty'   => 'decimal:6',
             'start_date' => 'date:Y-m-d',
             'due_date'   => 'date:Y-m-d',
@@ -98,6 +99,12 @@ class WorkOrder extends Model {
 
     public function sources() {
         return $this->hasMany(WorkOrderSource::class, 'work_order_idx', 'work_order_idx');
+    }
+
+    // 만들 수량 ( 12-14 ) = 지시 수량 − 공정 중 현물 전환 수량 — 완료 판단 · 초과 경고 · 첫 공정 기준 · 남은 수량이 이것을 쓴다
+    //   지시 수량( target_qty )은 원래 값 그대로 둔다 ( 몇 개를 지시했는지 기록 )
+    public function planQty(): float {
+        return max(0.0, (float) $this->target_qty - (float) $this->repair_qty);
     }
 
     // 대기( 실적 없음 )만 수량 · 공정 · 품목을 고칠 수 있다

@@ -125,8 +125,9 @@ class MaterialIssueController extends Controller {
         // BOM 외 자재 줄로 나간 출고 ( 11-13 )
         $extra = \MesCore\Production\Models\WorkOrderMaterial::where('work_order_idx', $wo->work_order_idx)->where('is_extra', 'Y')
             ->pluck('extra_reason', 'work_order_material_idx');
+        $back  = $this->cancelInfo($wo->work_order_idx, $lines);
         $rows  = $lines
-            ->map(fn (StockTxnLine $l) => [
+            ->map(fn (StockTxnLine $l) => ($back[$l->stock_txn_line_idx] ?? ['returned_qty' => 0.0, 'can_cancel' => false, 'cancel_block' => null]) + [
                 'is_extra'           => $extra->has($l->work_order_material_idx),
                 'extra_reason'       => $extra->get($l->work_order_material_idx),
                 'stock_txn_line_idx' => $l->stock_txn_line_idx,
@@ -149,6 +150,37 @@ class MaterialIssueController extends Controller {
                 'user_name'          => $users[$l->txn?->create_account_idx] ?? '',
             ]);
         return response()->json(['rows' => $rows]);
+    }
+
+    /**
+     * 출고 줄마다 반납 · 취소 가능 ( 12-14 · 반납해도 출고 이력엔 「출고」로만 보이고 취소가 왜 막히는지 몰랐다 )
+     *   반납 수량은 LOT( 품목 · LOT ) 단위로만 있다 → 나중에 낸 출고 줄부터 나눠 붙인다 ( 반납도 마지막으로 낸 줄에 붙인다 — MaterialIssueService::returnMaterials )
+     *   취소 가능 = 출고 취소와 같은 기준 : 그 LOT 의 보유 ≥ 출고 − 출고 때 사용처리한 몫
+     * @return array<int, array{returned_qty:float, can_cancel:bool, cancel_block:?string}>  stock_txn_line_idx →
+     */
+    private function cancelInfo(int $woIdx, $lines): array {
+        $stock = DB::table('wo_stock')->where('work_order_idx', $woIdx)->get(['item_idx', 'lot_idx', 'qty', 'returned_qty'])
+            ->keyBy(fn ($s) => "{$s->item_idx}:{$s->lot_idx}");
+        $left  = $stock->map(fn ($s) => (float) $s->returned_qty)->all();   // 아직 나눠 붙이지 않은 반납
+        $out   = [];
+        foreach ($lines as $l) {   // $lines 는 최근 줄부터
+            if ($l->line_status !== 'DONE') {
+                continue;
+            }
+            $key  = "{$l->item_idx}:{$l->lot_idx}";
+            $ret  = min((float) $l->qty, max(0.0, $left[$key] ?? 0.0));
+            $left[$key] = ($left[$key] ?? 0.0) - $ret;
+            $held = (float) ($stock[$key]->qty ?? 0);
+            $can  = $held + 0.000001 >= (float) $l->qty - (float) $l->consumed_qty;
+            $out[$l->stock_txn_line_idx] = [
+                'returned_qty' => round($ret, 6),
+                'can_cancel'   => $can,
+                'cancel_block' => $can ? null : ($ret > 0.000001
+                    ? '반납된 자재입니다. 출고를 취소하려면 [반납] 탭에서 반납 취소를 먼저 하세요.'
+                    : '이미 사용처리되어 출고를 취소할 수 없습니다.'),
+            ];
+        }
+        return $out;
     }
 
     public function save(Request $request) {

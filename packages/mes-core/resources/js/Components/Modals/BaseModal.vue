@@ -48,9 +48,9 @@
         <!-- 최소화한 창 막대 ( 12-07 ) — 누르면 다시 올라온다 · 떠 있는 창보다 위( 1040 ) · 확인창( 1060 )보다 아래 -->
         <div v-if="modalStore.minimized.length" class="min-bar fixed bottom-0 left-[242px] right-4 z-[1040] flex flex-wrap items-end gap-1.5 pointer-events-none">
             <button v-for="g in modalStore.minimized" :key="g.id" type="button" :data-min-id="g.id" :title="`${g.title} — 다시 열기`"
-                class="min-tab pointer-events-auto h-9 max-w-[280px] px-3 inline-flex items-center gap-2 rounded-t-lg border border-b-0 border-blue-200 bg-blue-50 text-sm font-semibold text-gray-800 shadow-[0_-2px_8px_rgba(0,0,0,0.15)] hover:bg-blue-100"
+                class="min-tab pointer-events-auto h-9 max-w-[360px] px-3 inline-flex items-center gap-2 rounded-t-lg border border-b-0 border-blue-200 bg-blue-50 text-sm font-semibold text-gray-800 shadow-[0_-2px_8px_rgba(0,0,0,0.15)] hover:bg-blue-100"
                 @click="restore(g.id, $event.currentTarget)">
-                <span class="truncate">{{ g.title }}</span>
+                <span class="truncate">{{ g.label }}</span>
                 <span v-if="g.count > 1" class="shrink-0 px-1.5 rounded-full bg-blue-200 text-xs text-blue-800">{{ g.count }}</span>
                 <ChevronUpIcon class="w-4 h-4 shrink-0 text-gray-500" />
             </button>
@@ -118,27 +118,33 @@ const resetPos = () => modalStore.modals.forEach(m => { m.pos = null; });
 
 // ---- 최소화 ( 12-07 ) ----
 const zRank = computed(() => Object.fromEntries(modalStore.active.map((m, i) => [m.id, i])));
-function minimize() {
+// 12-14 : 창 하나씩 — [최소화] = 맨 위 창만 ( 부모는 그대로 떠 있다 ) · 내린 창마다 막대 탭 하나
+function lower(list) {
+    if (!list.length) return;
     document.activeElement?.blur?.();   // 숨은 칸에 글자가 들어가지 않게
-    const list = modalStore.active.filter(m => !m.closing);
     list.forEach(m => { m.hiding = true; });   // 내려가는 동안은 보이게
-    modalStore.minimize();
+    list.forEach(m => modalStore.minimize(m.id));
     nextTick(() => {
-        const tab = document.querySelector(`[data-min-id="${list[0]?.min}"]`)?.getBoundingClientRect();
         list.forEach(m => {
+            const tab  = document.querySelector(`[data-min-id="${m.min}"]`)?.getBoundingClientRect();
             const move = fly(m.id, tab, false);
             const done = () => { m.hiding = false; nextTick(() => move?.cancel()); };   // 숨긴 뒤에 움직임을 푼다 ( 먼저 풀면 제자리에 한 번 보인다 )
             if (move) move.finished.then(done, done); else done();
         });
     });
 }
+function minimize() {
+    if (modalStore.top) lower([modalStore.top]);
+}
+// 다시 올리기 — 최소화된 부모( 조상 )도 같이 올리고, 부모가 아닌 떠 있는 창은 대신 내린다
 function restore(group, tabEl) {
-    const tab  = tabEl.getBoundingClientRect();
-    const list = modalStore.modals.filter(m => m.min === group);
-    if (modalStore.top) minimize();   // 떠 있던 창은 대신 내려간다
-    modalStore.restore(group);
-    list.forEach(m => { m.hiding = false; });
-    nextTick(() => list.forEach(m => fly(m.id, tab, true)));
+    const tab = tabEl.getBoundingClientRect();
+    const { raise, lower: down } = modalStore.restorePlan(group);
+    if (!raise.length) return;
+    lower(down);
+    modalStore.raise(raise);
+    raise.forEach(m => { m.hiding = false; });
+    nextTick(() => raise.forEach(m => fly(m.id, tab, true)));
 }
 // 창 ↔ 막대 움직임 — 어디로 내려갔는지 · 어디서 올라왔는지 보이게 ( up = 막대에서 올라옴 )
 function fly(id, tab, up) {
@@ -224,7 +230,7 @@ onUnmounted(() => {
     .size-sm { max-width: 500px; }
     .size-md { max-width: 700px; }
     .size-lg { max-width: 900px; }
-    .size-xl { max-width: 1340px; }
+    .size-xl { max-width: 1520px; }
     /* 거의 전체 화면 ( LOT 추적 흐름도 등 — 높이 고정 · 안쪽이 나눠 쓴다 ) */
     .size-full { max-width: 96vw; height: 88vh; }
 

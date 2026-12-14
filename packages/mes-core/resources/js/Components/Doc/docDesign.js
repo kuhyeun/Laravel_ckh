@@ -206,6 +206,33 @@ export function sumValue(type, lines, key) {
     return key === 'qty' ? fmtNum(total) : won(total);
 }
 
+// 합계 줄 설정 ( 12-14 ) — 열마다 sum_cell : BLANK 비움 · LABEL 글자( 붙은 글자 열은 한 칸으로 ) · SUM 더하기( 더하는 열만 )
+//   table.sum_label = 글자( 기본 「합계」 ) · table.sum_pages = ALL 장마다 · LAST 마지막 장만
+//   sum_cell 을 하나도 안 정한 양식( 12-14 이전 ) = 첫 열 글자 + 더하는 열은 더하기
+export const SUM_CELLS = [{ key: 'BLANK', label: '비움' }, { key: 'LABEL', label: '글자' }, { key: 'SUM', label: '더하기' }];
+export const canSum = (type, key) => !!columnDef(type, key)?.sum;
+export function sumModes(type, columns) {
+    const legacy = !columns.some(c => c.sum_cell);
+    return columns.map((c, i) => {
+        if (legacy) return i === 0 ? 'LABEL' : (canSum(type, c.field) ? 'SUM' : 'BLANK');
+        if (c.sum_cell === 'SUM') return canSum(type, c.field) ? 'SUM' : 'BLANK';
+        return c.sum_cell === 'LABEL' ? 'LABEL' : 'BLANK';
+    });
+}
+// 합계 줄의 칸들 [ { span, text, align, label } ] — 나란히 붙은 글자 열은 한 칸으로 합친다
+export function sumRowCells(type, table, lines) {
+    const modes = sumModes(type, table.columns);
+    const text  = (table.sum_label ?? '').trim() || '합계';
+    const cells = [];
+    table.columns.forEach((c, i) => {
+        const m = modes[i];
+        if (m === 'LABEL' && modes[i - 1] === 'LABEL') { cells[cells.length - 1].span++; return; }
+        cells.push(m === 'LABEL' ? { span: 1, text, align: 'center', label: true }
+            : { span: 1, text: m === 'SUM' ? sumValue(type, lines, c.field) : '', align: c.align, label: false });
+    });
+    return cells;
+}
+
 // 장 나누기 — 빈 줄은 null 로 채워 칸을 그린다 · 합계는 문서 전체
 //   heights 없음 : 한 장에 rows_per_page 줄씩 ( 줄 높이 고정 )
 //   heights 있음( 줄바꿈 열 · 11-24 ) : 표 영역 높이( 줄 높이 × rows_per_page ) 안에 들어가는 만큼 → 넘으면 다음 장( 같은 양식 )

@@ -5,11 +5,11 @@
     <PickTable :columns="COLUMNS" :rows="rows" row-key="repair_item_idx" min-width="min-w-[1000px]"
         :row-disabled="r => !calc.canPick(r)" :row-class="rowClass" :picked="picked"
         :loading="loading" :empty-text="emptyText" :has-more="hasMore" :loading-more="loadingMore" :total="total"
-        @row-click="r => emit('add', [r])" @load-more="emit('load-more')">
+        @row-click="r => emit('add', [r])" @unpick="r => emit('remove', r)" @load-more="emit('load-more')">
         <template #cell-item="{ row: r }">
             <span class="font-medium">{{ r.item_code }}</span> {{ withSpec(r.item_name, r.item_spec) }}
-            <span v-if="calc.isAdded(r)" class="ml-1 text-[10px] px-1 rounded bg-blue-100 text-blue-700">추가됨</span>
-            <span v-else-if="!r.item_in_use" class="ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500">미사용 품목</span>
+            <span v-if="calc.isAdded(r)" class="ml-1 inline-block align-top leading-4 text-[10px] px-1 rounded bg-blue-100 text-blue-700">추가됨</span>
+            <span v-else-if="!r.item_in_use" class="ml-1 inline-block align-top leading-4 text-[10px] px-1 rounded bg-gray-100 text-gray-500">미사용 품목</span>
         </template>
     </PickTable>
 </template>
@@ -26,9 +26,9 @@ const props = defineProps({
     hasMore:     { type: Boolean, default: false },
     loadingMore: { type: Boolean, default: false },
     total:       { type: Number,  default: null },
-    picked:      { type: Array,   default: () => [] },            // 큰 창 오른쪽 「선택한 것」 ( repair_item_idx · PickTable 이 「선택함」 · 다시 못 누름 )
+    picked:      { type: Array,   default: () => [] },            // 큰 창 오른쪽 「선택한 것」 ( repair_item_idx · PickTable 이 「선택함」 · 다시 누르면 remove ( 12-14 ) )
 });
-const emit = defineEmits(['add', 'load-more']);
+const emit = defineEmits(['add', 'remove', 'load-more']);   // remove = 담은 줄을 다시 누름 ( 12-14 · 큰 창 )
 
 const partnerNames = (r) => r.partners.map(p => p.partner_name).join(', ');
 const COLUMNS = [

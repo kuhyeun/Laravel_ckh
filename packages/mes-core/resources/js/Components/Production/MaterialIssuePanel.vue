@@ -1,14 +1,14 @@
 <!-- 작업지시 하나의 자재출고 패널 — docs/screens/50-생산.md §12
-     - 자재 줄마다 계산 소요( ⓘ 계산 과정 ) · 규격 묶음 · 후보 LOT( 선입선출 ) 채움 → 자재 목록 아래 오른쪽 [출고]( 출고일시 · 비고 같이 )
-     - 아래 : 이 지시의 출고 이력 — 체크 → [출고 취소] ( 보유분 안에서만 )
+     - 자재 줄마다 계산 소요( ⓘ 계산 과정 ) · 규격 묶음 · 후보 LOT( 선입선출 ) 채움 → 자재 목록 아래 파란 출고 바 [출고 ( n )]( 출고일시 · 비고 같이 · 12-14 강조 )
+     - 아래 : 이 지시의 출고 이력 — 체크 → 제목줄 오른쪽 [출고 취소 ( n )] ( 보유분 안에서만 · 12-14 · 제목줄을 눌러 접기 )
                출고일시 옆 [수정] ( 11-25 · routes.editDate · 칸에서 그 자리에서 — InlineDateEdit ) : 그 전표의 일시만 고친다 — 같은 전표의 다른 줄도 같이 ( 외주 건 출고 · 취소 줄은 없음 )
      - 쓰는 곳 : 자재출고 화면( Production/MaterialIssue ) · 공정실적 화면의 [출고] ( Production/OpResult — 그 화면 권한으로 부르는 주소 )
                · 재고관리 LOT 창의 [출고] ( preferBalanceIdx — 그 LOT 을 먼저 채운다 )
      - routes : { plan, history, save, cancel, returnPlan, returnSave, returnCancel } route name. 처리 후 changed, 알림은 flash( text, error )
      - 탭 [출고] / [반납]( MaterialReturnPanel — §15-1 ). 완료 · 취소된 줄은 출고를 끄고 반납 탭으로 연다
-     - 대체 자재 ( docs/대체자재-수주자재-설계.md §5.4 ) : 주 자재 카드 바로 뒤 "대체" 카드 — 후보만 보이고 채우지 않는다( 사람이 고른다 )
+     - 대체 자재 ( docs/대체자재-수주자재-설계.md §5.4 ) : 주 자재 카드 바로 뒤 "대체" 카드 — 후보만 보이고 채우지 않는다( 사람이 고른다 ) · 12-14 : 접어 두고 주 자재 이름 옆 [대체재 보기 ( n )] 로 편다 ( 대체재로 낸 적 · 채움이 있으면 펼침 )
        주 자재의 남음 · 부족은 대체 자재 출고 · 이번 채움을 주 자재 기준으로 환산해 함께 본다 ( 대체 1 = 주 ratio_to_main )
-     - BOM 외 자재 ( 11-13 ) : 자재 목록 아래 [+ 자재 추가] 로 그 지시의 BOM 에 없는 자재 줄을 더한다 ( 정책 material.issue_extra · routes.extraAdd 가 있을 때 )
+     - BOM 외 자재 ( 11-13 ) : 머리줄 [BOM 외 자재 추가] 창( MaterialExtraAddModal · 12-14 — 전에는 자재 목록 아래 줄 )으로 그 지시의 BOM 에 없는 자재 줄을 더한다 ( 정책 material.issue_extra · routes.extraAdd 가 있을 때 )
        'BOM 외' 카드 — 소요 · 남음 계산 없이 후보 LOT 만 · 출고한 적이 없으면 ✕ 로 지운다 · 출고 이력에도 'BOM 외' 표시
      - 입력 방식 ( 11-18 · 정책 material.issue_scan + routes.scan ) : 머리줄의 알약 모양 단추 [ BOM 입력 | 바코드 스캔 ] — 출고 / 반납 탭과 다른 모양
        BOM 입력    : 지금까지의 화면 ( 자재 카드 · 자동 채움 · 손으로 수량 )
@@ -48,6 +48,7 @@
                         {{ t.label }}
                     </button>
                 </div>
+                <BaseButton v-if="canAddExtra" size="sm" variant="secondary" :disabled="planLoading || extra.busy" title="이 작업지시의 BOM 에 없는 자재를 출고 목록에 더합니다" @click="openExtra">BOM 외 자재 추가</BaseButton>
                 <BaseButton size="sm" variant="secondary" :disabled="planLoading" @click="reloadPlan">{{ inputMode === 'scan' ? '새로고침' : '계산 다시' }}</BaseButton>
             </div>
 
@@ -121,7 +122,7 @@
             <div v-else class="flex-1 min-h-0 overflow-auto px-3 py-2 space-y-3">
                 <p v-if="!materials.length" class="py-6 text-center text-sm text-gray-400">이 지시에 자재가 없습니다 ( 사용 중 BOM 없음 ).</p>
 
-                <div v-for="m in materials" :key="m.work_order_material_idx" class="border rounded" :class="m.substitute_of_idx ? 'ml-6 border-dashed border-gray-300' : 'border-gray-200'">
+                <div v-for="m in cardMaterials" :key="m.work_order_material_idx" class="border rounded" :class="m.substitute_of_idx ? 'ml-6 border-dashed border-gray-300' : 'border-gray-200'">
                     <!-- 자재 머리 -->
                     <div class="flex items-center gap-2 px-2 py-1.5 cursor-pointer select-none" :class="m.substitute_of_idx ? 'bg-white' : 'bg-gray-50'" @click="m._open = !m._open">
                         <span class="text-gray-400 text-xs w-3">{{ m._open ? '▾' : '▸' }}</span>
@@ -129,6 +130,14 @@
                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-purple-50 text-purple-700 font-semibold" :title="m.extra_reason ? `BOM 에 없는 자재 — ${m.extra_reason}` : '이 작업지시의 BOM 에 없는 자재입니다 ( 출고 창에서 추가 )'">BOM 외</span>
                         <span class="text-sm font-semibold">{{ m.item_code }}</span>
                         <span class="text-sm text-gray-600 truncate">{{ m.item_name }}</span>
+                        <!-- 대체재 보기 ( 12-14 ) : 대체 카드는 접어 두고 누르면 바로 아래에 — 같이 보이면 뭘 더 넣어야 하나 헷갈렸다 -->
+                        <button v-if="subCount[m.work_order_material_idx]" type="button"
+                            class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] whitespace-nowrap transition-colors"
+                            :class="subsOpen.has(m.work_order_material_idx) ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-700'"
+                            title="이 자재 대신 낼 수 있는 대체재" @click.stop="toggleSubs(m.work_order_material_idx)">
+                            대체재 {{ subsOpen.has(m.work_order_material_idx) ? '접기' : '보기' }} ( {{ subCount[m.work_order_material_idx] }} )
+                            <span v-if="subFilled(m.work_order_material_idx)" class="w-1.5 h-1.5 rounded-full bg-blue-500" title="대체재에 넣은 수량이 있습니다"></span>
+                        </button>
                         <!-- <span v-if="!m.is_extra" class="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-700" :title="m.calc_code === 'YIELD' ? '자재 1개로 만드는 제품 수 기준 — 소요 = 올림( 지시 수량 ÷ 생산 가능 수량 )' : m.calc_name">{{ m.calc_code === 'YIELD' ? '생산 가능 수량' : m.calc_code }}</span> -->
                         <span v-if="m.op_label && !m.is_extra" class="text-xs text-gray-400">투입 {{ m.op_label }}</span>
                         <span v-if="m.is_extra && m.extra_reason" class="text-xs text-gray-400 truncate">{{ m.extra_reason }}</span>
@@ -205,36 +214,38 @@
                     </div>
                 </div>
 
-                <!-- BOM 외 자재 더하기 ( 11-13 ) — 11-24 : 고르기 → 사유 → [추가] ( 고르자마자 더하지 않는다 ) -->
-                <div v-if="canAddExtra" class="flex items-center gap-2 px-2 py-1.5 border border-dashed border-gray-300 rounded">
-                    <span class="text-xs text-gray-500 shrink-0">BOM 에 없는 자재</span>
-                    <ItemPicker v-model="extra.item_idx" :remote="EXTRA_REMOTE" :exclude="materialItemIdxs" class="w-72" placeholder="자재 선택" :disabled="extra.busy" @select="it => extra.item = it" />
-                    <BaseInput v-model="extra.reason" size="md" class="w-56" placeholder="사유 ( 선택 )" maxlength="200" :disabled="extra.busy" @keyup.enter="addExtra" />
-                    <span class="flex-1 min-w-0 text-xs text-gray-400 truncate">자재를 고르고 [추가] 하면 아래에 'BOM 외' 자재가 생깁니다 · 수량을 넣고 [출고]</span>
-                    <BaseButton size="sm" variant="secondary" class="shrink-0" :disabled="extra.busy || !extra.item_idx" @click="addExtra">{{ extra.busy ? '추가 중…' : '추가' }}</BaseButton>
-                </div>
             </div>
 
-            <!-- 출고 실행 : 자재 목록 바로 아래 오른쪽 ( 11-05 — 위에 있으면 헷갈림 ) -->
-            <div v-if="canIssue" class="shrink-0 flex items-center justify-end gap-2 px-3 py-2 border-t border-gray-200 bg-gray-50/70">
-                <span class="mr-auto text-xs text-gray-500">{{ fillTotal ? `이번 출고 ${materials.filter(m => filled(m) > 1e-9).length} 자재` : (inputMode === 'scan' ? '자재 라벨을 찍으세요' : '출고할 수량을 채우세요') }}</span>
-                <label class="text-xs text-gray-500">출고일시</label>
+            <!-- 출고 실행 : 자재 목록 바로 아래 오른쪽 ( 11-05 — 위에 있으면 헷갈림 ) · 12-14 : 파란 바로 강조 · 이번 출고 자재 수를 단추에도 -->
+            <div v-if="canIssue" class="shrink-0 flex items-center justify-end gap-2 px-3 py-2.5 border-t-2 border-b-2 border-blue-200 bg-blue-50">
+                <span class="mr-auto text-sm" :class="fillTotal ? 'text-blue-800 font-semibold' : 'text-gray-500'">
+                    {{ fillTotal ? `이번 출고 ${fillCount} 자재` : (inputMode === 'scan' ? '자재 라벨을 찍으면 출고할 수 있습니다' : '위 자재의 [출고] 칸에 수량을 채우면 출고할 수 있습니다') }}
+                    <span v-if="fillTotal && shortCount" class="ml-1 text-xs font-normal text-red-500">· 부족 {{ shortCount }} 자재</span>
+                </span>
+                <label class="text-xs text-gray-600">출고일시</label>
                 <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
                 <BaseInput v-model="form.remark" size="md" class="w-40" placeholder="비고" maxlength="200" />
-                <BaseButton variant="primary" :disabled="saving || planLoading || !fillTotal" @click="save">출고</BaseButton>
+                <BaseButton variant="primary" class="min-w-[6rem]" :disabled="saving || planLoading || !fillTotal" @click="save">{{ fillTotal ? `출고 ( ${fillCount} )` : '출고' }}</BaseButton>
             </div>
 
             <!-- 출고 이력 -->
-            <div class="shrink-0 border-t border-gray-200 max-h-72 flex flex-col">
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70">
+            <!-- 12-14 : 제목줄을 눌러 접기 · [출고 취소] 는 제목줄 오른쪽 ( 이력 아래 끝에 있어 안 보였다 ) -->
+            <div class="shrink-0 mt-3 border-t border-gray-200 max-h-72 flex flex-col">
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70 cursor-pointer select-none" @click="historyOpen = !historyOpen">
+                    <span class="text-gray-400 text-xs w-3">{{ historyOpen ? '▾' : '▸' }}</span>
                     <span class="text-sm font-semibold text-gray-600">출고 이력 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
+                    <span v-if="canCancel && isOpen && historyOpen && history.length" class="text-xs text-gray-400">· 취소할 줄을 체크하세요</span>
+                    <div class="flex-1"></div>
+                    <BaseButton v-if="canCancel && isOpen && history.length" size="sm" variant="danger" :disabled="!checked.length || saving" @click.stop="cancelChecked">
+                        출고 취소{{ checked.length ? ` ( ${checked.length} )` : '' }}
+                    </BaseButton>
                 </div>
-                <div class="overflow-auto">
-                    <table class="w-full min-w-[1050px] table-fixed text-xs">
+                <div v-show="historyOpen" class="overflow-auto">
+                    <table class="w-full min-w-[1100px] table-fixed text-xs">
                         <colgroup>
                             <col class="w-8"><col class="w-32"><col class="w-48">
                             <col><col class="w-64"><col class="w-28">
-                            <col class="w-20"><col class="w-14"><col class="w-24">
+                            <col class="w-20"><col class="w-28"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
                             <tr>
@@ -245,8 +256,11 @@
                         </thead>
                         <tbody>
                             <tr v-if="!history.length"><td colspan="9" class="px-2 py-2 text-center text-gray-400">출고 이력이 없습니다.</td></tr>
-                            <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100" :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : ''">
-                                <td class="text-center px-2 py-1.5"><input v-if="canCancel && isOpen && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" /></td>
+                            <!-- 12-14 : 반납된 줄은 흐리게 · 상태 「반납 / 일부 반납」 · 취소할 수 없는 줄은 체크를 막고 이유를 마우스 올리면 -->
+                            <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100"
+                                :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : (isReturned(h) ? 'text-gray-400' : '')"
+                                :title="h.status === 'DONE' && !h.can_cancel && h.cancel_block ? h.cancel_block : ''">
+                                <td class="text-center px-2 py-1.5"><input v-if="canCancel && isOpen && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" :disabled="!h.can_cancel" /></td>
                                 <td class="px-2 py-1.5">{{ h.txn_no }}</td>
                                 <td class="px-2 py-1.5 whitespace-nowrap">
                                     <InlineDateEdit :value="h.occurred_at.replace('T', ' ')" mode="datetime" field="occurred_at" label="출고일시"
@@ -257,15 +271,16 @@
                                 <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                 <td class="text-right px-2 py-1.5">{{ qtyText(h.qty, h.spec_unit, h.spec_value) }}<span v-if="h.consumed_qty" class="text-gray-400"> ( 사용 {{ fmtNum(h.consumed_qty) }} )</span></td>
-                                <td class="text-center px-2 py-1.5">{{ h.status === 'CANCELED' ? '취소' : '출고' }}</td>
+                                <td class="text-center px-2 py-1.5 whitespace-nowrap">
+                                    <span v-if="h.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span>
+                                    <span v-else-if="isReturned(h)" class="px-1 rounded bg-gray-100 text-gray-600">반납</span>
+                                    <span v-else-if="h.returned_qty > 1e-9" class="px-1 rounded bg-amber-50 text-amber-700" :title="`출고 ${fmtNum(h.qty)} 중 ${fmtNum(h.returned_qty)} 반납`">일부 반납 {{ fmtNum(h.returned_qty) }}</span>
+                                    <template v-else>출고</template>
+                                </td>
                                 <td class="px-2 py-1.5">{{ h.user_name }}</td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
-                <!-- 출고 취소 : 이력 아래 오른쪽 ( 11-24 · 목록 → 실행 단추 ) -->
-                <div v-if="canCancel && isOpen && history.length" class="shrink-0 flex justify-end px-3 py-1.5 border-t border-gray-100">
-                    <BaseButton variant="danger" :disabled="!checked.length || saving" @click="cancelChecked">출고 취소</BaseButton>
                 </div>
             </div>
             </template>
@@ -281,7 +296,8 @@ import { vScanInput } from '@core/Composables/scanInput';
 import { useScanFocusGuard } from '@core/Composables/useScanFocusGuard';   // 스캔 칸 : 한글 → 영문 ( 11-26 )
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
-import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import MaterialExtraAddModal from '@core/Components/Production/MaterialExtraAddModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
@@ -328,6 +344,8 @@ const order       = ref(null);
 const materials   = ref([]);
 const history     = ref([]);
 const checked     = ref([]);
+const isReturned  = (h) => h.status === 'DONE' && h.returned_qty > 1e-9 && h.returned_qty + 1e-9 >= h.qty;   // 다 반납한 출고 줄 ( 12-14 )
+const historyOpen = ref(true);   // 출고 이력 펼침 ( 12-14 · 제목줄을 눌러 접기 )
 const planLoading = ref(false);
 const saving      = ref(false);
 const errorText   = ref('');
@@ -348,6 +366,9 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n
 const filled = (m) => m.groups.reduce((s, g) => s + g.lots.reduce((t, l) => t + num(l.fill), 0), 0);
 const over = (l) => num(l.fill) > l.qty + 1e-9;
 const fillTotal = computed(() => materials.value.reduce((s, m) => s + filled(m), 0));
+const fillCount = computed(() => materials.value.filter(m => filled(m) > 1e-9).length);   // 이번 출고 자재 수 ( 12-14 · 출고 바 · 단추 )
+// 이번에 채웠는데도 남은 소요에 못 미치는 주 자재 수 ( 대체 채움 환산 포함 · BOM 외 · 대체 카드는 빼고 )
+const shortCount = computed(() => materials.value.filter(m => !m.is_extra && !m.substitute_of_idx && m.need_qty > 1e-9 && m.need_qty - covered(m) > 1e-9).length);
 // 주 자재 카드의 이번 채움 ( 주 자재 기준 ) = 자기 채움 + 그 대체 카드 채움 × 환산
 const covered = (m) => filled(m) + materials.value
     .filter(x => x.substitute_of_idx === m.work_order_material_idx)
@@ -355,10 +376,28 @@ const covered = (m) => filled(m) + materials.value
 
 function toggleTrace(g) { g._trace = !g._trace; }
 
+// ---- 대체재 보기 ( 12-14 ) — 대체 카드는 주 자재의 [대체재 보기] 를 눌렀을 때만 그 아래에 ----
+//   펼친 주 자재( work_order_material_idx )는 같은 지시를 다시 불러와도 남긴다 · 대체재로 낸 적이 있거나 채운 수량이 있으면 펼쳐 둔다
+const subsOpen = ref(new Set());
+let   subsWo   = null;   // 펼침을 기억하는 지시 ( 다른 지시를 열면 비운다 )
+const subCount = computed(() => materials.value.reduce((o, m) => { if (m.substitute_of_idx) o[m.substitute_of_idx] = (o[m.substitute_of_idx] ?? 0) + 1; return o; }, {}));
+const cardMaterials = computed(() => materials.value.filter(m => !m.substitute_of_idx || subsOpen.value.has(m.substitute_of_idx)));
+const subFilled = (mainIdx) => materials.value.some(m => m.substitute_of_idx === mainIdx && filled(m) > 1e-9);
+function toggleSubs(mainIdx) {
+    const s = new Set(subsOpen.value);
+    s.has(mainIdx) ? s.delete(mainIdx) : s.add(mainIdx);
+    subsOpen.value = s;
+}
+function openSubsOf(m) {
+    if (!m.substitute_of_idx || subsOpen.value.has(m.substitute_of_idx)) return;
+    subsOpen.value = new Set([...subsOpen.value, m.substitute_of_idx]);
+}
+
 // ---- BOM 외 자재 ( 11-13 ) — 고르면 그 지시에 자재 줄이 생긴다 ( 서버 ) → 다시 불러와 후보 LOT 을 보여 준다 ----
-const EXTRA_REMOTE = { types: ['MATERIAL'] };
+//   12-14 : 자재 목록 아래 줄 → 머리줄 [BOM 외 자재 추가] 창 ( MaterialExtraAddModal ) · 창에서 [추가] 하면 출고 목록에 'BOM 외' 카드
+const modalStore   = useModalStore();
 const extraAllowed = ref(false);
-const extra        = reactive({ item_idx: '', item: null, reason: '', busy: false });   // item = 고른 품목 ( [추가] 때 쓴다 · 11-24 )
+const extra        = reactive({ reason: '', busy: false });   // reason : 바코드 스캔으로 BOM 외 자재가 더해질 때의 사유 ( 지금은 비어 있음 )
 const canAddExtra  = computed(() => canIssue.value && extraAllowed.value && !!props.routes.extraAdd);
 const materialItemIdxs = computed(() => materials.value.map(m => m.item_idx));
 // 다시 불러와도 이미 넣어 둔 출고 수량은 남긴다 ( 잔고 행 기준 )
@@ -369,6 +408,7 @@ function restoreFills(saved) {
         if (v === undefined) return;
         l.fill   = v;
         m._open  = true;                          // 채운 칸이 있는 자재는 펼쳐 둔다 ( 접히면 채운 수량이 안 보인다 )
+        openSubsOf(m);                            // 대체재에 채웠으면 주 자재의 대체재도 펼친다 ( 12-14 )
         l._scanned = inputMode.value === 'scan';  // 바코드 스캔 방식 : 「스캔한 LOT」 표에 남긴다
     })));
 }
@@ -481,23 +521,28 @@ async function reloadKeeping() {
     await loadPlan();
     restoreFills(saved);
 }
-async function addExtra() {
-    const it = extra.item;
-    if (!extra.item_idx || !it || extra.busy) return;
+function openExtra() {
+    modalStore.open(MaterialExtraAddModal, {
+        modalTitle: `BOM 외 자재 추가 [ ${order.value?.wo_no ?? ''} ]`,
+        exclude: materialItemIdxs.value,
+        onAdd: addExtra,
+    }, { size: 'sm', closeOnClickOutside: false });
+}
+// 창의 [추가] — 성공하면 '' · 실패하면 오류 문구 ( 창이 Toast 로 보이고 열린 채 )
+async function addExtra(it, reason) {
+    if (!it || extra.busy) return '';
     extra.busy = true;
-    errorText.value = '';
     const saved = keepFills();
     try {
-        await window.axios.post(route(props.routes.extraAdd), { work_order_idx: props.woIdx, item_idx: it.item_idx, reason: extra.reason?.trim() || null });
-        extra.reason = '';
+        await window.axios.post(route(props.routes.extraAdd), { work_order_idx: props.woIdx, item_idx: it.item_idx, reason });
         await loadPlan();
         restoreFills(saved);
         emit('flash', `${it.item_code} 를 BOM 외 자재로 더했습니다. 수량을 넣고 [출고] 하세요.`, false);
         emit('changed');
+        return '';
     } catch (e) {
-        errorText.value = errorsOf(e);
+        return errorsOf(e);
     } finally {
-        extra.item_idx = ''; extra.item = null;
         extra.busy = false;
     }
 }
@@ -535,10 +580,13 @@ async function loadPlan() {
         if (!['WAIT', 'RUN'].includes(data.order.status)) mode.value = 'return';
         materials.value = (data.materials ?? []).map(m => reactive({
             ...m,
-            // 대체 카드는 낸 적이 있을 때만 펼친다 ( 자동 채움 없음 )
-            _open: m.is_extra ? true : (m.substitute_of_idx ? m.issued_qty > 0 : (m.need_qty > 0 || !m.issued_qty)),
+            // 대체 카드 : 12-14 부터 [대체재 보기] 로 보일 때 펼쳐 둔다 ( 자동 채움은 여전히 없음 )
+            _open: m.is_extra || m.substitute_of_idx ? true : (m.need_qty > 0 || !m.issued_qty),
             groups: m.groups.map(g => ({ ...g, _trace: false, lots: g.lots.map(l => ({ ...l, fill: l.fill && !scanOn ? String(l.fill) : '', _scanned: false, _hit: false })) })),
         }));
+        // 대체재 펼침 ( 12-14 ) : 다른 지시면 비우고 · 대체재로 낸 적이 있는 주 자재는 펼친다
+        if (subsWo !== props.woIdx) { subsOpen.value = new Set(); subsWo = props.woIdx; }
+        materials.value.filter(m => m.substitute_of_idx && m.issued_qty > 0).forEach(openSubsOf);
         if (props.preferBalanceIdx) preferLot(props.preferBalanceIdx);
         history.value   = hist.data.rows ?? [];
         checked.value   = [];
@@ -565,6 +613,7 @@ function preferLot(balanceIdx) {
                 left -= take;
             }
             m._open = true;
+            openSubsOf(m);
         }
     }
 }

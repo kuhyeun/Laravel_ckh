@@ -404,6 +404,7 @@ class SalesOrderController extends Controller {
                 ...$drawings[$l->sales_order_line_idx] ?? ['drawing_version_idx' => null, 'drawing_no' => null, 'drawing_files' => 0, 'drawing_latest_no' => null],   // 도면 버전 ( 12-01 )
                 'produced_qty'         => (float) $l->produced_qty,
                 'shipped_qty'          => (float) $l->shipped_qty,
+                'repair_qty'           => (float) $l->repair_qty,   // 공정 중 현물 전환 ( 12-14 · 남은 출하에서 뺌 — 다시 만든 현물은 현물수정 수주로 )
                 'line_status'          => $l->line_status,
                 'locked'               => $l->hasDownstream(),
                 'min_qty'              => $l->minQty(),

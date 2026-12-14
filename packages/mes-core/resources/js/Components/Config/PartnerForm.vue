@@ -1,6 +1,6 @@
 <!-- 거래처 등록/수정 폼 ( BAS-01 ) — 모달 본체
      - partner prop( 목록 행 ) 있으면 수정 : 열릴 때 출고지·담당자까지 다시 조회
-     - 탭 : 기본 / 담당자(N) / 출고지(N)  → 저장은 한 번에 ( 거래처 + 출고지 + 담당자 )
+     - 탭 : 기본 / 담당자(N) / 출고지(N)  → 저장은 한 번에 ( 거래처 + 출고지 + 담당자 ) · 12-14 : 출고지 탭에서 저장하면 창을 닫지 않고 목록만 다시 불러온 뒤 저장된 값으로 다시 채운다
        첨부 탭은 저장한 뒤 첨부 ( AttachFiles — 올리기 · 삭제는 바로 저장 )
      - 담당자 소속은 출고지 key 로 연결 ( 새로 추가한 출고지도 저장 전에 고를 수 있음 )
      - 입고검사( 검사함 / 검사 안 함 — 거래처 값이 가장 먼저 · 11-13 ) : 정책 quality.incoming_inspection 의 거래처 덮어쓰기. 구매처 · 외주처일 때만 ( 아니면 서버가 해제 )
@@ -440,7 +440,19 @@ async function save() {
         };
         const { data } = await window.axios.post(route('config.partner.save'), payload);
         await flushAttach(data.partner?.partner_idx);
-        props.onSaved?.(data.partner);
+        props.onSaved?.(data.partner);   // 목록 다시 불러오기 · 알림 ( PartnerManage )
+        // 12-14 : 출고지 탭에서 저장하면 창은 그대로 두고 저장된 값으로 다시 채운다 ( 출고지를 이어서 넣기 )
+        //   새 출고지 · 담당자에 번호( site_idx · contact_idx )가 붙어야 다음 저장 때 또 새로 만들지 않는다 → 상세를 다시 읽는다
+        if (tab.value === 'sites' && data.partner?.partner_idx) {
+            form.partner_idx = data.partner.partner_idx;
+            try {
+                const { data: d } = await window.axios.get(route('config.partner.show', form.partner_idx));
+                applyPartner(d.partner);
+            } catch {
+                emit('close');   // 저장은 됐다 — 다시 읽지 못하면 창을 닫는다 ( 같은 출고지를 또 만들지 않게 )
+            }
+            return;
+        }
         emit('close');
     } catch (e) {
         if (e.response?.status === 422) {

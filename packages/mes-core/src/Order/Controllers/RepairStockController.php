@@ -111,7 +111,8 @@ class RepairStockController extends Controller {
                 'spec_unit'      => $w->item?->spec_unit,
                 'target_qty'     => (float) $w->target_qty,
                 'received_qty'   => $received,
-                'left_qty'       => round(max(0, (float) $w->target_qty - $received), 6),
+                'repair_qty'     => (float) $w->repair_qty,   // 이미 현물 전환한 수량 ( 12-14 )
+                'left_qty'       => round(max(0, $w->planQty() - $received), 6),
                 'ops_done'       => $w->ops->where('status', 'DONE')->count(),
                 'ops_total'      => $w->ops->count(),
                 'due_date'       => $w->due_date?->toDateString(),

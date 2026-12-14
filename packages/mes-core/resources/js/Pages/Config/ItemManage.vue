@@ -28,19 +28,19 @@
             <BaseSelect v-model="search.is_use" :options="USE_FILTER_OPTIONS" class="w-28" size="md" />
             <!-- 검색 조건 · 검색어 ( 11-30 · 구매관리와 같은 순서 — 통합검색 = 전부 · 서버 SearchesKeyword ) -->
             <BaseSelect v-model="search.search_field" :options="SEARCH_FIELD_OPTIONS" class="w-32" size="md" />
-            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadItems" />
-            <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadItems">조회</BaseButton>
+            <BaseInput v-model="search.keyword" class="w-60" placeholder="검색어를 입력하세요" @keyup.enter="loadItemsFirst" />
+            <BaseButton size="sm" variant="primary" :disabled="showBusy" @click="loadItemsFirst">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="resetSearch">초기화</BaseButton>
         </div>
 
         <!-- 목록 -->
         <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">품목 목록 · <span class="text-xs text-gray-400">{{ items.length }} 건</span></span>
+                <span class="text-sm font-semibold text-gray-600">품목 목록 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
                 <div class="flex items-center gap-2">
                     <div class="flex items-center gap-1.5">
                         <GridSettingButton :grid="mainGrid" />
-                        <ExcelExportButton :grid="mainGrid" layout="item.list" :rows="items" :columns="itemColumns" filename="품목목록" />
+                        <ExcelExportButton :grid="mainGrid" layout="item.list" :rows="exportRows" :columns="itemColumns" filename="품목목록" />
                     </div>
                 </div>
             </div>
@@ -51,11 +51,14 @@
                     setting-key="main"
                     class="h-full"
                     :data="items"
+                    :pagination="paging"
                     :columns="itemColumns"
                     :options="gridOptions"
                     empty-text="등록된 품목이 없습니다."
                     @row-click="openModal"
                     @select="sel => checkedRows = sel"
+                    @page="onPage"
+                    @sort="onSort"
                 />
             </div>
         </div>
@@ -116,20 +119,20 @@ const fmtNum = ({ value }) => (value === null || value === undefined || value ==
 const itemColumns = [
     { header: '품번',     name: 'item_code',    minWidth: 140, className: 'cursor-pointer', sortable: true },
     { header: '품명',     name: 'item_name',    minWidth: 200, className: 'cursor-pointer', sortable: true },
-    { header: '대분류',   name: 'item_type',    width: 90,  align: 'center', className: 'cursor-pointer', formatter: ({ value }) => itemTypeLabel(value) },
-    { header: '소분류',   name: 'item_kind',    width: 90,  align: 'center', className: 'cursor-pointer', formatter: ({ value }) => itemKindLabel(value) },
-    { header: '단위',     name: 'spec_unit',    width: 80,  align: 'center', className: 'cursor-pointer' },
+    { header: '대분류',   name: 'item_type', sortable: true,    width: 90,  align: 'center', className: 'cursor-pointer', formatter: ({ value }) => itemTypeLabel(value) },
+    { header: '소분류',   name: 'item_kind', sortable: true,    width: 90,  align: 'center', className: 'cursor-pointer', formatter: ({ value }) => itemKindLabel(value) },
+    { header: '단위',     name: 'spec_unit', sortable: true,    width: 80,  align: 'center', className: 'cursor-pointer' },
     { header: '규격',     name: 'spec',         width: 180, className: 'cursor-pointer', sortable: true, dash: true },
     { header: '재질',     name: 'material',     width: 180, className: 'cursor-pointer', sortable: true, escapeHTML: true, dash: true },
-    { header: '안전재고', name: 'safety_stock', width: 100, align: 'right',  className: 'cursor-pointer', formatter: fmtNum },
-    { header: '판매단가', name: 'std_sale_price', width: 110, align: 'right', className: 'cursor-pointer', formatter: fmtNum },
+    { header: '안전재고', name: 'safety_stock', sortable: true, width: 100, align: 'right',  className: 'cursor-pointer', formatter: fmtNum },
+    { header: '판매단가', name: 'std_sale_price', sortable: true, width: 110, align: 'right', className: 'cursor-pointer', formatter: fmtNum },
     // 조달 구분 · 판매 여부 ( 11-13 ) — 발주서 = 구매만 · 수주 / 출하 = 판매만
-    { header: '조달', name: 'procure_type', width: 70, align: 'center', className: 'cursor-pointer',
+    { header: '조달', name: 'procure_type', sortable: true, width: 70, align: 'center', className: 'cursor-pointer',
       formatter: ({ value }) => value === 'BUY' ? '구매' : value === 'SUPPLIED' ? '<span style="color:#7e22ce">사급</span>' : value === 'NONE' ? '생산' : '<span style="color:#d1d5db">-</span>' },   // NONE = 생산 ( 11-26 )
-    { header: '판매', name: 'is_sale', width: 60, align: 'center', className: 'cursor-pointer',
+    { header: '판매', name: 'is_sale', sortable: true, width: 60, align: 'center', className: 'cursor-pointer',
       formatter: ({ value }) => value === 'Y' ? '판매' : '<span style="color:#d1d5db">-</span>' },
     {
-        header: '사용', name: 'is_use', width: 60, align: 'center', className: 'cursor-pointer',
+        header: '사용', name: 'is_use', sortable: true, width: 60, align: 'center', className: 'cursor-pointer',
         // 미사용은 회색 텍스트
         formatter: ({ value }) => value === 'Y' ? '사용' : `<span style="color:${COLORS.gray400}">미사용</span>`,
     },
@@ -161,12 +164,33 @@ function onImported(result) {
     loadItems();
 }
 
+// ---- 서버 페이징 · 정렬 · 엑셀 ( 12-14 · 데이터가 많아지면 전부 내려받지 않게 ) ----
+const paging = reactive({ page: 1, perPage: 50, total: 0 });
+const sort   = reactive({ key: '', dir: '' });
+function listParams(extra = {}) {
+    const p = Object.fromEntries(Object.entries(search).filter(([, v]) => v !== ''));
+    if (sort.key) { p.sort = sort.key; p.dir = sort.dir || 'asc'; }
+    return { ...p, ...extra };
+}
+// 엑셀 = 지금 조건 전체 ( export=1 )
+async function exportRows() {
+    const { data } = await window.axios.get(route('config.item.list'), { params: listParams({ export: 1 }) });
+    return data.rows ?? [];
+}
+function loadItemsFirst() { paging.page = 1; loadItems(); }
+function onPage({ page: pg, perPage }) { paging.page = pg; paging.perPage = perPage; loadItems(); }
+function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadItemsFirst(); }
+
+// 지금 페이지 다시 ( 저장 · 삭제 뒤 ) — 조회 · 검색은 loadItemsFirst
 async function loadItems() {
     loading.value = true;
     try {
-        const params = Object.fromEntries(Object.entries(search).filter(([, v]) => v !== ''));
-        const { data } = await window.axios.get(route('config.item.list'), { params });
-        items.value = data.items ?? [];
+        const { data } = await window.axios.get(route('config.item.list'), { params: listParams({ page: paging.page, perPage: paging.perPage }) });
+        items.value     = data.rows ?? [];
+        paging.total   = data.total ?? 0;
+        paging.page    = data.page ?? 1;
+        paging.perPage = data.perPage ?? paging.perPage;
+        checkedRows.value = [];
     } catch (e) {
         showFlash('품목 목록을 불러오지 못했습니다', true);
     } finally {
@@ -176,7 +200,8 @@ async function loadItems() {
 
 function resetSearch() {
     Object.assign(search, blankSearch());
-    loadItems();
+    sort.key = ''; sort.dir = '';
+    loadItemsFirst();
 }
 
 // 모달 열기 ( item 있으면 수정, 없으면 등록 )

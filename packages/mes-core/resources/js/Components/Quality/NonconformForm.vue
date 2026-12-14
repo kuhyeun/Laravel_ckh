@@ -52,7 +52,7 @@
                                 <td class="px-2 py-1.5">{{ a.by }} · {{ a.at }}</td>
                                 <td class="px-2 py-1.5 text-center">
                                     <button v-if="canDelete && a.live && ['SCRAP', 'CLOSED'].includes(a.action)" type="button" class="text-red-600 hover:underline" :disabled="busy" @click="cancelAction(a)">취소</button>
-                                    <span v-else-if="!a.live" class="inline-block no-underline">취소됨</span>
+                                    <span v-else-if="!a.live" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소됨</span>
                                 </td>
                             </tr>
                         </tbody>

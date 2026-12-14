@@ -111,6 +111,22 @@ class SubconService {
             [$lots, $warnings] = $wo->isRunLot()
                 ? $this->inputs->normalize($wo, $ops, $op, $d['inputs'] ?? [], true, [WorkOrderRunInput::TYPE_RUN])
                 : [[], []];
+            // 이미 외주로 내보낸 앞 공정 LOT ( 12-14 ) — 출고만 하고 입고 전이면 실적 연결이 없어 후보에 남은 것처럼 보였다 → 남은 수량까지만
+            if ($lots) {
+                $sent  = $this->sentLots($op->work_order_op_idx);
+                $runQty = collect($this->inputs->candidates($wo, $ops, $op)['runs'])->keyBy('lot_idx');
+                foreach ($lots as $l) {
+                    if ($l['input_type'] !== WorkOrderRunInput::TYPE_RUN || !isset($runQty[$l['lot_idx']])) continue;
+                    $c    = $runQty[$l['lot_idx']];
+                    $done = (float) ($sent[$l['lot_idx']] ?? 0);
+                    if ($done + (float) $l['qty'] > (float) $c['qty'] + self::EPS) {
+                        $left = max(0, (float) $c['qty'] - $done);
+                        throw ValidationException::withMessages(['inputs' => [$left <= self::EPS
+                            ? "{$c['lot_no']} 은 이미 외주로 다 내보낸 LOT 입니다. ( 실적 {$this->num((float) $c['qty'])} · 외주 출고 {$this->num($done)} )"
+                            : "{$c['lot_no']} 은 {$this->num($left)} 까지 내보낼 수 있습니다. ( 실적 {$this->num((float) $c['qty'])} · 이미 외주 출고 {$this->num($done)} )"]]);
+                    }
+                }
+            }
 
             $at    = Carbon::parse($d['issued_at']);
             $idx = DB::table('subcon_issue')->insertGetId([
@@ -437,6 +453,13 @@ class SubconService {
         $this->inputs->save($run, $lots->map(fn ($l) => [
             'input_type' => $l->input_type, 'lot_idx' => (int) $l->lot_idx, 'qty' => round((float) $l->qty * $ratio, 6),
         ])->all());
+    }
+
+    // 이 외주 공정으로 이미 내보낸 앞 공정 실적 LOT ( 12-14 · 취소 뺀 출고 ) — lot_idx → 수량
+    public function sentLots(int $opIdx): array {
+        return DB::table('subcon_issue_lot as x')->join('subcon_issue as i', 'i.subcon_issue_idx', '=', 'x.subcon_issue_idx')
+            ->where('i.work_order_op_idx', $opIdx)->where('i.is_canceled', 'N')->where('x.input_type', WorkOrderRunInput::TYPE_RUN)
+            ->groupBy('x.lot_idx')->selectRaw('x.lot_idx, SUM(x.qty) as n')->pluck('n', 'x.lot_idx')->map(fn ($n) => (float) $n)->all();
     }
 
     // 외주 출고에서 내보낸 LOT ( 화면 ) — subcon_issue_idx → [ lot_no · qty · 종류 ]

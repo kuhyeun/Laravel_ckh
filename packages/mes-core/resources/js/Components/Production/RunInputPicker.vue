@@ -50,15 +50,18 @@
                     <span class="font-semibold text-gray-700">앞 공정 실적 LOT</span>
                     <span class="text-gray-500">( {{ cand.prev_op }} )</span>
                 </div>
-                <div v-for="r in shownRuns" :key="'R' + r.lot_idx" role="checkbox" :aria-checked="isOn('RUN', r.lot_idx)" tabindex="0"
-                    class="flex items-center gap-3 px-3 py-1.5 border-b border-gray-100 last:border-b-0 cursor-pointer select-none transition-colors"
-                    :class="isOn('RUN', r.lot_idx) ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-gray-50'"
-                    @click="toggle('RUN', r)" @keydown.space.prevent="toggle('RUN', r)" @keydown.enter.prevent="toggle('RUN', r)">
+                <!-- blocked ( 12-14 · 외주 출고 ) : 이미 외주로 다 내보낸 LOT — 흐리게 · 고를 수 없음 -->
+                <div v-for="r in shownRuns" :key="'R' + r.lot_idx" role="checkbox" :aria-checked="isOn('RUN', r.lot_idx)" :aria-disabled="!!r.blocked" :tabindex="r.blocked ? -1 : 0"
+                    class="flex items-center gap-3 px-3 py-1.5 border-b border-gray-100 last:border-b-0 select-none transition-colors"
+                    :class="r.blocked ? 'bg-gray-50 opacity-60 cursor-not-allowed' : isOn('RUN', r.lot_idx) ? 'cursor-pointer bg-blue-50 hover:bg-blue-100/70' : 'cursor-pointer hover:bg-gray-50'"
+                    :title="r.blocked ? '이미 외주로 다 내보낸 LOT 입니다.' : null"
+                    @click="!r.blocked && toggle('RUN', r)" @keydown.space.prevent="!r.blocked && toggle('RUN', r)" @keydown.enter.prevent="!r.blocked && toggle('RUN', r)">
                     <span class="w-4 h-4 shrink-0 rounded border flex items-center justify-center "
                         :class="isOn('RUN', r.lot_idx) ? 'bg-blue-600 border-blue-600 text-white' : 'border-gray-300 bg-white'"><svg v-if="isOn('RUN', r.lot_idx)" viewBox="0 0 12 12" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 6.5l2.5 2.5 4.5-5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
                     <span class="w-64 shrink-0 font-medium truncate" :class="isOn('RUN', r.lot_idx) ? 'text-blue-800' : 'text-gray-700'" :title="r.lot_no">{{ r.lot_no }}</span>
-                    <span class="text-gray-500 tabular-nums">실적 {{ fmtNum(r.qty) }}<template v-if="r.linked_qty"> · 끌어감 {{ fmtNum(r.linked_qty) }}</template><template v-if="r.worked_at"> · {{ r.worked_at }}</template></span>
+                    <span class="text-gray-500 tabular-nums">실적 {{ fmtNum(r.qty) }}<template v-if="r.sent_qty"> · <span class="text-purple-700">외주 출고 {{ fmtNum(r.sent_qty) }}</span></template><template v-else-if="r.linked_qty"> · 끌어감 {{ fmtNum(r.linked_qty) }}</template><template v-if="r.worked_at"> · {{ r.worked_at }}</template></span>
                     <span class="flex-1"></span>
+                    <span v-if="r.blocked" class="px-1.5 rounded bg-gray-200 text-gray-600">다 보냄</span>
                     <label v-if="isOn('RUN', r.lot_idx)" class="inline-flex items-center gap-1 text-gray-600" @click.stop>
                         투입
                         <input v-model="row('RUN', r.lot_idx).qty" type="number" min="0" step="any" class="base-input h-7 w-24 text-right text-xs" @input="emitValue" />

@@ -40,8 +40,8 @@
                     <span class="text-xs font-semibold text-gray-500">현물 재고</span>
                     <span class="text-xs text-gray-400">( {{ board.total }} ) · 줄을 누르면 아래에 넣습니다 · 최근 입고 순 · 남음 = 재고 − 접수 중 − 이번 건</span>
                     <div class="flex-1"></div>
-                    <label class="flex items-center gap-1 text-xs" :class="form.partner_idx ? 'text-gray-600' : 'text-gray-300'" title="현물 입고 「출하품」으로 이 고객사에서 들어온 현물만 ( 생산완료품 · 공정 중 전환은 고객사가 없다 )">
-                        <input v-model="onlyPartner" type="checkbox" :disabled="!form.partner_idx"> 이 고객사에서 들어온 것만
+                    <label class="flex items-center gap-1 text-xs cursor-pointer" :class="form.partner_idx ? 'text-gray-600' : 'text-gray-300'" title="현물 입고 「출하품」으로 이 고객사에서 들어온 현물만 ( 생산완료품 · 공정 중 전환은 고객사가 없다 )">
+                        <input v-model="onlyPartner" type="checkbox" class="cursor-pointer" :disabled="!form.partner_idx"> 이 고객사에서 들어온 것만
                     </label>
                     <BaseButton size="sm" variant="secondary" :disabled="boardLoading" @click="loadBoard()">새로고침</BaseButton>
                     <BaseButton size="sm" variant="secondary" :disabled="boardLoading" title="현물 재고를 큰 창에서 검색해 고릅니다" @click="openBoard">크게 보기</BaseButton>

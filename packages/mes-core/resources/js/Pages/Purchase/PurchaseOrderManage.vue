@@ -12,13 +12,12 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 ( 11-30 ) -->
-        <div class="flex items-center gap-1 border-b border-gray-200 mb-2 shrink-0">
-            <button v-for="t in PAGE_TABS" :key="t.key" type="button" class="px-4 py-2 text-sm border-b-2 -mb-px"
-                :class="pageTab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'" @click="switchPageTab(t.key)">
+        <PageTabs :tabs="PAGE_TABS" :model-value="pageTab" @update:model-value="switchPageTab">
+            <template #label="{ tab: t }">
                 {{ t.label }}
                 <span v-if="t.key === 'requests' && reqWaiting" class="ml-1 px-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{{ reqWaiting }}</span>
-            </button>
-        </div>
+            </template>
+        </PageTabs>
 
         <!-- ===== 공구 요청 ===== -->
         <template v-if="pageTab === 'requests'">
@@ -102,6 +101,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';

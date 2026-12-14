@@ -15,6 +15,8 @@ use MesCore\Support\MaterialNeed;
  *     · 수주 : 확정 수주의 진행 중 줄 · 수량 = 수주 수량 ( 빼기를 켜면 − 생산 수량 )
  *       자재 = 그 줄의 수주 사본 BOM ( 없으면 제품의 활성 품목 BOM ) → 반제품은 품목 BOM 으로 끝까지 ( BomExploder — [+ 수주 자재에서]와 같은 전개 )
  *     · 생산계획 : 취소 아닌 계획 · 수량 = 계획 수량 ( 빼기를 켜면 − 그 계획 작업지시의 생산 입고 수량 ) · 자재 = 제품의 활성 품목 BOM 부터 전개
+ *     · 작업지시 ( 12-14 · 수주 없이 지시만 잡는 경우 ) : 대기 · 진행 지시 · 기준일 = 착수일 − 리드타임 ( 착수일이 지났어도 넣는다 )
+ *       자재 = 지시에 복사된 자재의 ( 소요 − 출고 ) — 대체 자재 출고는 비율만큼 주 자재에서 뺀다 · 이미 생산한 수량 빼기 · 납기 지난 줄도 는 쓰지 않는다
  *   자재별로 합친 뒤 ( 발주할 수 있는 품목 = 조달 구분 BUY 만 — 사급 · 자체 생산은 뺀다 )
  *     발주 수량 = 필요 − 현재고 − 입고 대기 + 안전재고 → 0 보다 크면 최소 수량( MOQ )까지 올리고 배수( unit_round )로 올림
  *     입고 대기 = 취소 아닌 발주의 진행 중 줄의 ( 수량 − 입고 ) — 지금 고치는 발주( $exceptPoIdx )는 빼고 ( 화면이 이미 담은 줄로 본다 )
@@ -41,9 +43,15 @@ class PurchaseCalcService {
         $dueFrom = $includeOverdue ? '' : now()->toDateString();
         $dueTo   = now()->addDays($days + $lead)->toDateString();
 
-        $heads = $basis === 'PLAN'
-            ? $this->planHeads($dueFrom, $dueTo, $subtractProduced)
-            : $this->orderHeads($dueFrom, $dueTo, $subtractProduced);
+        // 작업지시 ( 12-14 ) : 대기 · 진행 지시는 착수일이 지났어도 아직 자재가 든다 → 아래 끝 없음
+        if ($basis === 'WO') {
+            $from = $dueFrom = '';
+        }
+        $heads = match ($basis) {
+            'PLAN'  => $this->planHeads($dueFrom, $dueTo, $subtractProduced),
+            'WO'    => $this->woHeads($dueTo),
+            default => $this->orderHeads($dueFrom, $dueTo, $subtractProduced),
+        };
 
         // 자재별 합 + 근거
         $merged = [];   // item_idx => [ need, sources[] ]
@@ -178,9 +186,60 @@ class PurchaseCalcService {
         ])->all();
     }
 
+    // 작업지시 ( 12-14 ) : 대기 · 진행 지시 중 착수일이 dueTo 까지 — 수주 · 계획에서 만든 지시도 ( 기준은 하나만 고르니 겹치지 않는다 )
+    //   수량은 자재마다 따로 ( 지시 자재의 소요 − 출고 — woMaterials ) · qty 는 근거 표시용 지시 수량
+    private function woHeads(string $dueTo): array {
+        return DB::table('work_order as w')
+            ->join('item as p', 'p.item_idx', '=', 'w.item_idx')
+            ->whereIn('w.status', ['WAIT', 'RUN'])
+            ->where('w.start_date', '<=', $dueTo)
+            ->orderBy('w.start_date')->orderBy('w.wo_no')
+            ->get(['w.work_order_idx', 'w.wo_no', 'w.start_date', 'w.target_qty', 'w.item_idx', 'p.item_code', 'p.item_name'])
+            ->map(fn ($r) => [
+                'type'    => 'WO',
+                'id'      => (int) $r->work_order_idx,
+                'item'    => (int) $r->item_idx,
+                'qty'     => (float) $r->target_qty,
+                'date'    => $r->start_date,
+                'name'    => $r->wo_no,   // 근거 칸 : 지시번호
+                'label'   => "{$r->wo_no} · {$r->item_code} {$r->item_name}",
+                'product' => $r->item_name, 'product_code' => $r->item_code,
+            ])->all();
+    }
+
+    // 작업지시 자재 → [ [item_idx, 남은 소요], … ] — 지시에 복사된 자재( 사본 ) 그대로 · BOM 을 다시 풀지 않는다
+    //   남은 소요 = 소요 − 출고 · 대체 자재로 출고한 것은 그 비율만큼 주 자재에서 뺀다 ( 대체 행의 소요는 주 자재 대신 쓸 때의 소요 )
+    //   BOM 외 자재( is_extra )는 소요가 없어 빠진다 · 반제품은 그 반제품 지시가 따로 잡는다 ( 사 오는 것만 뒤에서 남긴다 )
+    private function woMaterials(int $woIdx): array {
+        $rows = DB::table('work_order_material')->where('work_order_idx', $woIdx)->where('is_extra', 'N')
+            ->get(['work_order_material_idx', 'child_item_idx', 'substitute_of_idx', 'required_qty', 'issued_qty']);
+        $subs = $rows->whereNotNull('substitute_of_idx')->groupBy('substitute_of_idx');
+        $out  = [];
+        foreach ($rows->whereNull('substitute_of_idx') as $m) {
+            $req = (float) $m->required_qty;
+            if ($req <= self::EPS) {
+                continue;
+            }
+            $done = (float) $m->issued_qty / $req;   // 채운 비율
+            foreach ($subs->get($m->work_order_material_idx, []) as $s) {
+                if ((float) $s->required_qty > self::EPS) {
+                    $done += (float) $s->issued_qty / (float) $s->required_qty;
+                }
+            }
+            $left = round($req * max(0, 1 - $done), 6);
+            if ($left > self::EPS) {
+                $out[] = [(int) $m->child_item_idx, $left];
+            }
+        }
+        return $out;
+    }
+
     // 대상 하나의 자재 → [ [item_idx, 소요], … ]
-    //   수주 줄은 수주 사본 BOM 의 주 자재 줄부터 ( 없으면 제품 품목 BOM ) · 생산계획은 제품 품목 BOM 부터
+    //   수주 줄은 수주 사본 BOM 의 주 자재 줄부터 ( 없으면 제품 품목 BOM ) · 생산계획은 제품 품목 BOM 부터 · 작업지시는 지시 자재 사본 ( 12-14 )
     private function materialsOf(array $h): array {
+        if ($h['type'] === 'WO') {
+            return $this->woMaterials($h['id']);
+        }
         $lines = $h['type'] === 'ORDER'
             ? DB::table('bom_line as bl')->join('bom as b', 'b.bom_idx', '=', 'bl.bom_idx')
                 ->where('b.owner_type', Bom::OWNER_ORDER_LINE)->where('b.sales_order_line_idx', $h['id'])

@@ -43,6 +43,7 @@ class SalesOrderLine extends Model {
         'line_status'  => 'OPEN',
         'produced_qty' => 0,
         'shipped_qty'  => 0,
+        'repair_qty'   => 0,
     ];
 
     protected function casts(): array {
@@ -53,6 +54,7 @@ class SalesOrderLine extends Model {
             'amount'       => 'decimal:2',
             'produced_qty' => 'decimal:6',
             'shipped_qty'  => 'decimal:6',
+            'repair_qty'   => 'decimal:6',   // 공정 중 현물 전환 수량 ( 12-14 · 남은 출하에서 뺀다 )
         ];
     }
 
@@ -78,7 +80,7 @@ class SalesOrderLine extends Model {
     // 아래 단계가 붙었는가 — 생산 · 출하 수량이 있거나 이 줄을 담은 작업지시( 취소 제외 ) · 출하대기가 있으면
     //   붙은 줄은 품목 변경 · 삭제 불가, 수량은 생산량 · ( 출하량 + 출하대기 ) 아래로 못 줄임 ( 30-수주 §6 · 50-생산 §4 · 60-출하 )
     public function hasDownstream(): bool {
-        return (float) $this->produced_qty > 0 || (float) $this->shipped_qty > 0 || $this->directedQty() > 0 || $this->pendingShipQty() > 0;
+        return (float) $this->produced_qty > 0 || (float) $this->shipped_qty > 0 || (float) $this->repair_qty > 0 || $this->directedQty() > 0 || $this->pendingShipQty() > 0;
     }
 
     // 이 줄을 담은 출하대기( 아직 안 나간 출하 )의 수량 합
@@ -133,8 +135,26 @@ class SalesOrderLine extends Model {
             || \Illuminate\Support\Facades\DB::table('purchase_order_line_source')->where('sales_order_line_idx', $id)->exists();
     }
 
-    // 수량을 이 아래로 줄일 수 없다
+    // 수량을 이 아래로 줄일 수 없다 ( 12-14 : 현물 전환 수량도 )
     public function minQty(): float {
-        return max((float) $this->produced_qty, (float) $this->shipped_qty + $this->pendingShipQty());
+        return max((float) $this->produced_qty, (float) $this->shipped_qty + (float) $this->repair_qty + $this->pendingShipQty());
+    }
+
+    // 출하로 끝난 수량 ( 12-14 ) = 출하 + 공정 중 현물 전환 — 이만큼이면 줄 완료 ( 전환분은 현물수정 수주로 따로 나간다 )
+    public function closedQty(): float {
+        return (float) $this->shipped_qty + (float) $this->repair_qty;
+    }
+
+    // 줄 상태를 출하 · 전환 수량에 맞춘다 ( 취소 줄은 그대로 ) — 바뀌었으면 true
+    public function refreshShipStatus(): bool {
+        if ($this->line_status === 'CANCELED') {
+            return false;
+        }
+        $next = $this->closedQty() + 0.000001 >= (float) $this->qty ? 'DONE' : 'OPEN';
+        if ($this->line_status === $next) {
+            return false;
+        }
+        $this->line_status = $next;
+        return true;
     }
 }

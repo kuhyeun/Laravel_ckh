@@ -24,7 +24,7 @@
         </div>
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 border rounded h-[46vh] overflow-auto">
-                <PickTable :columns="COLUMNS" :rows="shown" row-key="item_idx" :picked="checkedIds" empty-text="품목이 없습니다." @row-click="pick">
+                <PickTable :columns="COLUMNS" :rows="shown" row-key="item_idx" :picked="checkedIds" empty-text="품목이 없습니다." @row-click="pick" @unpick="unpick">
                     <template #cell-status="{ row: it }">
                         <span v-if="it.customized === true" class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50 text-amber-700" title="품목 화면에서 공정을 따로 고친 품목입니다. 반영하면 그 변경이 사라집니다.">품목에서 수정함</span>
                         <span v-else-if="!it.differs" class="text-gray-400" title="현 라우팅과 공정 구성이 같습니다">변경점 없음</span>

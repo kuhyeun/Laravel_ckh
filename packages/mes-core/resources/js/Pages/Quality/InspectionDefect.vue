@@ -6,12 +6,7 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 ( 검사불량이력 메뉴만 ) -->
-        <div v-if="fixedType === 'ALL'" class="flex items-center gap-1 border-b border-gray-200 mb-2 shrink-0">
-            <button v-for="t in visibleTabs" :key="t.key" type="button" class="px-4 py-2 text-sm border-b-2 -mb-px"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'" @click="switchTab(t.key)">
-                {{ t.label }}
-            </button>
-        </div>
+        <PageTabs v-if="fixedType === 'ALL'" :tabs="visibleTabs" :model-value="tab" @update:model-value="switchTab" />
 
         <SearchBar :model-value="search" :date-bases="[{ value: 'occurred_at', label: '발생일' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirst">
             <BaseSelect v-model="search.defect_type" :options="typeFilter" class="w-36" />
@@ -66,6 +61,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -75,7 +71,7 @@ import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import { useToast } from '@core/Composables/useToast';
-import { COLORS } from '@core/Utils/colors';
+import { COLORS, cancelBadgeHtml } from '@core/Utils/colors';
 import { escapeHtml } from '@core/Utils/gridTree';
 import { itemLabel, fmtNum } from '@core/Utils/format';
 
@@ -105,7 +101,7 @@ const struck = (r, html) => r.is_canceled ? `<span style="color:${COLORS.gray400
 const esc = (v) => escapeHtml(v ?? '');
 const COL = {
     occurred_at: { header: '발생일시', name: 'occurred_at', width: 130, align: 'center', sortable: true, formatter: ({ row }) => struck(row, row.occurred_at) },
-    insp:        { header: '구분', name: 'insp_type', width: 70, align: 'center', formatter: ({ row }) => struck(row, INSP_LABEL[row.insp_type] ?? row.insp_type) + (row.is_canceled ? ` <span style="color:${COLORS.gray400}">취소</span>` : '') },
+    insp:        { header: '구분', name: 'insp_type', width: 70, align: 'center', formatter: ({ row }) => struck(row, INSP_LABEL[row.insp_type] ?? row.insp_type) + (row.is_canceled ? ` ${cancelBadgeHtml()}` : '') },
     ref_no:      { header: '근거 번호', name: 'ref_no', width: 170, formatter: ({ row }) => struck(row, esc(row.ref_no)) },
     txn_no:      { header: '입고번호', name: 'txn_no', width: 150, formatter: ({ row }) => struck(row, esc(row.txn_no)) },
     supplier:    { header: '구매처', name: 'partner_name', width: 140, formatter: ({ row }) => struck(row, esc(row.partner_name)) },

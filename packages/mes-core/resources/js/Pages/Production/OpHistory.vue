@@ -1,11 +1,15 @@
 <!-- 생산실적현황 ( 4003 · PRD-08 ) / 생산관리 > 생산실적현황 — docs/screens/50-생산.md "생산실적현황" · 스타일 가이드 적용
      - 조회만 ( 입력 · 취소는 공정실적관리 ) — 이력 행 클릭 → 그 품목 줄의 실적 상세 모달( OpHistoryDetail — 공정별 · 실적 전체 · 자재 · 입고 )
      - 검색 : 기간( 작업 일시 · 등록 일시 · 착수 예정 ) + 검색어( 줄 번호 · 품번 · 품명 · LOT ) + 공정 · 작업자 · 설비 + 취소 포함
+     - 순서 ( 12-14 ) : 탭 → 검색 → 목록
      - 탭 : 실적 이력( 서버 페이징 · 엑셀 ) / 집계( 품목 · 공정 · 작업자 · 설비 · 일자 — 행 클릭 → 그 값으로 이력 )
             / 일정( 11-23 · 작업지시서별 품목 줄 간트 — 지시서별( 왼쪽 목록에서 하나 ) · 전체( 위아래로 쌓기 ) · 공정까지 보기 · 줄 클릭 → 실적 상세 )
               11-30 : [카드 | 간트] — 기본 카드( ScheduleCards : 생산 · 지시 · 남은 수량 · 기한 D-day · 수량 / 기간 막대 · 공정 ) · 간트는 전과 같다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
+
+        <!-- 탭 ( 12-14 — 검색바 위로 : 탭 → 검색 → 목록 · 다른 화면과 같게 · 검색 조건은 세 탭이 같이 쓴다 ) -->
+        <PageTabs :tabs="TABS" :model-value="tab" @update:model-value="changeTab" />
 
         <!-- 검색바 -->
         <SearchBar
@@ -22,14 +26,6 @@
             <BaseSelect v-model="search.equipment_idx" :options="equipmentOptions" class="w-36" />
             <BaseCheckbox v-model="search.include_canceled" variant="checkbox" true-value="Y" false-value="N">취소 포함</BaseCheckbox>
         </SearchBar>
-
-        <!-- 탭 -->
-        <div class="flex gap-1 border-b shrink-0 mb-2">
-            <button v-for="t in TABS" :key="t.key" type="button"
-                class="px-3 py-1.5 -mb-px border-b-2 text-sm transition-colors"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                @click="changeTab(t.key)">{{ t.label }}</button>
-        </div>
 
         <!-- 실적 이력 -->
         <div v-show="tab === 'list'" class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
@@ -137,6 +133,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import DataGrid from '@core/Components/Common/DataGrid.vue';

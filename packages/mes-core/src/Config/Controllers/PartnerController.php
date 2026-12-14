@@ -23,6 +23,12 @@ use Illuminate\Validation\ValidationException;
 //   삭제는 미사용 처리( is_use = N, ADR 0019 )
 class PartnerController extends Controller {
     use \MesCore\Http\Concerns\SearchesKeyword;   // 검색 조건 ( 11-30 )
+    use \MesCore\Http\Concerns\RespondsWithList;  // 서버 페이징 · 정렬 · 엑셀 ( 12-14 · page 없으면 예전처럼 { partners } )
+
+    // 같은 값끼리 순서 고정 ( 페이지마다 흔들리지 않게 )
+    protected function listTieBreaker(): ?string {
+        return 'partner_idx';
+    }
 
     // 거래처 단위로 덮어쓸 수 있는 정책
     private const POLICY_KEYS = ['quality.incoming_inspection'];
@@ -47,7 +53,7 @@ class PartnerController extends Controller {
             'is_use'  => 'nullable|in:Y,N',
         ]);
 
-        $partners = Partner::query()
+        $query = Partner::query()
             ->withCount(['sites', 'contacts'])
             ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
                 'partner_code' => fn ($q, $kw) => $q->where('partner_code', 'like', $kw),
@@ -56,13 +62,16 @@ class PartnerController extends Controller {
             ->when($validated['role'] ?? null, fn ($q, $role) => $q->where("is_{$role}", 'Y'))
             ->when($validated['is_use'] ?? null, fn ($q, $isUse) => $q->where('is_use', $isUse))
             ->orderBy('partner_code')
-            ->get();
+            ->orderBy('partner_idx');
 
-        // 입고검사 덮어쓰기 ( 없으면 null = 업체 설정을 따름 )
+        // 입고검사 덮어쓰기 ( 없으면 null = 업체 설정을 따름 ) — 그 페이지 줄에만 붙인다
         $incoming = app(PolicyService::class)->overridesOf('quality.incoming_inspection', 'PARTNER');
-        $partners->each(fn ($p) => $p->incoming_inspection = $incoming[$p->partner_idx] ?? null);
+        $prepare  = fn ($rows) => $rows->each(fn ($p) => $p->incoming_inspection = $incoming[$p->partner_idx] ?? null);
 
-        return response()->json(['partners' => $partners]);
+        // page 가 오면 서버 페이징 { rows, total, page, perPage } · export=1 이면 엑셀 전체 · 둘 다 없으면 { partners } ( 다른 화면 호환 )
+        return $this->listResponse($request, $query, [
+            'partner_code', 'partner_name', 'biz_no', 'ceo_name', 'tel', 'ceo_tel', 'fax', 'email', 'is_use', 'sites_count', 'contacts_count',
+        ], 'partners', null, $prepare);
     }
 
     // 거래처 폼의 정책 칸 : 덮어쓴 값 + 따를 때의 값 ( 신규면 partner_idx 없이 )

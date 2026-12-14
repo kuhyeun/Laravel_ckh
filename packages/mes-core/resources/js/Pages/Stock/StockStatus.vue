@@ -46,29 +46,26 @@
         </aside>
 
         <div class="flex-1 min-w-0 flex flex-col min-h-0">
-        <div class="flex items-center gap-1 pb-2 shrink-0">
-            <BaseButton v-if="perms.can_receipt" variant="primary" @click="openReceipt(null)">+ 입고</BaseButton>
-        </div>
-
-        <!-- 품목 탭 줄 ( item_tabs ) — 탭 높이는 늘 두 줄 높이( h-11 ) · 너비는 내용만큼 최대 240px ( 넘으면 잘림 )
+        <!-- 품목 탭 줄 ( item_tabs ) — 12-14 : 화면 탭( PageTabs )과 같은 모양 · 맨 위 ( 탭 → 버튼 → 검색 → 목록 )
+             높이 h-9 · 한 줄 「품번 품명」( 최대 240px · 넘으면 잘림 · 마우스 설명에 전체 ) · ✕ 닫기 · 가운데 클릭 닫기
              탭이 많으면 가로 스크롤( 얇은 막대 · 마우스 휠로도 ) · [품목별 합계]는 왼쪽에 붙어 있다 · 고른 탭은 보이게 스크롤 -->
-        <div v-if="itemTabs" ref="tabBar" class="tab-scroll relative flex items-end gap-0.5 border-b border-gray-300 shrink-0 overflow-x-auto overflow-y-hidden" @wheel="onTabWheel">
-            <button type="button" data-tab="sum" class="sticky left-0 z-10 shrink-0 h-11 px-4 -mb-px rounded-t border text-[13px] shadow-[4px_0_4px_-4px_rgba(0,0,0,0.15)]"
-                :class="activeTab === 'sum' ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-gray-100 text-gray-500 hover:bg-gray-200'"
+        <div v-if="itemTabs" ref="tabBar" class="tab-scroll relative flex items-end gap-0.5 border-b border-gray-300 shrink-0 mb-2 overflow-x-auto overflow-y-hidden" @wheel="onTabWheel">
+            <button type="button" data-tab="sum" class="sticky left-0 z-10 shrink-0 h-9 px-5 -mb-px rounded-t border text-[13px] whitespace-nowrap shadow-[4px_0_4px_-4px_rgba(0,0,0,0.15)]"
+                :class="activeTab === 'sum' ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-transparent border-b-gray-300 text-gray-500 hover:bg-gray-200'"
                 @click="activeTab = 'sum'">품목별 합계</button>
-            <div v-for="t in tabs" :key="t.key" :data-tab="t.key" class="group shrink-0 h-11 flex items-center max-w-[15rem] pl-3 pr-1 -mb-px rounded-t border cursor-pointer"
-                :class="activeTab === t.key ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-transparent text-gray-500 hover:bg-gray-200'"
+            <div v-for="t in tabs" :key="t.key" :data-tab="t.key" class="group shrink-0 h-9 flex items-center max-w-[15rem] pl-4 pr-1 -mb-px rounded-t border text-[13px] cursor-pointer"
+                :class="activeTab === t.key ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-transparent border-b-gray-300 text-gray-500 hover:bg-gray-200'"
                 :title="`${t.item.item_code} ${t.item.item_name}${t.item.warehouse_name ? ' · ' + t.item.warehouse_name : ''}`" @click="activeTab = t.key" @mousedown.middle.prevent="closeTab(t.key)">
-                <!-- 두 줄 : 품번( 굵게 ) / 품명( 작게 ) — 각각 잘린다 -->
-                <span class="min-w-0 flex flex-col leading-tight">
-                    <span class="truncate text-[13px]">{{ t.item.item_code }}</span>
-                    <span class="truncate text-[10px] font-normal text-gray-500">{{ t.item.item_name }}<template v-if="t.item.warehouse_name"> · {{ t.item.warehouse_name }}</template></span>
-                </span>
+                <span class="min-w-0 truncate">{{ t.item.item_code }} <span class="font-normal text-gray-500">{{ t.item.item_name }}<template v-if="t.item.warehouse_name"> · {{ t.item.warehouse_name }}</template></span></span>
                 <button type="button" class="ml-1 w-5 h-5 shrink-0 inline-flex items-center justify-center rounded text-gray-400 hover:bg-gray-300 hover:text-gray-700" title="탭 닫기" @click.stop="closeTab(t.key)">✕</button>
             </div>
         </div>
 
-        <div v-show="!itemTabs || activeTab === 'sum'" class="flex-1 min-h-0 flex flex-col" :class="itemTabs ? 'pt-2' : ''">
+        <div class="flex items-center gap-1 pb-2 shrink-0">
+            <BaseButton v-if="perms.can_receipt" variant="primary" @click="openReceipt(null)">+ 입고</BaseButton>
+        </div>
+
+        <div v-show="!itemTabs || activeTab === 'sum'" class="flex-1 min-h-0 flex flex-col">
         <SearchBar
             :model-value="search"
             :fields="searchFields"
@@ -111,7 +108,7 @@
         </div>
 
         <!-- 품목 LOT 탭 ( 고른 탭 하나만 그린다 — 거르기 · 페이지는 탭 상태에 남는다 ) -->
-        <div v-if="itemTabs && curTab" class="flex-1 min-w-0 flex flex-col border border-t-0 border-gray-200 overflow-hidden">
+        <div v-if="itemTabs && curTab" class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
             <StockItemLotTab ref="lotTab" :key="activeTab" :tab="curTab" :list-route="R.list" :columns="lotTabColumns"
                 :label-enabled="label.enabled" :is-product="isProduct" :can-move="perms.can_move" @open="openHistory" @open-all="openItemHistory" @move="openMoveMany" />
         </div>

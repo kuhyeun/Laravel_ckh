@@ -6,13 +6,9 @@
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <!-- 탭 -->
-        <div class="flex items-end gap-1 border-b border-gray-200 shrink-0 mb-3">
-            <button v-for="t in tabs" :key="t.key" type="button"
-                class="px-4 py-2 text-sm border-b-2 -mb-px transition-colors"
-                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
-                @click="switchTab(t.key)">{{ t.label }}</button>
-            <span v-if="loaded && !tabs.length" class="pb-2 text-sm text-gray-400">쓸 수 있는 설정이 없습니다.</span>
-        </div>
+        <PageTabs :tabs="tabs" :model-value="tab" class="!mb-3" @update:model-value="switchTab">
+            <span v-if="loaded && !tabs.length" class="text-sm text-gray-400">쓸 수 있는 설정이 없습니다.</span>
+        </PageTabs>
 
         <KeepAlive>
             <component :is="current" v-if="current" :key="tab" />
@@ -22,6 +18,7 @@
 
 <script setup>
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 

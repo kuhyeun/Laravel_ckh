@@ -2,7 +2,8 @@
      - 생산완료품 : 창고에 있는 제품 재고( LOT · 창고 )를 골라 → 그 수량만큼 빼고 현물품( 품번-RP )으로 넣는다 · 현물 LOT 은 원래 LOT 을 부모로
      - 출하품 : 돌아온 물건 — 품목 · 수량 · 받을 창고만 넣어 현물품으로 입고 ( 원래 출하와 잇지 않는다 )
        고객사 · 품목 · [출하품 보기]( 12-11 · 큰 창 RepairShippedPickModal ) : 출하 완료된 줄 참고 — 고르면 품목 · 고객사만 채운다
-     - 공정 중 ( 5단계 ) : 진행 중 작업지시를 골라 → 지시를 멈추고( 완료 ) 남은 수량을 현물품으로 입고 · 이미 입고된 제품은 그대로 · 저장 전에 한 번 더 묻는다
+     - 공정 중 ( 5단계 ) : 진행 중 작업지시를 골라 → 남은 수량 중 일부 · 전부를 현물품으로 입고 · 이미 입고된 제품은 그대로 · 저장 전에 한 번 더 묻는다
+       12-14 : 일부만 넘기면 지시는 계속 진행 ( 넣은 수량만 지시 · 수주 줄에서 빠짐 ) · 남은 수량을 다 넘기면 지시 완료
      - 현물품은 그 품목을 처음 현물로 넣을 때 자동으로 만든다
      - 재고 · 작업지시 표 = PickTable ( 12-11 ) -->
 <template>
@@ -128,7 +129,7 @@ const MODES = [
 const MODE_HINT = {
     STOCK:   '창고에 있는 제품을 현물품으로 바꿉니다. ( 제품 재고는 줄어듭니다 )',
     SHIPPED: '고객에게서 돌아온 물건을 현물품으로 받습니다. ( 원래 출하와 잇지 않습니다 )',
-    WIP:     '진행 중인 작업지시를 멈추고( 완료 ) 남은 물건을 현물품으로 받습니다. ( 이미 입고된 제품은 그대로 )',
+    WIP:     '진행 중인 작업지시의 남은 물건 중 넣은 수량만 현물품으로 받습니다. 남은 수량을 다 넘기면 지시가 완료되고, 아니면 계속 진행합니다.',
 };
 const ITEM_REMOTE = { types: ['PRODUCT'], use: 'SALE' };
 
@@ -147,6 +148,7 @@ const WO_COLUMNS = [
     { key: 'item_name', label: '품명', format: r => withSpec(r.item_name, r.item_spec) },
     { key: 'target_qty', label: '지시', width: 'w-24', align: 'right', format: r => fmtNum(r.target_qty) },
     { key: 'received_qty', label: '생산입고', width: 'w-24', align: 'right', format: r => fmtNum(r.received_qty), cellClass: 'text-gray-500' },
+    { key: 'repair_qty', label: '현물 전환', width: 'w-20', align: 'right', format: r => (r.repair_qty > 0 ? fmtNum(r.repair_qty) : '-'), cellClass: 'text-gray-500' },   // 12-14 : 이미 넘긴 수량
     { key: 'left_qty', label: '남은 수량', width: 'w-24', align: 'right', format: r => fmtQty(r.left_qty, r.spec_unit), cellClass: 'font-medium' },
     { key: 'ops', label: '공정', width: 'w-14', align: 'center', format: r => `${r.ops_done} / ${r.ops_total}`, cellClass: 'text-gray-500' },
     { key: 'due_date', label: '기한', width: 'w-20', align: 'center', cellClass: 'text-gray-500' },
@@ -232,12 +234,18 @@ function setMode(m) {
     errorMsg.value = '';
 }
 
+// 공정 중 : 남은 수량을 다 넘기는가 ( 12-14 · 다 넘기면 지시 완료 · 아니면 계속 진행 )
+const wipRest = computed(() => Math.max(0, Number(pickedWo.value?.left_qty ?? 0) - (Number(form.qty) || 0)));
+const wipAll  = computed(() => (Number(form.qty) || 0) > 0 && wipRest.value <= 1e-9);
+
 // 무엇이 되는지 한 줄
 const resultText = computed(() => {
     const code = form.mode === 'STOCK' ? picked.value?.item_code : form.mode === 'WIP' ? pickedWo.value?.item_code : pickedItem.value?.item_code;
     if (!code) return '현물품( 품번-RP )으로 입고합니다. 그 품목을 처음 현물로 넣으면 현물품을 자동으로 만듭니다.';
     const qty = Number(form.qty) > 0 ? ` ${fmtNum(form.qty)}` : '';
-    if (form.mode === 'WIP') return `${pickedWo.value.wo_no} 를 멈추고( 완료 ) 남은${qty} 을 현물품 ${code}-RP 로 입고합니다. ( 입고 취소하면 지시를 다시 엽니다 )`;
+    if (form.mode === 'WIP') return wipAll.value
+        ? `${pickedWo.value.wo_no} 의 남은${qty} 을 모두 현물품 ${code}-RP 로 입고하고 지시를 완료합니다. ( 입고 취소하면 지시를 다시 엽니다 )`
+        : `${pickedWo.value.wo_no} 에서${qty} 을 현물품 ${code}-RP 로 입고합니다. 지시는 계속 진행합니다. ( 남은 ${fmtNum(wipRest.value)} 생산 )`;
     return form.mode === 'STOCK'
         ? `${code}${qty} 을 재고에서 빼고 → 현물품 ${code}-RP 로 입고합니다. ( 현물 LOT 은 원래 LOT 에 이어집니다 )`
         : `→ 현물품 ${code}-RP${qty} 을 입고합니다.`;
@@ -254,7 +262,9 @@ async function save() {
     errorMsg.value = '';
     errors.value   = {};
     if (form.mode === 'WIP' && pickedWo.value) {
-        const ok = await showAlert('공정 중 전환', `${pickedWo.value.wo_no} 를 멈추고( 완료 ) ${fmtNum(form.qty)} 을 현물품으로 입고합니다.\n남은 공정은 완료로 바뀝니다. ( 입고 취소하면 다시 열립니다 )`, 'warning', 'confirm');
+        const ok = await showAlert('공정 중 전환', wipAll.value
+            ? `${pickedWo.value.wo_no} 의 남은 ${fmtNum(form.qty)} 을 모두 현물품으로 입고합니다.\n작업지시와 남은 공정은 완료로 바뀝니다. ( 입고 취소하면 다시 열립니다 )`
+            : `${pickedWo.value.wo_no} 에서 ${fmtNum(form.qty)} 을 현물품으로 입고합니다.\n작업지시는 계속 진행합니다. ( 남은 ${fmtNum(wipRest.value)} 생산 )`, 'warning', 'confirm');
         if (!ok.isConfirmed) return;
     }
     saving.value   = true;
