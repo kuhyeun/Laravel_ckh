@@ -18,10 +18,10 @@
             <div ref="stage" class="pm-stage">
                 <Transition name="pm-slide">
                     <div :key="pageNo" class="pm-equip-grid" :style="gridStyle">
-                        <div v-for="eq in pageItems" :key="eq.name" class="pm-card" :class="eq.running ? 'on' : 'off'">
+                        <div v-for="eq in pageItems" :key="eq.name" class="pm-card m-card" :class="eq.running ? 'run' : 'stop'">
                             <div class="pm-card-head">
                                 <span class="pm-card-name">{{ eq.name }}</span>
-                                <span class="pm-state" :class="eq.running ? 'on' : 'off'">{{ eq.running ? '● 가동중' : '■ 정지' }}</span>
+                                <span class="pm-state m-card-st">{{ eq.running ? '가동중' : '정지' }}</span>
                             </div>
                             <div class="pm-card-body">
                                 <div class="pm-donut">
@@ -151,32 +151,30 @@ onBeforeUnmount(() => ro?.disconnect());
 .pm-slide-leave-to { transform: translateX(-100%); opacity: 0.4; }
 
 /* 설비 카드 */
-.pm-card { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.8vh; padding: 1.2vh 1.3vh 1.2vh 1.6vh; border-radius: 1.1vh; background: var(--m-surface-2); border: 1px solid var(--m-border); overflow: hidden; transition: background 0.3s, border-color 0.3s; }
-.pm-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0.5vh; }
-.pm-card.on::before { background: var(--m-on); }
-.pm-card.off::before { background: var(--m-off); }
-.pm-card.off { background: var(--m-off-card); border-color: var(--m-off-border); }
+/*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 정지면 도넛 뒤에 흰 원판( 빨강 위에서 도넛 색이 묻히지 않게 ) */
+.pm-card { --card-dot: 1vh; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.8vh; padding: 1.2vh 1.3vh; border-radius: 1.1vh; overflow: hidden; }
 .pm-card-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.6vh; }
-.pm-card-name { font-size: 1.95vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pm-state { flex: none; font-size: 1.25vh; font-weight: 700; padding: 0.3vh 1vh; border-radius: 99px; }
-.pm-state.on { color: var(--m-on-text); background: var(--m-on-soft); }
-.pm-state.off { color: var(--m-off-text); background: var(--m-off-soft); }
+.pm-card-name { font-size: 1.95vh; font-weight: 800; color: var(--card-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-state { flex: none; font-size: 1.4vh; font-weight: 800; color: var(--card-st); }
 .pm-card-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-around; gap: 1.2vh; }
 .pm-donut { position: relative; flex: none; width: calc(10.5vh - 4px); height: calc(10.5vh - 4px); }   /* 4px 줄임 ( 11-26 · 칸 밖으로 삐져나오던 것 ) */
+.pm-card.stop .pm-donut { border-radius: 50%; background: var(--m-surface); box-shadow: 0 0 0 0.4vh var(--m-surface); }
 .pm-donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .pm-donut-center .pct { font-size: 2.05vh;   /* 98.9% 처럼 소수점이 붙어도 고리 안에 */ font-weight: 800; color: var(--m-text); line-height: 1; font-variant-numeric: tabular-nums; }
 .pm-donut-center .pct small { font-size: 1.2vh; font-weight: 700; color: var(--m-sub); margin-left: 0.1vh; }
 .pm-donut-center .lbl { font-size: 1.1vh; color: var(--m-mute); margin-top: 0.4vh; }
 .pm-info { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1vh; }
 .pm-info > div { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
-.pm-info .k { font-size: 1.25vh; color: var(--m-mute); }
-.pm-info .v { font-size: 2.1vh; font-weight: 800; color: var(--m-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pm-info .v small { font-size: 1.15vh; font-weight: 500; color: var(--m-mute); margin-left: 0.3vh; }
+.pm-info .k { font-size: 1.25vh; color: var(--card-mute); }
+.pm-info .v { font-size: 2.1vh; font-weight: 800; color: var(--card-name); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-info .v small { font-size: 1.15vh; font-weight: 500; color: var(--card-mute); margin-left: 0.3vh; }
 .pm-info .row2 { flex-direction: row; gap: 1.4vh; }
 .pm-info .row2 > div { display: flex; flex-direction: column; align-items: flex-end; }
 .pm-info .v.good { font-size: 1.75vh; color: var(--m-on-text); }
 .pm-info .v.bad { font-size: 1.75vh; color: var(--m-off-text); }
 .pm-info .v.bad.zero { color: var(--m-mute); }
+.pm-card.stop .pm-info .v.good, .pm-card.stop .pm-info .v.bad { color: #ffffff; }
+.pm-card.stop .pm-info .v.bad.zero { color: var(--card-mute); }
 .pm-card-item { flex: none; min-height: 1.5em; padding: 0.6vh 1vh; border-radius: 0.7vh; background: var(--m-surface); border: 1px solid var(--m-border-soft); font-size: 1.5vh; font-weight: 700; color: var(--m-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-card-item span { font-size: 1.2vh; font-weight: 500; color: var(--m-mute); margin-right: 0.8vh; }
 .pm-card-item.idle { color: var(--m-mute); }

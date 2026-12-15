@@ -27,10 +27,10 @@
                 <div ref="tileStage" class="es-stage">
                     <Transition name="es-side">
                         <div :key="tilePage" class="es-tiles" :style="tileGrid">
-                            <div v-for="e in tileItems" :key="e.name" class="es-tile" :class="e.state.toLowerCase()">
+                            <div v-for="e in tileItems" :key="e.name" class="es-tile m-card" :class="e.state.toLowerCase()">
                                 <div class="top">
                                     <span class="name">{{ e.name }}</span>
-                                    <span class="st">{{ STATUS_LABEL[e.state] }}</span>
+                                    <span class="st m-card-st">{{ STATUS_LABEL[e.state] }}</span>
                                 </div>
                                 <div class="bottom">
                                     <template v-if="e.state === 'RUN'"><span class="k">가동률</span><b>{{ e.rate }}%</b></template>
@@ -140,18 +140,20 @@ const { stage: rowStage, rowStyle, pageNo: rowPage, pages: rowPages, pageItems: 
 .es-side-leave-to { transform: translateX(-100%); opacity: 0.3; }
 .es-up-enter-from { transform: translateY(100%); opacity: 0.3; }
 .es-up-leave-to { transform: translateY(-100%); opacity: 0.3; }
-.es-tile { --c: var(--m-on); --soft: var(--m-on-soft); --t: var(--m-on-text); min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 1.1vh 1.3vh; border-radius: 1vh; background: var(--soft); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-left: 0.6vh solid var(--c); overflow: hidden; transition: background 0.3s; }
-.es-tile.idle { --c: var(--m-idle); --soft: var(--m-idle-soft); --t: var(--m-sub); }
-.es-tile.stop { --c: var(--m-off); --soft: var(--m-off-soft); --t: var(--m-off-text); animation: es-alert 2s ease-in-out infinite; }
-@keyframes es-alert { 50% { box-shadow: 0 0 0 0.35vh color-mix(in srgb, var(--m-off) 35%, transparent); } }
+/*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 여기는 크기 · 배치만 */
+.es-tile { --card-dot: 1.1vh; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 1.1vh 1.3vh; border-radius: 1vh; overflow: hidden; }
 .es-tile .top { display: flex; align-items: center; justify-content: space-between; gap: 0.6vh; }
-.es-tile .name { font-size: 1.85vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.es-tile .st { flex: none; font-size: 1.3vh; font-weight: 800; color: var(--t); }
+.es-tile .name { font-size: 1.85vh; font-weight: 800; color: var(--card-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-tile .st { flex: none; font-size: 1.3vh; font-weight: 800; color: var(--card-st); }
 .es-tile .bottom { display: flex; align-items: baseline; gap: 0.8vh; min-width: 0; }
-.es-tile .bottom .k { font-size: 1.25vh; color: var(--m-mute); }
-.es-tile .bottom b { font-size: 2vh; font-weight: 800; color: var(--t); font-variant-numeric: tabular-nums; }
+.es-tile .bottom .k { font-size: 1.25vh; color: var(--card-mute); }
+.es-tile .bottom b { font-size: 2vh; font-weight: 800; color: var(--card-val); font-variant-numeric: tabular-nums; }
 .es-tile .bottom b.dur { font-size: 1.7vh; white-space: nowrap; }
-.es-tile .bottom .why { font-size: 1.35vh; font-weight: 600; color: var(--m-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-tile .bottom .why { font-size: 1.35vh; font-weight: 600; color: var(--card-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/*   정지 : 지난 시간을 크게 · 사유는 그 밑 */
+.es-tile.stop .bottom { flex-direction: column; align-items: flex-start; gap: 0.1vh; }
+.es-tile.stop .bottom b.dur { font-size: 2.6vh; line-height: 1.1; }
+.es-tile.stop .bottom .why { max-width: 100%; }
 
 /* 오늘 상태 띠 */
 .es-tl { position: absolute; inset: 0; display: flex; flex-direction: column; }

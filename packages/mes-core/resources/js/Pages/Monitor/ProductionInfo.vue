@@ -21,10 +21,10 @@
             <div ref="stage" class="pi-stage">
                 <Transition name="pi-side">
                     <div :key="pageNo" class="pi-grid" :style="gridStyle">
-                        <div v-for="e in pageItems" :key="e.name" class="pi-card" :class="e.state.toLowerCase()">
+                        <div v-for="e in pageItems" :key="e.name" class="pi-card m-card" :class="e.state.toLowerCase()">
                             <div class="pi-head">
                                 <span class="name">{{ e.name }}</span>
-                                <span class="state">{{ STATE[e.state] }}</span>
+                                <span class="state m-card-st">{{ STATE[e.state] }}</span>
                             </div>
 
                             <!-- 늘 보이는 값 : 오늘 시작 · 오늘 생산량 ( 실적 합 ) -->
@@ -72,7 +72,7 @@ import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
 import { productionInfoMock } from '@core/Components/Monitor/monitorScreensMock';
 import { useCardPager } from '@core/Components/Monitor/useMonitorPager';
 
-const STATE = { RUN: '● 가동중', IDLE: '◌ 대기', STOP: '■ 정지' };
+const STATE = { RUN: '가동중', IDLE: '대기', STOP: '정지' };   // 앞 점은 공통 카드( .m-card-st )가 붙인다
 
 const list = ref(productionInfoMock());
 const count = computed(() => ({
@@ -106,16 +106,11 @@ const { stage, gridStyle, pageNo, pages, pageItems, cycle } = useCardPager(list,
 .pi-side-leave-to { transform: translateX(-100%); opacity: 0.3; }
 
 /* 카드 */
-.pi-card { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.9vh; padding: 1.4vh 1.6vh 1.4vh 2vh; border-radius: 1.2vh; background: var(--m-surface-2); border: 1px solid var(--m-border); overflow: hidden; transition: background 0.3s, border-color 0.3s; }
-.pi-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0.6vh; background: var(--m-on); }
-.pi-card.idle::before { background: var(--m-idle); }
-.pi-card.stop { background: var(--m-off-card); border-color: var(--m-off-border); }
-.pi-card.stop::before { background: var(--m-off); }
+/*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 흰 판( 오늘 값 · 품목 )은 정지여도 흰 판 그대로 */
+.pi-card { --card-dot: 1.1vh; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.9vh; padding: 1.4vh 1.6vh; border-radius: 1.2vh; overflow: hidden; }
 .pi-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1vh; }
-.pi-head .name { font-size: 2.3vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pi-head .state { flex: none; font-size: 1.35vh; font-weight: 700; padding: 0.35vh 1.1vh; border-radius: 99px; color: var(--m-on-text); background: var(--m-on-soft); }
-.pi-card.idle .state { color: var(--m-sub); background: var(--m-idle-soft); }
-.pi-card.stop .state { color: var(--m-off-text); background: var(--m-off-soft); }
+.pi-head .name { font-size: 2.3vh; font-weight: 800; color: var(--card-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-head .state { flex: none; font-size: 1.5vh; font-weight: 800; color: var(--card-st); }
 
 /* 늘 보이는 값 */
 .pi-today { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 2vh; padding: 0.6vh 1.2vh; border-radius: 0.9vh; background: var(--m-surface); border: 1px solid var(--m-border-soft); }
@@ -134,30 +129,33 @@ const { stage, gridStyle, pageNo, pages, pageItems, cycle } = useCardPager(list,
 .pi-job .src { flex: none; font-size: 1.15vh; font-weight: 700; padding: 0.2vh 0.9vh; border-radius: 0.5vh; }
 .pi-job .src.assigned { color: var(--m-accent); background: var(--m-accent-soft); }
 .pi-job .src.recent { color: var(--m-now); background: color-mix(in srgb, var(--m-now) 14%, transparent); }
-.pi-job .wo { font-size: 1.35vh; font-weight: 700; color: var(--m-sub); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pi-job .item { font-size: 2.1vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pi-job .item small { font-size: 1.3vh; font-weight: 500; color: var(--m-mute); margin-left: 0.6vh; }
-.pi-job .meta { display: flex; flex-wrap: wrap; gap: 0.4vh 1.6vh; font-size: 1.45vh; font-weight: 600; color: var(--m-text-2); }
-.pi-job .meta em { font-style: normal; font-size: 1.2vh; font-weight: 500; color: var(--m-mute); margin-right: 0.5vh; }
+.pi-job .wo { font-size: 1.35vh; font-weight: 700; color: var(--card-mute); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-job .item { font-size: 2.1vh; font-weight: 800; color: var(--card-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-job .item small { font-size: 1.3vh; font-weight: 500; color: var(--card-mute); margin-left: 0.6vh; }
+.pi-job .meta { display: flex; flex-wrap: wrap; gap: 0.4vh 1.6vh; font-size: 1.45vh; font-weight: 600; color: var(--card-text); }
+.pi-job .meta em { font-style: normal; font-size: 1.2vh; font-weight: 500; color: var(--card-mute); margin-right: 0.5vh; }
 .pi-progress { display: flex; flex-direction: column; gap: 0.5vh; margin-top: 0.3vh; }
 .pi-progress .bar { height: 1.1vh; border-radius: 99px; background: var(--m-border-soft); overflow: hidden; }
 .pi-progress .bar i { display: block; height: 100%; border-radius: 99px; background: var(--m-on); transition: width 0.8s; }
-.pi-card.stop .pi-progress .bar i { background: var(--m-off); }
+.pi-card.stop .pi-progress .bar { background: rgba(255, 255, 255, 0.3); }
+.pi-card.stop .pi-progress .bar i { background: #ffffff; }
 .pi-progress .nums { display: flex; align-items: baseline; gap: 0.3vh; font-variant-numeric: tabular-nums; }
-.pi-progress .nums span { font-size: 1.25vh; color: var(--m-mute); }
+.pi-progress .nums span { font-size: 1.25vh; color: var(--card-mute); }
 .pi-progress .nums .lbl { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pi-progress .nums b { font-size: 1.7vh; font-weight: 800; color: var(--m-text); }
-.pi-progress .nums strong { margin-left: 1vh; font-size: 1.7vh; font-weight: 800; color: var(--m-on-text); }
-.pi-card.stop .pi-progress .nums strong { color: var(--m-off-text); }
+.pi-progress .nums b { font-size: 1.7vh; font-weight: 800; color: var(--card-name); }
+.pi-progress .nums strong { margin-left: 1vh; font-size: 1.7vh; font-weight: 800; color: var(--card-val); }
 
 .pi-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5vh; font-size: 1.8vh; font-weight: 700; color: var(--m-mute); border: 1px dashed var(--m-border); border-radius: 0.9vh; text-align: center; }
 .pi-empty.warn { border-color: color-mix(in srgb, var(--m-now) 55%, transparent); background: color-mix(in srgb, var(--m-now) 7%, transparent); }
 .pi-empty.warn b { font-size: 1.85vh; color: var(--m-now); }
 .pi-empty.warn span { font-size: 1.35vh; font-weight: 600; color: var(--m-sub); }
+.pi-card.stop .pi-empty { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); color: var(--card-mute); }
+.pi-card.stop .pi-empty.warn b { color: #ffffff; }
+.pi-card.stop .pi-empty.warn span { color: var(--card-text); }
 
-.pi-next { margin-top: auto; flex: none; padding-top: 0.8vh; border-top: 1px dashed var(--m-border); display: flex; align-items: center; gap: 0.8vh; font-size: 1.45vh; color: var(--m-text-2); min-width: 0; }
+.pi-next { margin-top: auto; flex: none; padding-top: 0.8vh; border-top: 1px dashed color-mix(in srgb, var(--card-mute) 50%, transparent); display: flex; align-items: center; gap: 0.8vh; font-size: 1.45vh; color: var(--card-text); min-width: 0; }
 .pi-next .ttl { flex: none; font-size: 1.15vh; font-weight: 800; padding: 0.15vh 0.7vh; border-radius: 0.4vh; color: var(--m-accent); background: var(--m-accent-soft); }
 .pi-next .it { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pi-next .q { flex: none; font-weight: 700; color: var(--m-sub); font-variant-numeric: tabular-nums; }
-.pi-next .more { flex: none; font-size: 1.2vh; color: var(--m-mute); }
+.pi-next .q { flex: none; font-weight: 700; color: var(--card-name); font-variant-numeric: tabular-nums; }
+.pi-next .more { flex: none; font-size: 1.2vh; color: var(--card-mute); }
 </style>

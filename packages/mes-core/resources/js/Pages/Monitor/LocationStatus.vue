@@ -26,12 +26,12 @@
                     <div v-else class="ls-fit" :style="{ width: `${data.width * scale}px`, height: `${data.height * scale}px` }">
                         <div class="ls-canvas" :style="{ width: `${data.width}px`, height: `${data.height}px`, transform: `scale(${scale})` }">
                             <div v-for="(b, k) in zones" :key="`z${k}`" class="zone" :style="boxStyle(b)"><span>{{ b.label }}</span></div>
-                            <div v-for="b in equipBoxes" :key="b.equipment_idx" class="eq" :class="b.row.state.toLowerCase()" :style="boxStyle(b)"
+                            <div v-for="b in equipBoxes" :key="b.equipment_idx" class="eq m-card" :class="b.row.state.toLowerCase()" :style="boxStyle(b)"
                                 :title="`${b.row.name} · ${STATUS_LABEL[b.row.state]}${b.row.reason ? ` · ${b.row.reason}` : ''}`">
                                 <!-- 설비명 = 블록 정가운데 · 상태 + 오늘 생산 / 지난 시간 = 아래 오른쪽 ( 12-02 ) -->
                                 <div class="eq-name"><span class="nm">{{ b.row.name }}</span></div>
                                 <div class="eq-bot">
-                                    <span class="st">{{ STATUS_LABEL[b.row.state] }}</span>
+                                    <span class="st m-card-st">{{ STATUS_LABEL[b.row.state] }}</span>
                                     <template v-if="b.row.state === 'RUN'"><span class="k">오늘</span><b>{{ fmtNum(b.row.today_qty) }}</b></template>
                                     <template v-else><b class="dur">{{ dur(b.row.minutes) }}째</b></template>
                                 </div>
@@ -169,21 +169,19 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 .zone span { font-size: 28px; font-weight: 700; color: var(--m-mute); text-align: center; }   /* 좁은 통로에서 줄이 나뉘어도 가운데 ( 12-02 ) */
 
 /* 설비 블록 ( 12-02 ) — 설비명은 블록 정가운데( 위아래 · 좌우 ) · 상태 배지 + 오늘 생산 / 지난 시간은 아래 왼쪽 한 줄 */
-.eq { --c: var(--m-on); --soft: var(--m-on-soft); --t: var(--m-on-text); position: absolute;
-    border-radius: 10px; background: var(--soft); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); border-left-width: 8px; border-left-color: var(--c); overflow: hidden; }
-.eq.idle { --c: var(--m-idle); --soft: var(--m-idle-soft); --t: var(--m-sub); }
-.eq.stop { --c: var(--m-off); --soft: var(--m-off-soft); --t: var(--m-off-text); animation: ls-alert 2s ease-in-out infinite; }
-@keyframes ls-alert { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--m-off) 35%, transparent); } }
+/*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 바탕 격자와 섞이지 않게 가동은 흰 판 + 그림자 */
+.eq { --card-bw: 2px; --card-dot: 14px; --card-pulse: 8px; --card-bg: var(--m-surface); position: absolute; border-radius: 10px; box-shadow: var(--m-shadow); overflow: hidden; }
 /* 판이 줄어 그려지므로( 보통 0.5 ~ 0.7 배 ) 글자를 크게 */
 .eq-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; }
 /*   설비명이 길면 줄을 나눈다 ( 12-04 · 전에는 한 줄 + 「…」 ) — 낱말 단위( keep-all ) · 띄어쓰기 없는 긴 이름은 아무 데서나 · 최대 5줄 ( 좁고 긴 블록 ) */
-.eq-name .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--m-text);
+.eq-name .nm { max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.15; color: var(--card-name);
     word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .eq-bot { position: absolute; left: 6px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; white-space: nowrap; }   /* 아래 오른쪽 ( 12-02 ) */
-.eq-bot .st { flex: none; padding: 1px 10px; border-radius: 999px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--t); background: color-mix(in srgb, var(--c) 18%, transparent); }
-.eq-bot .k { font-size: 18px; color: var(--m-mute); }
-.eq-bot b { font-size: 32px; font-weight: 800; color: var(--t); font-variant-numeric: tabular-nums; }
+.eq-bot .st { flex: none; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--card-st); }
+.eq-bot .k { font-size: 18px; color: var(--card-mute); }
+.eq-bot b { font-size: 32px; font-weight: 800; color: var(--card-val); font-variant-numeric: tabular-nums; }
 .eq-bot b.dur { font-size: 24px; }
+.eq.stop .eq-bot b.dur { font-size: 32px; }   /* 정지 : 지난 시간을 크게 */
 
 /* 오른쪽 목록 */
 .ls-list { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.8vh; }

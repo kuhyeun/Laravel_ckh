@@ -267,6 +267,7 @@ onBeforeUnmount(() => {
     --m-heat: #2f7be0; --m-heat-0: #e9f1fc; --m-heat-idle: #f1f3f6; --m-heat-stop: #fbe3e6; --m-heat-text: #ffffff;   /* 히트맵 ( 설비별 가동률 ) */
     --m-now: #f59e0b; --m-now-text: #ffffff;   /* 지금 시각 표시 — 칸 색( 파랑 )과 구분되게 주황 */
     --m-idle: #94a3b8; --m-idle-soft: #eef1f5; --m-maint: #8b7cf0; --m-maint-soft: #efecfd;   /* 설비 상태 : 대기 · 점검 */
+    --m-off-fill: #e25563;   /* 정지 설비 카드 바탕 ( 꽉 채움 · 흰 글씨 — 12-15 ) */
 }
 /* 색 ( 어둡게 ) — 진한 남색 바탕 · 강조는 조금 밝게 */
 .mon.dark {
@@ -280,6 +281,7 @@ onBeforeUnmount(() => {
     --m-heat: #5e9dff; --m-heat-0: #1d2b45; --m-heat-idle: #1a2232; --m-heat-stop: rgba(245, 139, 150, 0.22); --m-heat-text: #0b1322;
     --m-now: #fbbf24; --m-now-text: #1a1406;
     --m-idle: #7d8aa0; --m-idle-soft: rgba(148, 163, 184, 0.14); --m-maint: #b4a7ff; --m-maint-soft: rgba(180, 167, 255, 0.16);
+    --m-off-fill: #c94a58;
 }
 .mon { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--m-bg); color: var(--m-text-2); font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; transition: background 0.3s, color 0.3s; }
 
@@ -359,4 +361,25 @@ onBeforeUnmount(() => {
 .mon-notice-text { display: inline-block; padding-left: 100%; font-size: 2.3vh; font-weight: 600; color: var(--m-text-2); animation: mon-marquee 30s linear infinite; }
 .mon-notice-text span { margin-right: 4vw; }
 @keyframes mon-marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+</style>
+
+<!-- 설비 상태 카드 ( 공통 · 12-15 ) — 「정상은 차분하게 · 이상만 크게」
+     - 쓰는 법 : 카드에 class="m-card run | idle | stop" · 상태 글자에 class="m-card-st" ( 앞에 점이 붙는다 )
+     - 색만 정한다 ( 크기 · 배치는 화면마다 ) — 글자 색은 아래 변수를 쓴다
+         --card-name 이름 · --card-st 상태 글자 · --card-val 값( 가동률 · 지난 시간 ) · --card-text 보조 글 · --card-mute 흐린 글
+     - 가동 : 차분한 바탕 + 초록 점 / 대기 : 회색 점선 / 정지 : 카드 전체를 빨강으로 채우고 흰 글씨 · 점 깜빡 · 테두리 맥박
+     - 가동 바탕 · 점 크기 · 테두리 굵기 · 맥박 굵기는 --card-bg · --card-dot · --card-bw · --card-pulse 로 화면에서 바꾼다 -->
+<style>
+.mon .m-card { --c: var(--m-on); --card-name: var(--m-text); --card-st: var(--m-on-text); --card-val: var(--m-on-text); --card-text: var(--m-text-2); --card-mute: var(--m-mute);
+    background: var(--card-bg, var(--m-surface-2)); border: var(--card-bw, 1px) solid var(--m-border); transition: background 0.3s, border-color 0.3s; }
+.mon .m-card.idle { --c: var(--m-idle); --card-name: var(--m-sub); --card-st: var(--m-sub); --card-val: var(--m-sub);
+    background: var(--m-idle-soft); border-style: dashed; border-color: color-mix(in srgb, var(--m-idle) 60%, transparent); }
+.mon .m-card.stop { --c: #ffffff; --card-name: #ffffff; --card-st: #ffffff; --card-val: #ffffff; --card-text: rgba(255, 255, 255, 0.92); --card-mute: rgba(255, 255, 255, 0.8);
+    background: var(--m-off-fill); border-color: var(--m-off-fill); animation: m-card-alert 2s ease-in-out infinite; }
+.mon .m-card-st::before { content: ''; display: inline-block; width: var(--card-dot, 1.1vh); height: var(--card-dot, 1.1vh); margin-right: 0.45em; border-radius: 50%; background: var(--c); vertical-align: 0.05em; }
+.mon .m-card.run .m-card-st::before { box-shadow: 0 0 0 calc(var(--card-dot, 1.1vh) * 0.3) color-mix(in srgb, var(--m-on) 25%, transparent); }
+.mon .m-card.stop .m-card-st::before { animation: m-card-blink 1.2s steps(1) infinite; }
+@keyframes m-card-alert { 50% { box-shadow: 0 0 0 var(--card-pulse, 0.45vh) color-mix(in srgb, var(--m-off) 40%, transparent); } }
+@keyframes m-card-blink { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .mon .m-card, .mon .m-card-st::before { animation: none; } }
 </style>

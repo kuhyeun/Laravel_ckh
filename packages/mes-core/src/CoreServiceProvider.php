@@ -114,6 +114,7 @@ class CoreServiceProvider extends ServiceProvider {
         if ($this->app->runningInConsole()) {
             $this->commands([
                 \MesCore\Console\ResetTransactionsCommand::class,   // mes:reset-transactions — 업무 데이터 초기화
+                \MesCore\Console\DemoBuildCommand::class,           // mes:demo-build — 화면 시연용 DB ( 12-15 )
             ]);
         }
 
