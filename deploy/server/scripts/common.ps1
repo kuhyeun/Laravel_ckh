@@ -124,6 +124,14 @@ function Restore-Db([string]$file) {
     Assert-Ok "DB 를 되돌리지 못했습니다. 백업 파일 : $file"
 }
 
+# MES 계정에 「DB이름_무엇」 DB 권한도 준다 ( 12-15 · 예 pntech → pntech_demo · pntech_test ) — 여러 번 해도 같다
+#   MySQL 이미지는 MYSQL_DATABASE 하나에만 권한을 준다 · \_ = 진짜 밑줄 · % = 뒤에 아무거나
+function Grant-DbFamily {
+    Invoke-Compose exec -T mysql sh -c 'set -e; printf ''GRANT ALL PRIVILEGES ON `%s\\_%%`.* TO `%s`@`%%`;'' $MYSQL_DATABASE $MYSQL_USER | MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot' | Out-Host
+    Assert-Ok 'DB 권한을 주지 못했습니다.'
+    Write-Host "   $(Get-EnvValue 'DB_USERNAME') : $(Get-EnvValue 'DB_DATABASE') · $(Get-EnvValue 'DB_DATABASE')_*"
+}
+
 # 적용된 migration 수 ( 업데이트 전후를 견줘 DB 구조가 바뀌었는지 본다 )
 function Get-MigrationCount {
     $n = Invoke-Compose exec -T mysql sh -c 'printf ''select count(*) from migrations'' | MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot -N $MYSQL_DATABASE'

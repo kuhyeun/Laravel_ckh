@@ -55,6 +55,7 @@ try {
     Write-Step '4/6 새 버전으로 교체'
     $switched = $true
     Switch-Version $Version
+    Grant-DbFamily   # 예전에 설치한 서버도 업데이트 때 권한이 붙는다 ( 12-15 )
 
     Write-Step '5/6 DB 맞추기'
     $migrating = $true

@@ -45,6 +45,7 @@ try {
 
     Write-Step '4/5 MES 띄우기'
     Switch-Version $version
+    Grant-DbFamily
 
     Write-Step '5/5 DB 만들기 · 처음 데이터'
     Invoke-Artisan migrate --force
