@@ -1,14 +1,19 @@
 <!-- 현물수정관리 [현물 입고] 탭 ( 12-09 · 현물수정 재설계 2단계 )
      - 목록 = 현물 입고 전표( IN_REPAIR ) 한 건 한 줄 : 원래( 생산완료품이면 제품 · LOT · 창고 / 공정 중이면 지시 ) → 현물품 · LOT · 창고 · 수량
-     - [+ 현물 입고] : RepairStockForm / 체크 → [입고 취소] ( 받은 현물이 그대로 남아 있을 때만 ) -->
+     - [+ 현물 입고] : RepairStockForm / 체크 → [입고 취소] ( 받은 현물이 그대로 남아 있을 때만 · 연결이 있으면 먼저 해제 )
+     - 12-15 ( 2차 ) : 줄마다 연결 상태( 미연결 / 일부 / 연결됨 ) · 연결 수주 / 한 줄 체크 → [연결] ( RepairLinkModal — 연결 · 해제 )
+       공정 중 전환 입고는 공정실적 [현물 전환]에서만 생긴다 ( 여기 목록 · 구분 필터에는 그대로 )
+     - 한 행 = 현물 입고 줄 ( 12-15 · 공정 중 전환은 공정마다 줄 — 원래 칸 = 지시 · 공정 ) · 입고 취소는 전표 단위 ( 같은 전표의 줄이 함께 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0">
         <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" :url-keyword="false" @search="loadFirstPage">
             <template #prepend>
                 <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm">+ 현물 입고</BaseButton>
+                <BaseButton size="sm" variant="secondary" :disabled="checkedRows.length !== 1 || !checkedRows[0]?.line_idx" title="한 줄을 체크하고 누르면 현물수정 수주에 연결 · 해제합니다" @click="openLink">연결</BaseButton>
                 <BaseButton v-if="canWrite" size="sm" variant="danger" :disabled="!checkedRows.length || busy" @click="cancelChecked">입고 취소</BaseButton>
             </template>
             <BaseSelect v-model="search.mode" :options="MODE_OPTIONS" class="w-32" />
+            <BaseSelect v-model="search.link" :options="LINK_OPTIONS" class="w-28" />
             <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-28" />
         </SearchBar>
 
@@ -50,6 +55,7 @@ import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import RepairStockForm from '@core/Components/Order/RepairStockForm.vue';
+import RepairLinkModal from '@core/Components/Order/RepairLinkModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { useListAction } from '@core/Composables/useListAction';
@@ -58,7 +64,7 @@ import { COLORS } from '@core/Utils/colors';
 import { fmtNum } from '@core/Utils/format';
 import { escapeHtml, pickedText as pickedTextOf } from '@core/Utils/gridTree';
 
-defineProps({
+const props = defineProps({
     canWrite: { type: Boolean, default: false },
 });
 const grid       = ref(null);
@@ -75,7 +81,9 @@ const SEARCH_FIELDS = [
 ];
 const MODE_OPTIONS   = [{ value: '', label: '구분 전체' }, { value: 'STOCK', label: '재고 전환' }, { value: 'SHIPPED', label: '출하품 입고' }, { value: 'WIP', label: '공정 중 전환' }];
 const STATUS_OPTIONS = [{ value: '', label: '상태 전체' }, { value: 'DONE', label: '완료' }, { value: 'CANCELED', label: '취소' }];
-const blankFilters = () => ({ mode: '', status: '' });
+const LINK_OPTIONS   = [{ value: '', label: '연결 전체' }, { value: 'NONE', label: '미연결' }, { value: 'PART', label: '일부' }, { value: 'FULL', label: '연결됨' }];
+const LINK_LABEL     = { NONE: ['미연결', COLORS.red600], PART: ['일부', COLORS.amber600], FULL: ['연결됨', COLORS.blue600] };
+const blankFilters = () => ({ mode: '', link: '', status: '' });
 const search = reactive({ date_basis: 'occurred_at', from: '', to: '', keyword: '', ...blankFilters() });
 
 // ---- 그리드 ----
@@ -92,6 +100,14 @@ const columns = [
     { header: '현물 LOT', name: 'lot_no', width: 140, escapeHTML: true },
     { header: '받은 창고', name: 'warehouse_name', width: 100, escapeHTML: true },
     { header: '수량', name: 'qty', width: 90, align: 'right', formatter: ({ row }) => escapeHtml(`${num(row.qty)} ${row.spec_unit ?? ''}`) },
+    { header: '연결', name: 'link_state', width: 110, align: 'center',
+      formatter: ({ row }) => {
+          if (row.status === 'CANCELED') return '';
+          const [label, color] = LINK_LABEL[row.link_state] ?? LINK_LABEL.NONE;
+          const part = row.link_state === 'PART' ? ` <span style="color:#6b7280">${escapeHtml(num(row.linked_qty))}</span>` : '';
+          return `<span style="color:${color};font-weight:600">${label}</span>${part}`;
+      } },
+    { header: '연결 수주', name: 'linked_orders', width: 150, escapeHTML: true },
     { header: '고객사', name: 'partner_name', width: 120, escapeHTML: true },
     { header: '사유', name: 'remark', minWidth: 140, escapeHTML: true },
     { header: '등록자', name: 'creator_name', width: 80, align: 'center', escapeHTML: true },
@@ -148,6 +164,9 @@ const exportColumns = [
     { header: '받은 창고', name: 'warehouse_name' },
     { header: '수량', name: 'qty' },
     { header: '단위', name: 'spec_unit' },
+    { header: '연결 상태', name: 'link_label' },
+    { header: '연결 수량', name: 'linked_qty' },
+    { header: '연결 수주', name: 'linked_orders' },
     { header: '고객사', name: 'partner_name' },
     { header: '사유', name: 'remark' },
     { header: '등록자', name: 'creator_name' },
@@ -155,7 +174,8 @@ const exportColumns = [
 ];
 async function exportRows() {
     const { data } = await window.axios.get(route('order.repair.stock.list'), { params: params({ export: 1 }) });
-    return (data.rows ?? []).map(r => ({ ...r, from_item_code: r.from_item?.item_code ?? '', status_label: r.status === 'CANCELED' ? '취소' : '완료' }));
+    return (data.rows ?? []).map(r => ({ ...r, from_item_code: r.from_item?.item_code ?? '', status_label: r.status === 'CANCELED' ? '취소' : '완료',
+        link_label: r.status === 'CANCELED' ? '' : (LINK_LABEL[r.link_state] ?? LINK_LABEL.NONE)[0] }));
 }
 
 // ---- 입고 · 취소 ----
@@ -170,13 +190,23 @@ function openForm() {
     }, { size: 'lg', closeOnClickOutside: false });
 }
 
+function openLink() {
+    const row = checkedRows.value[0];
+    if (!row?.line_idx) return;
+    modalStore.open(RepairLinkModal, {
+        lineIdx: row.line_idx, canWrite: props.canWrite, onChanged: load,
+        modalTitle: `현물 연결 · ${row.txn_no}`,
+    }, { size: 'lg', closeOnClickOutside: false });
+}
+
 async function cancelChecked() {
-    const target = checkedRows.value.filter(r => r.status !== 'CANCELED');
+    // 전표 단위 — 같은 전표의 줄은 하나로 ( 12-15 )
+    const target = [...new Map(checkedRows.value.filter(r => r.status !== 'CANCELED').map(r => [r.stock_txn_idx, r])).values()];
     if (!target.length) {
         showFlash('취소할 수 있는 현물 입고( 완료 )가 없습니다.', true);
         return;
     }
-    const result = await showAlert('현물 입고 취소', `선택한 ${pickedTextOf(target, 'txn_no')}을 취소합니다.\n현물품 재고를 빼고, 생산완료품에서 바꾼 것이면 원래 제품 재고로 되돌립니다.\n공정 중 전환이면 멈춘 작업지시를 다시 엽니다.\n받은 현물을 이미 쓰거나 옮겼으면 취소할 수 없습니다.`, 'warning', 'confirm');
+    const result = await showAlert('현물 입고 취소', `선택한 ${pickedTextOf(target, 'txn_no')}을 취소합니다.\n현물품 재고를 빼고, 생산완료품에서 바꾼 것이면 원래 제품 재고로 되돌립니다.\n공정 중 전환이면 같은 전표의 모든 공정 줄을 함께 되돌리고, 멈춘 작업지시를 다시 엽니다.\n현물수정 수주에 연결되어 있으면 먼저 [연결]에서 해제하세요.\n받은 현물을 이미 쓰거나 옮겼으면 취소할 수 없습니다.`, 'warning', 'confirm');
     if (!result.isConfirmed) return;
     await run(async () => {
         const { data } = await window.axios.post(route('order.repair.stock.cancel'), { stock_txn_idxs: target.map(r => r.stock_txn_idx) });

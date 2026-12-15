@@ -76,12 +76,14 @@
                                     <td class="px-2 py-1.5 truncate" :class="m.substitute_of_idx ? 'pl-6' : ''" :title="`${m.item_code} ${m.item_name}`">
                                         <span v-if="m.substitute_of_idx" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-gray-100 text-gray-600" :title="`${m.main_item_code} 대신 낼 수 있습니다`">대체</span>
                                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700" :title="m.extra_reason || 'BOM 에 없는 자재'">BOM 외</span>
+                                        <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-teal-50 text-teal-700" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">현물</span>
                                         <b>{{ m.item_code }}</b> <span class="text-gray-600">{{ m.item_name }}</span>
                                     </td>
                                     <td class="px-2 py-1.5 text-right">{{ m.is_extra || m.substitute_of_idx || m.calc_qty === null ? '—' : `${fmtNum(m.calc_qty)} ${unitOf(m)}` }}</td>
                                     <td class="px-2 py-1.5 text-right text-gray-500">{{ fmtNum(m.issued_qty) }}</td>
                                     <td class="px-2 py-1.5 text-right" :class="m.need_qty > 0 ? 'text-blue-700 font-semibold' : 'text-green-600'">{{ m.is_extra ? '—' : fmtNum(m.need_qty) }}</td>
-                                    <td class="px-2 py-1.5 text-right font-semibold" :class="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? 'text-amber-600' : ''" :title="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? '남은 소요보다 많습니다' : ''">{{ filled(m) > 1e-9 ? fmtNum(filled(m)) : '' }}</td>
+                                    <td v-if="m.repair_auto" class="px-2 py-1.5 text-right text-teal-700" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">종료 때 자동 출고</td>
+                                    <td v-else class="px-2 py-1.5 text-right font-semibold" :class="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? 'text-amber-600' : ''" :title="!m.is_extra && filled(m) > m.need_qty + 1e-9 ? '남은 소요보다 많습니다' : ''">{{ filled(m) > 1e-9 ? fmtNum(filled(m)) : '' }}</td>
                                     <td class="text-center"><button v-if="m.is_extra && m.removable && canIssue" type="button" class="px-1 text-gray-400 hover:text-red-500" title="이 자재 지우기 ( 출고한 적이 없는 자재만 )" @click="removeExtra(m)">✕</button></td>
                                 </tr>
                             </tbody>
@@ -128,6 +130,7 @@
                         <span class="text-gray-400 text-xs w-3">{{ m._open ? '▾' : '▸' }}</span>
                         <span v-if="m.substitute_of_idx" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-gray-100 text-gray-600" :title="`${m.main_item_code} 대신 낼 수 있습니다 · 대체 1 = 주 자재 ${fmtNum(m.ratio_to_main)}`">대체 · {{ m.main_item_code }} 대신</span>
                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-purple-50 text-purple-700 font-semibold" :title="m.extra_reason ? `BOM 에 없는 자재 — ${m.extra_reason}` : '이 작업지시의 BOM 에 없는 자재입니다 ( 출고 창에서 추가 )'">BOM 외</span>
+                        <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-teal-50 text-teal-700 font-semibold" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">종료 때 자동 출고</span>
                         <span class="text-sm font-semibold">{{ m.item_code }}</span>
                         <span class="text-sm text-gray-600 truncate">{{ m.item_name }}</span>
                         <!-- 대체재 보기 ( 12-14 ) : 대체 카드는 접어 두고 누르면 바로 아래에 — 같이 보이면 뭘 더 넣어야 하나 헷갈렸다 -->
@@ -156,7 +159,9 @@
                         <button v-if="!m.is_extra && !m.uses_spec && m.groups[0]?.trace" type="button" class="inline-flex items-center justify-center w-5 h-5 shrink-0 text-gray-400 hover:text-blue-600" title="계산 과정" @click.stop="toggleTrace(m.groups[0])"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="w-4 h-4"><circle cx="10" cy="10" r="7.5" /><path d="M10 9v5" stroke-linecap="round" /><circle cx="10" cy="6.3" r="0.9" fill="currentColor" stroke="none" /></svg></button>
                     </div>
 
-                    <div v-if="m._open" class="px-2 py-1.5">
+                    <!-- 현물수정 지시의 현물 ( 12-15 ) : 출고 칸 없이 안내만 — 종료 때 연결 현물을 자동 출고 -->
+                    <p v-if="m._open && m.repair_auto" class="px-2 py-2 text-xs text-teal-700">현물 입고에 연결된 현물은 공정 종료 때 실적 수량만큼 자동으로 출고됩니다 ( 먼저 입고된 현물부터 ). 여기서 따로 출고하지 않습니다.</p>
+                    <div v-else-if="m._open" class="px-2 py-1.5">
                         <p v-for="(w, i) in m.warnings" :key="i" class="text-xs text-amber-600">⚠ {{ w }}</p>
                         <TracePanel v-if="!m.uses_spec && m.groups[0]?._trace" :trace="m.groups[0].trace" :unit="unitOf(m)" />
 
@@ -477,7 +482,7 @@ async function runScans() {
 // 그 LOT 의 잔고 줄 — 아직 잔고가 남은 줄 먼저 ( 같은 LOT 이 창고 둘에 있을 수 있다 )
 function scanRows(lotIdx) {
     const rows = [];
-    for (const m of materials.value) for (const g of m.groups) for (const l of g.lots) if (l.lot_idx === lotIdx) rows.push({ m, l });
+    for (const m of materials.value) if (!m.repair_auto) for (const g of m.groups) for (const l of g.lots) if (l.lot_idx === lotIdx) rows.push({ m, l });
     return rows;
 }
 async function scanOne(no) {

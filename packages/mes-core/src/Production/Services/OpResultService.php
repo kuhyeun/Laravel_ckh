@@ -43,6 +43,12 @@ use MesCore\Support\DateEdit;
  *   되돌림 : 실적 취소( 뒤 공정 실적보다 작아지면 막음 · 부분 입고면 그 입고도 역분개 ) · 공정 완료 취소( 뒤 공정이 시작 전 )
  *            · 줄 완료 취소( 완료 때 한 입고만 역분개 — 제품 재고가 남았을 때 )
  *   상태   : 품목 줄 대기 → 진행 → 완료, 지시서 상태는 WorkOrderSheetService::refreshStatus
+ *   현물 전환 ( 12-15 · 현물수정 2차 4단계 ) : 공정 실적 중 현물로 넘긴 수량 = work_order_op.repair_qty ( 실적 숫자는 그대로 )
+ *            뒤 공정 기준 = 앞 공정 실적 − 앞 공정 전환 · 첫 공정 기준 = 지시 수량 ( 어느 공정에서 빠지든 첫 공정은 모두 거친다 )
+ *            지시의 repair_qty = 공정별 전환 합계 → 만들 수량( planQty ) = 지시 − 전환 합계 ( 마지막 공정 · 줄 완료 기준 )
+ *            실적 취소 한도 = 뒤 공정이 가져간 수량 + 이 공정 전환 · 전환 가능 수량 = repairOps ( RepairStockService::fromWip )
+ *   현물수정 지시 ( 12-15 · 5단계 · RepairIssueService ) : 현물 자재를 쓰는 공정의 실적 저장 = 양품 + 불량 ≤ 연결된 현물( 미출고 ) 확인 → 연결 현물 자동 출고
+ *            ( 실적별 LOT 방식이면 그 LOT 을 투입으로 자동 연결 ) · 실적 취소 = 그 출고도 취소
  */
 class OpResultService {
     use \MesCore\Support\FormatsQty;   // str() · num() ( 코드 검사 C-1 )
@@ -97,21 +103,29 @@ class OpResultService {
             $sum  = (float) $op->qty + $qty;
             $prev = $this->prevQtyOp($ops, $op);
             if ($prev) {
-                if ($sum > (float) $prev->qty + self::EPS) {
-                    $left = max(0, (float) $prev->qty - (float) $op->qty);
-                    throw ValidationException::withMessages(['qty' => [(float) $prev->qty <= self::EPS
+                $base = $this->baseQty($wo, $ops, $op);   // 앞 공정 실적 − 앞 공정 현물 전환 ( 12-15 )
+                if ($sum > $base + self::EPS) {
+                    $left  = max(0, $base - (float) $op->qty);
+                    $moved = (float) $prev->repair_qty > self::EPS ? " − 현물 전환 {$this->num((float) $prev->repair_qty)}" : '';
+                    throw ValidationException::withMessages(['qty' => [$base <= self::EPS
                         ? "앞 공정( {$this->opName($prev)} )에 실적이 없습니다. 앞 공정 실적만큼만 넣을 수 있습니다."
-                        : "앞 공정( {$this->opName($prev)} ) 실적 {$this->num((float) $prev->qty)} 을 넘을 수 없습니다. ( 더 넣을 수 있는 수량 {$this->num($left)} )"]]);   // E_OP_OVER
+                        : "앞 공정( {$this->opName($prev)} ) 실적 {$this->num((float) $prev->qty)}{$moved} 을 넘을 수 없습니다. ( 더 넣을 수 있는 수량 {$this->num($left)} )"]]);   // E_OP_OVER
                 }
-            } elseif ($sum > $wo->planQty() + self::EPS) {   // 12-14 : 현물 전환한 수량은 뺀다
-                $warnings[] = ((float) $wo->repair_qty > self::EPS ? "만들 수량( 지시 {$this->num((float) $wo->target_qty)} − 현물 전환 {$this->num((float) $wo->repair_qty)} = {$this->num($wo->planQty())} )" : "지시 수량( {$this->num((float) $wo->target_qty)} )") . "보다 많습니다. ( 초과 생산 )";   // W_OP_OVER
+            } elseif ($sum > (float) $wo->target_qty + self::EPS) {   // 첫 공정 = 지시 수량 ( 12-15 · 현물 전환분도 첫 공정은 거쳤다 )
+                $warnings[] = "지시 수량( {$this->num((float) $wo->target_qty)} )보다 많습니다. ( 초과 생산 )";   // W_OP_OVER
             }
+
+            // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정이면 양품 + 불량 ≤ 연결된 현물 확인 → 연결 현물 자동 출고 ( 투입 LOT 을 고르기 전에 )
+            $repairIssue = app(RepairIssueService::class);
+            $defectQty   = array_sum(array_map(fn ($r) => max(0.0, (float) ($r['qty'] ?? 0)), $data['defects'] ?? []));
+            $repairNeed  = $repairIssue->check($wo, $ops, $op, $qty, $defectQty);
+            $repairTxn   = $repairNeed !== null && $repairNeed > self::EPS ? $repairIssue->issue($wo, $ops, $op, $repairNeed, Carbon::parse($data['worked_at'])) : null;
 
             // 투입 LOT ( RUN 방식 — 실적LOT-설계 §5 ) : 실적을 만들기 전에 검사 · 외주 입고로 들어오는 실적은 5단계
             //   LOT 투입 방식( 정책 op_lot_input_mode · 11-12 ) : 자동이면 화면이 보낸 것을 쓰지 않고 선입선출로 고른다
             //   auto_inputs ( 11-30 · 실적 등록 단순 화면 ) : 정책이 수동이어도 이 실적은 자동
             [$inputs, $inputWarnings] = ($wo->isRunLot() && !$viaSubcon)
-                ? $this->inputs->normalize($wo, $ops, $op, ($this->lotInputAuto() || !empty($data['auto_inputs'])) ? $this->inputs->auto($wo, $ops, $op, $qty, (float) $op->qty) : ($data['inputs'] ?? []), true)
+                ? $this->inputs->normalize($wo, $ops, $op, ($this->lotInputAuto() || !empty($data['auto_inputs']) || $repairTxn) ? $this->inputs->auto($wo, $ops, $op, $qty, (float) $op->qty) : ($data['inputs'] ?? []), true)
                 : [[], []];
             $warnings = array_merge($warnings, $inputWarnings);
 
@@ -134,6 +148,10 @@ class OpResultService {
                 'worked_at'         => $workedAt,
                 'remark'            => $data['remark'] ?? null,
             ]);
+
+            if ($repairTxn) {
+                $repairIssue->setRun($repairTxn, $run);
+            }
 
             // 실적 LOT ( RUN 방식 — 실적LOT-설계 §4 ) : 마지막 수량 공정 = 제품 LOT( 지시의 LOT 규칙 ) · 그 밖 = 공정 LOT
             if ($wo->isRunLot()) {
@@ -183,13 +201,19 @@ class OpResultService {
             }
             // 뒤 공정이 이미 가져간 수량보다 작아지면 막는다 ( 넘는 몫까지만 취소 — 예 : 이 공정 15 · 뒤 공정 10 → 5 까지 )
             //   뒤 공정 = 바로 다음 수량 공정 또는 검사 공정 ( 검사 공정도 앞 수량을 기준으로 삼는다 — 전에는 건너뛰어 검사 합격보다 작아질 수 있었다 )
-            $after = (float) $op->qty - (float) $run->qty;
-            $next  = $this->nextBaseOp($ops, $op);
-            $used  = $next ? $this->usedFromPrev($next) : 0.0;
-            if ($next && $used > $after + self::EPS) {
-                $max = max(0, (float) $op->qty - $used);
+            //   현물 전환한 수량( 12-15 )도 남겨야 한다
+            $after  = (float) $op->qty - (float) $run->qty;
+            $next   = $this->nextBaseOp($ops, $op);
+            $used   = $next ? $this->usedFromPrev($next) : 0.0;
+            $repair = (float) $op->repair_qty;
+            if ($used + $repair > $after + self::EPS) {
+                $max   = max(0, (float) $op->qty - $used - $repair);
+                $parts = array_filter([
+                    $next && $used > self::EPS ? "뒤 공정( {$this->opName($next)} )이 {$this->num($used)} 을 이미 받아 갔고" : null,
+                    $repair > self::EPS ? "현물로 {$this->num($repair)} 을 전환해" : null,
+                ]);
                 throw ValidationException::withMessages(['run_idx' => [
-                    "뒤 공정( {$this->opName($next)} )이 {$this->num($used)} 을 이미 받아 갔습니다. 이 공정은 {$this->num($max)} 까지만 취소할 수 있습니다. ( 이 실적 {$this->num((float) $run->qty)} ) 뒤 공정부터 취소하세요.",
+                    implode(' ', $parts) . " 이 공정은 {$this->num($max)} 까지만 취소할 수 있습니다. ( 이 실적 {$this->num((float) $run->qty)} ) 뒤 공정 · 현물 전환부터 되돌리세요.",
                 ]]);   // E_OP_CANCEL_BELOW
             }
 
@@ -197,6 +221,8 @@ class OpResultService {
             if ($wo->isRunLot()) {
                 $this->inputs->beforeCancelRun($run);
             }
+            // 현물수정 지시 : 이 실적이 자동 출고한 현물도 취소 ( 12-15 )
+            app(RepairIssueService::class)->cancelForRun($wo, $run);
 
             // 부분 입고한 실적이면 그 입고도 되돌린다 ( 제품 재고가 남아 있을 때 )
             if ($run->stock_txn_line_idx) {
@@ -615,12 +641,44 @@ class OpResultService {
     }
 
     // 공정의 기준 수량 ( 수량 · 검사 공정 ) — 첫 공정 = 지시 수량, 이후 = 앞 수량 공정 실적 · 앞 검사 공정의 합격 수량
+    //   12-15 : 앞 공정에서 현물로 전환한 수량은 뺀다 · 첫 공정은 지시 수량 그대로 ( 전환분도 첫 공정은 거쳤다 )
     public function baseQty(WorkOrder $wo, Collection $ops, WorkOrderOp $op): ?float {
         if (!$op->isQtyOp() && !$op->isInspectionOp()) {
             return null;
         }
         $prev = $this->prevQtyOp($ops, $op);
-        return $prev ? (float) $prev->qty : $wo->planQty();   // 첫 공정 = 만들 수량 ( 12-14 · 현물 전환 뺌 )
+        return $prev ? max(0.0, (float) $prev->qty - (float) $prev->repair_qty) : (float) $wo->target_qty;
+    }
+
+    /**
+     * 공정 중 현물 전환 ( 12-15 · 2차 4단계 ) — 공정별 전환 가능 수량
+     *   대상 = 수량 공정 중 뒤에 기준 공정( 수량 · 검사 )이 있는 것 ( 마지막 수량 공정은 실적이 바로 제품이라 뺀다 · 원자재출고 · 검사 공정도 뺀다 )
+     *   다음 공정 투입 = 뒤 공정이 받아 간 수량 ( 외주 공정이면 외주 출고 합계와 큰 쪽 )
+     *   전환 가능 = 실적 − 다음 공정 투입 − 이미 전환
+     * @return array<array{work_order_op_idx:int, seq:int, op_name:string, status:string, qty:float, used:float, repair_qty:float, available:float}>
+     */
+    public function repairOps(WorkOrder $wo, Collection $ops): array {
+        $rows = [];
+        foreach ($ops as $op) {
+            if (!$op->isQtyOp() || !($next = $this->nextBaseOp($ops, $op))) {
+                continue;
+            }
+            $used = $this->usedFromPrev($next);
+            if ($next->isSubconOp()) {
+                $used = max($used, (float) DB::table('subcon_issue')->where('work_order_op_idx', $next->work_order_op_idx)->where('is_canceled', 'N')->sum('qty'));
+            }
+            $rows[] = [
+                'work_order_op_idx' => (int) $op->work_order_op_idx,
+                'seq'               => (int) $op->seq,
+                'op_name'           => $this->opName($op),
+                'status'            => $op->status,
+                'qty'               => round((float) $op->qty, 6),
+                'used'              => round($used, 6),
+                'repair_qty'        => round((float) $op->repair_qty, 6),
+                'available'         => round(max(0.0, (float) $op->qty - $used - (float) $op->repair_qty), 6),
+            ];
+        }
+        return $rows;
     }
 
     // 지금 이 공정에 실적 · 완료를 할 수 없는 이유 ( 없으면 null ) — 바로 앞 공정 기준
@@ -749,10 +807,12 @@ class OpResultService {
         return max(0, $qty - $this->receivedQty($wo));
     }
 
-    // 이 지시를 멈춘 현물 전환 전표 번호 ( 취소 안 된 것 · 없으면 null ) — RepairStockService 공정 중 전환 ( 12-09 )
+    // 이 지시를 멈춘( 완료시킨 ) 현물 전환 전표 번호 ( 없으면 null ) — 남은 공정의 미달 사유 「현물 전환 전표번호」 로 찾는다
+    //   12-15 : 일부만 전환한 지시는 null ( 전에는 전환이 하나라도 있으면 번호를 돌려줘 다시 전환 · 줄 완료 취소가 막혔다 )
     public function repairTxnNo(WorkOrder $wo): ?string {
-        return StockTxn::where('txn_type', 'IN_REPAIR')->where('repair_work_order_idx', $wo->work_order_idx)->where('status', '!=', 'CANCELED')
-            ->orderByDesc('stock_txn_idx')->value('txn_no');
+        $mark   = \MesCore\Order\Services\RepairStockService::WIP_MARK . ' ';
+        $reason = WorkOrderOp::where('work_order_idx', $wo->work_order_idx)->where('short_reason', 'like', addcslashes($mark, '%_\\') . '%')->value('short_reason');
+        return $reason ? mb_substr($reason, mb_strlen($mark)) : null;
     }
 
     public function receivedQty(WorkOrder $wo): float {

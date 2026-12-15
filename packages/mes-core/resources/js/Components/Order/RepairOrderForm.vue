@@ -1,15 +1,37 @@
 <!-- 현물수정 등록 / 수정 ( 12-09 ) — 모달 본체
      - 재설계 3단계 ( 12-09 ) : 고객사를 고르고 [+ 품목]( 큰 찾기 창 바로 · 여러 개 체크 )으로 다시 만들 품목( A )을 넣는다
      - 4단계 : 자재 = 현물품( A-RP ) 1:1 ( 서버가 잡는다 ) — 작업지시가 복사해 가고 자재출고에서 현물 LOT 을 출고 — 원래 수주 · 출하와 잇지 않는다
-       줄마다 현물 재고( A-RP · 현물 입고 탭 ) 를 보여 준다 · 모자라거나 없으면 저장 때 경고만 · 작업지시 · 출하가 생기면 고객사 잠김
-     - 현물 재고 표 ( 12-11 · 위 ) : 재고 있는 현물품 · 원래 품목 · 재고 · 접수 중( 다른 열린 현물수정 ) · 이번 건 · 남음 · 들어온 고객사 — 줄 누르기 = 바로 넣기 · 최근 입고 순 10 개씩 [더 불러오기] · [크게 보기]( RepairStockBoardModal · 검색 ) · 표는 RepairStockBoardTable
+       작업지시 · 출하가 생기면 고객사 잠김
+     - 12-15 ( 2차 3단계 ) : 고객사 · 품목 · 수량만 넣는다 ( 현물 재고 표 · [크게 보기] · 재고 부족 경고 없앰 )
+       줄마다 「현물 연결」 = 연결된 현물 / 수량 · 상태( 미입고 / 일부 / 입고 완료 ) — 현물은 나중에 현물 입고 탭 [연결] 또는 줄의 [연결]( RepairOrderLinkModal · 12-15 )로 붙는다
+     - 12-15 : 기본 · 첨부 탭 ( 수주와 같게 — 첨부는 첨부 탭에서만 )
+       연결이 있는 줄은 지울 수 없고 연결 수량 아래로 줄일 수 없다 ( 서버도 막는다 )
      - 공정 : 품목 공정에서 원자재출고를 뺀 것이 처음 값 · 작업지시가 생기면 잠김 / 자재는 없다
      - 단가 기본 0 ( 유상이면 고친다 ) · 완료 · 취소는 읽기 전용 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
+
+        <!-- 탭 ( 12-15 · 수주와 같게 기본 · 첨부 ) -->
+        <div class="flex gap-1 border-b shrink-0">
+            <button
+                v-for="t in TABS"
+                :key="t.key"
+                type="button"
+                class="px-3 py-1.5 -mb-px border-b-2 text-sm transition-colors"
+                :class="tab === t.key ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700'"
+                @click="tab = t.key"
+            >
+                {{ t.label }}
+                <span v-if="t.key === 'files' && fileCount" class="text-xs text-gray-400">( {{ fileCount }} )</span>
+                <span v-if="t.key === 'basic' && Object.keys(errors).length" class="ml-0.5 text-red-500">•</span>
+            </button>
+        </div>
+
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
-        <div v-else class="space-y-4">
+        <template v-else>
+        <!-- 탭 1 · 기본 -->
+        <div v-show="tab === 'basic'" class="pt-4 space-y-4">
             <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                 <FormField label="현물수정 번호">
                     <p class="h-[30px] flex items-center text-gray-700">
@@ -34,26 +56,6 @@
                 </FormField>
             </div>
 
-            <!-- 현물 재고 ( 12-11 ) — 재고가 있는 현물품 · 원래 품목( 수정해서 나갈 품목 )과 나란히 · 줄을 누르면 바로 아래 줄에 넣기 -->
-            <section v-if="!readonly && board.enabled">
-                <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold text-gray-500">현물 재고</span>
-                    <span class="text-xs text-gray-400">( {{ board.total }} ) · 줄을 누르면 아래에 넣습니다 · 최근 입고 순 · 남음 = 재고 − 접수 중 − 이번 건</span>
-                    <div class="flex-1"></div>
-                    <label class="flex items-center gap-1 text-xs cursor-pointer" :class="form.partner_idx ? 'text-gray-600' : 'text-gray-300'" title="현물 입고 「출하품」으로 이 고객사에서 들어온 현물만 ( 생산완료품 · 공정 중 전환은 고객사가 없다 )">
-                        <input v-model="onlyPartner" type="checkbox" class="cursor-pointer" :disabled="!form.partner_idx"> 이 고객사에서 들어온 것만
-                    </label>
-                    <BaseButton size="sm" variant="secondary" :disabled="boardLoading" @click="loadBoard()">새로고침</BaseButton>
-                    <BaseButton size="sm" variant="secondary" :disabled="boardLoading" title="현물 재고를 큰 창에서 검색해 고릅니다" @click="openBoard">크게 보기</BaseButton>
-                </div>
-                <div class="border rounded max-h-64 overflow-auto">
-                    <RepairStockBoardTable :rows="board.rows" :calc="boardCalc" :loading="boardLoading"
-                        :has-more="board.hasMore" :loading-more="boardMore" :total="board.total"
-                        :empty-text="onlyPartner && form.partner_idx ? '이 고객사에서 들어온 현물이 없습니다. ( 체크를 풀면 전체 )' : '재고가 있는 현물이 없습니다. [현물 입고] 탭에서 먼저 넣으세요.'"
-                        @add="addRows" @load-more="loadBoard(false)" />
-                </div>
-            </section>
-
             <section>
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">수정할 품목 <span class="text-red-500">*</span></span>
@@ -70,14 +72,14 @@
                 <div class="border rounded overflow-x-auto">
                     <table class="w-full min-w-[1300px] table-fixed text-xs">
                         <colgroup>
-                            <col class="w-10"><col><col class="w-44"><col class="w-24"><col class="w-36"><col class="w-40"><col class="w-24">
+                            <col class="w-10"><col><col class="w-52"><col class="w-24"><col class="w-36"><col class="w-40"><col class="w-24">
                             <col v-if="isEdit" class="w-32"><col v-if="!readonly" class="w-10">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr>
                                 <th class="px-2 py-1.5">#</th>
                                 <th class="px-2 py-1.5 text-left">품목</th>
-                                <th class="px-2 py-1.5 text-right" title="현물 입고 탭에서 넣은 현물품( 품번-RP ) 재고 — 모든 창고">현물 재고</th>
+                                <th class="px-2 py-1.5 text-right" title="이 줄에 연결된 현물 수량 / 수정 수량 — [연결]( 저장된 줄 ) 또는 현물 입고 탭 [연결]로 붙인다">현물 연결</th>
                                 <th class="px-2 py-1.5 text-right">수정 수량 *</th>
                                 <!-- <th class="px-2 py-1.5 text-right">단가</th>
                                 <th class="px-2 py-1.5 text-right">금액</th> -->
@@ -89,12 +91,15 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-if="!form.lines.length"><td :colspan="9 + (isEdit ? 1 : 0) + (readonly ? 0 : 1)" class="px-2 py-4 text-center text-gray-400">위 현물 재고에서 고르거나 [+ 품목] 으로 다시 만들 품목을 넣으세요.</td></tr>
+                            <tr v-if="!form.lines.length"><td :colspan="9 + (isEdit ? 1 : 0) + (readonly ? 0 : 1)" class="px-2 py-4 text-center text-gray-400">[+ 품목] 으로 다시 만들 품목을 넣으세요.</td></tr>
                             <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
                                 <td class="px-2 py-1 leading-[30px] text-center text-gray-400">{{ i + 1 }}</td>
                                 <td class="px-2 py-1 leading-[30px] truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</td>
-                                <td class="px-2 py-1 leading-[30px] text-right truncate" :class="repairShort(l) ? 'text-red-500' : 'text-gray-500'"
-                                    :title="l.repair ? `${l.repair.item_code} ${fmtQty(l.repair.qty, l.spec_unit)}` : '아직 현물 입고가 없습니다'">{{ l.repair ? fmtQty(l.repair.qty, l.spec_unit) : '없음' }}</td>
+                                <td class="px-2 py-1 leading-[30px] text-right truncate" :title="linkTip(l)">
+                                    <span :style="{ color: linkColor(l) }" class="font-semibold">{{ linkLabel(l) }}</span>
+                                    <span class="ml-1 text-gray-500">{{ fmtNum(l.linked_qty) }} / {{ fmtNum(l.qty) }}</span>
+                                    <button v-if="l.sales_order_line_idx" type="button" class="ml-1.5 text-blue-700 hover:underline" title="이 줄에 현물 입고를 연결 · 해제" @click="openLink(l, i)">{{ canLink(l) ? '연결' : '보기' }}</button>
+                                </td>
                                 <td class="px-1.5 py-1">
                                     <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
                                     <FieldError :error="lineError(i, 'qty')" />
@@ -125,20 +130,22 @@
                                 </td>
                                 <td v-if="!readonly" class="px-1 py-1 leading-[30px] text-center">
                                     <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400"
-                                        :disabled="l.locked" :title="l.locked ? '작업지시 · 출하 기록이 있어 지울 수 없습니다' : '품목 삭제'" @click="removeLine(i)">✕</button>
+                                        :disabled="l.locked || num(l.linked_qty) > 0" :title="l.locked ? '작업지시 · 출하 기록이 있어 지울 수 없습니다' : num(l.linked_qty) > 0 ? '현물이 연결되어 있어 지울 수 없습니다 ( [연결]에서 해제 )' : '품목 삭제'" @click="removeLine(i)">✕</button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">자재는 현물품( 품번-RP ) 1:1 로 자동으로 잡힙니다 — 작업지시 뒤 자재출고에서 현물을 출고하세요. 바꿀 물건은 [현물 입고] 탭에서 먼저 넣으세요. ( 모자라도 저장은 되고 경고만 ) 다른 자재는 출고관리 「BOM 외 자재」로.</p>
-            </section>
-
-            <section>
-                <p class="mb-1.5 text-xs font-semibold text-gray-500">첨부</p>
-                <AttachFiles ref="attachRef" deferred ref-type="sales_order" :ref-id="form.sales_order_idx" category="ETC" :readonly="!canWrite" />
+                <p class="text-xs text-gray-400 mt-1">자재는 현물품( 품번-RP ) 1:1 로 자동으로 잡힙니다. 현물이 들어오면 줄의 [연결]( 저장된 줄 ) 또는 [현물 입고] 탭에서 연결하세요 — 연결된 현물로만 생산합니다. 다른 자재는 출고관리 「BOM 외 자재」로.</p>
             </section>
         </div>
+
+        <!-- 탭 2 · 첨부 ( 수정 : 올리기 · 삭제는 바로 저장 / 신규 : 골라 두면 저장할 때 올린다 ) -->
+        <div v-show="tab === 'files'" class="pt-4">
+            <AttachFiles ref="attachRef" deferred ref-type="sales_order" :ref-id="form.sales_order_idx" category="ETC" :readonly="!canWrite" @change="n => fileCount = n" />
+            <p v-if="isEdit && canWrite" class="mt-2 text-xs text-gray-400">첨부는 올리거나 지우면 바로 반영됩니다. ( [저장]을 누르지 않아도 됩니다 )</p>
+        </div>
+        </template>
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="emit('close')">{{ readonly ? '닫기' : '취소' }}</BaseButton>
@@ -148,7 +155,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
@@ -160,8 +167,7 @@ import DateApplyInput from '@core/Components/Common/DateApplyInput.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import OrderLineRoutingForm from '@core/Components/Order/OrderLineRoutingForm.vue';
-import RepairStockBoardTable from '@core/Components/Order/RepairStockBoardTable.vue';
-import RepairStockBoardModal from '@core/Components/Order/RepairStockBoardModal.vue';
+import RepairOrderLinkModal from '@core/Components/Order/RepairOrderLinkModal.vue';
 import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
 import { toLinePayload } from '@core/Components/Config/routingLines';
 import { orderStatusLabel, orderStatusColor } from '@core/Components/Order/orderCodes';
@@ -169,7 +175,8 @@ import { woStatusLabel } from '@core/Components/Production/productionCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { qtyErrors } from '@core/Utils/lineQty';
-import { fmtNum, fmtQty, itemLabel, withSpec } from '@core/Utils/format';
+import { fmtNum, itemLabel, withSpec } from '@core/Utils/format';
+import { COLORS } from '@core/Utils/colors';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 
@@ -190,6 +197,12 @@ toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const processes = ref([]);
 const bulkDue  = ref('');
 const attachRef = ref(null);
+const TABS = [
+    { key: 'basic', label: '기본' },
+    { key: 'files', label: '첨부' },
+];
+const tab       = ref('basic');
+const fileCount = ref(0);
 
 const form = reactive({ sales_order_idx: props.orderIdx, order_no: '', order_date: '', partner_idx: '', order_name: '', manager_name: '', remark: '', status: 'CONFIRMED', lines: [] });
 
@@ -227,7 +240,6 @@ onMounted(async () => {
         partners.value  = fd.data.partners ?? [];
         if (show) fill(show.data.order);
         else form.order_date = fd.data.today;
-        if (!readonly.value) loadBoard();   // 현물 재고 표 ( 12-11 )
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '현물수정을 찾을 수 없습니다. 목록을 새로고침하세요.' : '현물수정 정보를 불러오지 못했습니다.';
     } finally {
@@ -249,73 +261,47 @@ function addLine(it) {
     form.lines.push({
         _key: ++keySeq, sales_order_line_idx: null,
         item_idx: it.item_idx, item_code: it.item_code, item_name: it.item_name, item_spec: it.spec, spec_unit: it.spec_unit,
-        repair: null, qty: '', unit_price: 0, due_date: bulkDue.value || '', remark: '',
+        linked_qty: 0, issued_qty: 0, qty: '', unit_price: 0, due_date: bulkDue.value || '', remark: '',
         locked: false, directed_qty: 0, shipped_qty: 0, work_orders: [], routing_lines: [], routing_dirty: true,
     });
     loadRouting(form.lines[form.lines.length - 1]);
 }
-// ---- 현물 재고 표 ( 12-11 ) — 최근 입고 순 10 개씩 [더 불러오기] · 고객사 거르기는 서버에서 ----
-const BOARD_PAGE   = 10;
-const board        = ref({ enabled: false, rows: [], total: 0, hasMore: false });
-const boardLoading = ref(false);
-const boardMore    = ref(false);
-const onlyPartner  = ref(false);
-// reset = 처음부터 / 아니면 다음 10 개
-async function loadBoard(reset = true) {
-    const flag = reset ? boardLoading : boardMore;
-    flag.value = true;
-    try {
-        const { data } = await window.axios.get(route('order.repair.stockBoard'), { params: {
-            order_idx: form.sales_order_idx || undefined,
-            partner_idx: onlyPartner.value && form.partner_idx ? form.partner_idx : undefined,
-            offset: reset ? 0 : board.value.rows.length, limit: BOARD_PAGE,
-        } });
-        board.value = { enabled: !!data.enabled, rows: reset ? (data.rows ?? []) : [...board.value.rows, ...(data.rows ?? [])], total: data.total ?? 0, hasMore: !!data.has_more };
-    } catch (e) {
-        if (reset) board.value = { enabled: false, rows: [], total: 0, hasMore: false };
-    } finally {
-        flag.value = false;
-    }
+// ---- 현물 연결 ( 12-15 ) — 미입고 / 일부 / 입고 완료 ( 수량은 입력 중인 값 기준 ) ----
+function linkState(l) {
+    const linked = num(l.linked_qty);
+    if (linked <= 1e-9) return 'NONE';
+    return linked < num(l.qty) - 1e-9 ? 'PART' : 'FULL';
 }
-watch(onlyPartner, () => loadBoard());
-watch(() => form.partner_idx, () => { if (onlyPartner.value) loadBoard(); });
-const isAdded  = (r) => form.lines.some(l => l.item_idx === r.item_idx);
-const thisNeed = (r) => Math.max(0, form.lines.filter(l => l.item_idx === r.item_idx).reduce((t, l) => t + num(l.qty), 0) - num(r.self_issued));
-const leftOf   = (r) => Math.round((num(r.qty) - num(r.reserved) - thisNeed(r)) * 1e6) / 1e6;
-const canPick  = (r) => r.item_in_use && !isAdded(r);
-const boardCalc = { isAdded, thisNeed, leftOf, canPick };   // 표( RepairStockBoardTable ) · 큰 창이 같이 쓴다
-// [크게 보기] — 검색 · 10 개씩 · 줄에 넣기 ( 12-11 · 서버에서 따로 불러온다 )
-function openBoard() {
-    modalStore.open(RepairStockBoardModal, {
-        modalTitle: '현물 재고',
-        calc: boardCalc, orderIdx: form.sales_order_idx || null,
-        partnerIdx: form.partner_idx, onlyPartner: onlyPartner.value,
-        onAdd: addRows,
-    }, { size: 'full' });   // 오른쪽 「선택한 것」 칸까지
-}
-// 줄에 넣기 — 품목 = 원래 품목 · 수량 = 남음( 0 이하면 비움 ) · 현물 재고는 바로 보이게
-function addRows(rows) {
-    rows.filter(canPick).forEach(r => {
-        const left = leftOf(r);
-        addLine({ item_idx: r.item_idx, item_code: r.item_code, item_name: r.item_name, spec: r.item_spec, spec_unit: r.spec_unit });
-        Object.assign(form.lines[form.lines.length - 1], {
-            qty: left > 0 ? left : '',
-            repair: { item_idx: r.repair_item_idx, item_code: r.repair_code, qty: r.qty },
-        });
-    });
+const LINK_LABEL = { NONE: '미입고', PART: '일부', FULL: '입고 완료' };
+const linkLabel  = (l) => LINK_LABEL[linkState(l)];
+const linkColor  = (l) => ({ NONE: COLORS.red600, PART: COLORS.amber600, FULL: COLORS.blue600 })[linkState(l)];
+const linkTip    = (l) => num(l.issued_qty) > 0 ? `연결 ${fmtNum(l.linked_qty)} 중 생산 출고 ${fmtNum(l.issued_qty)}` : '이 줄에 연결된 현물';
+
+// 줄 [연결] ( 12-15 · 수주 쪽에서 현물 입고 연결 ) — 저장된 줄 · 확정 · 열린 줄 · 쓰기 권한이면 연결 / 아니면 보기만
+const canLink = (l) => props.canWrite && form.status === 'CONFIRMED' && l.line_status === 'OPEN';
+function openLink(l, i) {
+    modalStore.open(RepairOrderLinkModal, {
+        orderLineIdx: l.sales_order_line_idx,
+        canWrite: canLink(l),
+        // 입력 중인 값은 두고 연결 수량만 바꾼다 · 목록도 새로고침
+        onChanged: async (fresh) => {
+            if (fresh) l.linked_qty = fresh.linked_qty;
+            try {
+                const { data } = await window.axios.get(route('order.repair.show', form.sales_order_idx));
+                const f = data.order.lines.find(x => x.sales_order_line_idx === l.sales_order_line_idx);
+                if (f) Object.assign(l, { linked_qty: f.linked_qty, issued_qty: f.issued_qty });
+                props.onSaved?.(data.order, []);
+            } catch (e) { /* 창 안 표시는 이미 바뀌었다 */ }
+        },
+        modalTitle: `현물 연결 [ ${form.order_no} #${i + 1} ${l.item_code} ]`,
+    }, { size: 'lg', closeOnClickOutside: false });
 }
 
-// 현물 재고가 이 현물수정의 같은 품목 수량 합보다 적다 ( 없으면 빨강 )
-function repairShort(l) {
-    const want = form.lines.filter(x => x.item_idx === l.item_idx).reduce((t, x) => t + num(x.qty), 0);
-    return !l.repair || (want > 0 && want > num(l.repair.qty));
-}
-// 처음 값 = 품목 공정( 원자재출고 빼고 ) + 현물 재고 — 못 불러오면 공정은 비어 있고 저장할 때 막힌다
+// 처음 값 = 품목 공정( 원자재출고 빼고 ) — 못 불러오면 공정은 비어 있고 저장할 때 막힌다
 async function loadRouting(line) {
     try {
         const { data } = await window.axios.get(route('order.repair.itemRouting', line.item_idx));
         if (!line.routing_lines.length) line.routing_lines = data.lines ?? [];
-        line.repair = data.repair ?? null;
     } catch (e) {
         errorMsg.value = `${line.item_code} : 품목 공정을 불러오지 못했습니다. [공정]에서 다시 불러오세요.`;
     }
@@ -383,7 +369,7 @@ function openWorkOrder(l, i) {
 async function save() {
     errorMsg.value = '';
     errors.value   = qtyErrors(form.lines);
-    if (Object.keys(errors.value).length) return;
+    if (Object.keys(errors.value).length) { tab.value = 'basic'; return; }
     saving.value = true;
     try {
         const { data } = await window.axios.post(route('order.repair.save'), {
@@ -411,6 +397,7 @@ async function save() {
         const status = e.response?.status;
         if (status === 422) {
             errors.value = e.response.data.errors ?? {};
+            tab.value    = 'basic';
             const shown = /^(order_date|partner_idx|order_name|manager_name|remark|lines|lines\.\d+\.(qty|unit_price|due_date|remark|routing_lines.*))$/;
             errorMsg.value = Object.entries(errors.value).filter(([k]) => !shown.test(k)).flatMap(([, v]) => v).join('\n');
         } else {

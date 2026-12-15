@@ -246,7 +246,7 @@ class OpResultController extends Controller {
             'status'         => $wo->status,
             'received_qty'   => $this->results->receivedQty($wo),
             'complete_all'   => $this->results->completeAllState($wo, $ops),   // [모든 공정 완료] ( 11-12 )
-            'repair'         => $this->repairState($wo),                         // [현물 전환] ( 12-09 )
+            'repair'         => $this->repairState($wo, $ops),                   // [현물 전환] ( 12-09 · 12-15 공정별 )
             'ops'            => $rows,
             // BOM 에 자재가 없는 지시도 [출고] 창을 열 수 있게 ( BOM 외 자재 추가 · 11-13 )
             'extra_allowed'  => app(\MesCore\Production\Services\MaterialIssueService::class)->extraAllowed(),
@@ -594,29 +594,33 @@ class OpResultController extends Controller {
         return response()->json(['message' => 'Success']);
     }
 
-    // [현물 전환] ( 12-09 · 현물수정 공정 중 전환 ) — 진행 중 지시를 멈추고( 완료 ) 남은 수량을 현물품으로 입고 · 처리는 RepairStockService ( 현물수정관리와 같다 )
+    // [현물 전환] ( 12-09 · 현물수정 공정 중 전환 ) — 처리는 RepairStockService ( 12-15 : 공정별 수량 ops )
     //   공정실적 권한으로 받는다 · 취소는 현물수정관리 [현물 입고] 탭에서만
     public function repairWip(Request $request, RepairStockService $repairs) {
         $v = $request->validate([
-            'work_order_idx' => 'required|integer',
-            'qty'            => 'required|numeric|gt:0|max:9999999999',
+            'work_order_idx'          => 'required|integer',
+            'ops'                     => 'required|array|min:1|max:100',
+            'ops.*.work_order_op_idx' => 'required|integer',
+            'ops.*.qty'               => 'nullable|numeric|min:0|max:9999999999',
             'warehouse_idx'  => 'required|integer',
             'occurred_at'    => 'required|date',
             'remark'         => 'nullable|string|max:200',
-        ], ['warehouse_idx.required' => '받을 창고를 고르세요.'], ['qty' => '수량', 'occurred_at' => '입고 일시', 'remark' => '사유']);
+        ], ['warehouse_idx.required' => '받을 창고를 고르세요.'], ['ops.*.qty' => '전환 수량', 'occurred_at' => '입고 일시', 'remark' => '사유']);
 
         [$txn, $warnings] = $repairs->receive(['mode' => 'WIP'] + $v);
         return response()->json(['txn_no' => $txn->txn_no, 'warnings' => $warnings]);
     }
 
-    // [현물 전환] 버튼 상태 — can : 기능 켜짐 · 진행 · 제품( 현물품 아님 ) · 남은 수량 > 0 / txn_no : 이미 현물 전환으로 완료된 지시
-    private function repairState(WorkOrder $wo): array {
+    // [현물 전환] 버튼 상태 — can : 기능 켜짐 · 진행 · 제품( 현물품 아님 ) · 남은 수량 > 0 · 전환 가능한 공정이 있음
+    //   txn_no : 현물 전환으로 완료된 지시 / ops : 공정별 전환 가능 ( 12-15 ) · left_qty = 지시 − 이미 전환 − 제품 입고
+    private function repairState(WorkOrder $wo, $ops): array {
         $txnNo = $this->results->repairTxnNo($wo);
-        $left  = round(max(0, $wo->planQty() - $this->results->receivedQty($wo)), 6);   // 12-14 : 이미 현물 전환한 수량은 뺀다
-        $can   = !$txnNo && $wo->status === 'RUN' && $left > 0
+        $left  = round(max(0, $wo->planQty() - $this->results->receivedQty($wo)), 6);
+        $rows  = $this->results->repairOps($wo, $ops);
+        $can   = $wo->status === 'RUN' && $left > 0 && collect($rows)->contains(fn ($r) => $r['available'] > 0)
             && $wo->item?->item_type === 'PRODUCT' && $wo->item?->item_kind !== 'REPAIR'
             && app(RepairItemService::class)->enabled();
-        return ['can' => $can, 'left_qty' => $left, 'txn_no' => $txnNo];
+        return ['can' => $can, 'left_qty' => $left, 'txn_no' => $txnNo, 'ops' => $rows];
     }
 
     public function cancelLineDone(Request $request) {

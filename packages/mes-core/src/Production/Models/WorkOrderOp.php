@@ -22,12 +22,13 @@ class WorkOrderOp extends Model {
     protected $fillable = [
         'work_order_idx', 'seq', 'process_idx', 'routing_line_idx', 'equipment_idx', 'worker_idx',
         'cycle_time_sec', 'start_date', 'due_date', 'insp_first', 'insp_middle', 'insp_last',
-        'pre_approve_min', 'pre_approved_by_design', 'status', 'started_at', 'done_at', 'qty', 'short_qty', 'short_reason', 'remark',
+        'pre_approve_min', 'pre_approved_by_design', 'status', 'started_at', 'done_at', 'qty', 'repair_qty', 'short_qty', 'short_reason', 'remark',
     ];
 
     protected $attributes = [
-        'status' => 'WAIT',
-        'qty'    => 0,
+        'status'     => 'WAIT',
+        'qty'        => 0,
+        'repair_qty' => 0,   // 공정 중 현물 전환 수량 ( 12-15 · 다음 공정 한도에서 뺀다 )
     ];
 
     protected function casts(): array {
@@ -36,6 +37,7 @@ class WorkOrderOp extends Model {
             'start_date'     => 'date:Y-m-d',   // 공정 시작 기한 ( 계획 · 11-27 )
             'due_date'       => 'date:Y-m-d',
             'qty'            => 'decimal:6',
+            'repair_qty'     => 'decimal:6',
             'short_qty'      => 'decimal:6',
             'started_at'     => 'datetime',
             'done_at'        => 'datetime',

@@ -2,10 +2,11 @@
      - 생산완료품 : 창고에 있는 제품 재고( LOT · 창고 )를 골라 → 그 수량만큼 빼고 현물품( 품번-RP )으로 넣는다 · 현물 LOT 은 원래 LOT 을 부모로
      - 출하품 : 돌아온 물건 — 품목 · 수량 · 받을 창고만 넣어 현물품으로 입고 ( 원래 출하와 잇지 않는다 )
        고객사 · 품목 · [출하품 보기]( 12-11 · 큰 창 RepairShippedPickModal ) : 출하 완료된 줄 참고 — 고르면 품목 · 고객사만 채운다
-     - 공정 중 ( 5단계 ) : 진행 중 작업지시를 골라 → 남은 수량 중 일부 · 전부를 현물품으로 입고 · 이미 입고된 제품은 그대로 · 저장 전에 한 번 더 묻는다
-       12-14 : 일부만 넘기면 지시는 계속 진행 ( 넣은 수량만 지시 · 수주 줄에서 빠짐 ) · 남은 수량을 다 넘기면 지시 완료
+     - 공정 중은 여기서 하지 않는다 ( 12-15 · 2차 — 공정실적 작업지시 창 [현물 전환]으로만 )
+     - 현물수정 수주 연결 ( 선택 · 12-15 ) : 품목이 정해지면 그 품목의 열린 현물수정 수주 줄을 보여 준다 — 누르면 고름 · 다시 누르면 뺌
+       연결 수량 = min( 입고 수량 , 수주 줄 남은 수량 ) · 고르지 않으면 미연결 입고 ( 나중에 목록의 [연결] )
      - 현물품은 그 품목을 처음 현물로 넣을 때 자동으로 만든다
-     - 재고 · 작업지시 표 = PickTable ( 12-11 ) -->
+     - 재고 · 수주 줄 표 = PickTable ( 12-11 ) -->
 <template>
     <div class="mt-3 text-[13px] flex flex-col min-h-0"><!-- lg 창에 맞게 글자 · 표 줄임 ( 12-11 ) -->
 
@@ -34,22 +35,7 @@
                 </div>
             </section>
 
-            <!-- 공정 중 : 진행 중 작업지시 고르기 -->
-            <section v-if="form.mode === 'WIP'">
-                <div class="flex items-center gap-2 mb-1.5">
-                    <span class="text-xs font-semibold text-gray-500">진행 중 작업지시 <span class="text-red-500">*</span></span>
-                    <div class="flex-1"></div>
-                    <BaseInput v-model="woKw" class="w-48" placeholder="지시번호 · 품번 · 품명" @keydown.enter.prevent="loadWos" />
-                    <BaseButton size="sm" variant="secondary" :disabled="woLoading" @click="loadWos">조회</BaseButton>
-                </div>
-                <FieldError :error="errors.work_order_idx" :mark="false" />
-                <div class="border rounded max-h-64 overflow-auto">
-                    <PickTable :columns="WO_COLUMNS" :rows="woLoading ? [] : wos" row-key="work_order_idx" :loading="woLoading" min-width="min-w-[800px]"
-                        :active-key="form.work_order_idx ? Number(form.work_order_idx) : null" empty-text="진행 중인 제품 작업지시가 없습니다." @row-click="pickWo" />
-                </div>
-            </section>
-
-            <!-- 생산완료품 · 공정 중 : 고른 것 | 수량 | 창고 | 입고일 한 줄 ( 12-11 ) -->
+            <!-- 생산완료품 : 고른 것 | 수량 | 창고 | 입고일 한 줄 ( 12-11 ) -->
             <div class="grid gap-x-4 gap-y-3" :class="form.mode === 'SHIPPED' ? 'grid-cols-3' : 'grid-cols-[minmax(0,1fr)_6rem_9rem_9rem]'">
                 <!-- 출하품 : 고객사 · 품목 · [출하품 보기]( 큰 창 · 12-11 ) -->
                 <template v-if="form.mode === 'SHIPPED'">
@@ -63,11 +49,8 @@
                         </div>
                     </FormField>
                 </template>
-                <FormField v-else-if="form.mode === 'STOCK'" label="고른 재고">
+                <FormField v-else label="고른 재고">
                     <p class="h-[30px] flex items-center truncate" :class="picked ? 'text-gray-700' : 'text-gray-400'" :title="pickedText">{{ pickedText || '위 목록에서 고르세요' }}</p>
-                </FormField>
-                <FormField v-else label="고른 작업지시">
-                    <p class="h-[30px] flex items-center truncate" :class="pickedWo ? 'text-gray-700' : 'text-gray-400'">{{ pickedWo ? `${pickedWo.wo_no} · ${pickedWo.item_code}` : '위 목록에서 고르세요' }}</p>
                 </FormField>
 
                 <FormField label="수량" required :error="errors.qty">
@@ -84,7 +67,22 @@
                 </FormField>
             </div>
 
+            <!-- 현물수정 수주 연결 ( 선택 · 12-15 ) -->
+            <section>
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="text-xs font-semibold text-gray-500">현물수정 수주 연결 <span class="font-normal text-gray-400">( 선택 — 고르지 않으면 미연결로 입고 · 나중에 목록의 [연결] )</span></span>
+                    <div class="flex-1"></div>
+                    <BaseButton v-if="orderLine" size="sm" variant="secondary" @click="form.sales_order_line_idx = null">연결 안 함</BaseButton>
+                </div>
+                <FieldError :error="errors.sales_order_line_idx" :mark="false" />
+                <div class="border rounded max-h-40 overflow-auto">
+                    <PickTable :columns="ORDER_COLUMNS" :rows="baseItemIdx && !olLoading ? orderLines : []" row-key="sales_order_line_idx" :loading="olLoading" min-width="min-w-[700px]"
+                        :active-key="form.sales_order_line_idx" :empty-text="baseItemIdx ? '이 품목의 열린 현물수정 수주가 없습니다.' : '품목을 먼저 고르세요.'" @row-click="pickOrderLine" />
+                </div>
+            </section>
+
             <p class="text-xs text-blue-700">{{ resultText }}</p>
+            <p v-if="partnerDiff" class="text-xs text-amber-700">⚠ 입고 고객사와 수주 고객사( {{ orderLine.partner_name }} )가 다릅니다. ( 저장은 됩니다 )</p>
 
         </div>
 
@@ -96,7 +94,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -108,7 +106,6 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import { todayYmd } from '@core/Utils/calendar';
-import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, withSpec } from '@core/Utils/format';
 import { useModalStore } from '@core/Stores/modalStore';
 import RepairShippedPickModal from '@core/Components/Order/RepairShippedPickModal.vue';
@@ -124,12 +121,10 @@ const modalStore = useModalStore();
 const MODES = [
     { value: 'STOCK',   label: '생산완료품 ( 창고 재고 )' },
     { value: 'SHIPPED', label: '출하품 ( 돌아온 물건 )' },
-    { value: 'WIP',     label: '공정 중 ( 진행 중 작업지시 )' },
 ];
 const MODE_HINT = {
     STOCK:   '창고에 있는 제품을 현물품으로 바꿉니다. ( 제품 재고는 줄어듭니다 )',
     SHIPPED: '고객에게서 돌아온 물건을 현물품으로 받습니다. ( 원래 출하와 잇지 않습니다 )',
-    WIP:     '진행 중인 작업지시의 남은 물건 중 넣은 수량만 현물품으로 받습니다. 남은 수량을 다 넘기면 지시가 완료되고, 아니면 계속 진행합니다.',
 };
 const ITEM_REMOTE = { types: ['PRODUCT'], use: 'SALE' };
 
@@ -142,16 +137,13 @@ const LOT_COLUMNS = [
     { key: 'qty', label: '재고', width: 'w-20', align: 'right', format: r => fmtQty(r.qty, r.spec_unit) },
     { key: 'in_at', label: '입고일', width: 'w-20', align: 'center', cellClass: 'text-gray-500' },
 ];
-const WO_COLUMNS = [
-    { key: 'wo_no', label: '작업지시', width: 'w-32' },
-    { key: 'item_code', label: '품번' },
-    { key: 'item_name', label: '품명', format: r => withSpec(r.item_name, r.item_spec) },
-    { key: 'target_qty', label: '지시', width: 'w-24', align: 'right', format: r => fmtNum(r.target_qty) },
-    { key: 'received_qty', label: '생산입고', width: 'w-24', align: 'right', format: r => fmtNum(r.received_qty), cellClass: 'text-gray-500' },
-    { key: 'repair_qty', label: '현물 전환', width: 'w-20', align: 'right', format: r => (r.repair_qty > 0 ? fmtNum(r.repair_qty) : '-'), cellClass: 'text-gray-500' },   // 12-14 : 이미 넘긴 수량
-    { key: 'left_qty', label: '남은 수량', width: 'w-24', align: 'right', format: r => fmtQty(r.left_qty, r.spec_unit), cellClass: 'font-medium' },
-    { key: 'ops', label: '공정', width: 'w-14', align: 'center', format: r => `${r.ops_done} / ${r.ops_total}`, cellClass: 'text-gray-500' },
-    { key: 'due_date', label: '기한', width: 'w-20', align: 'center', cellClass: 'text-gray-500' },
+const ORDER_COLUMNS = [
+    { key: 'order_no', label: '수주번호', width: 'w-32' },
+    { key: 'partner_name', label: '고객사', cellClass: r => (form.mode === 'SHIPPED' && form.partner_idx && r.partner_idx !== Number(form.partner_idx) ? 'text-amber-700' : '') },
+    { key: 'due_date', label: '납기', width: 'w-24', align: 'center', cellClass: 'text-gray-500' },
+    { key: 'qty', label: '수주', width: 'w-20', align: 'right', format: r => fmtNum(r.qty) },
+    { key: 'linked_qty', label: '연결', width: 'w-20', align: 'right', format: r => (r.linked_qty > 0 ? fmtNum(r.linked_qty) : '-'), cellClass: 'text-gray-500' },
+    { key: 'left_qty', label: '남은', width: 'w-24', align: 'right', format: r => fmtQty(r.left_qty, r.spec_unit), cellClass: 'font-medium' },
 ];
 
 const saving   = ref(false);
@@ -162,7 +154,7 @@ const warehouses = ref([]);
 const partners   = ref([]);
 const partnerOptions = computed(() => [{ value: '', label: '( 선택 안 함 )' }, ...partners.value.map(p => ({ value: p.partner_idx, label: p.partner_name }))]);
 
-const form = reactive({ mode: 'STOCK', stock_balance_idx: null, work_order_idx: null, item_idx: '', partner_idx: '', qty: '', warehouse_idx: '', date: todayYmd(), remark: '' });
+const form = reactive({ mode: 'STOCK', stock_balance_idx: null, sales_order_line_idx: null, item_idx: '', partner_idx: '', qty: '', warehouse_idx: '', date: todayYmd(), remark: '' });
 
 // ---- 생산완료품 : 재고 ----
 const lots       = ref([]);
@@ -187,26 +179,35 @@ function pickLot(r) {
     form.qty = r.qty;
 }
 
-// ---- 공정 중 : 진행 중 작업지시 ----
-const wos       = ref([]);
-const woKw      = ref('');
-const woLoading = ref(false);
-const pickedWo  = computed(() => wos.value.find(r => r.work_order_idx === Number(form.work_order_idx)) ?? null);
-async function loadWos() {
-    woLoading.value = true;
+// ---- 현물수정 수주 연결 ( 선택 · 12-15 ) — 품목( 원래 품목 )이 정해지면 그 품목의 열린 수주 줄 ----
+const orderLines = ref([]);
+const olLoading  = ref(false);
+const baseItemIdx = computed(() => Number(form.mode === 'STOCK' ? picked.value?.item_idx : form.item_idx) || null);
+const orderLine   = computed(() => orderLines.value.find(r => r.sales_order_line_idx === form.sales_order_line_idx) ?? null);
+const partnerDiff = computed(() => form.mode === 'SHIPPED' && !!orderLine.value && !!form.partner_idx && orderLine.value.partner_idx !== Number(form.partner_idx));
+let olSeq = 0;
+async function loadOrderLines() {
+    const itemIdx = baseItemIdx.value;
+    const seq = ++olSeq;
+    if (!itemIdx) { orderLines.value = []; return; }
+    olLoading.value = true;
     try {
-        wos.value = (await window.axios.get(route('order.repair.stock.workOrders'), { params: { keyword: woKw.value || undefined } })).data.rows ?? [];
+        const rows = (await window.axios.get(route('order.repair.stock.orderLines'), { params: { item_idx: itemIdx } })).data.rows ?? [];
+        if (seq === olSeq) orderLines.value = rows;
     } catch (e) {
-        wos.value = [];
-        errorMsg.value = '작업지시를 불러오지 못했습니다.';
+        if (seq === olSeq) orderLines.value = [];
+        errorMsg.value = '현물수정 수주를 불러오지 못했습니다.';
     } finally {
-        woLoading.value = false;
+        if (seq === olSeq) olLoading.value = false;
     }
 }
-function pickWo(r) {
-    form.work_order_idx = r.work_order_idx;
-    form.qty = r.left_qty;
+watch(baseItemIdx, () => { form.sales_order_line_idx = null; loadOrderLines(); });
+function pickOrderLine(r) {
+    // 담은 줄 다시 누르면 뺀다
+    form.sales_order_line_idx = form.sales_order_line_idx === r.sales_order_line_idx ? null : r.sales_order_line_idx;
+    if (form.sales_order_line_idx && form.mode === 'SHIPPED' && !form.partner_idx) form.partner_idx = r.partner_idx;   // 고객사가 비어 있으면 수주 고객사로
 }
+const linkQty = computed(() => orderLine.value ? Math.min(Number(form.qty) || 0, orderLine.value.left_qty) : 0);
 
 // ---- 출하품 : [출하품 보기] — 큰 창에서 고르면 품목 · 고객사만 채운다 ----
 const pickedItem = ref(null);
@@ -228,27 +229,22 @@ function setMode(m) {
     form.qty = '';             // 앞 구분에서 넣은 수량 · 창고는 넘기지 않는다
     form.warehouse_idx = '';
     form.stock_balance_idx = null;
-    form.work_order_idx = null;
-    if (m === 'WIP' && !wos.value.length) loadWos();
+    form.sales_order_line_idx = null;
     errors.value = {};
     errorMsg.value = '';
 }
 
-// 공정 중 : 남은 수량을 다 넘기는가 ( 12-14 · 다 넘기면 지시 완료 · 아니면 계속 진행 )
-const wipRest = computed(() => Math.max(0, Number(pickedWo.value?.left_qty ?? 0) - (Number(form.qty) || 0)));
-const wipAll  = computed(() => (Number(form.qty) || 0) > 0 && wipRest.value <= 1e-9);
-
 // 무엇이 되는지 한 줄
 const resultText = computed(() => {
-    const code = form.mode === 'STOCK' ? picked.value?.item_code : form.mode === 'WIP' ? pickedWo.value?.item_code : pickedItem.value?.item_code;
+    const code = form.mode === 'STOCK' ? picked.value?.item_code : pickedItem.value?.item_code;
     if (!code) return '현물품( 품번-RP )으로 입고합니다. 그 품목을 처음 현물로 넣으면 현물품을 자동으로 만듭니다.';
     const qty = Number(form.qty) > 0 ? ` ${fmtNum(form.qty)}` : '';
-    if (form.mode === 'WIP') return wipAll.value
-        ? `${pickedWo.value.wo_no} 의 남은${qty} 을 모두 현물품 ${code}-RP 로 입고하고 지시를 완료합니다. ( 입고 취소하면 지시를 다시 엽니다 )`
-        : `${pickedWo.value.wo_no} 에서${qty} 을 현물품 ${code}-RP 로 입고합니다. 지시는 계속 진행합니다. ( 남은 ${fmtNum(wipRest.value)} 생산 )`;
-    return form.mode === 'STOCK'
+    const base = form.mode === 'STOCK'
         ? `${code}${qty} 을 재고에서 빼고 → 현물품 ${code}-RP 로 입고합니다. ( 현물 LOT 은 원래 LOT 에 이어집니다 )`
         : `→ 현물품 ${code}-RP${qty} 을 입고합니다.`;
+    if (!orderLine.value) return base;
+    const rest = (Number(form.qty) || 0) - linkQty.value;
+    return `${base} ${orderLine.value.order_no} 에 ${fmtNum(linkQty.value)} 연결${rest > 1e-9 ? ` · 남은 ${fmtNum(rest)} 은 미연결` : ''}.`;
 });
 
 // 시각 = 고른 날 + 지금 시:분 ( 같은 날 다른 입고와 순서가 뒤집히지 않게 )
@@ -261,19 +257,13 @@ function occurredAt() {
 async function save() {
     errorMsg.value = '';
     errors.value   = {};
-    if (form.mode === 'WIP' && pickedWo.value) {
-        const ok = await showAlert('공정 중 전환', wipAll.value
-            ? `${pickedWo.value.wo_no} 의 남은 ${fmtNum(form.qty)} 을 모두 현물품으로 입고합니다.\n작업지시와 남은 공정은 완료로 바뀝니다. ( 입고 취소하면 다시 열립니다 )`
-            : `${pickedWo.value.wo_no} 에서 ${fmtNum(form.qty)} 을 현물품으로 입고합니다.\n작업지시는 계속 진행합니다. ( 남은 ${fmtNum(wipRest.value)} 생산 )`, 'warning', 'confirm');
-        if (!ok.isConfirmed) return;
-    }
     saving.value   = true;
     try {
         const stock = form.mode === 'STOCK';
         const { data } = await window.axios.post(route('order.repair.stock.save'), {
             mode:              form.mode,
             stock_balance_idx: stock ? form.stock_balance_idx : null,
-            work_order_idx:    form.mode === 'WIP' ? form.work_order_idx : null,
+            sales_order_line_idx: form.sales_order_line_idx || null,
             item_idx:          form.mode === 'SHIPPED' ? (form.item_idx || null) : null,
             partner_idx:       form.mode === 'SHIPPED' ? (form.partner_idx || null) : null,
             qty:               form.qty,
@@ -287,7 +277,7 @@ async function save() {
         const status = e.response?.status;
         if (status === 422) {
             errors.value = e.response.data.errors ?? {};
-            const shown = ['stock_balance_idx', 'work_order_idx', 'item_idx', 'partner_idx', 'qty', 'warehouse_idx', 'occurred_at', 'remark'];
+            const shown = ['stock_balance_idx', 'sales_order_line_idx', 'item_idx', 'partner_idx', 'qty', 'warehouse_idx', 'occurred_at', 'remark'];
             errorMsg.value = Object.entries(errors.value).filter(([k]) => !shown.includes(k)).flatMap(([, v]) => v).join('\n');
         } else {
             errorMsg.value = status === 403 ? '권한이 없습니다.' : '입고에 실패했습니다.';

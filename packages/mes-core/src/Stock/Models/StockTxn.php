@@ -45,7 +45,8 @@ class StockTxn extends Model {
     protected $fillable = ['txn_no', 'txn_type', 'occurred_at', 'recorded_at', 'partner_idx', 'status', 'remark',
         'subcon_order_line_idx', 'subcon_issue_idx',
         'inspection_idx',
-        'repair_work_order_idx'];   // 현물 입고 · 공정 중 전환으로 멈춘 작업지시 ( 12-09 )   // 검사 불량 폐기의 검사 ( 12-03 )   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
+        'repair_work_order_idx',
+        'repair_run_idx'];   // 현물 자동 출고를 만든 실적 ( 12-15 )   // 현물 입고 · 공정 중 전환으로 멈춘 작업지시 ( 12-09 )   // 검사 불량 폐기의 검사 ( 12-03 )   // 외주 건으로 보낸 자재 출고 ( 11-23 · 출고관리 [외주] )
 
     protected function casts(): array {
         return [

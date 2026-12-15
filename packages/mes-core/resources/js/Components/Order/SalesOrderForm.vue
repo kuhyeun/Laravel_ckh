@@ -116,12 +116,12 @@
                             <thead class="bg-gray-50 text-gray-500">
                                 <tr>
                                     <th class="px-2 py-1.5">#</th>
-                                    <th class="px-2 py-1.5 text-left">품목 *</th>
-                                    <th class="px-2 py-1.5 text-right">수량 *</th>
+                                    <th class="px-2 py-1.5 text-left">품목 <span class="text-red-500">*</span></th>
+                                    <th class="px-2 py-1.5 text-right">수량 <span class="text-red-500">*</span></th>
                                     <th class="px-2 py-1.5">단위</th>
                                     <th class="px-2 py-1.5 text-right">단가</th>
                                     <th class="px-2 py-1.5 text-right">금액</th>
-                                    <th class="px-2 py-1.5">납품일 *</th>
+                                    <th class="px-2 py-1.5">납품일 <span class="text-red-500">*</span></th>
                                     <th class="px-2 py-1.5">공정</th>
                                     <th class="px-2 py-1.5">자재</th>
                                     <th class="px-2 py-1.5">도면</th>

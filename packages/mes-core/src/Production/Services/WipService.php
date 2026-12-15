@@ -20,12 +20,13 @@ use MesCore\Production\Models\WorkOrderOpRun;
  *   수량을 쌓지 않는 공정( 원자재출고 · 검사 )은 재공이 생기지 않는다 → 앞 공정을 찾을 때 건너뛴다
  *   외주 공정 : 출고 때 앞 공정 − ( 외주 출고 ) · 입고 완료 때 외주 공정 + ( 합격분 실적 )
  *   실적 취소 : 지우지 않고 반대 줄( is_reversal = Y · 수량 부호 반대 )을 더한다
+ *   공정 중 현물 전환 ( 12-15 ) : REPAIR 그 공정 −수량 · repair_line_idx = 현물 입고 줄 / 취소하면 반대 줄
  *   ( 지시 × 공정 ) 의 합계가 그 공정에 남은 반제품 — 화면은 이력만 ( 11-05 )
  */
 class WipService {
     use \MesCore\Support\FormatsQty;   // str() · num() ( 코드 검사 C-1 )
 
-    public const KINDS = ['MAKE' => '생산', 'FEED' => '다음 공정 투입'];
+    public const KINDS = ['MAKE' => '생산', 'FEED' => '다음 공정 투입', 'REPAIR' => '현물 전환'];   // REPAIR : 공정 중 현물 전환 ( 그 공정 − · 12-15 )
 
     // 실적 입력 직후 ( OpResultService::addRun 트랜잭션 안 )
     public function recordRun(WorkOrder $wo, Collection $ops, WorkOrderOp $op, WorkOrderOpRun $run): void {
@@ -104,6 +105,43 @@ class WipService {
             'occurred_at'       => now(),
             'operator_idx'      => $l->operator_idx,
         ])->all());
+    }
+
+    // 공정 중 현물 전환 ( 12-15 ) : 그 공정 − ( 현물 입고 줄 하나 = 공정 하나 )
+    public function recordRepair(WorkOrder $wo, WorkOrderOp $op, int $lineIdx, float $qty, \Carbon\Carbon $at): void {
+        $this->insert([[
+            'work_order_idx'    => $wo->work_order_idx,
+            'work_order_op_idx' => $op->work_order_op_idx,
+            'item_idx'          => $wo->item_idx,
+            'run_idx'           => null,
+            'repair_line_idx'   => $lineIdx,
+            'kind'              => 'REPAIR',
+            'is_reversal'       => 'N',
+            'qty'               => $this->str(-$qty),
+            'to_op_idx'         => null,
+            'occurred_at'       => $at,
+            'operator_idx'      => Auth::id(),
+        ]]);
+    }
+
+    // 현물 전환 취소 : 그 입고 줄들의 반대 줄 — 되돌린 줄( 공정 · 수량 )을 돌려준다
+    /** @return Collection 원래 줄 ( work_order_op_idx · qty( − ) ) */
+    public function reverseRepair(array $lineIdxs): Collection {
+        $lines = DB::table('wip_txn')->whereIn('repair_line_idx', $lineIdxs ?: [0])->where('kind', 'REPAIR')->where('is_reversal', 'N')->get();
+        $this->insert($lines->map(fn ($l) => [
+            'work_order_idx'    => $l->work_order_idx,
+            'work_order_op_idx' => $l->work_order_op_idx,
+            'item_idx'          => $l->item_idx,
+            'run_idx'           => null,
+            'repair_line_idx'   => $l->repair_line_idx,
+            'kind'              => 'REPAIR',
+            'is_reversal'       => 'Y',
+            'qty'               => $this->str(-(float) $l->qty),
+            'to_op_idx'         => null,
+            'occurred_at'       => now(),
+            'operator_idx'      => Auth::id(),
+        ])->all());
+        return $lines;
     }
 
     // 바로 앞의 수량 공정 ( 원자재출고 · 검사 공정은 건너뛴다 )

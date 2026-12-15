@@ -28,7 +28,7 @@
                     <BaseButton size="sm" variant="primary" :disabled="busy" title="실적이 지시 수량을 채운 작업지시의 남은 공정을 순서대로 한 번에 완료합니다" @click="completeAll">모든 공정 완료 ( {{ line.complete_all.open }} )</BaseButton>
                 </template>
                 <!-- 현물 전환 ( 12-09 ) — 진행 중 지시를 멈추고 남은 수량을 현물품으로 · 취소는 현물수정관리 [현물 입고] -->
-                <BaseButton v-if="canWrite && line.repair?.can" size="sm" variant="secondary" :disabled="busy" title="이 작업지시를 멈추고( 완료 ) 남은 수량을 현물품으로 입고합니다" @click="openRepairWip">현물 전환</BaseButton>
+                <BaseButton v-if="canWrite && line.repair?.can" size="sm" variant="secondary" :disabled="busy" title="공정별 재공 중 일부 · 전부를 현물품으로 입고합니다 ( 남은 수량을 다 넘기면 지시 완료 )" @click="openRepairWip">현물 전환</BaseButton>
                 <span v-if="line.repair?.txn_no" class="text-xs text-amber-700" title="되돌리려면 현물수정관리 [현물 입고] 탭에서 입고 취소">현물 전환 {{ line.repair.txn_no }}</span>
                 <BaseButton v-else-if="canDelete && line.status === 'DONE'" size="sm" variant="danger" :disabled="busy" @click="cancelLineDone">완료 취소 ( 제품 입고 되돌림 )</BaseButton>
             </div>

@@ -35,6 +35,8 @@ class OpSessionService {
             if ($block = app(OpResultService::class)->workBlock($ops, $ops->firstWhere('work_order_op_idx', $op->work_order_op_idx))) {
                 throw ValidationException::withMessages(['op' => [$block]]);
             }
+            // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정은 연결된 현물이 있어야 시작
+            app(RepairIssueService::class)->assertCanStart(\MesCore\Production\Models\WorkOrder::find($op->work_order_idx), $ops, $ops->firstWhere('work_order_op_idx', $op->work_order_op_idx));
             $at = !empty($d['started_at']) ? Carbon::parse($d['started_at']) : now();
             $dup = DB::table('work_order_op_session')->where('work_order_op_idx', $op->work_order_op_idx)->where('status', 'OPEN')
                 ->where('operator_idx', $d['operator_idx'])

@@ -10,6 +10,7 @@ use MesCore\Config\Models\Item;
 use MesCore\Config\Models\Process;
 use MesCore\Config\Services\BomService;
 use MesCore\Config\Services\RoutingService;
+use MesCore\Order\Models\RepairLink;
 use MesCore\Order\Models\SalesOrder;
 use MesCore\Order\Models\SalesOrderLine;
 
@@ -18,12 +19,14 @@ use MesCore\Order\Models\SalesOrderLine;
  *   ( 재설계 3단계 · 12-09 : 원래 출하 줄에서 고르던 것을 품목 · 고객사 직접 입력으로 — 원래 수주 · 출하와 잇지 않는다 )
  *   고객사 : 사용 중 고객사 · 작업지시 · 출하가 생기면 못 바꿈
  *   줄    : 만들 품목 A ( 사용 중 제품 · 현물품 아님 ) · 도면은 그 품목 최신
- *   수량  : 현물 재고( A-RP · 현물 입고 탭 )보다 많거나 현물 입고가 없으면 경고만 ( 막지 않는다 )
+ *   수량  : 현물 재고는 보지 않는다 ( 12-15 · 2차 — 수주를 먼저 등록하고 현물은 나중에 들어와 현물 입고 탭 [연결]로 붙는다 )
+ *           연결된 현물 수량( repair_link ) 아래로 줄일 수 없다 · 연결이 있는 줄은 지울 수 없다 ( 먼저 연결 해제 )
  *   「현물수정 사용」( feature.repair ) 이 꺼져 있으면 저장을 막는다
  *   공정  : 품목 공정에서 원자재출고를 뺀 것이 처음 값 · 하나 이상
  *   자재  : 현물품( A-RP ) 1:1 한 줄 ( 4단계 · 12-09 ) — 작업지시가 수주 자재를 복사해 가고 자재출고에서 현물 LOT 을 출고한다
  *           LOT 추적 : 원래 LOT → 현물 LOT( 현물 입고 · parent ) → 이 지시에 투입 → 수정 LOT · 다른 자재는 출고관리 「BOM 외 자재」로
- *   재고  : 돌아온 물건 · 바꿀 제품은 현물 입고 탭에서 현물품으로 넣는다 ( 수정 생산이 끝나면 A 새 LOT 로 들어온다 )
+ *   재고  : 돌아온 물건 · 바꿀 제품은 현물 입고 탭에서 현물품으로 넣고 이 수주 줄에 연결한다 ( 수정 생산이 끝나면 A 새 LOT 로 들어온다 )
+ *   삭제 : 연결된 현물이 있으면 막는다 · 마감 : 아직 생산에 출고되지 않은 연결이 있으면 막는다 ( 그 현물이 닫힌 수주에 묶인다 )
  */
 class RepairOrderService {
     use \MesCore\Support\FormatsQty, \MesCore\Support\OrderHeaderActions;
@@ -129,8 +132,7 @@ class RepairOrderService {
     private function assertLines(array $rows, SalesOrder $order, Collection $existing, Collection $items, string $orderDate, array &$warnings): void {
         $errors = [];
         $keep   = [];
-        $stock  = $this->repairItems->stockOf($items->keys()->all());
-        $want   = [];   // 원래 품목 → 이 현물수정에 넣은 수량 ( 현물 재고 경고 )
+        $links  = RepairLink::sumsByOrderLine($existing->keys()->all());   // 줄별 연결된 현물 ( 12-15 )
 
         foreach ($rows as $i => $row) {
             $itemIdx = (int) $row['item_idx'];
@@ -152,7 +154,10 @@ class RepairOrderService {
             if ($old && (float) $row['qty'] < min($min, (float) $old->qty) - self::EPS) {
                 $errors["lines.{$i}.qty"] = ['작업지시 · 생산 · 출하된 수량( ' . $this->num($min) . ' )보다 줄일 수 없습니다.'];
             }
-            $want[$itemIdx] = ($want[$itemIdx] ?? 0) + (float) $row['qty'];
+            $linked = $old ? ($links[$old->sales_order_line_idx]['qty'] ?? 0) : 0;
+            if ($linked > 0 && (float) $row['qty'] < $linked - self::EPS) {
+                $errors["lines.{$i}.qty"] = ['연결된 현물( ' . $this->num($linked) . ' )보다 줄일 수 없습니다. 현물 입고 탭에서 연결을 먼저 해제하세요.'];
+            }
 
             if (isset($row['routing_lines'])) {
                 if ($old && $old->directedQty() > 0) {
@@ -178,20 +183,14 @@ class RepairOrderService {
             }
         }
 
-        // 현물 재고 — 막지 않고 알린다 ( 현물 입고를 나중에 해도 된다 )
-        foreach ($want as $itemIdx => $qty) {
-            $code = $items->get($itemIdx)?->item_code;
-            $have = $stock[$itemIdx]['qty'] ?? null;
-            if ($have === null) {
-                $warnings[] = "{$code} : 아직 현물 입고가 없습니다. ( 현물 입고 탭 )";
-            } elseif ($qty - $have > self::EPS) {
-                $warnings[] = "{$code} : 수정 수량( {$this->num($qty)} )이 현물 재고( {$stock[$itemIdx]['item_code']} {$this->num($have)} )보다 많습니다.";
-            }
-        }
-
         foreach ($existing as $idx => $old) {
-            if (!in_array($idx, $keep, true) && ($old->hasDownstream() || $old->hasReference())) {
+            if (in_array($idx, $keep, true)) {
+                continue;
+            }
+            if ($old->hasDownstream() || $old->hasReference()) {
                 $errors['lines'] = ["생산계획 · 작업지시 · 출하 기록( 취소 포함 )이 있는 품목( {$old->item?->item_code} )은 지울 수 없습니다."];
+            } elseif (isset($links[$idx])) {
+                $errors['lines'] = ["현물이 연결된 품목( {$old->item?->item_code} )은 지울 수 없습니다. 현물 입고 탭에서 연결을 먼저 해제하세요."];
             }
         }
         if ($errors) {
@@ -223,6 +222,9 @@ class RepairOrderService {
      */
     public function delete(SalesOrder $order): string {
         $order->load('lines');
+        if (RepairLink::whereIn('sales_order_line_idx', $order->lines->pluck('sales_order_line_idx'))->exists()) {
+            throw ValidationException::withMessages(['status' => ["{$order->order_no} 에 연결된 현물이 있어 삭제할 수 없습니다. 현물 입고 탭에서 연결을 먼저 해제하세요."]]);
+        }
         if ($order->hasDownstream()) {
             throw ValidationException::withMessages(['status' => ["{$order->order_no} 는 작업지시 · 출하가 있어 삭제할 수 없습니다. 작업지시 · 출하를 먼저 취소하세요."]]);
         }
@@ -242,6 +244,12 @@ class RepairOrderService {
     public function changeStatus(SalesOrder $order, string $to): void {
         if ($order->status === 'CANCELED') {
             throw ValidationException::withMessages(['status' => ["{$order->order_no} 는 취소되었습니다."]]);
+        }
+        if ($to === 'CLOSED') {
+            $open = collect(RepairLink::sumsByOrderLine($order->lines()->pluck('sales_order_line_idx')->all()))->sum(fn ($s) => max(0, $s['qty'] - $s['issued']));
+            if ($open > self::EPS) {
+                throw ValidationException::withMessages(['status' => ["{$order->order_no} 에 아직 생산에 쓰지 않은 연결 현물( {$this->num($open)} )이 있어 마감할 수 없습니다. 연결을 먼저 해제하세요."]]);
+            }
         }
         $history = app(SalesOrderHistory::class);
         $before  = $history->snapshot($order);

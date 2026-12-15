@@ -40,6 +40,8 @@ use MesCore\Stock\Services\StockService;
  *   외주 건 자재 출고 ( 11-23 · docs/외주발주-설계.md ) : issue() 에 subcon_order_line_idx / subcon_issue_idx 가 오면 전표( stock_txn )에 남긴다 ( SubconMaterialService )
  *     addExtra( …, opIdx, force ) : 외주 공정에 붙는 자재 줄 — 정책( BOM 외 출고 )과 상관없이 ( 사급 자재 등 )
  *
+ *   현물수정 지시의 현물 자재 ( 12-15 · RepairIssueService ) : 실적 저장( 종료 ) 때 연결된 현물을 자동 출고 — 여기서 수동 출고는 막고 화면에는 repair_auto 표시
+ *
  *   계산 경고는 막지 않는다 ( W_* ). 한 LOT 의 잔고보다 많이 내는 것만 막는다 ( 그 조각이 없다 — §17-5 )
  *
  *   대체 자재 ( docs/대체자재-수주자재-설계.md §5.4 ) : 지시 자재의 대체 행( substitute_of_idx )도 같은 기계로 출고 · 보유 · 사용처리 · 반납
@@ -81,6 +83,7 @@ class MaterialIssueService {
         $net = fn (WorkOrderMaterial $m) => (float) $m->issued_qty - (float) $m->returned_qty;   // 반납한 몫은 다시 필요하다
 
         $rows = [];
+        $auto = app(RepairIssueService::class)->material($wo)?->work_order_material_idx;   // 현물 자재 = 종료 때 자동 출고 ( 12-15 )
         foreach ($wo->materials as $m) {
             // BOM 외 자재( 11-13 ) : 소요가 없다 — 남은 소요 0 · 자동 채움 없음 · 후보 LOT 만
             if ($m->isExtra()) {
@@ -96,7 +99,15 @@ class MaterialIssueService {
             $ratio   = fn (WorkOrderMaterial $s) => $per($s) > 0 ? $per($m) / $per($s) : 0.0;
             $equiv   = $m->substitutes->sum(fn ($s) => $net($s) * $ratio($s));
             $main    = $this->planRow($m, $wo, $ctx, $net($m) + $equiv, true, null);
-            $main   += ['substitute_of_idx' => null, 'own_issued_qty' => $net($m), 'substitute_issued_equiv' => $equiv, 'substitute_count' => $m->substitutes->count()];
+            $main   += ['substitute_of_idx' => null, 'own_issued_qty' => $net($m), 'substitute_issued_equiv' => $equiv, 'substitute_count' => $m->substitutes->count(),
+                         'repair_auto' => $auto && (int) $auto === (int) $m->work_order_material_idx];
+            if ($main['repair_auto']) {   // 채우지 않는다
+                foreach ($main['groups'] as &$g) {
+                    foreach ($g['lots'] as &$l) $l['fill'] = 0.0;
+                    unset($l);
+                }
+                unset($g);
+            }
             $rows[]  = $main;
 
             foreach ($m->substitutes as $sub) {
@@ -354,6 +365,8 @@ class MaterialIssueService {
 
             $materials = WorkOrderMaterial::where('work_order_idx', $wo->work_order_idx)->get()->keyBy('work_order_material_idx');
             $ops       = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->get();
+            // 현물수정 지시의 현물 자재는 실적 저장 때 자동으로만 ( 12-15 )
+            $autoIdx   = empty($data['_repair_auto']) ? app(RepairIssueService::class)->material($wo)?->work_order_material_idx : null;
 
             // 같은 자재 줄 × 잔고 행은 합친다
             $lines = [];
@@ -361,8 +374,12 @@ class MaterialIssueService {
                 if ((float) $l['qty'] <= 0) {
                     continue;
                 }
-                $k = $l['work_order_material_idx'] . ':' . $l['stock_balance_idx'];
-                $lines[$k] = ['i' => $lines[$k]['i'] ?? $i, 'm' => (int) $l['work_order_material_idx'], 'b' => (int) $l['stock_balance_idx'],
+                if ($autoIdx && (int) $l['work_order_material_idx'] === (int) $autoIdx) {
+                    throw ValidationException::withMessages(["lines.{$i}.qty" => ['현물 자재는 공정 실적을 저장( 작업 종료 )할 때 연결된 현물이 자동으로 출고됩니다. 여기서는 출고할 수 없습니다.']]);
+                }
+                $link = (int) ($l['repair_link_idx'] ?? 0) ?: null;   // 현물 자동 출고 ( 12-15 )
+                $k = $l['work_order_material_idx'] . ':' . $l['stock_balance_idx'] . ':' . $link;
+                $lines[$k] = ['i' => $lines[$k]['i'] ?? $i, 'm' => (int) $l['work_order_material_idx'], 'b' => (int) $l['stock_balance_idx'], 'link' => $link,
                               'qty' => ($lines[$k]['qty'] ?? 0) + (float) $l['qty']];
             }
             if (!$lines) {
@@ -417,6 +434,7 @@ class MaterialIssueService {
                     'pass_qty'                => $qty,
                     'consumed_qty'            => $consumed,
                     'done_at'                 => $occurredAt,
+                    'repair_link_idx'         => $l['link'],
                 ]);
 
                 $this->stock->post([
@@ -949,7 +967,7 @@ class MaterialIssueService {
         $mainIdxs = $materials->filter(fn (WorkOrderMaterial $m) => $m->substitute_of_idx === null)->pluck('work_order_material_idx')->all();
         if ($mainIdxs) {
             foreach ($this->plan($wo->fresh()) as $r) {
-                if (!empty($r['substitute_of_idx']) || !empty($r['is_extra']) || !in_array($r['work_order_material_idx'], $mainIdxs) || $r['need_qty'] <= self::EPS) {
+                if (!empty($r['substitute_of_idx']) || !empty($r['is_extra']) || !empty($r['repair_auto']) || !in_array($r['work_order_material_idx'], $mainIdxs) || $r['need_qty'] <= self::EPS) {
                     continue;
                 }
                 $name = trim("{$r['item_code']} {$r['item_name']}");

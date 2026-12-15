@@ -11,7 +11,8 @@
 
         <template v-else-if="rc">
             <div class="grid grid-cols-4 gap-x-4 gap-y-1.5 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/70">
-                <div><span class="text-xs text-gray-500">입고번호</span><p class="font-semibold">{{ rc.txn_no }}</p></div>
+                <!-- 12-15 : 입고번호는 창 제목에 있어 발주번호로 ( 줄마다 있던 발주번호 칸은 뺌 · 여러 발주면 모두 ) -->
+                <div><span class="text-xs text-gray-500">발주번호</span><p class="font-semibold truncate" :title="poNos">{{ poNos }}</p></div>
                 <div><span class="text-xs text-gray-500">구매처</span><p>{{ rc.partner_name }}</p></div>
                 <div>
                     <span class="text-xs text-gray-500">입고일시</span>
@@ -27,19 +28,21 @@
 
 
             <div class="mt-3 border rounded overflow-x-auto">
-                <!-- 최소 폭 = 고정 칸 876 + 품목 160 — xl 모달 안쪽( 약 1080 )에 들어가게 -->
-                <table class="w-full table-fixed min-w-[1132px] text-xs">
+                <!-- 최소 폭 = 고정 칸 908 + 품목 160 — xl 모달 안쪽( 약 1080 )에 들어가게
+                     12-15 : 수량 → 발주 · 불량 · 입고 세 칸 ( 입고 목록과 같게 — 불량이 보이게 ) · LOT 폭을 줄임 · 발주번호 칸은 머리로 -->
+                <table class="w-full table-fixed min-w-[1068px] text-xs">
                     <colgroup>
                         <col v-if="canCheck" class="w-8">
                         <col class="w-7">
                         <col>
-                        <col class="w-48">
+                        <col class="w-36">
                         <col class="w-32">
                         <col class="w-32">
                         <col class="w-20">
                         <col class="w-20">
-                        <col class="w-28">
-                        <col class="w-16">
+                        <col class="w-24">
+                        <col class="w-20">
+                        <col class="w-20">
                         <!-- <col class="w-20"> -->
                         <col class="w-16">
                         <col class="w-20">
@@ -52,9 +55,10 @@
                             <th class="px-2 py-1.5 text-left">LOT</th>
                             <th class="px-2 py-1.5 text-left">공급처 LOT</th>
                             <th class="px-2 py-1.5 text-left">Heat No</th>
-                            <th class="px-2 py-1.5">수량</th>
+                            <th class="px-2 py-1.5 text-right">발주 수량</th>
+                            <th class="px-2 py-1.5 text-right">불량 수량</th>
+                            <th class="px-2 py-1.5 text-right">입고 수량</th>
                             <th class="px-2 py-1.5">창고</th>
-                            <th class="px-2 py-1.5 text-left">발주번호</th>
                             <th class="px-2 py-1.5">검사</th>
                             <!-- <th class="px-2 py-1.5 text-right">재고 반영</th> -->
                             <th class="px-2 py-1.5">상태</th>
@@ -71,10 +75,25 @@
                             <td class="px-2 py-1.5 truncate" :title="l.lot_no">{{ l.lot_no || '—' }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.external_lot_no">{{ l.external_lot_no || '' }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.heat_no">{{ l.heat_no || '' }}</td>
-                            <td class="px-2 py-1.5 text-right">{{ qtyText(l.qty, l.spec_unit, l.spec_value) }}</td>
+                            <!-- 발주 = 발주 줄 수량( 직접 입고면 「( 직접 )」 ) · 불량 = 검사 불합격( 입고완료 줄만 ) · 입고 = 재고에 잡힌 수량( 검사대기는 회색 · 아직 재고 아님 ) -->
+                            <td class="px-2 py-1.5 text-right truncate">
+                                <span v-if="l.po_qty === null || l.po_qty === undefined" class="text-gray-400">( 직접 )</span>
+                                <template v-else>{{ qtyText(l.po_qty, l.spec_unit) }}</template>
+                            </td>
+                            <td class="px-2 py-1.5 text-right truncate">
+                                <template v-if="l.line_status === 'DONE'">
+                                    <span v-if="l.fail_qty > 0" class="text-red-600 font-semibold">{{ qtyText(l.fail_qty, l.spec_unit) }}</span>
+                                    <template v-else>0</template>
+                                </template>
+                            </td>
+                            <td class="px-2 py-1.5 text-right truncate">
+                                <span v-if="l.line_status === 'WAIT'" class="text-gray-400" title="검사대기 — 아직 재고에 잡히지 않았습니다">검사대기 {{ qtyText(l.qty, l.spec_unit, l.spec_value) }}</span>
+                                <span v-else-if="l.line_status === 'CANCELED'" class="text-gray-400">-</span>
+                                <template v-else>{{ qtyText(l.pass_qty, l.spec_unit, l.spec_value) }}</template>
+                            </td>
                             <td class="px-2 py-1.5 text-center truncate" :title="l.warehouse_name">{{ l.warehouse_name }}</td>
-                            <td class="px-2 py-1.5">{{ l.order_no || '( 직접 )' }}</td>
-                            <td class="px-2 py-1.5 text-center">{{ inspModeLabel(l.insp_mode) }}</td>
+                            <!-- 검사 ( 12-15 ) : 무검사 / 검사 대기( 아직 안 함 ) / 검사 완료 — 「검사」만으로는 했는지 할 건지 몰랐다 -->
+                            <td class="px-2 py-1.5 text-center" :class="inspClass(l)">{{ inspText(l) }}</td>
                             <!-- <td class="px-2 py-1.5 text-right">
                                 <template v-if="l.line_status === 'DONE'">{{ fmtNum(l.pass_qty) }}<span v-if="l.fail_qty > 0" class="text-red-500 font-semibold"> ( {{ fmtNum(l.fail_qty) }} )</span></template>
                             </td> -->
@@ -116,7 +135,7 @@ import LabelIssueForm from '@core/Components/Label/LabelIssueForm.vue';
 import { useLabelAccess } from '@core/Composables/useLabelAccess';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
-import { receiptStatusLabel, receiptStatusColor, inspModeLabel, qtyText } from '@core/Components/Stock/stockCodes';
+import { receiptStatusLabel, receiptStatusColor, qtyText } from '@core/Components/Stock/stockCodes';
 import { fmtNum } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
@@ -137,6 +156,11 @@ const checked  = ref([]);
 const label    = useLabelAccess();
 const canCheck = computed(() => props.canWrite || label.can_lot);   // 줄 선택 = 취소 · 라벨 발행
 // 라벨 발행할 줄 = 고른 줄 중 LOT 이 있는 것 ( 수량 = 입고 수량 )
+// 발주번호 ( 머리 ) — 줄들의 발주 · 하나도 없으면 직접 입고
+const poNos = computed(() => [...new Set((rc.value?._children ?? []).map(l => l.order_no).filter(Boolean))].join(' · ') || '( 직접 )');
+// 검사 칸 — 무검사 / 검사 대기 / 검사 완료 ( 취소 줄은 - )
+const inspText  = (l) => l.insp_mode === 'NONE' ? '무검사' : l.line_status === 'CANCELED' ? '-' : l.line_status === 'WAIT' ? '검사 대기' : '검사 완료';
+const inspClass = (l) => l.insp_mode === 'NONE' || l.line_status === 'CANCELED' ? 'text-gray-400' : l.line_status === 'WAIT' ? 'text-amber-600 font-semibold' : 'text-green-700';
 const checkedLots = computed(() => (rc.value?._children ?? [])
     .filter(l => checked.value.includes(l.stock_txn_line_idx) && l.lot_idx)
     .map(l => ({ id: l.lot_idx, qty: Number(l.qty) })));

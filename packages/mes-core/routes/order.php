@@ -51,7 +51,6 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
             Route::get('/show/{orderIdx}', 'show')->whereNumber('orderIdx')->name('show');
             Route::get('/formData', 'formData')->name('formData');
             Route::get('/itemRouting/{itemIdx}', 'itemRouting')->whereNumber('itemIdx')->name('itemRouting');
-            Route::get('/stockBoard', 'stockBoard')->name('stockBoard');   // 현물 재고 표 ( 12-11 · 등록 창 )
         });
         Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_write')->group(function() {
             Route::post('/save', 'save')->name('save');
@@ -67,11 +66,16 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
             Route::get('/list', 'list')->name('list');
             Route::get('/lots', 'stockLots')->name('lots');
             Route::get('/shipped', 'shipped')->name('shipped');
-            Route::get('/workOrders', 'workOrders')->name('workOrders');   // 공정 중 전환 ( 5단계 )
+            Route::get('/orderLines', 'orderLines')->name('orderLines');   // 연결할 현물수정 수주 줄 ( 12-15 )
+            Route::get('/links', 'links')->name('links');
+            Route::get('/receiptLines', 'receiptLines')->name('receiptLines');   // 수주 줄에 연결할 현물 입고 줄 ( 12-15 · 수주 쪽 [연결] )
+            Route::get('/orderLinks', 'orderLinks')->name('orderLinks');         // 수주 줄 하나의 연결들
         });
         Route::middleware(MenuAuth::class . ':Order/RepairOrderManage,can_write')->group(function() {
             Route::post('/save', 'save')->name('save');
             Route::post('/cancel', 'cancel')->name('cancel');
+            Route::post('/link', 'link')->name('link');         // [연결] ( 12-15 )
+            Route::post('/unlink', 'unlink')->name('unlink');   // [연결 해제]
         });
     });
 

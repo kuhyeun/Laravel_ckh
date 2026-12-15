@@ -13,14 +13,15 @@ use MesCore\Config\Services\RoutingService;
 use MesCore\Http\Concerns\RespondsWithList;
 use MesCore\Http\Concerns\SearchesKeyword;
 use MesCore\Http\Controller;
+use MesCore\Order\Models\RepairLink;
 use MesCore\Order\Models\SalesOrder;
 use MesCore\Order\Models\SalesOrderLine;
-use MesCore\Order\Services\RepairItemService;
 use MesCore\Order\Services\RepairOrderService;
 use MesCore\Order\Services\SalesProgressService;
 
 // 현물수정관리 ( 2005 · 12-09 ) — 방식이 바뀌어 다시 만들 품목 · 규칙은 RepairOrderService ( 3단계 : 품목 · 고객사 직접 입력 · 출하와 잇지 않음 )
 //   수주와 같은 표( order_type REPAIR ) — 수주관리 목록에는 나오지 않는다
+//   12-15 ( 2차 3단계 ) : 현물 재고 표 · 재고 경고는 없앴다 — 줄마다 연결된 현물( repair_link ) 수량 · 상태( 미입고 / 일부 / 입고 완료 )
 class RepairOrderController extends Controller {
     use SearchesKeyword, RespondsWithList;
 
@@ -32,9 +33,9 @@ class RepairOrderController extends Controller {
     ];
 
     private array $progress = [];   // 지금 페이지 줄의 진행 값
-    private array $stock    = [];   // 지금 페이지 줄 품목의 현물 재고 ( 원래 품목 → 현물품 )
+    private array $links    = [];   // 지금 페이지 줄의 연결된 현물 ( 줄 IDX → 연결 · 출고 )
 
-    public function __construct(private RepairOrderService $repairs, private RoutingService $routings, private RepairItemService $repairItems) {}
+    public function __construct(private RepairOrderService $repairs, private RoutingService $routings) {}
 
     public function list(Request $request, SalesProgressService $progress) {
         $v = $request->validate([
@@ -80,7 +81,7 @@ class RepairOrderController extends Controller {
         return $this->listResponse($request, $query, self::SORTABLE, 'orders', fn (SalesOrder $o) => $this->toRow($o), function ($orders) use ($progress) {
             $lines = collect($orders)->flatMap(fn (SalesOrder $o) => $o->lines);
             $this->progress = $progress->forLines($lines);
-            $this->stock    = $this->repairItems->stockOf($lines->pluck('item_idx')->all());
+            $this->links    = RepairLink::sumsByOrderLine($lines->pluck('sales_order_line_idx')->all());
         });
     }
 
@@ -97,31 +98,12 @@ class RepairOrderController extends Controller {
         ]);
     }
 
-    // 품목 공정 ( 원자재출고 빼고 ) — 현물수정 공정의 처음 값 · 그 품목의 현물 재고( 현물품이 없으면 null )
+    // 품목 공정 ( 원자재출고 빼고 ) — 현물수정 공정의 처음 값
     public function itemRouting(int $itemIdx) {
         $base = $this->routings->itemRoutingOf($itemIdx);
         $rm   = Process::where('is_system', 'Y')->where('system_key', Process::SYS_RM_OUT)->pluck('process_idx')->flip();
         $rows = $base ? array_values(array_filter($this->routings->copyRows($base), fn ($r) => !$rm->has((int) $r['process_idx']))) : [];
-        return response()->json(['lines' => $rows, 'repair' => $this->repairItems->stockOf([$itemIdx])[$itemIdx] ?? null]);   // + 현물 재고 ( 3단계 )
-    }
-
-    // 현물 재고 표 ( 12-11 · 등록 창 위 · 큰 창 ) — 최근 입고 순 10 개씩 ( 더 불러오기 = offset )
-    //   order_idx = 수정 중인 현물수정 ( 접수 중에서 빼고 이번 건 출고분은 따로 ) · keyword · partner_idx = 서버에서 거른다 ( 화면에서 거르면 받은 10 개 안에서만 찾는다 )
-    public function stockBoard(Request $request) {
-        $v = $request->validate([
-            'order_idx'   => 'nullable|integer',
-            'keyword'     => 'nullable|string|max:100',
-            'partner_idx' => 'nullable|integer',
-            'offset'      => 'nullable|integer|min:0',
-            'limit'       => 'nullable|integer|min:1|max:100',
-        ]);
-        if (!$this->repairItems->enabled()) {
-            return response()->json(['enabled' => false, 'rows' => [], 'total' => 0, 'has_more' => false]);
-        }
-        $offset = (int) ($v['offset'] ?? 0);
-        [$rows, $total] = $this->repairItems->stockBoard(isset($v['order_idx']) ? (int) $v['order_idx'] : null, $v['keyword'] ?? null,
-            isset($v['partner_idx']) ? (int) $v['partner_idx'] : null, $offset, (int) ($v['limit'] ?? 10));
-        return response()->json(['enabled' => true, 'rows' => $rows, 'total' => $total, 'has_more' => $offset + count($rows) < $total]);
+        return response()->json(['lines' => $rows]);
     }
 
     public function save(Request $request) {
@@ -202,8 +184,8 @@ class RepairOrderController extends Controller {
                 'is_line'              => true,
                 'sales_order_line_idx' => $l->sales_order_line_idx,
                 'line_no'              => $l->line_no,
-                'repair_code'          => $this->stock[$l->item_idx]['item_code'] ?? null,   // 현물품 · 현물 재고 ( 3단계 )
-                'repair_qty'           => $this->stock[$l->item_idx]['qty'] ?? null,
+                'linked_qty'           => $this->links[$l->sales_order_line_idx]['qty'] ?? 0,   // 연결된 현물 ( 12-15 )
+                'link_state'           => RepairLink::stateOf((float) $l->qty, $this->links[$l->sales_order_line_idx]['qty'] ?? 0),
                 'item_code'            => $l->item?->item_code,
                 'item_name'            => $l->item?->item_name,
                 'item_spec'            => $l->item?->spec,
@@ -222,7 +204,7 @@ class RepairOrderController extends Controller {
     }
 
     private function toForm(SalesOrder $o): array {
-        $stock = $this->repairItems->stockOf($o->lines->pluck('item_idx')->all());
+        $links = RepairLink::sumsByOrderLine($o->lines->pluck('sales_order_line_idx')->all());
         return [
             'sales_order_idx' => $o->sales_order_idx,
             'order_no'        => $o->order_no,
@@ -233,7 +215,7 @@ class RepairOrderController extends Controller {
             'manager_name'    => $o->manager_name,
             'remark'          => $o->remark,
             'status'          => $o->status,
-            'lines'           => $o->lines->map(function (SalesOrderLine $l) use ($stock) {
+            'lines'           => $o->lines->map(function (SalesOrderLine $l) use ($links) {
                 $routing = $this->routings->orderLineRouting($l->sales_order_line_idx);
                 return [
                     'sales_order_line_idx' => $l->sales_order_line_idx,
@@ -242,7 +224,8 @@ class RepairOrderController extends Controller {
                     'item_name'            => $l->item?->item_name,
                     'item_spec'            => $l->item?->spec,
                     'spec_unit'            => $l->item?->spec_unit,
-                    'repair'               => $stock[$l->item_idx] ?? null,
+                    'linked_qty'           => $links[$l->sales_order_line_idx]['qty'] ?? 0,   // 연결된 현물 · 그중 생산 출고 ( 12-15 )
+                    'issued_qty'           => $links[$l->sales_order_line_idx]['issued'] ?? 0,
                     'qty'                  => (float) $l->qty,
                     'unit_price'           => (float) $l->unit_price,
                     'due_date'             => $l->due_date?->toDateString(),

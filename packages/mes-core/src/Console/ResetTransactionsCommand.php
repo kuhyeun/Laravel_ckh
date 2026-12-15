@@ -37,6 +37,7 @@ class ResetTransactionsCommand extends Command {
     private const TRUNCATE = [
         // 수주 · 발주
         'sales_order', 'sales_order_line', 'sales_order_change_log',
+        'repair_link',   // 현물 입고 줄 ↔ 현물수정 수주 줄 ( 12-15 )
         'purchase_request', 'purchase_request_line', 'purchase_order_line_request',   // 구매요청 ( 공구관리 · 12-02 )
         'purchase_order', 'purchase_order_line', 'purchase_order_line_source',
         // 생산계획 · 작업지시

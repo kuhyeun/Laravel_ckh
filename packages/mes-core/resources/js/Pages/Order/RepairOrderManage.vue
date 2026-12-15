@@ -1,4 +1,5 @@
-<!-- 현물수정관리 ( 2005 · 12-09 ) / 수주관리 > 현물수정관리 — 방식이 바뀌어 다시 만들 품목 ( 3단계 : 고객사 · 품목 직접 입력 · 줄마다 현물 재고 )
+<!-- 현물수정관리 ( 2005 · 12-09 ) / 수주관리 > 현물수정관리 — 방식이 바뀌어 다시 만들 품목 ( 3단계 : 고객사 · 품목 직접 입력 )
+     - 12-15 ( 2차 3단계 ) : 줄마다 「현물 연결」 = 상태( 미입고 / 일부 / 입고 완료 ) · 연결된 현물 / 수량 — 현물 입고 탭 [연결]로 붙는다
      - 수주관리 목록과 같은 모양( 트리 : 현물수정 → 품목 줄 · 서버 페이징 ) — 수주관리에는 나오지 않는다
      - 작업지시 · 출하는 수주와 똑같이 이어진다 ( 자재 없이 )
      - 체크 → [마감] · [다시 열기] · [삭제]( 작업지시 · 출하가 있으면 막힘 )
@@ -117,14 +118,18 @@ const partnerOptions = computed(() => [{ value: '', label: '고객사 전체' },
 const gridOptions = { rowHeaders: 'checkbox', treeColumnOptions: { name: 'order_no', useIcon: false, useCascadingCheckbox: false } };
 const num = (v) => (v === null || v === undefined || v === '') ? '' : fmtNum(v);
 const CLS = 'cursor-pointer';
+const LINK_LABEL = { NONE: ['미입고', COLORS.red600], PART: ['일부', COLORS.amber600], FULL: ['입고 완료', COLORS.blue600] };   // 현물 연결 ( 12-15 )
 const columns = [
     { header: '현물수정 번호', name: 'order_no', width: 180, sortable: true, className: CLS, formatter: ({ row }) => row.is_line ? `${row.order_no} - ${row.line_no}` : row.order_no },
     { header: '접수일', name: 'order_date', width: 100, align: 'center', sortable: true, className: CLS, formatter: ditto(r => r.order_date ?? '') },
     { header: '고객사', name: 'partner_name', width: 140, sortable: true, className: CLS, formatter: ditto(r => escapeHtml(r.partner_name)) },
     { header: '프로젝트명', name: 'order_name', width: 140, className: CLS, formatter: ditto(r => escapeHtml(r.order_name)) },
     { header: '품목', name: 'item_summary', minWidth: 220, className: CLS, escapeHTML: true, formatter: pick(r => r.item_summary, r => itemLabel(r)) },
-    { header: '현물 재고', name: 'repair_qty', width: 90, align: 'right', className: CLS,
-      formatter: pick(() => '', r => r.repair_code ? `<span title="${escapeHtml(r.repair_code)}">${num(r.repair_qty)}</span>` : '<span style="color:#9ca3af">없음</span>') },
+    { header: '현물 연결', name: 'linked_qty', width: 130, align: 'right', className: CLS,
+      formatter: pick(() => '', r => {
+          const [label, color] = LINK_LABEL[r.link_state] ?? LINK_LABEL.NONE;
+          return `<span style="color:${color};font-weight:600">${label}</span> <span style="color:#6b7280">${num(r.linked_qty)} / ${num(r.qty)}</span>`;
+      }) },
     { header: '수량', name: 'qty', width: 90, align: 'right', className: CLS, formatter: pick(() => '', r => escapeHtml(`${num(r.qty)} ${r.spec_unit ?? ''}`)) },
     { header: '생산', name: 'produced_qty', width: 80, align: 'right', className: CLS, formatter: pick(() => '', r => num(r.produced_qty)) },
     { header: '출하', name: 'shipped_qty', width: 80, align: 'right', className: CLS, formatter: pick(() => '', r => num(r.shipped_qty)) },
@@ -186,8 +191,8 @@ const exportColumns = [
     { header: '규격', name: 'item_spec' },
     { header: '수량', name: 'qty' },
     { header: '단위', name: 'spec_unit' },
-    { header: '현물품', name: 'repair_code' },
-    { header: '현물 재고', name: 'repair_qty' },
+    { header: '현물 연결', name: 'link_label' },
+    { header: '연결 수량', name: 'linked_qty' },
     { header: '생산', name: 'produced_qty' },
     { header: '출하', name: 'shipped_qty' },
     { header: '단가', name: 'unit_price' },
@@ -200,7 +205,7 @@ const exportColumns = [
 ];
 async function exportRows() {
     const { data } = await window.axios.get(route('order.repair.list'), { params: params({ export: 1 }) });
-    return (data.rows ?? []).flatMap(o => o._children.map(l => ({ ...l, stage_label: progressLabel(l.stage), status_label: orderStatusLabel(o.status) })));
+    return (data.rows ?? []).flatMap(o => o._children.map(l => ({ ...l, link_label: (LINK_LABEL[l.link_state] ?? LINK_LABEL.NONE)[0], stage_label: progressLabel(l.stage), status_label: orderStatusLabel(o.status) })));
 }
 
 // ---- 등록 · 수정 ----
@@ -237,7 +242,7 @@ async function changeStatus(to) {
 
 async function deleteChecked() {
     const target = checkedRows.value;
-    const result = await showAlert('현물수정 삭제', `선택한 ${pickedText(target)}을 삭제합니다.\n작업지시 · 출하가 있으면 삭제할 수 없습니다.\n지운 현물수정과 첨부는 되돌릴 수 없습니다.`, 'warning', 'confirm');
+    const result = await showAlert('현물수정 삭제', `선택한 ${pickedText(target)}을 삭제합니다.\n작업지시 · 출하 · 연결된 현물이 있으면 삭제할 수 없습니다.\n지운 현물수정과 첨부는 되돌릴 수 없습니다.`, 'warning', 'confirm');
     if (!result.isConfirmed) return;
     await run(async () => {
         const { data } = await window.axios.post(route('order.repair.del'), { sales_order_idxs: target.map(r => r.sales_order_idx) });

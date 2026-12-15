@@ -36,6 +36,7 @@ class StockTxnLine extends Model {
         'work_order_idx', 'work_order_material_idx', 'consumed_qty', 'shipment_line_idx',
         'insp_mode', 'line_status', 'pass_qty', 'fail_qty', 'reason_code', 'done_at', 'remark',
         'cut_spec',   // 절단 치수 ( 표기용 · 12-02 )
+        'repair_link_idx',   // 현물 자동 출고가 쓴 연결 ( 12-15 )
     ];
 
     protected function casts(): array {
@@ -68,6 +69,11 @@ class StockTxnLine extends Model {
     // 받는 창고 ( 창고이동 )
     public function toWarehouse() {
         return $this->belongsTo(Warehouse::class, 'to_warehouse_idx', 'warehouse_idx');
+    }
+
+    // 현물 입고 줄 ↔ 현물수정 수주 줄 연결 ( 12-15 · IN_REPAIR 의 + 줄 )
+    public function repairLinks() {
+        return $this->hasMany(\MesCore\Order\Models\RepairLink::class, 'stock_txn_line_idx', 'stock_txn_line_idx');
     }
 
     public function workOrder() {
