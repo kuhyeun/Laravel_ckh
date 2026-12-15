@@ -68,7 +68,7 @@ class MemberController extends Controller {
             'user_level' => ['required', 'integer', 'min:' . $this->minAssignable($myLevel)],
             'is_use'     => ['required', 'boolean'],
             // 신규는 비밀번호 필수, 수정은 비우면 유지
-            'user_pw'    => [$idx ? 'nullable' : 'required', 'string', 'min:8'],
+            'user_pw'    => [$idx ? 'nullable' : 'required', 'string', 'min:4'],
             // 권한 템플릿 ( 11-13 — 등록하면서 바로 지정 · 관리자( 레벨 1 이하 )는 템플릿 대상이 아니라 비운다 )
             //   키가 없으면 그대로 둔다 · 수정에서 바꾸면 개인 지정( 예외 )은 초기화 ( 사용자권한관리의 템플릿 적용과 같다 )
             'permission_template_idx' => ['sometimes', 'nullable', 'integer', Rule::exists('permission_template', 'template_idx')],
