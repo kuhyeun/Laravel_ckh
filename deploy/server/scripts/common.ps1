@@ -4,14 +4,20 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
 # 키트에서 온 파일 — 업데이트 · 되돌리기가 덮어쓰는 것은 이것뿐 ( .env · storage · backup 은 절대 건드리지 않는다 )
+#   업체마다 다른 값( 포트 등 )은 .env 에 · 그 밖에 compose 를 바꿔야 하면 docker-compose.override.yml ( 키트 파일이 아니라 덮지 않는다 · 12-15 )
 $KitFiles = @('docker-compose.yml', '.env.example', 'VERSION', 'scripts')
 
 function Write-Step([string]$msg) { Write-Host "`n== $msg" -ForegroundColor Cyan }
 function Assert-Ok([string]$msg)  { if ($LASTEXITCODE -ne 0) { throw $msg } }
 function Write-History([string]$msg) { Add-Content -Path (Join-Path $Root 'history.log') -Encoding UTF8 -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $msg" }
 
-# docker compose — MES 폴더의 compose 파일로
-function Invoke-Compose { docker compose -p $Project --project-directory $Root -f (Join-Path $Root 'docker-compose.yml') @args }
+# docker compose — MES 폴더의 compose 파일로 ( + 있으면 docker-compose.override.yml · 12-15 )
+function Invoke-Compose {
+    $files = @('-f', (Join-Path $Root 'docker-compose.yml'))
+    $over  = Join-Path $Root 'docker-compose.override.yml'
+    if (Test-Path $over) { $files += @('-f', $over) }
+    docker compose -p $Project --project-directory $Root @files @args
+}
 # artisan 은 늘 www-data 로 ( root 면 로그 · 캐시 파일을 앱이 못 쓴다 )
 function Invoke-Artisan { Invoke-Compose exec -T -u www-data app php artisan @args | Out-Host }
 

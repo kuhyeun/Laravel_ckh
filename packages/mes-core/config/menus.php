@@ -1038,7 +1038,7 @@ return [
     ],
     [
         'menu_code' => '10000',
-        'menu_name' => 'KPI ( 미개발 )',
+        'menu_name' => 'KPI',
         'menu_icon' => 'ChartBarIcon',
         'module_code' => 'KPI',
         'menu_level' => 99,
