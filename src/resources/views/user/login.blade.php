@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>로그인</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    @php $favicon = app(\MesCore\Config\Services\SiteConfigService::class)->faviconHref(); @endphp   {{-- 사이트설정 파비콘 · 없으면 기본 favicon.svg ( 12-15 ) --}}
+    <link rel="icon" href="{{ $favicon['href'] }}" type="{{ $favicon['type'] }}">
     @vite('resources/css/fonts.css')
     <style>
         body, input, button { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; }

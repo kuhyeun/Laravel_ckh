@@ -12,6 +12,9 @@ use MesCore\Auth\Middleware\UserAuth;
 // 업무 화면 공용 조회 API ( 로그인만 필요, 메뉴 권한과 무관 )
 //   특정 메뉴에 속하지 않고 여러 화면이 함께 쓰는 기준 데이터 조회만 둔다 ( 등록·수정·삭제 금지 )
 
+// 브라우저 탭 아이콘 ( 12-15 · 사이트설정 파비콘 ) — 로그인 화면도 쓰니 로그인 없이 · ?v=수정시각 이면 브라우저가 1년 저장
+Route::get('/company-favicon', fn () => app(\MesCore\Config\Services\SiteConfigService::class)->imageResponse('favicon', request()->filled('v')))->name('companyFavicon');
+
 Route::prefix('common')->name('common.')->middleware([UserAuth::class])->group(function() {
     Route::get('/codes', [CommonCodeController::class, 'codes'])->name('codes');
 

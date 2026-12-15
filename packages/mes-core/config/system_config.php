@@ -268,6 +268,7 @@ return [
         // 이미지 파일 경로 — 사이트설정 화면의 이미지 칸이 올리고 지운다 ( 값 칸으로는 보이지 않음 )
         'seal_image' => [ 'name' => '직인 이미지', 'value' => null, 'category' => 'RULE', 'type' => 'STRING', 'visible' => false ],
         'logo_image' => [ 'name' => '로고 이미지', 'value' => null, 'category' => 'RULE', 'type' => 'STRING', 'visible' => false ],
+        'favicon_image' => [ 'name' => '파비콘 이미지', 'value' => null, 'category' => 'RULE', 'type' => 'STRING', 'visible' => false ],   // 브라우저 탭 아이콘 ( 12-15 · 64×64 PNG 로 줄여 저장 )
     ],
 
     'invoice' => [

@@ -4,7 +4,8 @@ FROM php:8.2.36-apache
 
 # 시스템 패키지 + PHP 확장 ( 전과 같음 — mbstring · opcache 는 기본 이미지에 들어 있다 )
 RUN apt-get update && apt-get install -y \
-    git unzip zip libpng-dev libonig-dev libxml2-dev curl \
+    git unzip zip libpng-dev libjpeg62-turbo-dev libwebp-dev libonig-dev libxml2-dev curl \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd \
     && rm -rf /var/lib/apt/lists/*
 

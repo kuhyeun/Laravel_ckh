@@ -7,7 +7,8 @@
 # ---------- base : PHP 8.2 + Apache + 확장 ----------
 FROM php:8.2.36-apache AS base
 RUN apt-get update && apt-get install -y \
-    git unzip zip libpng-dev libonig-dev libxml2-dev curl \
+    git unzip zip libpng-dev libjpeg62-turbo-dev libwebp-dev libonig-dev libxml2-dev curl \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd \
     && rm -rf /var/lib/apt/lists/*
 RUN a2enmod rewrite headers deflate

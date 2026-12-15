@@ -285,13 +285,13 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
 
         Route::middleware($siteRead)->group(function() {
             Route::get('/data', [SiteConfigController::class, 'data'])->name('data');
-            Route::get('/image/{kind}', [SiteConfigController::class, 'image'])->whereIn('kind', ['seal', 'logo'])->name('image');
+            Route::get('/image/{kind}', [SiteConfigController::class, 'image'])->whereIn('kind', \MesCore\Config\Services\SiteConfigService::IMAGES)->name('image');
         });
 
         Route::middleware($siteWrite)->group(function() {
             Route::post('/save', [SiteConfigController::class, 'save'])->name('save');
-            Route::post('/image/{kind}', [SiteConfigController::class, 'uploadImage'])->whereIn('kind', ['seal', 'logo'])->name('image.upload');
-            Route::post('/image/{kind}/delete', [SiteConfigController::class, 'deleteImage'])->whereIn('kind', ['seal', 'logo'])->name('image.delete');
+            Route::post('/image/{kind}', [SiteConfigController::class, 'uploadImage'])->whereIn('kind', \MesCore\Config\Services\SiteConfigService::IMAGES)->name('image.upload');
+            Route::post('/image/{kind}/delete', [SiteConfigController::class, 'deleteImage'])->whereIn('kind', \MesCore\Config\Services\SiteConfigService::IMAGES)->name('image.delete');
         });
     });
 
