@@ -95,17 +95,20 @@ class ShipmentService {
     /**
      * 품목의 출하 후보 — 잔고 > 0 · 사용 중 창고 · 입고된 LOT( 검사대기 · 불합격 제외 ) · 선입선출
      *   reserved = 다른 출하대기가 지정한 수량 / available = 잔고 − reserved ( 지금 출하는 빼고 계산 )
+     *   own ( 12-15 ) = 그 수주 줄의 작업지시로 생산 입고된 LOT — 맨 위로 ( 수주 줄에서 담은 줄만 · 막지는 않는다 )
+     *     예 : 원래 수주 SO 줄 = 원래 생산 LOT · 현물수정 수주 RP 줄 = 다시 만든 LOT 이 먼저 채워진다
      */
-    public function candidates(int $itemIdx, ?int $exceptShipmentIdx = null): Collection {
+    public function candidates(int $itemIdx, ?int $exceptShipmentIdx = null, ?int $soLineIdx = null): Collection {
         $reserved = $this->reservedMap([$itemIdx], $exceptShipmentIdx);
-        return DB::table('stock_balance as b')
+        $own      = $soLineIdx ? array_flip($this->orderLotIdxs($soLineIdx)) : [];
+        $rows     = DB::table('stock_balance as b')
             ->join('warehouse as w', 'w.warehouse_idx', '=', 'b.warehouse_idx')
             ->leftJoin('lot as l', 'l.lot_idx', '=', 'b.lot_idx')
             ->where('b.item_idx', $itemIdx)->where('b.qty', '>', 0)->where('w.is_use', 'Y')
             ->where(fn ($q) => $q->where('b.lot_idx', 0)->orWhereNotNull('l.in_at'))
             ->orderBy('l.in_at')->orderBy('l.lot_no')->orderBy('b.stock_balance_idx')
             ->get(['b.item_idx', 'b.lot_idx', 'b.warehouse_idx', 'b.qty', 'w.warehouse_name', \Illuminate\Support\Facades\DB::raw(\MesCore\Stock\Models\Lot::showSql('l') . ' as lot_no'), 'l.in_at'])
-            ->map(function ($r) use ($reserved) {
+            ->map(function ($r) use ($reserved, $own) {
                 $res = $reserved["{$r->item_idx}:{$r->lot_idx}:{$r->warehouse_idx}"] ?? 0.0;
                 return [
                     'key'            => "{$r->lot_idx}:{$r->warehouse_idx}",
@@ -117,8 +120,20 @@ class ShipmentService {
                     'qty'            => (float) $r->qty,
                     'reserved'       => $res,
                     'available'      => max(0, (float) $r->qty - $res),
+                    'own'            => isset($own[(int) $r->lot_idx]) && (int) $r->lot_idx > 0,
                 ];
-            })->values();
+            });
+        // 이 수주 LOT 먼저 · 그 안은 선입선출 그대로 ( 정렬은 안정 )
+        return $rows->sortBy(fn ($r) => $r['own'] ? 0 : 1)->values();
+    }
+
+    // 수주 줄의 작업지시로 생산 입고된 LOT ( 입고 IN_PRODUCTION 줄 · 취소 제외 )
+    private function orderLotIdxs(int $soLineIdx): array {
+        return DB::table('stock_txn_line as l')
+            ->join('stock_txn as t', 't.stock_txn_idx', '=', 'l.stock_txn_idx')
+            ->whereIn('l.work_order_idx', DB::table('work_order_source')->where('sales_order_line_idx', $soLineIdx)->select('work_order_idx'))
+            ->where('t.txn_type', \MesCore\Production\Services\OpResultService::TXN_TYPE)->where('t.status', 'DONE')->where('l.line_status', '!=', 'CANCELED')
+            ->where('l.lot_idx', '>', 0)->distinct()->pluck('l.lot_idx')->map(fn ($v) => (int) $v)->all();
     }
 
     // 다른 출하대기의 지정 수량 [ "item:lot:wh" => qty ]

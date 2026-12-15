@@ -166,7 +166,12 @@ class OpResultController extends Controller {
             ? $this->opSubcon($ops->filter(fn (WorkOrderOp $o) => $o->isSubconOp())->pluck('work_order_op_idx')->all())
             : [];
 
-        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin, $assign, $defectTypes, $inspHist, $subconInfo) {
+        // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정 — 투입 LOT 은 저장할 때 연결된 현물에서 자동 ( 실적 창은 고르는 칸 대신 안내 )
+        $repairIssue = app(\MesCore\Production\Services\RepairIssueService::class);
+        $repairMat   = $repairIssue->material($wo);
+        $repairOpIdx = $repairMat ? (int) $repairIssue->inputOp($ops, $repairMat)?->work_order_op_idx : 0;
+
+        $rows = $ops->map(function (WorkOrderOp $o) use ($wo, $ops, $reasons, $open, $userName, $left, $inputsBy, $iflOf, $iflFail, $defectQty, $runDefects, $subconRuns, $cycleOf, $openSessions, $idleMin, $assign, $defectTypes, $inspHist, $subconInfo, $repairOpIdx) {
             $first = $ops->first(fn (WorkOrderOp $x) => $x->isQtyOp());
             return [
                 'work_order_op_idx' => $o->work_order_op_idx,
@@ -177,7 +182,8 @@ class OpResultController extends Controller {
                 'is_qty'            => $o->isQtyOp(),
                 'is_rm_out'         => $o->isRmOut(),
                 'is_subcon'         => $o->isSubconOp(),   // 외주 공정 : 실적은 외주 입고로만
-                'is_inspection'     => $o->isInspectionOp(),   // 품질 모듈이 켜져 있으면 공정검사( 6002 )에서 검사 — 수량 = 합격
+                'is_inspection'     => $o->isInspectionOp(),
+                'repair_auto'       => $repairOpIdx && $repairOpIdx === (int) $o->work_order_op_idx,   // 현물 자동 투입 공정 ( 12-15 )   // 품질 모듈이 켜져 있으면 공정검사( 6002 )에서 검사 — 수량 = 합격
                 'ifl'               => $iflOf($o),             // 초 · 중 · 종 판정 ( 보기만 )
                 'ifl_fail'          => (float) ($iflFail[$o->work_order_op_idx] ?? 0),   // 초 · 중 · 종 불량 수량 합 ( 11-23 )
                 'defect_qty'        => (float) ($defectQty[$o->work_order_op_idx] ?? 0), // 공정 불량 합 ( 모든 불량 기록 · 11-25 )
@@ -247,6 +253,7 @@ class OpResultController extends Controller {
             'received_qty'   => $this->results->receivedQty($wo),
             'complete_all'   => $this->results->completeAllState($wo, $ops),   // [모든 공정 완료] ( 11-12 )
             'repair'         => $this->repairState($wo, $ops),                   // [현물 전환] ( 12-09 · 12-15 공정별 )
+            'repair_open'    => $repairMat ? $repairIssue->openQty($wo) : null,  // 현물수정 지시 : 연결된 현물 중 아직 출고 안 된 수량 ( 12-15 · 실적 창 안내 )
             'ops'            => $rows,
             // BOM 에 자재가 없는 지시도 [출고] 창을 열 수 있게 ( BOM 외 자재 추가 · 11-13 )
             'extra_allowed'  => app(\MesCore\Production\Services\MaterialIssueService::class)->extraAllowed(),

@@ -3,12 +3,13 @@
      - 수주관리 목록과 같은 모양( 트리 : 현물수정 → 품목 줄 · 서버 페이징 ) — 수주관리에는 나오지 않는다
      - 작업지시 · 출하는 수주와 똑같이 이어진다 ( 자재 없이 )
      - 체크 → [마감] · [다시 열기] · [삭제]( 작업지시 · 출하가 있으면 막힘 )
-     - 탭 ( 12-09 · 재설계 2단계 ) : [현물수정] · [현물 입고]( RepairStockTab — 제품 재고 · 돌아온 출하품을 현물품으로 ) · 처음 열 때 불러오고 그 뒤로는 숨겨 둔다 -->
+     - 탭 ( 12-09 · 재설계 2단계 ) : [현물수정] · [현물 입고]( RepairStockTab — 제품 재고 · 돌아온 출하품을 현물품으로 ) · 처음 열 때 불러오고 그 뒤로는 숨겨 둔다
+       12-15 : 탭을 옮길 때마다 옮겨 간 탭 목록을 다시 불러온다 ( 조건 · 페이지 그대로 — 연결 상태가 조회를 눌러야 바뀌었다 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <PageTabs :tabs="TABS" :model-value="tab" @update:model-value="openTab" />
 
-        <RepairStockTab v-if="opened.stock" v-show="tab === 'stock'" :can-write="canWrite" />
+        <RepairStockTab v-if="opened.stock" ref="stockTab" v-show="tab === 'stock'" :can-write="canWrite" />
 
         <div v-show="tab === 'order'" class="flex flex-col flex-1 min-h-0">
         <div class="flex items-center gap-1 pb-2 shrink-0">
@@ -91,9 +92,15 @@ const canDelete = computed(() => myPerm.value.can_delete === true);
 const TABS   = [{ key: 'order', label: '현물수정' }, { key: 'stock', label: '현물 입고' }];
 const tab    = ref('order');
 const opened = reactive({ stock: false });
+const stockTab = ref(null);
+// 탭을 옮기면 그 탭 목록을 다시 불러온다 ( 12-15 · 검색 조건 · 페이지 그대로 ) — 다른 탭의 연결 · 입고 · 취소가 바로 보이게
+//   현물 입고 탭을 처음 열 때는 탭이 스스로 불러온다
 function openTab(key) {
+    if (key === tab.value) return;
     tab.value = key;
-    if (key === 'stock') opened.stock = true;
+    if (key === 'order') load();
+    else if (opened.stock) stockTab.value?.reload();
+    else opened.stock = true;
 }
 
 // ---- 검색 ----

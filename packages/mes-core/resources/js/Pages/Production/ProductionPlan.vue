@@ -2,6 +2,7 @@
      - 선택 단계 : 수주 → 생산계획 → 작업지시 ( 수주에서 바로 지시도 그대로 ) · 계획 하나 = 품목 하나 · 수주 줄 여럿
      - 월 달력( 그 달 1일 ~ 마지막 날이 든 주 — 4 ~ 6주 ) : 계획 = 시작일 ~ 완료 예정일 막대 ( 상태 색 · 11-25 부터 옅은 바탕 + 점선 ) · 막대를 끌어 날짜 옮기기( 기간 유지 ) · 막대 누르면 수정 · 빈 날짜 누르면 그 날로 등록
        막대 왼쪽 체크 → [작업지시] ( 계획마다 줄 하나인 작업지시서 — 남은 계획 수량 · 그 계획의 수주 줄들 ) · [삭제]
+       12-15 : 2건 이상이면 「계획마다 따로( 계획 날짜로 지시서 N건 · 창을 차례로 ) / 하나로 묶기( 지시서 1건 )」를 먼저 고른다 ( PlanDirectChoice )
      - 작업지시서 막대 ( 11-23 ) : 같은 달의 지시서( 취소 제외 · 작업지시 조회 권한이 있을 때 ) — 상태색을 채운 막대( 11-25 · 계획 점선과 구분 ) · '지시' ( planCodes sheetBar* )
        보기만( 끌기 · 체크 없음 ) · 누르면 그 작업지시서 창 · [ 계획 ] [ 작업지시 ] 체크로 따로 켜고 끈다
      - [목록] : 같은 기간 · 같은 거르기를 표로 -->
@@ -109,6 +110,7 @@ import MonthCalendar from '@core/Components/Common/MonthCalendar.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import ProductionPlanForm from '@core/Components/Production/ProductionPlanForm.vue';
+import PlanDirectChoice from '@core/Components/Production/PlanDirectChoice.vue';
 import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
 import { PLAN_STATUSES, PLAN_STATUS_FILTER, planStatusLabel, planStatusColor, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -223,25 +225,39 @@ function openForm(p, presetDate = '') {
     }, { size: 'xl', closeOnClickOutside: false });
 }
 
-// 고른 계획 → 작업지시서 ( 계획마다 줄 하나 · 남은 계획 수량 · 그 계획의 수주 줄들 — 줄마다 남은 몫 )
+// 고른 계획 → 작업지시서 ( 12-15 ) — 2건 이상이면 「계획마다 따로 / 하나로 묶기」를 먼저 고른다 ( PlanDirectChoice )
+//   따로 : 계획마다 작업지시서 창을 차례로 ( 착수 · 기한 = 그 계획 날짜 · 창 제목 「1 / 2」 ) — 저장하면 다음 창 · 중간에 닫으면 남은 계획은 체크된 채
+//   묶기 : 지시서 하나 · 계획마다 줄 하나 · 착수 = 가장 이른 시작 · 기한 = 가장 늦은 완료 ( 전과 같음 )
+//   줄 = 남은 계획 수량 · 그 계획의 수주 줄들 ( 줄마다 남은 몫 )
+const planLine = (p) => ({
+    item_idx: p.item_idx,
+    item_label: withSpec(`${p.item_code} ${p.item_name}`, p.item_spec),
+    target_qty: p.remain_qty,
+    production_plan_idx: p.production_plan_idx,
+    plan_no: p.plan_no,
+    sources: (p.sources ?? []).filter(x => x.remain_qty > 0).map(x => ({
+        sales_order_line_idx: x.sales_order_line_idx, order_no: x.order_no, line_no: x.line_no,
+        partner_name: x.partner_name, due_date: x.due_date, remaining: x.remain_qty, qty: x.remain_qty,
+    })),
+});
 function openWorkOrder() {
     const rows = directable.value;
     if (!rows.length) return;
+    if (rows.length === 1) return openPlanSheet(rows, rows, 0, []);
+    modalStore.open(PlanDirectChoice, {
+        plans: rows,
+        onNext: (mode) => mode === 'merge'
+            ? openMerged(rows)
+            : (() => { const queue = [...rows].sort((a, b) => (a.start_date + a.plan_no).localeCompare(b.start_date + b.plan_no)); openPlanSheet(queue, queue, 0, []); })(),
+        modalTitle: `작업지시 만들기 [ 생산계획 ${rows.length}건 ]`,
+    }, { size: 'lg' });
+}
+function openMerged(rows) {
     modalStore.open(WorkOrderForm, {
         prefill: {
             start_date: rows.map(p => p.start_date).sort()[0],
             due_date:   rows.map(p => p.end_date).sort().at(-1),
-            lines: rows.map(p => ({
-                item_idx: p.item_idx,
-                item_label: withSpec(`${p.item_code} ${p.item_name}`, p.item_spec),
-                target_qty: p.remain_qty,
-                production_plan_idx: p.production_plan_idx,
-                plan_no: p.plan_no,
-                sources: (p.sources ?? []).filter(x => x.remain_qty > 0).map(x => ({
-                    sales_order_line_idx: x.sales_order_line_idx, order_no: x.order_no, line_no: x.line_no,
-                    partner_name: x.partner_name, due_date: x.due_date, remaining: x.remain_qty, qty: x.remain_qty,
-                })),
-            })),
+            lines: rows.map(planLine),
         },
         canWrite: true,
         onSaved: (sheet) => {
@@ -250,6 +266,28 @@ function openWorkOrder() {
             showFlash(`작업지시서 ${sheet.sheet_no} 를 만들었습니다.`);
         },
         modalTitle: `작업지시서 등록 [ 생산계획 ${rows.length}건 ]`,
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+// 계획 하나 → 지시서 하나 ( queue 의 i 번째 ) — 저장하면 다음 계획
+function openPlanSheet(queue, all, i, made) {
+    const p = queue[i];
+    const n = queue.length;
+    modalStore.open(WorkOrderForm, {
+        prefill: { start_date: p.start_date, due_date: p.end_date, lines: [planLine(p)] },
+        canWrite: true,
+        onSaved: (sheet, warnings, opts) => {
+            if (opts?.silent || sheet?.canceled || sheet?.canceled_line) return;   // 새 지시서 저장만
+            checked.delete(p.production_plan_idx);
+            made.push(sheet.sheet_no);
+            load();
+            if (i + 1 < n) {
+                showFlash(`작업지시서 ${sheet.sheet_no} 를 만들었습니다. ( ${i + 1} / ${n} )`);
+                setTimeout(() => openPlanSheet(queue, all, i + 1, made));   // 지금 창이 닫힌 뒤 다음 창
+            } else {
+                showFlash(n > 1 ? `작업지시서 ${made.length}건( ${made.join(' · ')} )을 만들었습니다.` : `작업지시서 ${sheet.sheet_no} 를 만들었습니다.`);
+            }
+        },
+        modalTitle: n > 1 ? `작업지시서 등록 [ ${p.plan_no} · ${i + 1} / ${n} ]` : `작업지시서 등록 [ ${p.plan_no} ]`,
     }, { size: 'xl', closeOnClickOutside: false });
 }
 

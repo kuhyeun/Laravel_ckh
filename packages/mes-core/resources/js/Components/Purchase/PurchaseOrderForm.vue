@@ -444,7 +444,7 @@ function openOrderMaterials() {
 }
 // 고른 수주 자재 → 발주 줄 — 빈 줄은 먼저 지운다
 //   [담기]        : 수주 줄마다 따로 · 수량 = 남은 소요 · 단가 = 발주단가
-//   [합쳐서 담기] : 자재마다 한 줄 · 수량 = 필요 발주( 남은 소요 합 − 현재고 ) · 출처 = 묶은 수주 줄( 몫 = 남은 소요 ) · 0 이면 담지 않고 알림 ( 11-24 )
+//   [합쳐서 담기] : 자재마다 한 줄 · 수량 = 남은 소요 합 ( 12-15 · 전에는 − 현재고 — 이 수주 몫 재고까지 빼 모자란 몫을 못 담았다 ) · 출처 = 묶은 수주 줄( 몫 = 남은 소요 ) ( 11-24 )
 const srcLabel = (r) => `${r.order_no} #${r.line_no} · ${withSpec(`${r.product_code} ${r.product_name}`, r.product_spec)}`;
 function addFromOrders(rows, merged = false) {
     form.lines = form.lines.filter(l => l.item_idx !== '' || l.purchase_order_line_idx);
@@ -456,15 +456,11 @@ function addFromOrders(rows, merged = false) {
     } else {
         const by = new Map();
         rows.forEach(r => { if (!by.has(r.item_idx)) by.set(r.item_idx, []); by.get(r.item_idx).push(r); });
-        const enough = [];
         by.forEach(g => {
-            const remain = g.reduce((s, r) => s + Math.max(0, Number(r.remain_qty) || 0), 0);
-            const need   = Math.max(0, Math.round((remain - (Number(g[0].stock_qty) || 0)) * 1e6) / 1e6);
-            if (need <= 0) { enough.push(g[0].item_code); return; }
-            form.lines.push({ ...base(g[0]), qty: String(need), _open: false,
+            const need = Math.round(g.reduce((s, r) => s + Math.max(0, Number(r.remain_qty) || 0), 0) * 1e6) / 1e6;
+            form.lines.push({ ...base(g[0]), qty: need > 0 ? String(need) : '', _open: false,
                 sources: g.map(r => ({ sales_order_line_idx: r.sales_order_line_idx, sales_order_idx: r.sales_order_idx, qty: Math.max(0, Number(r.remain_qty) || 0), label: srcLabel(r) })) });
         });
-        if (enough.length) showFlash(`재고로 충분해 담지 않았습니다 : ${enough.join(', ')}`);
     }
     sortLines();
     errors.value = {};

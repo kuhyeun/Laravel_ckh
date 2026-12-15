@@ -1,6 +1,7 @@
 <!-- 출하 등록 · 처리 ( SHP-02 ) — 모달 본체. docs/screens/60-출하.md §0-1 · §2 · 스타일 가이드 적용
      - 단계 : 출하대기 → ( 결재 — 설정 ) → ( 출하검사 — 설정 · 품목 ) → 출하처리. 위 단계 표시 · 아래 단계 버튼
-     - 출하대기 : 고객사 · 예정일 · 줄( [+ 수주 줄] / [+ 품목] ) · 줄마다 LOT 지정( 선입선출 채움 — 가용 = 잔고 − 다른 출하대기 )
+     - 출하대기 : 고객사 · 예정일 · 줄( [+ 수주 줄] / [+ 품목] ) · 줄마다 LOT 지정( 선입선출 채움 — 가용 = 잔고 − 다른 출하대기 − 이 출하의 다른 줄 ( 12-15 ) )
+       수주 줄에서 담은 줄은 그 수주 작업지시로 만든 LOT 이 맨 위( 「이 수주」 · 12-15 — 원래 수주 · 현물수정 수주를 함께 담으면 각자 자기 LOT )
      - 고친 뒤에는 저장해야 결재 요청 · 출하처리를 누를 수 있다 ( 저장된 그대로 나간다 )
      - 결재 대기 · 완료 · 취소 건은 읽기 전용. 완료 건은 [수정]으로 출하 일시 · 출하 예정일 칸만 열어 [저장] ( 출고 원장 일시도 함께 · 11-25 )
      - 현품표 스캔 ( 11-25 · MES_1125 #13 ) : 제품 LOT 현품표( 현품표 7005 · 생산 입고 뒤 발행 )를 찍으면 그 LOT 지정 + 1 · 다시 찍을 때마다 + 1
@@ -147,25 +148,26 @@
                     <!-- LOT 지정 -->
                     <div v-if="l._open" class="px-2 py-1">
                         <div class="overflow-x-auto">
-                            <table class="w-full min-w-[880px] table-fixed text-xs">
+                            <table class="w-full min-w-[960px] table-fixed text-xs">
                                 <colgroup>
-                                    <col class="w-56"><col><col class="w-24"><col class="w-24"><col class="w-24"><col class="w-24"><col class="w-28">
+                                    <col class="w-56"><col><col class="w-24"><col class="w-24"><col class="w-24"><col class="w-20"><col class="w-24"><col class="w-28">
                                 </colgroup>
                                 <thead class="text-gray-400">
-                                    <tr><th class="text-left font-normal px-1">LOT</th><th class="text-left font-normal px-1">창고</th><th class="text-center font-normal px-1">입고일</th><th class="text-right font-normal px-1">잔고</th><th class="text-right font-normal px-1">다른 출하대기</th><th class="text-right font-normal px-1">가용</th><th class="text-right font-normal px-1">지정</th></tr>
+                                    <tr><th class="text-left font-normal px-1">LOT</th><th class="text-left font-normal px-1">창고</th><th class="text-center font-normal px-1">입고일</th><th class="text-right font-normal px-1">잔고</th><th class="text-right font-normal px-1">다른 출하대기</th><th class="text-right font-normal px-1" title="이 출하서의 다른 줄이 지정한 수량">다른 줄</th><th class="text-right font-normal px-1">가용</th><th class="text-right font-normal px-1">지정</th></tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-if="!l.cands.length"><td colspan="7" class="px-1 py-1 text-gray-400">{{ l.candLoading ? '불러오는 중…' : '출하할 수 있는 재고가 없습니다.' }}</td></tr>
+                                    <tr v-if="!l.cands.length"><td colspan="8" class="px-1 py-1 text-gray-400">{{ l.candLoading ? '불러오는 중…' : '출하할 수 있는 재고가 없습니다.' }}</td></tr>
                                     <tr v-for="c in l.cands" :key="c.key" class="border-t border-gray-100 transition-colors" :class="c._hit ? 'bg-yellow-100' : ''" :data-scan-key="`${l._key}:${c.key}`">
-                                        <td class="px-1 py-0.5 truncate" :title="c.lot_no">{{ c.lot_no || '( LOT 미사용 )' }}</td>
+                                        <td class="px-1 py-0.5 truncate" :title="c.own ? `${c.lot_no} — 이 수주의 작업지시로 만든 LOT` : c.lot_no"><span v-if="c.own" class="mr-1 px-1 rounded bg-blue-50 text-blue-700">이 수주</span>{{ c.lot_no || '( LOT 미사용 )' }}</td>
                                         <td class="px-1 truncate" :title="c.warehouse_name">{{ c.warehouse_name }}</td>
                                         <td class="px-1 text-center text-gray-500">{{ c.in_at }}</td>
                                         <td class="px-1 text-right">{{ fmtNum(c.qty) }}</td>
                                         <td class="px-1 text-right text-gray-500">{{ c.reserved ? fmtNum(c.reserved) : '' }}</td>
-                                        <td class="px-1 text-right font-semibold">{{ fmtNum(c.available) }}</td>
+                                        <td class="px-1 text-right text-gray-500">{{ others(l, c) > 1e-9 ? fmtNum(others(l, c)) : '' }}</td>
+                                        <td class="px-1 text-right font-semibold">{{ fmtNum(free(l, c)) }}</td>
                                         <td class="px-1 py-0.5">
                                             <BaseInput v-model="c.fill" type="number" min="0" size="md" class="w-full text-right"
-                                                :class="num(c.fill) > c.available + 1e-9 ? '!border-red-400 !text-red-600' : ''" :disabled="!editable" />
+                                                :class="num(c.fill) > free(l, c) + 1e-9 ? '!border-red-400 !text-red-600' : ''" :disabled="!editable" />
                                         </td>
                                     </tr>
                                 </tbody>
@@ -327,7 +329,10 @@ const steps = computed(() => {
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const picked    = (l) => l.cands.reduce((s, c) => s + num(c.fill), 0);
-const available = (l) => l.cands.reduce((s, c) => s + c.available, 0);
+// 이 출하서의 다른 줄이 같은 LOT · 창고에 지정한 수량 ( 12-15 — 전에는 안 빼 두 줄이 같은 LOT 을 겹쳐 채웠다 · 저장 때 서버가 막았다 )
+const others = (l, c) => lines.value.reduce((s, x) => x === l || x.item_idx !== l.item_idx ? s : s + x.cands.filter(y => y.key === c.key).reduce((t, y) => t + num(y.fill), 0), 0);
+const free   = (l, c) => Math.max(0, c.available - others(l, c));   // 이 줄의 가용
+const available = (l) => l.cands.reduce((s, c) => s + free(l, c), 0);
 
 // ---- 줄 ----
 function blankLine(extra) {
@@ -339,7 +344,7 @@ function blankLine(extra) {
 async function loadCands(l, picks = null) {
     l.candLoading = true;
     try {
-        const { data } = await window.axios.get(route(props.readRoutes.candidates), { params: { item_idx: l.item_idx, shipment_idx: form.shipment_idx ?? undefined } });
+        const { data } = await window.axios.get(route(props.readRoutes.candidates), { params: { item_idx: l.item_idx, shipment_idx: form.shipment_idx ?? undefined, sales_order_line_idx: l.sales_order_line_idx ?? undefined } });
         l.cands = (data.lots ?? []).map(c => ({ ...c, fill: '' }));
         if (picks) {
             // 저장된 지정 — 후보에 없으면( 잔고 0 ) 줄을 덧붙여 보여 준다
@@ -360,7 +365,7 @@ async function loadCands(l, picks = null) {
 function fillFifo(l) {
     let left = num(l.qty);
     for (const c of l.cands) {
-        const take = Math.min(c.available, left);
+        const take = Math.min(free(l, c), left);
         c.fill = take > 0 ? String(+take.toFixed(6)) : '';
         left -= take;
     }
@@ -721,7 +726,7 @@ async function addLot(lotIdx, no, all) {
         const hasRem = line.so_remaining !== null && line.so_remaining !== undefined;
         let room = hasRem ? Math.max(0, Number(line.so_remaining) - picked(line)) : Infinity;
         for (const c of hitsIn(line)) {
-            const add = Math.min(Math.max(0, c.available - num(c.fill)), room);
+            const add = Math.min(Math.max(0, free(line, c) - num(c.fill)), room);
             if (add <= 1e-9) continue;
             c.fill = String(+(num(c.fill) + add).toFixed(6));
             room -= add;
@@ -729,8 +734,8 @@ async function addLot(lotIdx, no, all) {
         }
         if (!hit) { say(`${no} : ${hasRem && room <= 1e-9 ? '수주 남은 수량을 다 채웠습니다.' : '가용을 다 채웠습니다.'}`, true); return false; }
     } else {
-        hit = hitsIn(line).find(c => num(c.fill) + 1 <= c.available + 1e-9);
-        if (!hit) { say(`${hitsIn(line)[0].lot_no} : 가용( ${fmtNum(hitsIn(line).reduce((t, c) => t + c.available, 0))} )을 다 채웠습니다.`, true); return false; }
+        hit = hitsIn(line).find(c => num(c.fill) + 1 <= free(line, c) + 1e-9);
+        if (!hit) { say(`${hitsIn(line)[0].lot_no} : 가용( ${fmtNum(hitsIn(line).reduce((t, c) => t + free(line, c), 0))} )을 다 채웠습니다.`, true); return false; }
         hit.fill = String(+(num(hit.fill) + 1).toFixed(6));
     }
     line.qty = String(+picked(line).toFixed(6));

@@ -238,8 +238,8 @@ class ShipmentController extends Controller {
 
     // LOT 후보 ( 선점 반영 — 이 출하의 지정분은 빼고 계산 )
     public function candidates(Request $request) {
-        $v = $request->validate(['item_idx' => 'required|integer', 'shipment_idx' => 'nullable|integer']);
-        return response()->json(['lots' => $this->shipments->candidates((int) $v['item_idx'], $v['shipment_idx'] ?? null)]);
+        $v = $request->validate(['item_idx' => 'required|integer', 'shipment_idx' => 'nullable|integer', 'sales_order_line_idx' => 'nullable|integer']);   // 수주 줄 : 그 수주 LOT 먼저 ( 12-15 )
+        return response()->json(['lots' => $this->shipments->candidates((int) $v['item_idx'], $v['shipment_idx'] ?? null, isset($v['sales_order_line_idx']) ? (int) $v['sales_order_line_idx'] : null)]);
     }
 
     public function save(Request $request) {

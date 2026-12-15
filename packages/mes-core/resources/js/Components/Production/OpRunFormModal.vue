@@ -79,8 +79,8 @@
                 <label class="lbl">비고</label>
                 <BaseInput v-model="form.remark" class="w-full" maxlength="200" />
             </div>
-            <!-- 투입 LOT ( 실적별 LOT · 수동 ) -->
-            <div v-if="runLot && !line.lot_input_auto" class="col-span-2" data-field="inputs" :class="err('inputs')" :title="errors['inputs'] || null">
+            <!-- 투입 LOT ( 실적별 LOT · 수동 ) — 현물수정 지시의 현물 공정은 고르지 않는다 ( 아래 안내 · 12-15 ) -->
+            <div v-if="runLot && !line.lot_input_auto && !op.repair_auto" class="col-span-2" data-field="inputs" :class="err('inputs')" :title="errors['inputs'] || null">
                 <label class="lbl">투입 LOT <span v-if="inputSummary.hasAny" class="text-red-500">*</span></label>
                 <button type="button" class="h-[30px] px-3 inline-flex items-center gap-2 rounded border border-gray-300 bg-white hover:bg-gray-50 text-sm text-gray-700" @click="openInputs">
                     투입 LOT 선택
@@ -95,7 +95,11 @@
             ⚠ 이 공정에 초 · 중 · 종 검사 불량 <b>{{ fmtNum(op.ifl_fail) }}</b>개가 기록돼 있습니다.
         </p>
         <p v-if="op.receives_on_run" class="mt-2 text-xs text-blue-700">마지막 공정이라 저장하면 이 수량만큼 바로 제품을 입고합니다.</p>
-        <p v-if="runLot && line.lot_input_auto" class="mt-2 text-xs text-blue-700">투입 LOT 는 저장할 때 먼저 들어온 LOT 부터 자동으로 연결됩니다.</p>
+        <!-- 현물수정 지시 ( 12-15 ) : 투입 LOT = 연결된 현물에서 자동 출고 · 투입 — 「0」으로 보여 안 고른 줄 알았다 -->
+        <p v-if="op.repair_auto" class="mt-2 px-2.5 py-1.5 rounded border border-teal-200 bg-teal-50 text-xs text-teal-800">
+            투입 LOT : <b>현물 자동</b> — 저장하면 연결된 현물에서 양품 + 불량만큼 자동으로 출고 · 투입합니다. ( 남은 현물 <b>{{ fmtNum(line.repair_open ?? 0) }}</b> )
+        </p>
+        <p v-else-if="runLot && line.lot_input_auto" class="mt-2 text-xs text-blue-700">투입 LOT 는 저장할 때 먼저 들어온 LOT 부터 자동으로 연결됩니다.</p>
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="emit('close')">취소</BaseButton>
@@ -265,7 +269,7 @@ function validate() {
     if (!(Number(form.qty) > 0)) e.qty = '양품 수량을 넣으세요. ( 0보다 커야 합니다 )';
     if (form.operator_idx === '' || form.operator_idx === null) e.operator_idx = '작업자를 고르세요.';
     if (props.op.receives_on_run && (form.warehouse_idx === '' || form.warehouse_idx === null)) e.warehouse_idx = '입고 창고를 고르세요.';
-    if (runLot.value && !props.line.lot_input_auto && inputSummary.value.hasAny && !form.inputs.length) e.inputs = '투입 LOT 를 고르세요.';
+    if (runLot.value && !props.line.lot_input_auto && !props.op.repair_auto && inputSummary.value.hasAny && !form.inputs.length) e.inputs = '투입 LOT 를 고르세요.';
     return e;
 }
 
@@ -286,7 +290,7 @@ async function save() {
             session_idx: props.session?.session_idx ?? null,   // 진행 중 작업 종료 ( 12-01 )
             remark: form.remark || null,
             warehouse_idx: props.op.receives_on_run ? Number(form.warehouse_idx) : null,
-            ...(runLot.value ? { inputs: form.inputs } : {}),
+            ...(runLot.value ? (props.op.repair_auto ? { inputs: [], auto_inputs: true } : { inputs: form.inputs }) : {}),
             defects: form.defects,
         });
         if (props.op.receives_on_run) { try { localStorage.setItem(WH_KEY, String(form.warehouse_idx)); } catch (x) { /* 무시 */ } }

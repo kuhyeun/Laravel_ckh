@@ -14,7 +14,10 @@ use MesCore\Config\Models\Bom;
  *   소요   = 개당 소요 × 수주 수량
  *   발주됨 = 그 수주 줄 · 자재로 연결된 발주 수량 ( 취소된 발주 · 발주 줄 제외 · $exceptPoIdx 발주는 빼고 — 지금 고치는 발주는 화면이 센다 )
  *   사급 자재( 품목의 조달 구분 SUPPLIED )는 목록에서 뺀다 ( 11-13 — 고객이 주는 자재 · 발주 대상이 아니다 )
- *   남은   = 소요 − 발주됨 ( 현재고는 참고로만 — 같은 재고를 여러 수주가 나눠 쓰므로 빼지 않는다 )
+ *   불합격 = 그 발주 줄의 수입검사 불합격 ( 입고 완료 줄의 fail_qty — 다시 받지 않는다 · 받음 + 불합격 = 발주 완료 ) ( 12-15 )
+ *            발주 줄 하나가 수주 여럿을 묶었으면 수주가 담은 수량 비율로 나눈다
+ *   남은   = 소요 − ( 발주됨 − 불합격 ) ( 12-15 · 전에는 불합격을 안 빼 25 발주 · 1 불합격이어도 남은 0 — 추가 발주를 못 담았다 )
+ *            현재고는 참고로만 — 같은 재고를 여러 수주가 나눠 쓰므로 빼지 않는다
  */
 class OrderMaterialDemand {
 
@@ -93,15 +96,30 @@ class OrderMaterialDemand {
 
         // 발주됨 : ( 수주 줄 · 자재 ) 별
         $solIdxs = array_unique(array_map(fn ($m) => $m['head']->sales_order_line_idx, $merged));
-        $ordered = DB::table('purchase_order_line_source as s')
+        //   불합격 ( 12-15 ) : 발주 줄의 불합격 × ( 이 수주가 담은 수량 ÷ 발주 줄 출처 합 )
+        $srcRows = DB::table('purchase_order_line_source as s')
             ->join('purchase_order_line as pol', 'pol.purchase_order_line_idx', '=', 's.purchase_order_line_idx')
             ->join('purchase_order as po', 'po.purchase_order_idx', '=', 'pol.purchase_order_idx')
             ->whereIn('s.sales_order_line_idx', $solIdxs)
             ->where('pol.line_status', '!=', 'CANCELED')->where('po.status', '!=', 'CANCELED')
             ->when($exceptPoIdx, fn ($w) => $w->where('po.purchase_order_idx', '!=', $exceptPoIdx))
-            ->groupBy('s.sales_order_line_idx', 'pol.item_idx')
-            ->selectRaw('s.sales_order_line_idx, pol.item_idx, SUM(s.qty) as qty, SUM(pol.received_qty) as received')
-            ->get()->keyBy(fn ($r) => $r->sales_order_line_idx . ':' . $r->item_idx);
+            ->get(['s.sales_order_line_idx', 's.purchase_order_line_idx', 'pol.item_idx', 's.qty', 'pol.received_qty']);
+        $polIdxs = $srcRows->pluck('purchase_order_line_idx')->unique()->all();
+        $failed  = DB::table('stock_txn_line')->whereIn('purchase_order_line_idx', $polIdxs ?: [0])->where('line_status', 'DONE')
+            ->groupBy('purchase_order_line_idx')->selectRaw('purchase_order_line_idx, SUM(fail_qty) as qty')->pluck('qty', 'purchase_order_line_idx');
+        $srcSum  = DB::table('purchase_order_line_source')->whereIn('purchase_order_line_idx', $polIdxs ?: [0])
+            ->groupBy('purchase_order_line_idx')->selectRaw('purchase_order_line_idx, SUM(qty) as qty')->pluck('qty', 'purchase_order_line_idx');
+        $ordered = [];
+        foreach ($srcRows as $r) {
+            $key   = $r->sales_order_line_idx . ':' . $r->item_idx;
+            $total = (float) ($srcSum[$r->purchase_order_line_idx] ?? 0);
+            $share = $total > 0 ? (float) $r->qty / $total : 0.0;
+            $o     = $ordered[$key] ?? (object) ['qty' => 0.0, 'received' => 0.0, 'failed' => 0.0];
+            $o->qty      += (float) $r->qty;
+            $o->received += (float) $r->received_qty * $share;
+            $o->failed   += (float) ($failed[$r->purchase_order_line_idx] ?? 0) * $share;
+            $ordered[$key] = $o;
+        }
 
         $stock = DB::table('stock_balance')->whereIn('item_idx', array_unique(array_column($merged, 'item_idx')))
             ->groupBy('item_idx')->selectRaw('item_idx, SUM(qty) as qty')->pluck('qty', 'item_idx');
@@ -114,9 +132,10 @@ class OrderMaterialDemand {
                 continue;   // 사급 자재는 발주하지 않는다
             }
             $need = round($m['need'], 6);
-            $o    = $ordered->get($key);
+            $o    = $ordered[$key] ?? null;
             $done = (float) ($o->qty ?? 0);
-            $left = max(0, round($need - $done, 6));
+            $fail = round((float) ($o->failed ?? 0), 6);
+            $left = max(0, round($need - ($done - $fail), 6));
             if ($pairs === null && !$includeDone && $left <= 0) {
                 continue;
             }
@@ -143,7 +162,8 @@ class OrderMaterialDemand {
                 'via'                  => $m['via'] ? implode(' / ', array_keys($m['via'])) : null,   // 거쳐 온 반제품
                 'need_qty'             => $need,
                 'ordered_qty'          => $done,
-                'received_qty'         => (float) ($o->received ?? 0),
+                'received_qty'         => round((float) ($o->received ?? 0), 6),
+                'failed_qty'           => $fail,   // 수입검사 불합격 ( 남은에 다시 더해진 몫 · 12-15 )
                 'remain_qty'           => $left,
                 'stock_qty'            => (float) ($stock[$item->item_idx] ?? 0),
             ];

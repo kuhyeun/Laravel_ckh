@@ -1167,6 +1167,39 @@ erDiagram
 - **세트도 생산 품목이라 수주 라인은 세트 그대로입니다**(§6). 전개용 `set_item_id` · `set_qty` · `set_group`을 두지 않습니다
 - `delivery_type` · `delivered_qty` — **분할 납품**. 회차는 `sales_order_delivery`([정기수주-설계.md](./정기수주-설계.md))
 
+### 현물수정 — 현물 입고와 수주를 잇는다 ( 2026-12-15 · 현물수정 재설계 2차 )
+
+현물수정 수주( `sales_order.order_type = REPAIR` )를 먼저 받고, 현물이 들어오면 그 입고를 수주 줄에 **연결**한다. 생산은 연결된 현물로만 한다.
+
+```mermaid
+erDiagram
+  stock_txn_line ||--o{ repair_link : "현물 입고 줄"
+  sales_order_line ||--o{ repair_link : "현물수정 수주 줄"
+  repair_link ||--o{ stock_txn_line : "자동 출고 줄 ( repair_link_idx )"
+  work_order_op_run |o--o{ stock_txn : "자동 출고 전표 ( repair_run_idx )"
+
+  repair_link {
+    bigint repair_link_idx PK
+    bigint stock_txn_line_idx FK
+    bigint sales_order_line_idx FK
+    decimal qty
+    decimal issued_qty
+  }
+```
+
+| 표 · 칸 | 뜻 |
+|---|---|
+| `repair_link` | 현물 입고 줄( `IN_REPAIR` 의 + 줄 ) ↔ 현물수정 수주 줄 · `qty` = 연결 수량 · `issued_qty` = 그중 생산에 출고된 수량 · ( 입고 줄 , 수주 줄 ) 짝은 하나 |
+| `work_order_op.repair_qty` | 그 공정 실적 중 현물로 전환한 수량 ( 공정 중 현물 전환 ) — 다음 공정 기준 = 앞 실적 − 앞 전환 |
+| `wip_txn.kind = REPAIR` · `wip_txn.repair_line_idx` | 재공 이력의 「현물 전환」 줄 ( 그 공정 − ) · 만든 현물 입고 줄 |
+| `stock_txn.repair_run_idx` | 현물 자동 출고 전표를 만든 실적 — 실적 취소 때 이 전표를 취소 |
+| `stock_txn_line.repair_link_idx` | 자동 출고 줄이 어느 연결에서 나갔는지 — 취소 때 `issued_qty` 를 되돌림 |
+
+- 입고 줄 하나를 **여러 수주 줄에 나눠** 연결할 수 있다. 연결 수량 ≤ min( 입고 줄 미연결 , 수주 줄 남은 )
+- 품목이 맞아야 한다 — 수주 품목 A ↔ 현물품 A-RP( `item.base_item_idx = A` ) · 고객사가 다르면 경고만
+- **출고된 연결은 해제할 수 없다** · 연결이 있는 입고는 취소할 수 없다 · 연결이 있는 수주 줄은 지우거나 연결 아래로 줄일 수 없다
+- 외래키는 걸지 않았다( 코드가 지킨다 — `RepairStockService` · `RepairIssueService` )
+
 ---
 
 ## 9. 생산 · 품질

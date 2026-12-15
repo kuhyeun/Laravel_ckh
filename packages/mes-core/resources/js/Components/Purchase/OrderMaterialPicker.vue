@@ -23,7 +23,7 @@
         <div class="flex gap-3 min-h-0">
             <div class="flex-1 min-w-0 overflow-auto border rounded" :class="boxH">
                 <PickTable :columns="columns" :rows="rows" :row-key="keyOf" :picked="pickedKeys" :row-disabled="inForm" :loading="loading"
-                    loading-text="불러오는 중…" min-width="min-w-[1052px]"
+                    loading-text="불러오는 중…" min-width="min-w-[1116px]"
                     empty-text="발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )" @row-click="pick" @unpick="unpick">
                     <template #cell-order_no="{ row: r }">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span></template>
                     <template #cell-product="{ row: r }">{{ r.product_name }} <span class="text-gray-400">[{{ r.product_code }}]</span> · {{ fmtNum(r.order_qty) }}</template>
@@ -49,7 +49,7 @@
         <div v-if="pickedSum.length" class="mt-2 shrink-0">
             <div class="flex items-center gap-2 mb-1">
                 <span class="text-xs font-semibold text-gray-600">고른 자재 합계</span>
-                <span class="text-[11px] text-gray-400">필요 발주 = 남은 소요 합 − 현재고 · [합쳐서 담기] = 자재마다 이 수량으로 하나 ( 수주는 출처로 기록 ) · [담기] = 수주 품목마다 따로</span>
+                <span class="text-[11px] text-gray-400">필요 발주 = 남은 소요 합 ( 현재고는 참고 — 이 수주 몫으로 받은 재고도 섞여 있어 빼지 않는다 ) · [합쳐서 담기] = 자재마다 이 수량으로 하나 ( 수주는 출처로 기록 ) · [담기] = 수주 품목마다 따로</span>
             </div>
             <div class="max-h-[18vh] overflow-auto border rounded">
                 <table class="w-full table-fixed text-xs">
@@ -72,7 +72,7 @@
                             <td class="px-2 py-1 text-right" :title="g.orders.join(', ')">{{ g.lines }}건</td>
                             <td class="px-2 py-1 text-right">{{ fmtNum(g.remain) }} <span class="text-gray-400">{{ g.spec_unit }}</span></td>
                             <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(g.stock) }}</td>
-                            <td class="px-2 py-1 text-right font-semibold" :class="g.need > 0 ? 'text-blue-700' : 'text-green-700'">{{ g.need > 0 ? fmtNum(g.need) : '재고로 충분' }}</td>
+                            <td class="px-2 py-1 text-right font-semibold" :class="g.need > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(g.need) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -82,7 +82,7 @@
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
             <BaseButton variant="secondary" size="sm" :disabled="!picked.length" title="수주 품목마다 따로 ( 수량 = 그 수주의 남은 소요 )" @click="apply(false)">담기 ( {{ picked.length }} )</BaseButton>
-            <BaseButton variant="primary" size="sm" :disabled="!picked.length" title="자재마다 하나 ( 수량 = 남은 소요 합 − 현재고 · 수주는 출처로 )" @click="apply(true)">합쳐서 담기 ( 자재 {{ pickedSum.length }} )</BaseButton>
+            <BaseButton variant="primary" size="sm" :disabled="!picked.length" title="자재마다 하나 ( 수량 = 남은 소요 합 · 수주는 출처로 )" @click="apply(true)">합쳐서 담기 ( 자재 {{ pickedSum.length }} )</BaseButton>
         </ModalFooter>
     </div>
 </template>
@@ -121,13 +121,16 @@ const pickedKeys = computed(() => picked.value.map(keyOf));
 const boxH = computed(() => pickedSum.value.length ? 'h-[42vh]' : 'h-[60vh]');   // 합계 표가 보이면 위 칸을 줄인다
 
 const columns = [
-    { key: 'order_no',     label: '수주', width: 'w-36', format: r => `${r.order_no} #${r.line_no}` },
+    { key: 'order_no',     label: '수주', width: 'w-44', format: r => `${r.order_no} #${r.line_no}` },
     { key: 'partner_name', label: '고객', width: 'w-[120px]' },
-    { key: 'product',      label: '제품', width: 'w-[180px]', tip: r => `${r.product_name} [${r.product_code}]` },
+    { key: 'product',      label: '제품', width: 'w-[350px]', tip: r => `${r.product_name} [${r.product_code}]` },
     { key: 'due_date',     label: '납기', width: 'w-24', align: 'center' },
     { key: 'item',         label: '자재', wrap: true },
     { key: 'need_qty',     label: '필요 수량', width: 'w-20', align: 'right', tip: r => `${fmtNum(r.need_qty)} ${r.spec_unit ?? ''}`.trim() },
     { key: 'ordered_qty',  label: '발주됨',   width: 'w-20', align: 'right', format: r => fmtNum(r.ordered_qty) },
+    // 불합격 ( 12-15 ) : 수입검사 불합격 — 다시 안 받으므로 남은 수량에 다시 더해진다
+    { key: 'failed_qty',   label: '불합격',   width: 'w-16', align: 'right', format: r => (r.failed_qty > 0 ? fmtNum(r.failed_qty) : '-'),
+      cellClass: r => (r.failed_qty > 0 ? 'text-red-600 font-semibold' : 'text-gray-400'), title: '수입검사 불합격 — 다시 받지 않아 남은 수량에 더해집니다' },
     { key: 'remain_qty',   label: '남은 수량', width: 'w-20', align: 'right', format: r => fmtNum(r.remain_qty),
       cellClass: r => ['font-semibold', r.remain_qty > 0 ? 'text-blue-700' : 'text-gray-400'] },
     { key: 'stock_qty',    label: '현재고',   width: 'w-20', align: 'right', format: r => fmtNum(r.stock_qty),
@@ -135,6 +138,7 @@ const columns = [
 ];
 
 // 고른 줄 → 자재별 ( 남은 소요 합 · 현재고 · 필요 발주 ) — 참고용 ( 11-24 )
+//   12-15 : 필요 발주 = 남은 소요 합 ( 전에는 − 현재고 — 이 수주 몫으로 받은 재고까지 두 번 빼 불합격 1 이 「재고로 충분」으로 나왔다 )
 const pickedSum = computed(() => {
     const by = new Map();
     for (const r of picked.value) {
@@ -145,7 +149,7 @@ const pickedSum = computed(() => {
         g.orders.push(`${r.order_no} #${r.line_no}`);
         g.remain += Math.max(0, Number(r.remain_qty) || 0);
     }
-    return [...by.values()].map(g => ({ ...g, remain: Math.round(g.remain * 1e6) / 1e6, need: Math.max(0, Math.round((g.remain - g.stock) * 1e6) / 1e6) }))
+    return [...by.values()].map(g => ({ ...g, remain: Math.round(g.remain * 1e6) / 1e6, need: Math.round(g.remain * 1e6) / 1e6 }))
         .sort((a, b) => String(a.item_code).localeCompare(String(b.item_code)));
 });
 

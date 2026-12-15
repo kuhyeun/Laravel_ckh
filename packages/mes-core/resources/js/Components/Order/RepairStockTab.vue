@@ -93,10 +93,9 @@ const columns = [
     { header: '전표 번호', name: 'txn_no', width: 130, sortable: true, escapeHTML: true },
     { header: '입고일', name: 'occurred_at', width: 130, align: 'center', sortable: true },
     { header: '구분', name: 'mode_label', width: 90, align: 'center', escapeHTML: true },
-    { header: '원래 품목', name: 'from_item', minWidth: 200, formatter: ({ row }) => row.from_item ? item(row.from_item.item_code, row.from_item.item_name, row.from_item.item_spec) : '<span style="color:#9ca3af">( 출하품 )</span>' },
-    { header: '원래 LOT · 지시', name: 'from_lot_no', width: 150, formatter: ({ row }) => escapeHtml(row.from_lot_no ?? row.wo_no ?? '') },
-    { header: '원래 창고', name: 'from_warehouse', width: 100, escapeHTML: true },
-    { header: '현물품', name: 'item_code', minWidth: 200, formatter: ({ row }) => item(row.item_code, row.item_name, row.item_spec) },
+    // { header: '원래 품목', name: 'from_item', minWidth: 200, formatter: ({ row }) => row.from_item ? item(row.from_item.item_code, row.from_item.item_name, row.from_item.item_spec) : '<span style="color:#9ca3af">( 출하품 )</span>' },
+    // { header: '원래 LOT · 지시', name: 'from_lot_no', width: 150, formatter: ({ row }) => escapeHtml(row.from_lot_no ?? row.wo_no ?? '') },
+    { header: '현물품', name: 'item_code', minWidth: 250, formatter: ({ row }) => item(row.item_code, row.item_name, row.item_spec) },
     { header: '현물 LOT', name: 'lot_no', width: 140, escapeHTML: true },
     { header: '받은 창고', name: 'warehouse_name', width: 100, escapeHTML: true },
     { header: '수량', name: 'qty', width: 90, align: 'right', formatter: ({ row }) => escapeHtml(`${num(row.qty)} ${row.spec_unit ?? ''}`) },
@@ -110,7 +109,7 @@ const columns = [
     { header: '연결 수주', name: 'linked_orders', width: 150, escapeHTML: true },
     { header: '고객사', name: 'partner_name', width: 120, escapeHTML: true },
     { header: '사유', name: 'remark', minWidth: 140, escapeHTML: true },
-    { header: '등록자', name: 'creator_name', width: 80, align: 'center', escapeHTML: true },
+    { header: '등록자', name: 'creator_name', width: 90, align: 'center', escapeHTML: true },
     { header: '상태', name: 'status', width: 70, align: 'center',
       formatter: ({ row }) => row.status === 'CANCELED' ? `<span style="color:${COLORS.red600};font-weight:600">취소</span>` : '<span style="font-weight:600">완료</span>' },
 ];
@@ -145,6 +144,8 @@ async function load() {
     }
 }
 function loadFirstPage() { paging.page = 1; load(); }
+// 탭을 다시 열 때 ( 12-15 · RepairOrderManage ) — 검색 조건 · 페이지 그대로 다시 불러온다
+defineExpose({ reload: load });
 function onPage({ page: p, perPage }) { Object.assign(paging, { page: p, perPage }); load(); }
 function onSort({ key, dir }) { Object.assign(sort, { key, dir }); loadFirstPage(); }
 
