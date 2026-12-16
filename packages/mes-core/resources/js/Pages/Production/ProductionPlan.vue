@@ -5,9 +5,19 @@
        12-15 : 2건 이상이면 「계획마다 따로( 계획 날짜로 지시서 N건 · 창을 차례로 ) / 하나로 묶기( 지시서 1건 )」를 먼저 고른다 ( PlanDirectChoice )
      - 작업지시서 막대 ( 11-23 ) : 같은 달의 지시서( 취소 제외 · 작업지시 조회 권한이 있을 때 ) — 상태색을 채운 막대( 11-25 · 계획 점선과 구분 ) · '지시' ( planCodes sheetBar* )
        보기만( 끌기 · 체크 없음 ) · 누르면 그 작업지시서 창 · [ 계획 ] [ 작업지시 ] 체크로 따로 켜고 끈다
-     - [목록] : 같은 기간 · 같은 거르기를 표로 -->
+     - [목록] : 같은 기간 · 같은 거르기를 표로
+     - [수주 목록] 탭 ( 12-16 · OrderLineBoard ) : 수주 품목 한 줄씩 · 기본 = 미계획 · 누르거나 체크하면 그 품목이 담긴 계획 등록 창 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
+        <PageTabs :tabs="PAGE_TABS" :model-value="pageTab" @update:model-value="openTab">
+            <template #label="{ tab: t }">
+                {{ t.label }}
+                <span v-if="t.key === 'orders' && openCount" class="ml-1 px-1.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">{{ openCount }}</span>
+            </template>
+        </PageTabs>
+        <OrderLineBoard v-if="boardOpened" v-show="pageTab === 'orders'" ref="board" kind="plan" :can-write="canWrite" @pick="openFromOrders" />
+
+        <div v-show="pageTab === 'main'" class="flex flex-col flex-1 min-h-0">
         <div class="flex items-center gap-1 pb-2 shrink-0">
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm(null)">+ 계획 등록</BaseButton>
             <BaseButton v-if="canDelete" size="sm" variant="danger" :disabled="!checked.size || busy" @click="removeChecked">삭제</BaseButton>
@@ -96,6 +106,7 @@
             </template>
             <span v-if="canWrite" class="ml-2 text-gray-400">막대를 끌어 날짜를 옮깁니다 ( 기간은 그대로 ) · 빈 날짜를 누르면 그 날로 등록</span>
         </div>
+        </div>
     </div>
 </template>
 
@@ -105,6 +116,8 @@ import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
+import OrderLineBoard from '@core/Components/Production/OrderLineBoard.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
 import MonthCalendar from '@core/Components/Common/MonthCalendar.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -113,6 +126,7 @@ import ProductionPlanForm from '@core/Components/Production/ProductionPlanForm.v
 import PlanDirectChoice from '@core/Components/Production/PlanDirectChoice.vue';
 import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
 import { PLAN_STATUSES, PLAN_STATUS_FILTER, planStatusLabel, planStatusColor, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
+import { openOrderCount, planPreset } from '@core/Components/Production/orderLineBoard';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
@@ -207,12 +221,36 @@ async function onMove(p, start, end) {
     }
 }
 
+// ---- [수주 목록] 탭 ( 12-16 ) — 처음 열 때 불러오고 그 뒤로는 숨겨 둔다 · 탭을 옮기면 옮겨 간 쪽을 다시 불러온다 ----
+const PAGE_TABS   = [{ key: 'main', label: '생산계획' }, { key: 'orders', label: '수주 목록' }];
+const pageTab     = ref('main');
+const boardOpened = ref(false);
+const board       = ref(null);
+const openCount   = ref(0);   // 미계획 수주 품목 수
+async function loadOpenCount() { openCount.value = await openOrderCount('plan'); }
+loadOpenCount();
+function openTab(key) {
+    pageTab.value = key;
+    if (key === 'main') load();
+    else if (boardOpened.value) board.value?.reload();
+    else boardOpened.value = true;
+    loadOpenCount();
+}
+// 저장 · 삭제 뒤 : 화면 목록 + 수주 목록 + 탭 숫자
+function reloadAll() {
+    load();
+    if (boardOpened.value) board.value?.reload();
+    loadOpenCount();
+}
+// 고른 수주 품목 → 계획 등록 창 ( 품목 · 공정 · 자재가 다르면 저장할 때 계획 여러 건으로 나뉜다 )
+function openFromOrders(rows) { openForm(null, '', planPreset(rows)); }
+
 // ---- 창 ----
-function openForm(p, presetDate = '') {
+function openForm(p, presetDate = '', preset = null) {
     modalStore.open(ProductionPlanForm, {
-        plan: p, presetDate, canWrite: canWrite.value, canDelete: canDelete.value,
+        plan: p, presetDate, preset, canWrite: canWrite.value, canDelete: canDelete.value,
         onSaved: (saved, warnings, list = []) => {
-            load();
+            reloadAll();
             if (saved) {
                 // 여러 품목을 한 번에 등록하면 계획 여러 건 ( 12-03 )
                 const base = list.length > 1 ? `계획 ${list.length}건( ${list.map(p => p.plan_no).join(' · ')} )을 등록했습니다.` : `${saved.plan_no} 를 저장했습니다.`;
@@ -262,7 +300,7 @@ function openMerged(rows) {
         canWrite: true,
         onSaved: (sheet) => {
             checked.clear();
-            load();
+            reloadAll();
             showFlash(`작업지시서 ${sheet.sheet_no} 를 만들었습니다.`);
         },
         modalTitle: `작업지시서 등록 [ 생산계획 ${rows.length}건 ]`,
@@ -279,7 +317,7 @@ function openPlanSheet(queue, all, i, made) {
             if (opts?.silent || sheet?.canceled || sheet?.canceled_line) return;   // 새 지시서 저장만
             checked.delete(p.production_plan_idx);
             made.push(sheet.sheet_no);
-            load();
+            reloadAll();
             if (i + 1 < n) {
                 showFlash(`작업지시서 ${sheet.sheet_no} 를 만들었습니다. ( ${i + 1} / ${n} )`);
                 setTimeout(() => openPlanSheet(queue, all, i + 1, made));   // 지금 창이 닫힌 뒤 다음 창
@@ -310,7 +348,7 @@ async function removeChecked() {
     try {
         const { data } = await window.axios.post(route('production.plan.del'), { production_plan_idxs: ids });
         checked.clear();
-        load();
+        reloadAll();
         showFlash(`삭제 ${data.deleted}건` + (data.canceled ? ` · 취소 ${data.canceled}건` : ''));
     } catch (e) {
         const msg = e.response?.status === 422 ? Object.values(e.response.data.errors ?? {}).flat().join(' / ') : '지우지 못했습니다.';

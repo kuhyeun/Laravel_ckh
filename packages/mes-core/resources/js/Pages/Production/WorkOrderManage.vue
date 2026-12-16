@@ -3,9 +3,19 @@
      - 목록 : 지시서 행 아래 품목 줄 펼침 ( 줄이 하나면 그 줄 값을 지시서 행에 바로 ). 서버 페이징은 지시서 단위
      - 행 클릭 → 지시서 수정 모달( WorkOrderForm — 품목 줄을 누르면 그 줄이 선택된 채로 ) / [+ 등록] → 빈 모달
      - 체크( 지시서 ) → [취소] : 모든 줄이 대기인 지시서만 ( 줄 하나 취소는 지시서 창의 [줄 취소] )
-     - [생산계획표] ( 11-19 · 정책 production.plan_sheet ) : 단추 줄 끝 — 설비별 · 날짜별 계획 보기 · 인쇄( A4 가로 · ProductionPlanSheet ) -->
+     - [생산계획표] ( 11-19 · 정책 production.plan_sheet ) : 단추 줄 끝 — 설비별 · 날짜별 계획 보기 · 인쇄( A4 가로 · ProductionPlanSheet )
+     - [수주 목록] 탭 ( 12-16 · OrderLineBoard ) : 수주 품목 한 줄씩 · 기본 = 미작업지시 · 누르거나 체크하면 그 품목이 담긴 작업지시서 등록 창 ( 계획이 있으면 그 계획에 이어진 줄로 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
+        <PageTabs :tabs="PAGE_TABS" :model-value="pageTab" @update:model-value="openTab">
+            <template #label="{ tab: t }">
+                {{ t.label }}
+                <span v-if="t.key === 'orders' && openCount" class="ml-1 px-1.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">{{ openCount }}</span>
+            </template>
+        </PageTabs>
+        <OrderLineBoard v-if="boardOpened" v-show="pageTab === 'orders'" ref="board" kind="workOrder" :can-write="canWrite" @pick="openFromOrders" />
+
+        <div v-show="pageTab === 'main'" class="flex flex-col flex-1 min-h-0">
         <div class="flex items-center gap-1 pb-2 shrink-0">
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openModal(null)">+ 등록</BaseButton>
             <BaseButton v-if="canDelete" size="sm" variant="danger" :disabled="!checkedRows.length || busy" @click="cancelChecked">취소</BaseButton>
@@ -52,6 +62,7 @@
                 />
             </div>
         </div>
+        </div>
     </div>
 </template>
 
@@ -64,6 +75,8 @@ import DataGrid from '@core/Components/Common/DataGrid.vue';
 import { ditto, escapeHtml, fillHead } from '@core/Utils/gridTree';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
+import OrderLineBoard from '@core/Components/Production/OrderLineBoard.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -71,6 +84,7 @@ import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
 import WorkOrderDateLogModal from '@core/Components/Production/WorkOrderDateLogModal.vue';
 import ProductionPlanSheet from '@core/Components/Production/ProductionPlanSheet.vue';
 import WoFlowPreview from '@core/Components/Production/WoFlowPreview.vue';
+import { openOrderCount, workOrderPrefill } from '@core/Components/Production/orderLineBoard';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { WO_SOURCES, WO_STATUS_FILTER, woSourceLabel, woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
@@ -191,12 +205,37 @@ function onRowClick(row, col) {
     openModal(row);
 }
 
-function openModal(row) {
+// ---- [수주 목록] 탭 ( 12-16 ) — 처음 열 때 불러오고 그 뒤로는 숨겨 둔다 · 탭을 옮기면 옮겨 간 쪽을 다시 불러온다 ----
+const PAGE_TABS   = [{ key: 'main', label: '작업지시' }, { key: 'orders', label: '수주 목록' }];
+const pageTab     = ref('main');
+const boardOpened = ref(false);
+const board       = ref(null);
+const openCount   = ref(0);   // 미작업지시 수주 품목 수
+async function loadOpenCount() { openCount.value = await openOrderCount('workOrder'); }
+loadOpenCount();
+function openTab(key) {
+    pageTab.value = key;
+    if (key === 'main') load();
+    else if (boardOpened.value) board.value?.reload();
+    else boardOpened.value = true;
+    loadOpenCount();
+}
+// 저장 · 삭제 뒤 : 화면 목록 + 수주 목록 + 탭 숫자
+function reloadAll() {
+    load();
+    if (boardOpened.value) board.value?.reload();
+    loadOpenCount();
+}
+// 고른 수주 품목 → 작업지시서 등록 창
+function openFromOrders(list) { openModal(null, workOrderPrefill(list)); }
+
+function openModal(row, prefill = null) {
     const sheetNo = row ? (row.is_line ? row.sheet_no.replace(/-\d+$/, '') : row.sheet_no) : '';
     modalStore.open(
         WorkOrderForm,
         {
             order: row ? { sheet_idx: row.sheet_idx, work_order_idx: row.is_line ? row.work_order_idx : null } : null,
+            prefill,
             canWrite: canWrite.value,
             canDelete: canDelete.value,
             onSaved: (saved, warnings = [], opts = {}) => {
@@ -205,7 +244,7 @@ function openModal(row) {
                     : saved.canceled_line ? `품목 ${saved.canceled_line}개를 취소했습니다.`
                     : `${saved.sheet_no} ${row ? '수정' : '등록'}되었습니다.${saved.lines ? ` 품목 ${saved.lines.length}개` : ''}`;
                 showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
-                load();
+                reloadAll();
             },
             modalTitle: row ? `작업지시서 [ ${sheetNo} ]` : '작업지시서 등록',
         },
@@ -226,7 +265,7 @@ async function cancelChecked() {
     try {
         const { data } = await window.axios.post(route('production.workOrder.cancel'), { sheet_idxs: target.map(x => x.sheet_idx) });
         showFlash(`${data.canceled}건을 취소했습니다.`);
-        load();
+        reloadAll();
     } catch (e) {
         const s = e.response?.status;
         showFlash(s === 422 ? Object.values(e.response.data.errors ?? {}).flat().join(' / ') : s === 403 ? '권한이 없습니다.' : '취소하지 못했습니다.', true);

@@ -5,6 +5,7 @@ use MesCore\Production\Controllers\MaterialIssueController;
 use MesCore\Production\Controllers\OpHistoryController;
 use MesCore\Production\Controllers\WipController;
 use MesCore\Production\Controllers\OpResultController;
+use MesCore\Production\Controllers\OrderLineBoardController;
 use MesCore\Production\Controllers\ProductionPlanController;
 use MesCore\Production\Controllers\ProductionScheduleController;
 use MesCore\Production\Controllers\WorkOrderController;
@@ -49,6 +50,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             Route::get('/list', [ProductionPlanController::class, 'list'])->name('list');
             Route::get('/show/{planIdx}', [ProductionPlanController::class, 'show'])->whereNumber('planIdx')->name('show');
             Route::get('/orderLines', [ProductionPlanController::class, 'orderLines'])->name('orderLines');
+            Route::get('/orderBoard', [OrderLineBoardController::class, 'list'])->defaults('kind', 'plan')->name('orderBoard');   // [수주 목록] 탭 ( 12-16 )
             Route::get('/lineSetup/{lineIdx}', [ProductionPlanController::class, 'lineSetup'])->whereNumber('lineIdx')->name('lineSetup');
         });
         Route::middleware($write)->group(function() {
@@ -76,6 +78,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             Route::get('/routingOps/{routingIdx}', [WorkOrderController::class, 'routingOps'])->whereNumber('routingIdx')->name('routingOps');
             Route::get('/itemDefaults', [WorkOrderController::class, 'itemDefaults'])->name('itemDefaults');
             Route::get('/soLines', [WorkOrderController::class, 'soLines'])->name('soLines');
+            Route::get('/orderBoard', [OrderLineBoardController::class, 'list'])->defaults('kind', 'workOrder')->name('orderBoard');   // [수주 목록] 탭 ( 12-16 )
             Route::get('/planSheet', [WorkOrderController::class, 'planSheet'])->name('planSheet');   // 생산계획표 ( 11-19 )
             Route::get('/planSheetData', [WorkOrderController::class, 'planSheetData'])->name('planSheetData');   // 생산계획표 팀 · 담당자 · 설비 ( 11-20 )
             Route::get('/planSheetJobs', [WorkOrderController::class, 'planSheetJobs'])->name('planSheetJobs');   // 생산계획표 작업 ( 11-20 )

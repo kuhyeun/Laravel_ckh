@@ -8,15 +8,20 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * 시연 DB 기준정보 ( 12-15 · mes:demo-build ) — 정밀가공 부품 업체 느낌의 샘플
- *   거래처( 고객 8 · 구매 4 · 외주 2 ) · 창고 3 · 설비 12 ( F1 ~ F8 선반 · H1 ~ H4 MCT ) + 배치도 · 계측기 5
- *   품목 — 완제품 25 · 원자재 12 · 현물수정 4 · 공구 5 · 품목별 거래처( 원자재 주 구매처 )
+ *   품번 · 품명 · 거래처 · 사용자 이름은 모두 가상 ( 12-16 · 실제 품번 · 실명을 넣지 않는다 ) — 거래처는 「( 예시 )」 · 전화 · 사업자번호는 없는 번호
+ *   거래처( 고객 8 · 구매 5 · 외주 2 ) · 창고 3 · 설비 12 ( F1 ~ F8 선반 · H1 ~ H4 MCT ) + 배치도 · 계측기 5
+ *   품목 — 완제품 25 · 원자재 12 · 부자재 4 · 현물수정 4 · 공구 5 · 품목별 거래처( 원자재 주 구매처 )
  *   라우팅 — 공용 틀 3 ( 기본 / 초중종 · 포장 / 외주 ) · 완제품마다 품목 라우팅 ( 가공 공정에 설비 우선순위 )
- *   BOM — 완제품마다 원자재 1 줄
+ *   BOM — 완제품마다 원자재 1 + 부자재 0 ~ 2 ( 자재 LOT 가 여러 갈래로 이어지게 )
+ *   재고로 사 두는 자재 = out['stock'] ( 품목 → 한 번에 사는 양 ) — LOT 하나가 여러 수주로 퍼진다
  *   공정 · LOT 규칙 · 검사 기준 · 리드타임은 가져온 DB 것 그대로 ( DemoBuildCommand::COPY ) — 외주 공정의 기본 외주처만 새 외주처로
  *
  *   build() 결과 = 업무 데이터( DemoFlows )가 쓰는 번호 묶음
  */
 class DemoMaster {
+
+    // 시연 DB 에서만 쓰는 사용자 이름 ( 로그인 아이디 · 비밀번호는 가져온 그대로 )
+    public const USERS = ['user1' => '윤보람', 'user2' => '김하늘', 'user3' => '이바다', 'user4' => '박가람', 'user5' => '정나래'];
 
     private int $by;
     private Carbon $at;
@@ -28,6 +33,7 @@ class DemoMaster {
     }
 
     public function build(): array {
+        $this->people();
         $this->partners();
         $this->warehouses();
         $this->equipments();
@@ -37,7 +43,7 @@ class DemoMaster {
         $this->boms();
         $this->cmd->line(sprintf('  기준정보 : 거래처 %d · 설비 %d · 완제품 %d · 원자재 %d · 현물수정 %d · 공구 %d',
             count($this->out['customers']) + count($this->out['suppliers']) + count($this->out['subcons']),
-            count($this->out['equipments']), count($this->out['products']), count($this->out['raws']),
+            count($this->out['equipments']), count($this->out['products']), count($this->out['raws']) + count($this->out['subs']),
             count($this->out['repairs']), count($this->out['tools'])));
         return $this->out;
     }
@@ -46,40 +52,48 @@ class DemoMaster {
         return $row + ['create_account_idx' => $this->by, 'create_datetime' => $this->at->copy()->addDays($days), 'update_datetime' => $this->at->copy()->addDays($days)];
     }
 
+    // 사용자 · 공지 ( 가져온 실명 · 시험 글을 가상으로 ) -------------------------------
+    private function people(): void {
+        $gone = DB::table('account_member')->where('user_id', 'like', '%#del%')->pluck('account_idx')->all();
+        foreach (['account_menu_permission', 'user_grid_setting', 'notification_pref', 'account_member'] as $t) {
+            DB::table($t)->whereIn('account_idx', $gone)->delete();
+        }
+        foreach (self::USERS as $id => $name) {
+            DB::table('account_member')->where('user_id', $id)->update(['user_name' => $name]);
+        }
+        DB::table('account_member')->whereNotIn('user_id', array_merge(['system', 'admin'], array_keys(self::USERS)))
+            ->update(['user_name' => DB::raw("CONCAT('사용자 ', account_idx)")]);
+        DB::table('notice')->delete();
+        foreach (['안전제일! 작업 전 보호구 착용 필수입니다.', '정기 안전교육은 매주 금요일 14시에 진행됩니다.', '품질 이상 발생 시 즉시 반장에게 보고 바랍니다.'] as $i => $text) {
+            DB::table('notice')->insert(['content' => $text, 'sort_order' => $i, 'is_use' => 'Y', 'is_urgent' => 'N', 'create_account_idx' => $this->by, 'create_datetime' => $this->at]);
+        }
+    }
+
     // 거래처 ---------------------------------------------------------------
     private function partners(): void {
-        $customers = [
-            ['(주) 한빛정밀', '경상북도 구미시 산호대로 211', '054-472-1180'],
-            ['(주) 대영테크', '대구광역시 달서구 성서공단로 117', '053-583-2201'],
-            ['(주) 새솔전자', '경기도 화성시 동탄산단 8길 15', '031-8015-3320'],
-            ['(주) 우림오토', '울산광역시 북구 효자로 62', '052-288-4410'],
-            ['동진산업(주)', '경상남도 창원시 성산구 공단로 98', '055-262-5507'],
-            ['(주) 가람모빌리티', '충청남도 아산시 둔포면 아산밸리로 41', '041-544-6630'],
-            ['(주) 청운기계', '대구광역시 북구 노원로 77', '053-381-7712'],
-            ['소망정공(주)', '경상북도 경산시 진량읍 공단 3로 24', '053-856-8840'],
-        ];
-        $suppliers = [
-            ['(주) 한결금속', '대구광역시 서구 염색공단로 33', '053-559-1011', '알루미늄 · 스틸 소재'],
-            ['(주) 대한소재', '부산광역시 강서구 녹산산업중로 155', '051-831-2022', '알루미늄 소재'],
-            ['신일스틸(주)', '경상북도 영천시 금호읍 공단로 7', '054-335-3033', 'SUS · S45C 소재'],
-            ['(주) 공구나라', '대구광역시 북구 유통단지로 45', '053-604-4044', '절삭 공구'],
-        ];
-        $subcons = [
-            ['(주) 하나표면처리', '대구광역시 서구 염색공단로 81', '053-557-5055', '아노다이징 · 도금'],
-            ['대일열처리(주)', '경상북도 경산시 진량읍 공단 1로 12', '053-853-6066', '열처리'],
-        ];
-        $ceo = ['김정호', '이상민', '박영수', '최윤희', '정대현', '강민석', '조은영', '윤성준', '장혜진', '임동욱', '한지훈', '오세영', '서준호', '신미경'];
+        $customers = ['가온테크', '나래정밀', '다솜전자', '라온오토', '마루산업', '바름모빌리티', '새봄기계', '아라정공'];
+        $suppliers = [['온누리금속', '알루미늄 · 스틸 소재'], ['해오름소재', '알루미늄 소재'], ['참빛스틸', 'SUS · S45C 소재'], ['두루공구', '절삭 공구'], ['모아부품', '볼트 · 너트 · 포장재']];
+        $subcons   = [['고운표면처리', '아노다이징 · 도금'], ['단단열처리', '열처리']];
+        $k = 0;
+        $row = function (string $name, ?string $remark = null) use (&$k) {   // 없는 주소 · 전화번호
+            $k++;
+            return ["{$name}(예시)", "예시시 견본구 샘플로 {$k}", sprintf('000-0000-%04d', $k), $remark];
+        };
+        $customers = array_map(fn ($n) => $row($n), $customers);
+        $suppliers = array_map(fn ($x) => $row(...$x), $suppliers);
+        $subcons   = array_map(fn ($x) => $row(...$x), $subcons);
+        $ceo = ['김예시', '이견본', '박보기', '최샘플', '정가상', '강시연', '조연습', '윤표본'];
         $n = 0;
         $add = function (array $p, string $code, string $role) use (&$n, $ceo) {
             $idx = DB::table('partner')->insertGetId($this->stamp([
                 'partner_code' => $code, 'partner_name' => $p[0], 'address' => $p[1], 'tel' => $p[2],
                 'is_customer' => $role === 'C' ? 'Y' : 'N', 'is_supplier' => $role === 'S' ? 'Y' : 'N', 'is_subcon' => $role === 'O' ? 'Y' : 'N',
-                'biz_no' => sprintf('%03d-%02d-%05d', 300 + $n * 37 % 600, 10 + $n * 7 % 80, 10000 + $n * 7919 % 89999),
+                'biz_no' => sprintf('000-00-%05d', $n + 1),
                 'ceo_name' => $ceo[$n % count($ceo)], 'is_use' => 'Y', 'remark' => $p[3] ?? null,
             ]));
             DB::table('partner_contact')->insert($this->stamp([
-                'partner_idx' => $idx, 'contact_type' => $role === 'C' ? '구매' : '영업', 'contact_name' => $ceo[($n + 5) % count($ceo)],
-                'phone' => sprintf('010-%04d-%04d', 2000 + $n * 311 % 7000, 1000 + $n * 523 % 8000), 'sort_order' => 0,
+                'partner_idx' => $idx, 'contact_type' => $role === 'C' ? '구매' : '영업', 'contact_name' => $ceo[($n + 3) % count($ceo)],
+                'phone' => sprintf('010-0000-%04d', $n + 1), 'sort_order' => 0,
             ]));
             $n++;
             return $idx;
@@ -169,14 +183,14 @@ class DemoMaster {
 
         // 원자재 12 — 블록 소재 ( 규격 · 재질 · 단가 )
         $raws = [
-            ['원소재', '100x70x20', 'AL6061', 5200], ['원소재', '100x70x30', 'AL6061', 6900], ['원소재', '100x60x30', 'AL6061', 6100],
-            ['원소재', '120x80x25', 'AL7075', 11800], ['원소재', '150x100x40', 'AL6061', 14300], ['원소재', 'Ø40x120', 'SUS304', 9800],
-            ['원소재', 'Ø30x80', 'S45C', 4300], ['원소재', 'Ø50x150', 'S45C', 8700], ['열처리 소재', '100x70x30', 'SCM440', 13900],
-            ['열처리 소재', 'Ø40x100', 'SKD11', 17600], ['원소재', '200x150x20', 'AL6061', 18200], ['원소재', '80x80x50', 'SUS304', 15400],
+            ['알루미늄 블록', '100x70x20', 'AL6061', 5200], ['알루미늄 블록', '100x70x30', 'AL6061', 6900], ['알루미늄 블록', '100x60x30', 'AL6061', 6100],
+            ['알루미늄 블록', '120x80x25', 'AL7075', 11800], ['알루미늄 블록', '150x100x40', 'AL6061', 14300], ['SUS 환봉', 'Ø40x120', 'SUS304', 9800],
+            ['탄소강 환봉', 'Ø30x80', 'S45C', 4300], ['탄소강 환봉', 'Ø50x150', 'S45C', 8700], ['합금강 블록', '100x70x30', 'SCM440', 13900],
+            ['공구강 환봉', 'Ø40x100', 'SKD11', 17600], ['알루미늄 판재', '200x150x20', 'AL6061', 18200], ['SUS 블록', '80x80x50', 'SUS304', 15400],
         ];
         foreach ($raws as $i => [$name, $spec, $mat, $price]) {
             $idx = DB::table('item')->insertGetId($this->stamp($mk([
-                'item_code' => sprintf('R92-7529L99%05d-%02d', 1 + intdiv($i, 4), $i % 4 + 1), 'item_name' => $name,
+                'item_code' => sprintf('RM-%04d', 1001 + $i), 'item_name' => $name,
                 'item_type' => 'MATERIAL', 'item_kind' => 'RAW', 'procure_type' => 'BUY', 'is_sale' => 'N',
                 'spec' => $spec, 'spec_key' => strtoupper($spec), 'material' => $mat, 'std_buy_price' => $price,
                 'safety_stock' => $i < 4 ? 20 : 0, 'moq' => $i < 6 ? 10 : 0,
@@ -187,23 +201,37 @@ class DemoMaster {
             DB::table('item_partner')->insert($this->stamp(['item_idx' => $idx, 'partner_idx' => $sup, 'is_main' => 'Y', 'unit_price' => $price, 'sort_order' => 0]));
         }
 
-        // 완제품 25 — 이름 · 코드 · 단가 · 사이클타임 · 원자재 번호 · 라우팅 종류( B 기본 / P 초중종 + 포장 / S 외주 )
+        // 부자재 4 ( 볼트 · 너트 · 포장재 — 재고로 사 둔다 )
+        $subs = [['육각 볼트', 'M4x12', 60], ['육각 볼트', 'M6x20', 90], ['인서트 너트', 'M5', 120], ['완충 패드', '80x80', 150]];
+        foreach ($subs as $i => [$name, $spec, $price]) {
+            $idx = DB::table('item')->insertGetId($this->stamp($mk([
+                'item_code' => sprintf('SM-%04d', 2001 + $i), 'item_name' => $name, 'item_type' => 'MATERIAL', 'item_kind' => 'RAW', 'procure_type' => 'BUY', 'is_sale' => 'N',
+                'spec' => $spec, 'spec_key' => strtoupper($spec), 'std_buy_price' => $price, 'safety_stock' => 200, 'moq' => 500,
+            ]), 1));
+            $this->out['subs'][] = $idx;
+            DB::table('item_partner')->insert($this->stamp(['item_idx' => $idx, 'partner_idx' => $this->out['suppliers'][4], 'is_main' => 'Y', 'unit_price' => $price, 'sort_order' => 0]));
+        }
+        // 재고로 사 두는 자재 — 여러 완제품이 같이 쓰는 원자재 5 + 부자재
+        foreach ([0, 1, 2, 6, 7] as $k) $this->out['stock'][$this->out['raws'][$k]] = 240;
+        foreach ($this->out['subs'] as $idx) $this->out['stock'][$idx] = 1200;
+
+        // 완제품 25 — 이름 · 코드 · 단가 · 사이클타임 · 원자재 번호 · 라우팅 종류( B 기본 / P 초중종 + 포장 / S 외주 ) · 부자재 [ 번호 → 개당 수량 ]
         $products = [
-            ['BASE HOUSING', 'AAM0897A-KAA-R1', 38500, 780, 1, 'B'], ['LATCH 전면', 'AAT0909A-KAA-R1', 21800, 540, 0, 'P'],
-            ['LATCH 후면', 'AAT0910A-KAA-R1', 21800, 540, 0, 'P'], ['ADAPTER', '961S210210-8C-JA', 17400, 420, 6, 'B'],
-            ['LEVER', 'VENCE-RDMS-05-R1', 26300, 660, 3, 'S'], ['BRACKET LH', 'ABK1120A-KAA-R2', 15900, 480, 2, 'B'],
-            ['BRACKET RH', 'ABK1121A-KAA-R2', 15900, 480, 2, 'B'], ['COVER', 'ACV0451B-KAA-R1', 33200, 900, 4, 'S'],
-            ['SHAFT', 'ASH0233A-KAB-R3', 12700, 360, 7, 'P'], ['BUSHING', 'ABU0118A-KAB-R1', 6800, 240, 6, 'B'],
-            ['FLANGE', 'AFL0640A-KAA-R1', 29400, 720, 11, 'S'], ['HOLDER', 'AHD0372A-KAC-R1', 18800, 510, 0, 'B'],
-            ['GUIDE PLATE', 'AGP0815A-KAA-R2', 24100, 600, 10, 'P'], ['BLOCK', 'ABL0507A-KAA-R1', 19700, 480, 1, 'B'],
-            ['PIN', 'APN0099A-KAB-R1', 3900, 150, 6, 'B'], ['KNOB', '663FBGA-KNOB', 8600, 300, 7, 'P'],
-            ['CLAMP', 'ACL0726A-KAA-R1', 27600, 690, 8, 'S'], ['HINGE', 'AHG0311A-KAA-R1', 14200, 420, 2, 'B'],
-            ['SPACER', 'ASP0045A-KAB-R2', 4800, 180, 5, 'B'], ['MOUNT', 'AMT0988A-KAA-R1', 31500, 840, 4, 'S'],
-            ['CAP', '663FBGA-CAP', 7300, 270, 6, 'P'], ['HUB', 'AHB0560A-KAC-R1', 35900, 960, 9, 'S'],
-            ['ARM', 'AAR0477A-KAA-R1', 22600, 570, 3, 'B'], ['STOPPER', 'AST0134A-KAB-R1', 5600, 210, 7, 'B'],
-            ['상하부 지그 전면', 'PD-0001', 128000, 1800, 11, 'P'],
+            ['모터 하우징', 'MH-1001', 38500, 780, 1, 'B', [1 => 2]], ['도어 래치 A', 'DL-1002', 21800, 540, 0, 'P', [3 => 1, 0 => 2]],
+            ['도어 래치 B', 'DL-1003', 21800, 540, 0, 'P', [3 => 1, 0 => 2]], ['연결 어댑터', 'CA-1004', 17400, 420, 6, 'B', []],
+            ['조작 레버', 'OL-1005', 26300, 660, 3, 'S', [2 => 2, 3 => 1]], ['좌측 브래킷', 'BK-1006', 15900, 480, 2, 'B', []],
+            ['우측 브래킷', 'BK-1007', 15900, 480, 2, 'B', [1 => 2]], ['상부 커버', 'UC-1008', 33200, 900, 4, 'S', [2 => 2, 3 => 1]],
+            ['구동 샤프트', 'DS-1009', 12700, 360, 7, 'P', [3 => 1, 0 => 2]], ['소형 부싱', 'SB-1010', 6800, 240, 6, 'B', []],
+            ['연결 플랜지', 'CF-1011', 29400, 720, 11, 'S', [2 => 2, 3 => 1]], ['센서 홀더', 'SH-1012', 18800, 510, 0, 'B', []],
+            ['가이드 플레이트', 'GP-1013', 24100, 600, 10, 'P', [3 => 1, 0 => 2]], ['고정 블록', 'FB-1014', 19700, 480, 1, 'B', []],
+            ['위치 핀', 'LP-1015', 3900, 150, 6, 'B', [1 => 2]], ['회전 노브', 'RN-1016', 8600, 300, 7, 'P', [3 => 1, 0 => 2]],
+            ['고정 클램프', 'FC-1017', 27600, 690, 8, 'S', [2 => 2, 3 => 1]], ['커버 힌지', 'CH-1018', 14200, 420, 2, 'B', []],
+            ['간격 스페이서', 'GS-1019', 4800, 180, 5, 'B', [1 => 2]], ['모터 마운트', 'MM-1020', 31500, 840, 4, 'S', [2 => 2, 3 => 1]],
+            ['보호 캡', 'PC-1021', 7300, 270, 6, 'P', [3 => 1, 0 => 2]], ['회전 허브', 'RH-1022', 35900, 960, 9, 'S', [2 => 2, 3 => 1]],
+            ['지지 암', 'SA-1023', 22600, 570, 3, 'B', [1 => 2]], ['이송 스토퍼', 'TS-1024', 5600, 210, 7, 'B', []],
+            ['조립 지그', 'AJ-1025', 128000, 1800, 11, 'P', [3 => 1, 0 => 2]],
         ];
-        foreach ($products as $i => [$name, $code, $price, $ct, $raw, $route]) {
+        foreach ($products as $i => [$name, $code, $price, $ct, $raw, $route, $sub]) {
             $idx = DB::table('item')->insertGetId($this->stamp($mk([
                 'item_code' => $code, 'item_name' => $name, 'item_type' => 'PRODUCT', 'item_kind' => 'FINISHED',
                 'procure_type' => 'NONE', 'is_sale' => 'Y', 'std_sale_price' => $price, 'cycle_time_sec' => $ct,
@@ -211,7 +239,8 @@ class DemoMaster {
                 'pack_qty' => $price < 10000 ? 100 : ($price < 30000 ? 50 : 20),
             ]), 2));
             $this->out['products'][] = ['idx' => $idx, 'name' => $name, 'code' => $code, 'price' => $price, 'ct' => $ct, 'raw' => $this->out['raws'][$raw], 'route' => $route,
-                                        'bom_qty' => in_array($name, ['PIN', 'SPACER', 'BUSHING'], true) ? 0.25 : 1];
+                                        'bom_qty' => in_array($code, ['LP-1015', 'GS-1019', 'SB-1010'], true) ? 0.25 : 1,
+                                        'subs' => array_map(fn ($k) => [$this->out['subs'][$k], $sub[$k]], array_keys($sub))];
         }
 
         // 현물수정 품목 4 ( 고객이 보낸 현물을 다시 가공 — 기본 품목 + -RP )
@@ -310,6 +339,9 @@ class DemoMaster {
                 'owner_type' => 'ITEM', 'item_idx' => $p['idx'], 'version' => 'V1', 'is_active' => 'Y', 'activated_at' => $this->at->copy()->addDays(2),
             ], 2));
             DB::table('bom_line')->insert($this->stamp(['bom_idx' => $bIdx, 'seq' => 1, 'child_item_idx' => $p['raw'], 'qty' => $p['bom_qty']], 2));
+            foreach ($p['subs'] as $k => [$sub, $qty]) {
+                DB::table('bom_line')->insert($this->stamp(['bom_idx' => $bIdx, 'seq' => $k + 2, 'child_item_idx' => $sub, 'qty' => $qty], 2));
+            }
         }
     }
 }

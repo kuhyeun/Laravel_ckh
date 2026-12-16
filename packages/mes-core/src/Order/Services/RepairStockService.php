@@ -49,8 +49,8 @@ use MesCore\Stock\Services\StockService;
  *     입고할 때 수주 줄을 고르면 바로 연결 ( 수량 = min( 입고 수량 , 수주 줄 남은 수량 ) )
  *     link   : 입고 줄( + 줄 ) ↔ 열린 현물수정 수주 줄 · 품목 = 그 현물품의 원래 품목 · 수량 ≤ min( 입고 줄 미연결 , 수주 줄 남은 )
  *              같은 두 줄을 다시 연결하면 그 행의 수량 + · 고객사가 다르면 경고만
- *     unlink : 그 연결분이 생산에 출고됐으면( issued_qty > 0 ) 막는다
- *     cancel : 연결이 남아 있으면 막는다 ( 먼저 해제 )
+ *     unlink : 그 연결분이 생산에 출고됐으면( issued_qty > 0 ) 막는다 · 그 수주 지시의 현물 공정이 작업 중이어도 막는다 ( 12-16 · cancel 도 같음 )
+ *     cancel : 연결도 같이 해제한다 ( 12-16 ) — 하나라도 생산에 출고됐으면( issued_qty > 0 ) 막는다
  */
 class RepairStockService {
     use \MesCore\Support\FormatsQty;
@@ -310,6 +310,16 @@ class RepairStockService {
             if (!$txn || $txn->txn_type !== self::TXN_TYPE || $txn->status === 'CANCELED') {
                 throw ValidationException::withMessages(['txn' => ['취소할 수 있는 현물 입고가 아닙니다. 새로고침하세요.']]);
             }
+            // 수주 줄 연결은 같이 해제한다 ( 12-16 · 전에는 먼저 해제해야 했다 ) — 작업 중이거나 생산에 출고된 연결이 있으면 막는다
+            //   출고 수량도 본다 : LOT 을 안 쓰면 같은 품목 현물 재고가 합쳐져 아래 재고 확인만으로는 이미 쓴 입고를 못 거른다
+            $links = fn () => RepairLink::whereIn('stock_txn_line_idx', $txn->lines()->pluck('stock_txn_line_idx'));
+            $this->assertNotWorking($links()->pluck('sales_order_line_idx')->all(), 'txn');
+            $linked = $links()->with('orderLine.order:sales_order_idx,order_no')->lockForUpdate()->get();
+            $issued = $linked->filter(fn (RepairLink $l) => (float) $l->issued_qty > self::EPS);
+            if ($issued->isNotEmpty()) {
+                $nos = $issued->map(fn (RepairLink $l) => $l->orderLine?->order?->order_no)->filter()->unique()->implode(', ');
+                throw ValidationException::withMessages(['txn' => ["{$txn->txn_no} : 연결된 현물수정 수주( {$nos} )의 생산에 {$this->num((float) $issued->sum('issued_qty'))} 이 이미 출고되어 취소할 수 없습니다."]]);
+            }
             // 받은 쪽( + 줄 )에 그만큼 남아 있어야 되돌릴 수 있다 ( 작업지시 자재로 나갔거나 옮겼으면 막힘 )
             foreach ($txn->lines()->where('pass_qty', '>', 0)->get() as $line) {
                 $have = $this->stock->balanceQty($line->item_idx, $line->lot_idx, $line->warehouse_idx);
@@ -320,12 +330,7 @@ class RepairStockService {
                     ]]);
                 }
             }
-            // 수주 줄에 연결된 현물은 먼저 해제 ( 12-15 · 출고된 것은 해제도 막힌다 )
-            $linked = RepairLink::whereIn('stock_txn_line_idx', $txn->lines()->pluck('stock_txn_line_idx'))->with('orderLine.order:sales_order_idx,order_no')->get();
-            if ($linked->isNotEmpty()) {
-                $nos = $linked->map(fn (RepairLink $l) => $l->orderLine?->order?->order_no)->filter()->unique()->implode(', ');
-                throw ValidationException::withMessages(['txn' => ["{$txn->txn_no} : 현물수정 수주( {$nos} )에 연결되어 있습니다. 연결을 먼저 해제하세요."]]);
-            }
+            $linked->each->delete();
             StockLedger::where('stock_txn_idx', $txn->stock_txn_idx)
                 ->whereNull('reverses_idx')->whereNull('reversed_by_idx')->get()
                 ->each(fn (StockLedger $l) => $this->stock->reverse($l, now()));
@@ -352,6 +357,7 @@ class RepairStockService {
     public function unlink(int $linkIdx): RepairLink {
         $this->items->assertEnabled();
         return DB::transaction(function () use ($linkIdx) {
+            $this->assertNotWorking(RepairLink::whereKey($linkIdx)->pluck('sales_order_line_idx')->all(), 'repair_link_idx');   // 12-16
             $link = RepairLink::whereKey($linkIdx)->lockForUpdate()->first();
             if (!$link) {
                 throw ValidationException::withMessages(['repair_link_idx' => ['연결을 찾을 수 없습니다. 새로고침하세요.']]);
@@ -362,6 +368,10 @@ class RepairStockService {
             $link->delete();
             return $link;
         });
+    }
+
+    private function assertNotWorking(array $orderLineIdxs, string $field): void {
+        app(\MesCore\Production\Services\RepairIssueService::class)->assertNotWorking($orderLineIdxs, $field);
     }
 
     // 입고 줄의 미연결 수량 = 입고 − 연결 합

@@ -29,6 +29,7 @@ use MesCore\Stock\Models\StockTxnLine;
  *                       출고 = MaterialIssueService::issue ( 전표 ISSUE_WO · repair_run_idx = 실적 · 줄 repair_link_idx = 연결 ) · 연결 issued_qty +
  *                       LOT 재고 : 그 입고 줄의 LOT · 받은 창고 먼저 · 옮겼으면 다른 창고 ( 모자라면 막음 )
  *   종료 취소( 실적 취소 ) : 그 실적이 만든 출고를 취소 · 연결 issued_qty − ( cancelForRun )
+ *   입고 취소 · 연결 해제 : 그 수주 줄의 지시에서 현물을 쓰는 공정이 작업 중( 시작 · 실적 저장 전 )이면 막는다 ( assertNotWorking · 12-16 )
  *   자재출고 화면 : 현물 자재 줄은 「종료 때 자동 출고」 표시만 · 수동 출고는 막는다 ( isAutoMaterial )
  */
 class RepairIssueService {
@@ -97,6 +98,25 @@ class RepairIssueService {
     public function assertCanStart(WorkOrder $wo, Collection $ops, WorkOrderOp $op): void {
         if ($this->materialFor($wo, $ops, $op) && $this->openQty($wo) <= self::EPS) {
             throw ValidationException::withMessages(['op' => ["{$wo->wo_no} 에 연결된 현물이 없습니다. 현물수정관리 [현물 입고] 탭에서 현물을 이 현물수정 수주에 [연결]한 뒤 시작하세요."]]);
+        }
+    }
+
+    /**
+     * 입고 취소 · 연결 해제 전 확인 ( 12-16 ) — 현물은 실적을 저장할 때 출고되므로, 시작만 한 작업의 현물을 빼면 그 실적을 저장할 수 없다
+     *   공정 줄을 잠가 [작업 시작]과 엇갈리지 않게 한다
+     */
+    public function assertNotWorking(array $orderLineIdxs, string $field): void {
+        $wos = WorkOrder::whereIn('work_order_idx', DB::table('work_order_source')->whereIn('sales_order_line_idx', $orderLineIdxs ?: [0])->select('work_order_idx'))
+            ->whereNotIn('status', ['DONE', 'CANCELED'])->orderBy('work_order_idx')->get();
+        foreach ($wos as $wo) {
+            if (!$m = $this->material($wo)) {
+                continue;
+            }
+            $ops = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->lockForUpdate()->get();
+            $op  = $this->inputOp($ops, $m);
+            if ($op && DB::table('work_order_op_session')->where('work_order_op_idx', $op->work_order_op_idx)->where('status', 'OPEN')->exists()) {
+                throw ValidationException::withMessages([$field => ["{$wo->wo_no} 에서 이 현물수정 수주의 작업이 진행 중입니다. 공정실적에서 그 작업을 종료하거나 취소한 뒤 다시 하세요."]]);
+            }
         }
     }
 

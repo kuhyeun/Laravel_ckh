@@ -40,6 +40,10 @@ class RepairStockController extends Controller {
             'partners'   => Partner::where('is_customer', 'Y')->where('is_use', 'Y')->orderBy('partner_name')->forPicker()->get(),
             'modes'      => collect(RepairStockService::MODES)->only(RepairStockService::TAB_MODES)->map(fn ($label, $value) => compact('value', 'label'))->values(),
             'now'        => now()->format('Y-m-d H:i'),
+            // 마지막으로 현물을 받은 창고 — 입고 대기에서 열 때 기본값 ( 12-16 · 못 쓰는 창고면 화면 선택지에 없어 비워 둔다 )
+            'last_warehouse_idx' => DB::table('stock_txn_line as l')->join('stock_txn as t', 't.stock_txn_idx', '=', 'l.stock_txn_idx')
+                ->where('t.txn_type', RepairStockService::TXN_TYPE)->where('t.status', 'DONE')->where('l.pass_qty', '>', 0)
+                ->orderByDesc('l.stock_txn_line_idx')->value('l.warehouse_idx'),
         ]);
     }
 
@@ -101,13 +105,14 @@ class RepairStockController extends Controller {
 
     // 바꿀 수 있는 제품 재고 — 사용 중 제품( 현물품 빼고 ) · 재고 > 0 ( 최근 입고 순 200 )
     public function stockLots(Request $request) {
-        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30', 'warehouse_idx' => 'nullable|integer']);
+        $v = $request->validate(['keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30', 'warehouse_idx' => 'nullable|integer', 'item_idx' => 'nullable|integer']);
         $q = DB::table('stock_balance as b')
             ->join('item as i', 'i.item_idx', '=', 'b.item_idx')
             ->join('warehouse as w', 'w.warehouse_idx', '=', 'b.warehouse_idx')
             ->leftJoin('lot as l', 'l.lot_idx', '=', 'b.lot_idx')
             ->where('b.qty', '>', 0)->where('i.item_type', 'PRODUCT')->where('i.item_kind', '!=', 'REPAIR')->where('i.is_use', 'Y')
-            ->when($v['warehouse_idx'] ?? null, fn ($q, $id) => $q->where('b.warehouse_idx', $id));
+            ->when($v['warehouse_idx'] ?? null, fn ($q, $id) => $q->where('b.warehouse_idx', $id))
+            ->when($v['item_idx'] ?? null, fn ($q, $id) => $q->where('b.item_idx', $id));   // 입고 대기에서 열면 그 품목만 ( 12-16 )
         $this->applyKeyword($q, $v['keyword'] ?? null, [
             'item_code' => fn ($q, $kw) => $q->where('i.item_code', 'like', $kw),
             'item_name' => fn ($q, $kw) => $q->where('i.item_name', 'like', $kw),
@@ -172,7 +177,7 @@ class RepairStockController extends Controller {
     }
 
     // 연결할 수 있는 현물수정 수주 줄 ( 12-15 ) — 수주 미확정 · 확정 · 줄 진행 · 남은( 수량 − 연결 ) > 0 · 납기 순 200
-    //   item_idx = 원래 품목 ( 입고 줄의 현물품이면 그 원래 품목으로 바꿔 찾는다 )
+    //   item_idx = 원래 품목 ( 입고 줄의 현물품이면 그 원래 품목으로 바꿔 찾는다 ) · 없으면 전체 = 현물 입고 탭 「입고 대기」 ( 12-16 )
     public function orderLines(Request $request) {
         $v = $request->validate(['item_idx' => 'nullable|integer', 'keyword' => 'nullable|string|max:100', 'search_field' => 'nullable|string|max:30']);
         $itemIdx = (int) ($v['item_idx'] ?? 0);
@@ -194,8 +199,9 @@ class RepairStockController extends Controller {
             'item_code'    => fn ($q, $kw) => $q->where('i.item_code', 'like', $kw),
             'item_name'    => fn ($q, $kw) => $q->where('i.item_name', 'like', $kw),
         ]);
+        $total = (clone $q)->count();
         $rows = $q->orderByRaw('ol.due_date IS NULL')->orderBy('ol.due_date')->orderBy('o.order_no')->orderBy('ol.line_no')->limit(200)
-            ->get(['ol.sales_order_line_idx', 'ol.item_idx', 'ol.qty', 'ol.due_date', 'o.order_no', 'o.order_date', 'o.partner_idx', 'p.partner_name',
+            ->get(['ol.sales_order_line_idx', 'ol.item_idx', 'ol.line_no', 'ol.qty', 'ol.due_date', 'ol.remark', 'o.order_no', 'o.order_date', 'o.partner_idx', 'p.partner_name',
                    'i.item_code', 'i.item_name', 'i.spec as item_spec', 'i.spec_unit', DB::raw('COALESCE(k.linked_qty, 0) as linked_qty')])
             ->map(fn ($r) => [...(array) $r,
                 'qty'        => (float) $r->qty,
@@ -204,7 +210,7 @@ class RepairStockController extends Controller {
                 'due_date'   => $r->due_date ? substr((string) $r->due_date, 0, 10) : null,
                 'order_date' => $r->order_date ? substr((string) $r->order_date, 0, 10) : null,
             ]);
-        return response()->json(['rows' => $rows]);
+        return response()->json(['rows' => $rows, 'total' => $total]);
     }
 
     // 입고 줄 하나의 연결들 ( [연결] 창 )

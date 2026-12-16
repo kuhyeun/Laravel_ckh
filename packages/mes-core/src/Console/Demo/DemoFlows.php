@@ -16,12 +16,15 @@ use Illuminate\Validation\ValidationException;
  *   시계 : 수주마다 흐름( generator — 단계 앞에서 그 시각을 yield )을 만들고, 모든 흐름의 다음 시각 중 가장 이른 것부터 실행한다
  *          그 시각으로 Carbon 시계를 돌려 둔다( setTestNow ) · 실제 지금을 넘는 단계는 실행하지 않는다 → 최근 수주는 자연스럽게 「진행 중」
  *   경우의 수 : scenarios() — 정상 · 분할 출하 · 납기 지연 · 수입검사 불량( 추가 발주 ) · 공정 불량 · 공정검사 불합격 · 외주( 라우팅 ) · 클레임 · 미확정
- *               + 현물수정 3 ( repairFlow ) · 공구 요청 → 발주 → 입고 → 지급 4 ( toolFlow ) · 설비 / 계측기 점검 ( checkFlow )
+ *               · 다중 LOT ( 자재 LOT 를 많이 나눠 받고 여러 번 출하 — 추적 시연용 )
+ *               + 현물수정 4 ( repairFlow ) · 공구 요청 → 발주 → 입고 → 지급 6 ( toolFlow ) · 설비 / 계측기 점검 ( checkFlow )
+ *   자재 LOT ( 12-16 ) : 발주 한 줄을 여러 LOT 로 두 번에 나눠 입고 · 같이 쓰는 자재는 재고로 넉넉히 사서 여러 수주가 나눠 쓴다( 선입선출 )
  *   출하일이 아직이면 출하 대기로 등록 · 사흘 지난 알림은 읽음으로
  *   흐름 하나가 실패하면 그 흐름만 멈추고 알린다 ( 나머지는 계속 )
  */
 class DemoFlows {
 
+    private const DAYS      = 84;           // 12주
     private const ADMIN     = 2;            // 등록하는 사람 ( 관리자 )
     private const OPERATORS = [4, 5, 6];    // 작업자
     private const INSPECTOR = 7;            // 품질
@@ -29,6 +32,7 @@ class DemoFlows {
     private Carbon $now;
     private array $fails = [];
     private array $count = [];
+    private array $free = [];   // 재고로 사는 자재의 남은 여유 ( 산 양 − 수주가 쓸 양 )
     private array $procType;    // process_idx → [ type, system_key, code ]
 
     public function __construct(private Command $cmd, private array $m) {}
@@ -42,18 +46,18 @@ class DemoFlows {
         foreach ($this->scenarios() as $i => $s) {
             $flows[] = ['name' => $s['name'] ?? "수주 #{$i}", 'g' => $this->orderFlow($s)];
         }
-        // 현물수정 3건 ( 현물수정 품목이 있는 완제품 )
-        $start = Carbon::today()->subDays(56);
+        // 현물수정 4건 ( 현물수정 품목이 있는 완제품 )
+        $start = Carbon::today()->subDays(self::DAYS);
         $repairable = array_values(array_filter($this->m['products'], fn ($p) => isset($this->m['repairs'][$p['idx']])));
-        foreach ([8, 27, 47] as $k => $day) {
+        foreach ([10, 32, 54, 75] as $k => $day) {
             $prod = $repairable[$k % count($repairable)];
             $flows[] = ['name' => "현물수정 {$day}일", 'g' => $this->repairFlow([
                 'kind' => 'repair', 'customer' => $this->m['customers'][($k * 3) % count($this->m['customers'])], 'date' => $start->copy()->addDays($day),
-                'lines' => [[$prod, [20, 15, 30][$k]]], 'due' => 12,
+                'lines' => [[$prod, [20, 15, 30, 20][$k]]], 'due' => 12,
             ])];
         }
-        // 공구 4번 · 설비 / 계측기 점검
-        foreach ([5, 19, 33, 46] as $day) {
+        // 공구 6번 · 설비 / 계측기 점검
+        foreach ([5, 19, 33, 47, 61, 74] as $day) {
             $flows[] = ['name' => "공구 {$day}일", 'g' => $this->toolFlow($start->copy()->addDays($day))];
         }
         $flows[] = ['name' => '점검', 'g' => $this->checkFlow($start->copy())];
@@ -156,29 +160,31 @@ class DemoFlows {
     // ---- 경우의 수 ------------------------------------------------------------
 
     /**
-     * 수주 약 45건 ( 최근 8주 · 하루 0 ~ 2건 ) — 종류를 골고루 섞는다
+     * 수주 약 70건 ( 최근 12주 · 하루 0 ~ 2건 ) — 종류를 골고루 섞는다
      *   normal 정상 · split 분할 출하 · late 납기 지연 · incoming 수입검사 불량 → 추가 발주 · run_defect 공정 불량( 미달 완료 · 잔량 미출하 )
+     *   multi 다중 LOT ( 자재 LOT 4 ~ 6 · 잘게 나눈 실적 · 세 번 출하 ) — 추적 시연용 4건 · 날짜를 고르게
      *   insp_fail 공정검사 불합격 · claim 출하 뒤 클레임 · draft 미확정 ( 최근 )
      *   지금에 가까운 수주는 시계가 멈춰 계획 · 지시 · 생산 중 · 출하 대기로 남는다
      */
     private function scenarios(): array {
         $p = $this->m['products'];
         $c = $this->m['customers'];
-        $start = Carbon::today()->subDays(56);
-        $kinds = array_merge(array_fill(0, 22, 'normal'), array_fill(0, 4, 'split'), array_fill(0, 3, 'late'), array_fill(0, 3, 'incoming'),
-            array_fill(0, 3, 'run_defect'), array_fill(0, 2, 'insp_fail'), array_fill(0, 4, 'claim'));
+        $start = Carbon::today()->subDays(self::DAYS);
+        $kinds = array_merge(array_fill(0, 32, 'normal'), array_fill(0, 8, 'split'), array_fill(0, 5, 'late'), array_fill(0, 5, 'incoming'),
+            array_fill(0, 5, 'run_defect'), array_fill(0, 3, 'insp_fail'), array_fill(0, 6, 'claim'));
         // 섞기 ( seed 고정 )
         for ($i = count($kinds) - 1; $i > 0; $i--) {
             $j = mt_rand(0, $i);
             [$kinds[$i], $kinds[$j]] = [$kinds[$j], $kinds[$i]];
         }
+        foreach ([8, 24, 40, 52] as $at) array_splice($kinds, $at, 0, ['multi']);
         $kinds = array_merge($kinds, ['draft', 'normal', 'draft']);   // 맨 끝 ( 오늘 무렵 ) 미확정 2
         $n = count($kinds);
         $names = ['normal' => '정상', 'split' => '분할 출하', 'late' => '납기 지연', 'incoming' => '수입검사 불량', 'run_defect' => '공정 불량',
-                  'insp_fail' => '공정검사 불합격', 'claim' => '클레임', 'draft' => '미확정'];
+                  'insp_fail' => '공정검사 불합격', 'claim' => '클레임', 'multi' => '다중 LOT', 'draft' => '미확정'];
         $out = [];
         foreach ($kinds as $i => $k) {
-            $date = $start->copy()->addDays((int) floor($i * 55 / ($n - 1)));
+            $date = $start->copy()->addDays((int) floor($i * (self::DAYS - 1) / ($n - 1)));
             $due  = mt_rand(14, 24);
             $cnt  = mt_rand(1, 10) <= 6 ? 1 : (mt_rand(1, 10) <= 7 ? 2 : 3);
             $lines = [];
@@ -191,6 +197,11 @@ class DemoFlows {
                 $max = (int) floor(($due - 8) * 8 * 3600 / max(60, $prod['ct']) / $cnt);
                 $qty = max(10, min(300, (int) (round(mt_rand(20, max(20, $max)) / 10) * 10)));
                 $lines[] = [$prod, $qty];
+            }
+            if ($k === 'multi') {   // 자재가 세 갈래( 원자재 + 부자재 2 )인 품목 하나 · 많이
+                $cand  = array_values(array_filter($p, fn ($x) => count($x['subs']) >= 2 && $x['ct'] <= 660));
+                $due   = 24;
+                $lines = [[$this->pick($cand), mt_rand(20, 26) * 10]];
             }
             $s = ['name' => sprintf('%02d %s', $i + 1, $names[$k]), 'kind' => $k, 'customer' => $c[mt_rand(0, count($c) - 1)], 'date' => $date, 'lines' => $lines, 'due' => $due];
             match ($k) {
@@ -231,25 +242,30 @@ class DemoFlows {
         $poLines = $this->purchase($order, $d0);
 
         // 3. 생산계획 ( 지시 예정 기간 )
-        $wd = self::workday($d0->copy()->addDays(4));
-        yield self::at(self::workday($d0->copy()->addDays(2)), 11, mt_rand(0, 30));
+        $in1 = self::workday($d0->copy()->addDays(2));      // 입고 두 번 → 그다음 근무일에 작업지시
+        $in2 = self::workday($in1->copy()->addDay());
+        $wd  = self::workday($in2->copy()->addDay());
+        yield self::at($in1, 11, mt_rand(0, 30));
         $plans = $this->plan($order, $wd);
 
-        // 4. 입고 + 수입검사 — 불합격이면 모자란 만큼 추가 발주 · 입고
-        yield self::at(self::workday($d0->copy()->addDays(3)), 14, mt_rand(0, 30));
-        $waits = $this->receive($poLines);
-        if ($waits) {
+        // 4. 입고( 두 번에 나눠 ) + 수입검사 — 불합격이면 모자란 만큼 추가 발주 · 입고
+        $failed = [];
+        foreach ($this->deliveries($poLines, $s['kind'] === 'multi') as $k => $rows) {
+            if (!$rows) continue;
+            yield self::at($k === 0 ? $in1 : $in2, 14, mt_rand(0, 30));
+            $waits = $this->receive($rows);
+            if (!$waits) continue;
             yield Carbon::now()->addMinutes(90);
-            $failed = $this->inspectIncoming($waits, $s['incoming_fail'] ?? 0);
-            if ($failed) {
-                yield self::at(self::workday(Carbon::now()->addDay()), 9, 40);
-                $more = $this->purchase($order, Carbon::now(), $failed);
-                yield self::at(self::workday(Carbon::now()->addDays(2)), 13, 20);
-                $w2 = $this->receive($more);
-                yield Carbon::now()->addMinutes(60);
-                $this->inspectIncoming($w2, 0);
-                $wd = self::workday(Carbon::now()->addDay());
-            }
+            $failed += $this->inspectIncoming($waits, $k === 0 ? ($s['incoming_fail'] ?? 0) : 0);
+        }
+        if ($failed) {
+            yield self::at(self::workday(Carbon::now()->addDay()), 9, 40);
+            $more = $this->purchase($order, Carbon::now(), $failed);
+            yield self::at(self::workday(Carbon::now()->addDays(2)), 13, 20);
+            $w2 = $this->receive($more);
+            yield Carbon::now()->addMinutes(60);
+            $this->inspectIncoming($w2, 0);
+            $wd = self::workday(Carbon::now()->addDay());
         }
 
         // 5. 작업지시 ( 계획에서 · 수주 줄마다 한 줄 · 지시서 하나 )
@@ -274,11 +290,12 @@ class DemoFlows {
         // 7. 출하 ( 납기 하루 앞 · 지연이면 납기 뒤 ) — 분할이면 생산 끝나고 먼저 일부 · 나머지는 납기에
         $ship = self::workday($d0->copy()->addDays($s['due'] - 1 + ($s['late'] ?? 0)));
         if ($ship->lt($cursor)) $ship = self::workday($cursor->copy()->addDay());
-        if ($s['kind'] === 'split') {
-            $first = self::workday($cursor->copy()->addDay());
+        $first = $cursor;
+        foreach (['split' => [0.5], 'multi' => [0.35, 0.5]][$s['kind']] ?? [] as $ratio) {
+            $first = self::workday($first->copy()->addDay());
             if ($first->lt($ship)) {
                 yield self::at($first, 15, mt_rand(0, 40));
-                $this->shipOrder($order, 0.5);
+                $this->shipOrder($order, $ratio);
             }
         }
         $shipAt = self::at($ship, 10, mt_rand(0, 50));
@@ -412,7 +429,7 @@ class DemoFlows {
                 $bad = mt_rand(1, 12) === 1;
                 $this->api(\MesCore\Equip\Controllers\EquipmentCheckController::class, 'checkAdd', [
                     'equipment_idx' => $idx, 'check_date' => $at->toDateString(), 'check_type' => 'REGULAR', 'result' => $bad ? 'ABNORMAL' : 'NORMAL',
-                    'checker' => $this->pick(['배지훈', '이명호', '김범용']), 'content' => $bad ? '절삭유 누유 · 호스 교체 필요' : '윤활 · 절삭유 · 척 상태 이상 없음',
+                    'checker' => $this->pick([DemoMaster::USERS['user2'], DemoMaster::USERS['user3'], DemoMaster::USERS['user4']]), 'content' => $bad ? '절삭유 누유 · 호스 교체 필요' : '윤활 · 절삭유 · 척 상태 이상 없음',
                 ]);
                 if ($bad) {
                     $this->api(\MesCore\Equip\Controllers\EquipmentCheckController::class, 'checkAdd', [
@@ -423,7 +440,7 @@ class DemoFlows {
             } else {
                 $this->api(\MesCore\Equip\Controllers\GaugeController::class, 'checkAdd', [
                     'gauge_idx' => $idx, 'check_date' => $at->toDateString(), 'check_type' => 'REGULAR', 'result' => 'PASS',
-                    'checker' => '전준혁', 'content' => '기준편 측정 · 오차 범위 안',
+                    'checker' => DemoMaster::USERS['user5'], 'content' => '기준편 측정 · 오차 범위 안',
                 ]);
             }
             $this->bump('점검');
@@ -433,8 +450,10 @@ class DemoFlows {
     // ---- 단계 ---------------------------------------------------------------
 
     // $only : 추가 발주 ( 수입검사 불합격분 ) [ 수주 줄 => [ 자재 => 수량 ] ]
+    //   재고로 사는 자재( m['stock'] )는 여유가 모자랄 때만 수주와 상관없이 넉넉히 산다
     private function purchase(array $order, Carbon $d0, ?array $only = null): array {
         $bySupplier = [];
+        $due = $d0->copy()->addDays(3)->toDateString();
         foreach ($order['lines'] as $l) {
             $bom = DB::table('bom as b')->join('bom_line as bl', 'bl.bom_idx', '=', 'b.bom_idx')
                 ->where('b.owner_type', 'ORDER_LINE')->where('b.sales_order_line_idx', $l->sales_order_line_idx)->get(['bl.child_item_idx', 'bl.qty']);
@@ -444,15 +463,28 @@ class DemoFlows {
                     $need = (float) ($only[$l->sales_order_line_idx][$b->child_item_idx] ?? 0);
                     if ($need <= 0) continue;
                 }
+                if ($only === null && isset($this->m['stock'][$b->child_item_idx])) {
+                    $this->free[$b->child_item_idx] = ($this->free[$b->child_item_idx] ?? 0) - $need;
+                    continue;
+                }
                 $sup  = DB::table('item_partner')->where('item_idx', $b->child_item_idx)->where('is_main', 'Y')->first();
                 $bySupplier[$sup->partner_idx][] = ['item_idx' => $b->child_item_idx, 'qty' => ceil($need), 'unit_price' => (float) $sup->unit_price,
-                    'due_date' => $d0->copy()->addDays(3)->toDateString(), 'sources' => [['sales_order_line_idx' => $l->sales_order_line_idx, 'qty' => ceil($need)]]];
+                    'due_date' => $due, 'sources' => [['sales_order_line_idx' => $l->sales_order_line_idx, 'qty' => ceil($need)]]];
             }
         }
+        $stock = [];
+        foreach ($this->free as $item => $left) {
+            if ($left >= 0) continue;
+            $qty = $this->m['stock'][$item] + (int) ceil(-$left / 10) * 10;
+            $this->free[$item] += $qty;
+            $sup = DB::table('item_partner')->where('item_idx', $item)->where('is_main', 'Y')->first();
+            $stock[$sup->partner_idx][] = ['item_idx' => $item, 'qty' => $qty, 'unit_price' => (float) $sup->unit_price, 'due_date' => $due];
+        }
         $out = [];
-        foreach ($bySupplier as $partner => $lines) {
+        foreach ([...array_map(null, array_keys($bySupplier), $bySupplier), ...array_map(null, array_keys($stock), $stock)] as [$partner, $lines]) {
             $r = $this->api(\MesCore\Purchase\Controllers\PurchaseOrderController::class, 'save', [
                 'order_date' => Carbon::now()->toDateString(), 'partner_idx' => $partner, 'status' => 'CONFIRMED', 'lines' => $lines,
+                'order_name' => isset($lines[0]['sources']) ? null : '재고 자재 구매',
             ]);
             $poIdx = (int) ($r['order']['purchase_order_idx'] ?? 0);
             foreach (DB::table('purchase_order_line')->where('purchase_order_idx', $poIdx)->get() as $pl) {
@@ -463,7 +495,23 @@ class DemoFlows {
         return $out;
     }
 
-    // 입고 ( 발주 줄 전량 ) → 검사 대기 줄
+    // 발주 줄을 LOT 여러 개로 나눠 두 번에 — [ 첫 입고 줄, 둘째 입고 줄 ]
+    private function deliveries(array $poLines, bool $multi): array {
+        $out = [[], []];
+        foreach ($poLines as $l) {
+            $qty  = (int) $l['qty'];
+            $n    = min($multi ? mt_rand(4, 6) : (isset($this->m['stock'][$l['item_idx']]) ? mt_rand(3, 5) : mt_rand(2, 3)), max(1, intdiv($qty, 10)));
+            $left = $qty;
+            for ($k = 0; $k < $n; $k++) {
+                $q = $k === $n - 1 ? $left : max(1, min($left - ($n - $k - 1), (int) round($qty / $n * mt_rand(75, 125) / 100)));
+                $out[$k < ceil($n / 2) ? 0 : 1][] = ['qty' => $q] + $l;
+                $left -= $q;
+            }
+        }
+        return $out;
+    }
+
+    // 입고 ( 넘긴 줄마다 LOT 하나 ) → 검사 대기 줄
     private function receive(array $poLines): array {
         $waits = [];
         foreach (collect($poLines)->groupBy('partner') as $partner => $lines) {
@@ -484,13 +532,17 @@ class DemoFlows {
     // @return 불합격 [ 수주 줄 => [ 자재 => 수량 ] ] ( 추가 발주용 )
     private function inspectIncoming(array $lineIdxs, float $fail): array {
         $failed = [];
-        foreach ($lineIdxs as $k => $li) {
+        // 불합격은 수주에 묶인 첫 줄에만 ( 재고 자재는 여유에서 뺀다 )
+        $src    = DB::table('stock_txn_line as t')->join('purchase_order_line_source as s', 's.purchase_order_line_idx', '=', 't.purchase_order_line_idx')->whereIn('t.stock_txn_line_idx', $lineIdxs)->min('t.stock_txn_line_idx');
+        $target = (int) ($src ?? $lineIdxs[0]);
+        foreach ($lineIdxs as $li) {
             $row  = DB::table('stock_txn_line')->where('stock_txn_line_idx', $li)->first();
             $qty  = (float) $row->qty;
-            $bad  = $k === 0 ? min($fail, $qty) : 0;   // 첫 줄에만
+            $bad  = $li === $target ? min($fail, $qty) : 0;
             if ($bad > 0) {
                 $so = DB::table('purchase_order_line_source')->where('purchase_order_line_idx', $row->purchase_order_line_idx)->value('sales_order_line_idx');
                 if ($so) $failed[$so][$row->item_idx] = $bad;
+                else $this->free[$row->item_idx] = ($this->free[$row->item_idx] ?? 0) - $bad;
             }
             $this->api(\MesCore\Quality\Controllers\IncomingInspectionController::class, 'complete', [
                 'pass_qty' => $qty - $bad, 'fail_qty' => $bad,
@@ -614,7 +666,7 @@ class DemoFlows {
                 $this->completeOp($op->work_order_op_idx, null);
                 continue;
             }
-            // 생산 공정 : 하루 일한 만큼씩 나눠 실적 · 초 · 중 · 종 검사 · 공정 불량( 첫 실적 ) · 끝나면 [완료]
+            // 생산 공정 : 반나절쯤씩 나눠 실적( 다중 LOT 는 더 잘게 ) · 초 · 중 · 종 검사 · 공정 불량( 첫 실적 ) · 끝나면 [완료]
             $opCt  = $type === 'EQUIPMENT' ? $ct : 30;
             $ifl   = $op->insp_first === 'Y';
             $left  = $good;
@@ -623,7 +675,8 @@ class DemoFlows {
             while ($left > 1e-9) {
                 $t = $this->nextSlot($t, 10);
                 $endOfDay = self::at($t, 17, 30);
-                $cap = max(1, floor($t->diffInSeconds($endOfDay) / $opCt));
+                $span = min($t->diffInSeconds($endOfDay), ($s['kind'] === 'multi' ? mt_rand(5, 7) : mt_rand(7, 10)) * 1800 * ($opCt >= 600 ? 2 : 1));   // 오래 걸리는 품목은 하루 단위 ( LOT 가 너무 잘게 쪼개지지 않게 )
+                $cap = max(1, floor($span / $opCt));
                 $q = min($left, $cap);
                 $started = $t->copy();
                 if ($ifl && $first) {   // 초물 — 첫 실적 전에

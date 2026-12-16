@@ -154,6 +154,7 @@ import FieldError from '@core/Components/Common/FieldError.vue';
 const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
     rework:     { type: Object,   default: null },    // 부적합품 처리에서 ( 12-09 ) : { defect_idx, row } — 그 불량의 재생산 계획 · 담긴 품목은 바꿀 수 없다
+    preset:     { type: Object,   default: null },    // 수주 목록에서 ( 12-16 ) : { start_date, end_date, lines } — 고른 수주 품목을 담은 채로 ( orderLineBoard planPreset )
     presetDate: { type: String,   default: '' },      // 달력 빈 칸을 눌러 열면 그 날짜
     canWrite:   { type: Boolean,  default: false },
     canDelete:  { type: Boolean,  default: false },
@@ -348,6 +349,10 @@ onMounted(async () => {
             form.start_date ||= todayYmd();
             form.end_date   ||= form.start_date;
             addRows([{ ...props.rework.row, directed_qty: 0 }]);
+        } else if (props.preset) {
+            form.start_date = props.preset.start_date;
+            form.end_date   = props.preset.end_date;
+            addRows(props.preset.lines);
         }
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '계획을 찾을 수 없습니다. 새로고침하세요.' : '계획을 불러오지 못했습니다.';
