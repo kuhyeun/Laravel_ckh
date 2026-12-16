@@ -5,7 +5,8 @@
      - 아래 : 금일 생산( 오늘 실적 · 오늘 할 공정 — 공정 기간에 오늘이 들어가는 것 · 11-27 ) · 출하 리스트( 출하대기 + 최근 7일 완료 ) · 입고 예정 / 재고 부족
      - 행 · 카드를 누르면 그 화면으로 — 그 화면 권한이 있을 때만 ( links ) · 목록은 50줄까지 -->
 <template>
-    <div class="flex flex-col flex-1 min-h-0 overflow-auto text-gray-800 antialiased">
+    <!-- 스크롤바 자리를 늘 비워 두고( scrollbar-gutter ) 내용과 스크롤바 사이 여백 pr-2 ( 12-15 · 스크롤이 생겨도 화면이 밀리거나 붙지 않게 ) -->
+    <div class="flex flex-col flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable] pr-2 text-gray-800 antialiased">
         <!-- 머리 -->
         <div class="flex items-center gap-2 pb-2 shrink-0">
             <span class="text-sm font-semibold text-gray-700">{{ todayLabel }}</span>

@@ -2,7 +2,7 @@
 #   1) 키트 zip 을 D:\mes 에 풀고  2) 이미지 파일( tar · sha256 )을 D:\mes\images 에 두고
 #   3) powershell -ExecutionPolicy Bypass -File D:\mes\scripts\install.ps1   ( 처음 실행하면 .env 를 만들어 주고 멈춘다 — 채운 뒤 다시 )
 #   중간에 실패해도 고친 뒤 다시 실행하면 이어서 된다
-param([string]$Project = 'mes')
+param([string]$Project = '')
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'common.ps1')
 

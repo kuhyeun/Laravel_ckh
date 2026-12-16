@@ -1,5 +1,5 @@
 ﻿# 업체 서버 스크립트 공통 ( 12-07 · docs/운영배포-가이드.md 8단계 ) — install · update · rollback · backup 이 불러 쓴다 ( 직접 실행하지 않음 )
-#   부르는 쪽이 $Root( MES 폴더 · 예 D:\mes ) 와 $Project( compose 이름 · mes )를 먼저 정한다
+#   부르는 쪽이 $Root( MES 폴더 · 예 D:\mes )를 먼저 정한다 · $Project( 설치 이름 )는 비어 있으면 아래에서 .env 값으로 채운다
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
@@ -28,6 +28,36 @@ function Get-EnvValue([string]$key) {
     return ''
 }
 
+# 설치 이름 = .env COMPOSE_PROJECT_NAME · 없으면 mes ( 12-16 · 전에는 실행할 때마다 -Project 를 붙였다 )
+function Get-EnvProject { if (Test-Path (Join-Path $Root '.env')) { Get-EnvValue 'COMPOSE_PROJECT_NAME' } else { '' } }
+if (-not $Project) { $Project = Get-EnvProject }
+if (-not $Project) { $Project = 'mes' }
+
+# 이름이 다른 설치와 겹치거나 설치 때와 달라졌으면 멈춘다 — 그대로 가면 남의 컨테이너 · DB 를 쓰거나 빈 DB 로 시작한다
+function Assert-Project {
+    if ($Project -cnotmatch '^[a-z0-9][a-z0-9_-]*$') { throw ".env 의 COMPOSE_PROJECT_NAME 은 영문 소문자 · 숫자 · - · _ 만 쓸 수 있습니다 : $Project" }
+    $envName = Get-EnvProject
+    if ($envName -and $envName -cne $Project) { throw "설치 이름이 다릅니다 : 실행 $Project · .env $envName`n   설치한 뒤에는 COMPOSE_PROJECT_NAME 을 바꾸지 않습니다. 설치 때 이름으로 되돌리세요." }
+    foreach ($dir in Get-InstallDir $Project) {
+        if ($dir.TrimEnd('\') -ine $Root.TrimEnd('\') -and (Test-Path (Join-Path $dir 'docker-compose.yml'))) {
+            throw "설치 이름 $Project 를 다른 폴더가 쓰고 있습니다 : $dir`n   .env 의 COMPOSE_PROJECT_NAME 에 겹치지 않는 이름을 적으세요. ( 이미 설치한 곳이면 설치 때 -Project 로 준 이름 )"
+        }
+    }
+    $hasDb = [bool](docker volume ls -q --filter "name=^${Project}_db$")
+    if ((Read-State) -and -not $hasDb) { throw "설치 이름 $Project 의 DB 가 없습니다. .env 의 COMPOSE_PROJECT_NAME 을 설치 때 이름으로 되돌리세요. ( 처음 설치가 이름을 안 적었으면 mes )" }
+    if (-not (Read-State) -and $hasDb) { Write-Host "   [주의] 전에 쓰던 DB( ${Project}_db )가 남아 있어 그대로 이어서 씁니다. 빈 DB 로 시작하려면 멈추고 docker compose down -v 를 먼저 하세요." -ForegroundColor Yellow }
+}
+
+# MES 가 설치된 폴더들 ( 컨테이너에 적힌 폴더 · 이름을 주면 그 설치만 )
+function Get-InstallDir([string]$name = '') {
+    $f = @('--filter', 'label=com.docker.compose.service=app')
+    if ($name) { $f += @('--filter', "label=com.docker.compose.project=$name") }
+    foreach ($id in @(docker ps -aq @f)) {
+        $l = (docker inspect $id | ConvertFrom-Json)[0].Config.Labels
+        $l.'com.docker.compose.project.working_dir'
+    }
+}
+
 function Get-KitVersion([string]$dir) {
     $p = Join-Path $dir 'VERSION'
     if (-not (Test-Path $p)) { return '' }
@@ -49,6 +79,7 @@ function Assert-Server {
     docker version --format '{{.Server.Version}}' | Out-Null
     Assert-Ok 'Docker 가 켜져 있지 않습니다. Docker 를 먼저 켜세요.'
     if (-not (Test-Path (Join-Path $Root 'docker-compose.yml'))) { throw "$Root 에 docker-compose.yml 이 없습니다. 키트( mes-kit_….zip )를 이 폴더에 푸세요." }
+    Assert-Project
     $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Root))).AvailableFreeSpace / 1GB
     if ($free -lt 5) { throw ('디스크 여유가 {0:N1}GB 뿐입니다. 5GB 이상 비우고 다시 하세요.' -f $free) }
 }
@@ -82,11 +113,15 @@ function Wait-App([int]$seconds = 120) {
     throw "MES 가 $seconds 초 안에 응답하지 않습니다. 위 로그를 확인하세요."
 }
 
-# 그 버전을 쓰게 한다 : mes-app:<버전> → mes-app:current + 키트 파일 → 다시 띄움
+# 그 버전을 쓰게 한다 : 키트 파일 → mes-app:<버전> 을 compose 가 쓰는 이름( mes-app:current-<설치 이름> )으로 → 다시 띄움
+#   이름은 바꾼 키트의 compose 에서 읽는다 — 12-15 까지의 키트는 mes-app:current 라 되돌릴 때 그 이름이어야 한다
 function Switch-Version([string]$version) {
-    docker tag "mes-app:$version" mes-app:current
-    Assert-Ok "mes-app:$version 이미지가 없습니다."
+    if (-not (docker images -q "mes-app:$version")) { throw "mes-app:$version 이미지가 없습니다." }
     Copy-Kit (Join-Path $Root "kits\$version") $Root
+    $image = @(Invoke-Compose config --images | Where-Object { $_ -like 'mes-app:*' })[0]
+    if (-not $image) { throw 'docker-compose.yml 에서 MES 이미지 이름을 찾지 못했습니다.' }
+    docker tag "mes-app:$version" $image
+    Assert-Ok "$image 이름을 붙이지 못했습니다."
     Invoke-Compose up -d
     Assert-Ok 'MES 를 띄우지 못했습니다.'
     Wait-App
@@ -143,6 +178,17 @@ function Get-MigrationCount {
     $n = Invoke-Compose exec -T mysql sh -c 'printf ''select count(*) from migrations'' | MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot -N $MYSQL_DATABASE'
     Assert-Ok 'DB 를 읽지 못했습니다.'
     return [int]"$n".Trim()
+}
+
+# 옛 이미지를 지운다 — 최근 3개 버전 · 이 PC 의 모든 설치가 지금 쓰거나 되돌아갈 버전은 남긴다 ( 12-16 )
+function Clear-OldImage {
+    $keep = @()
+    foreach ($dir in @($Root) + @(Get-InstallDir)) {
+        $p = Join-Path $dir 'state.json'
+        if (Test-Path $p) { $s = [IO.File]::ReadAllText($p) | ConvertFrom-Json; $keep += $s.version, $s.previous }
+    }
+    $tags = @(docker images mes-app --format '{{.Tag}}' | Where-Object { $_ -cmatch '^v\d{4}\.' } | Sort-Object -Descending)
+    $tags | Select-Object -Skip 3 | Where-Object { $keep -notcontains $_ } | ForEach-Object { docker rmi "mes-app:$_" | Out-Null }
 }
 
 # 30일 지난 DB 백업을 지운다 ( 최근 10개와 되돌리기에 쓸 백업은 남긴다 )

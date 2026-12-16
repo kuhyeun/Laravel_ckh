@@ -6,7 +6,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [string]$From = '',
-    [string]$Project = 'mes',
+    [string]$Project = '',
     [string]$Root = ''
 )
 $handedOver = [bool]$Root
@@ -31,6 +31,7 @@ try {
     }
 
     Write-Step '1/6 사전 확인'
+    Assert-Project
     $state = Read-State
     $old = $state.version
     if ([string]::CompareOrdinal($Version, $old) -le 0) { throw "지금 버전( $old )보다 새 버전이 아닙니다 : $Version`n   전 버전으로 돌아가려면 rollback.ps1 을 쓰세요." }
@@ -103,9 +104,7 @@ $code = 0
 try {
     Wait-App 30
     Write-Host ('   쓸 수 없던 시간 {0:N0}초 · DB 구조 변경 {1}' -f ((Get-Date) - $started).TotalSeconds, $(if ($after -ne $before) { '있음' } else { '없음' }))
-    # 이미지는 최근 3개 버전만 ( 지금 · 직전은 늘 남긴다 )
-    $tags = @(docker images mes-app --format '{{.Tag}}' | Where-Object { $_ -cmatch '^v\d{4}\.' } | Sort-Object -Descending)
-    $tags | Select-Object -Skip 3 | Where-Object { $_ -ne $Version -and $_ -ne $old } | ForEach-Object { docker rmi "mes-app:$_" | Out-Null }
+    Clear-OldImage
     Clear-OldBackup
 } catch {
     Write-Host "   [주의] $($_.Exception.Message)" -ForegroundColor Yellow

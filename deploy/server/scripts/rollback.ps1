@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File D:\mes\scripts\rollback.ps1 [-RestoreDb] [-Yes]
 #   -RestoreDb : DB 도 업데이트 직전 백업으로 — 업데이트 뒤에 입력한 데이터는 사라진다 ( 그 전에 지금 DB 도 백업해 둔다 )
 #   -Yes       : 묻지 않고 진행
-param([switch]$RestoreDb, [switch]$Yes, [string]$Project = 'mes')
+param([switch]$RestoreDb, [switch]$Yes, [string]$Project = '')
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'common.ps1')
 
