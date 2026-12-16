@@ -47,7 +47,7 @@ class ShippingInspectionController extends Controller {
         return 'shipment_line.shipment_line_idx';
     }
 
-    // 목록 : TODO( 검사할 줄 — 기본 ) · FAIL( 불합격 · 출하 전 ) · PASS( 합격 ) · ALL
+    // 목록 : TODO( 검사할 줄 — 기본 ) · DONE( 검사완료 — 합격 · 부분 합격 · 불합격 ) · FAIL( 불합격 · 출하 전 ) · 없음( 전체 )
     public function list(Request $request) {
         $this->requireScreen(self::READ_SCREENS, 'can_read');
         $v = $request->validate([
@@ -55,7 +55,7 @@ class ShippingInspectionController extends Controller {
             'to'          => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'keyword'     => 'nullable|string|max:100',
             'partner_idx' => 'nullable|integer',
-            'status'      => ['nullable', Rule::in(['TODO', 'FAIL', 'PASS'])],
+            'status'      => ['nullable', Rule::in(['TODO', 'DONE', 'FAIL'])],
         ], [], ['from' => '시작일', 'to' => '종료일']);
         $status = $v['status'] ?? '';   // 없으면 전체 ( 화면 기본값은 blankFilters 가 늘 보낸다 — 스타일 가이드 §3 )
 
@@ -74,7 +74,7 @@ class ShippingInspectionController extends Controller {
             'TODO' => $waitOnly($query)->where(fn ($w) => $w->where('shipment_line.inspect_status', 'WAIT')
                 ->orWhere(fn ($n) => $n->where('shipment_line.inspect_status', 'NONE')->whereIn('shipment_line.item_idx', $this->noneButRequired()))),
             'FAIL' => $waitOnly($query)->where('shipment_line.inspect_status', 'FAIL'),
-            'PASS' => $query->where('shipment_line.inspect_status', 'PASS'),
+            'DONE' => $query->whereIn('shipment_line.inspect_status', ['PASS', 'FAIL']),
             default => $query->where(fn ($w) => $w->where('shipment_line.inspect_status', '!=', 'NONE')
                 ->orWhere(fn ($n) => $n->where('shipment.status', 'WAIT')->whereIn('shipment_line.item_idx', $this->noneButRequired()))),
         };

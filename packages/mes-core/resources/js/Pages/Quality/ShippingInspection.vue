@@ -12,7 +12,7 @@
             :blank="blankFilters"
             @search="loadFirstPage"
         >
-            <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-32" />
+            <BaseSelect v-model="search.status" :options="STATUS_OPTIONS" class="w-36" />
             <PartnerSelect v-model="search.partner_idx" :options="partners" class="w-40" all-label="고객사 전체" />
         </SearchBar>
 
@@ -67,10 +67,10 @@ const modalStore = useModalStore();
 const { showFlash } = useToast();   // 화면 알림 = Toast ( style-guide §7 )
 
 const STATUS_OPTIONS = [
-    { value: 'TODO', label: '검사할 것' },
-    { value: 'FAIL', label: '불합격' },
-    { value: 'PASS', label: '합격' },
     { value: '',     label: '상태 전체' },
+    { value: 'TODO', label: '검사대기' },
+    { value: 'DONE', label: '검사완료' },            // 합격 · 부분 합격 · 불합격 모두 — 판정은 「검사」 칸
+    { value: 'FAIL', label: '불합격 (출하 전)' },   // 출하를 막고 있는 줄만
 ];
 // 검색 조건 ( 서버 ShippingInspectionController applyKeyword 의 키 — 통합검색은 SearchBar 가 붙인다 )
 const SEARCH_FIELDS = [

@@ -34,7 +34,7 @@
             <template v-else>
             <div class="px-3 py-2 bg-gray-50/70 shrink-0 flex items-center gap-3 flex-wrap">
                 <span class="text-sm font-semibold">{{ order.wo_no }}</span>
-                <span class="text-sm text-gray-600">{{ order.item_code }} {{ order.item_name }} · 지시 {{ fmtNum(order.target_qty) }} {{ order.spec_unit }}</span>
+                <span class="text-sm text-gray-600">{{ itemLabel(order) }} · 지시 {{ fmtNum(order.target_qty) }} {{ order.spec_unit }}</span>
                 <span v-if="order.lot_no" class="text-xs text-gray-400">LOT {{ order.lot_no }}</span>
                 <div class="flex-1"></div>
                 <!-- 입력 방식 ( 11-18 ) — 출고 / 반납 탭과 헷갈리지 않게 알약 모양 -->
@@ -66,11 +66,11 @@
                     <p class="mb-1 text-xs font-semibold text-gray-600">이 지시의 자재 <span class="font-normal text-gray-400">{{ materials.length }}개</span></p>
                     <LineTable :columns="needColumns" :empty="!materials.length" empty-text="이 지시에 자재가 없습니다 ( 사용 중 BOM 없음 ). 찍은 자재는 BOM 외로 더해집니다." min-width="min-w-[720px]">
                         <tr v-for="m in materials" :key="m.work_order_material_idx" class="align-middle" :class="filled(m) > 1e-9 ? 'bg-blue-50/40' : ''">
-                            <td class="px-2 py-1.5 truncate" :class="m.substitute_of_idx ? 'pl-6' : ''" :title="`${m.item_code} ${m.item_name}`">
+                            <td class="px-2 py-1.5 truncate" :class="m.substitute_of_idx ? 'pl-6' : ''" :title="itemLabel(m)">
                                 <span v-if="m.substitute_of_idx" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-gray-100 text-gray-600" :title="`${m.main_item_code} 대신 낼 수 있습니다`">대체</span>
                                 <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700" :title="m.extra_reason || 'BOM 에 없는 자재'">BOM 외</span>
                                 <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-teal-50 text-teal-700" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">현물</span>
-                                <b>{{ m.item_code }}</b> <span class="text-gray-600">{{ m.item_name }}</span>
+                                <ItemName :item="m" class="font-semibold" />
                             </td>
                             <td class="px-2 py-1.5 text-right">{{ m.is_extra || m.substitute_of_idx || m.calc_qty === null ? '—' : `${fmtNum(m.calc_qty)} ${unitOf(m)}` }}</td>
                             <td class="px-2 py-1.5 text-right text-gray-500">{{ fmtNum(m.issued_qty) }}</td>
@@ -92,7 +92,7 @@
                     </p>
                     <LineTable :columns="scanColumns" :empty="!scannedRows.length" empty-text="아직 찍은 자재가 없습니다." min-width="min-w-[720px]">
                         <tr v-for="{ m, l } in scannedRows" :key="`${m.work_order_material_idx}:${l.stock_balance_idx}`" class="align-middle transition-colors" :class="l._hit ? 'bg-yellow-100' : ''" :data-scan-row="`${m.work_order_material_idx}:${l.stock_balance_idx}`">
-                            <td class="px-2 py-1.5 truncate" :title="`${m.item_code} ${m.item_name}`"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700">BOM 외</span>{{ m.item_code }} {{ m.item_name }}</td>
+                            <td class="px-2 py-1.5 truncate" :title="itemLabel(m)"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700">BOM 외</span>{{ itemLabel(m) }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.lot_no">{{ l.lot_no }}<span v-if="l.remnant" class="shrink-0 whitespace-nowrap ml-1 px-1 rounded bg-amber-50 text-amber-700">잔재</span></td>
                             <td class="px-2 py-1.5 truncate" :title="l.warehouse_name">{{ l.warehouse_name }}</td>
                             <td class="px-2 py-1.5 text-right">{{ fmtNum(l.qty) }}</td>
@@ -113,8 +113,7 @@
                         <span v-if="m.substitute_of_idx" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-gray-100 text-gray-600" :title="`${m.main_item_code} 대신 낼 수 있습니다 · 대체 1 = 주 자재 ${fmtNum(m.ratio_to_main)}`">대체 · {{ m.main_item_code }} 대신</span>
                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-purple-50 text-purple-700 font-semibold" :title="m.extra_reason ? `BOM 에 없는 자재 — ${m.extra_reason}` : '이 작업지시의 BOM 에 없는 자재입니다 ( 출고 창에서 추가 )'">BOM 외</span>
                         <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-teal-50 text-teal-700 font-semibold" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">종료 때 자동 출고</span>
-                        <span class="text-sm font-semibold">{{ m.item_code }}</span>
-                        <span class="text-sm text-gray-600 truncate">{{ m.item_name }}</span>
+                        <ItemName :item="m" class="text-sm font-semibold truncate" />
                         <!-- 대체재 보기 ( 12-14 ) : 대체 카드는 접어 두고 누르면 바로 아래에 — 같이 보이면 뭘 더 넣어야 하나 헷갈렸다 -->
                         <button v-if="subCount[m.work_order_material_idx]" type="button"
                             class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] whitespace-nowrap transition-colors"
@@ -206,7 +205,7 @@
 
             <!-- 출고 이력 -->
             <!-- 12-14 : 제목줄을 눌러 접기 · [출고 취소] 는 제목줄 오른쪽 ( 이력 아래 끝에 있어 안 보였다 ) -->
-            <div class="shrink-0 mt-3 border-t border-gray-200 max-h-72 flex flex-col">
+            <div class="shrink-0 mt-3 mb-5 border-t border-b border-gray-200 max-h-72 flex flex-col">
                 <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-50/70 cursor-pointer select-none" @click="historyOpen = !historyOpen">
                     <span class="text-gray-400 text-xs w-3">{{ historyOpen ? '▾' : '▸' }}</span>
                     <span class="text-sm font-semibold text-gray-600">출고 이력 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
@@ -217,15 +216,15 @@
                     </BaseButton>
                 </div>
                 <div v-show="historyOpen" class="overflow-auto">
-                    <table class="w-full min-w-[1100px] table-fixed text-xs">
+                    <table class="w-full table-fixed text-xs">
                         <colgroup>
-                            <col class="w-8"><col class="w-32"><col class="w-48">
-                            <col><col class="w-64"><col class="w-28">
-                            <col class="w-20"><col class="w-28"><col class="w-24">
+                            <col class="w-8"><col class="w-40">
+                            <col><col class="w-40"><col class="w-24">
+                            <col class="w-24"><col class="w-28"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
                             <tr>
-                                <th class="px-2 py-1.5"></th><th class="text-left px-2 py-1.5">전표</th><th class="text-left px-2 py-1.5">출고일시</th>
+                                <th class="px-2 py-1.5"></th><th class="text-left px-2 py-1.5">출고일시</th>
                                 <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th>
                                 <th class="text-right px-2 py-1.5">수량</th><th class="text-center px-2 py-1.5">상태</th><th class="text-left px-2 py-1.5">등록자</th>
                             </tr>
@@ -233,20 +232,20 @@
                         <tbody>
                             <tr v-if="!history.length"><td colspan="9" class="px-2 py-2 text-center text-gray-400">출고 이력이 없습니다.</td></tr>
                             <!-- 12-14 : 반납된 줄은 흐리게 · 상태 「반납 / 일부 반납」 · 취소할 수 없는 줄은 체크를 막고 이유를 마우스 올리면 -->
-                            <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100"
+                            <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100 h-[36px]"
                                 :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : (isReturned(h) ? 'text-gray-400' : '')"
                                 :title="h.status === 'DONE' && !h.can_cancel && h.cancel_block ? h.cancel_block : ''">
                                 <td class="text-center px-2 py-1.5"><input v-if="canCancel && isOpen && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" :disabled="!h.can_cancel" /></td>
-                                <td class="px-2 py-1.5">{{ h.txn_no }}</td>
+                                <!-- <td class="px-2 py-1.5">{{ h.txn_no }}</td> -->
                                 <td class="px-2 py-1.5 whitespace-nowrap">
                                     <InlineDateEdit :value="h.occurred_at.replace('T', ' ')" mode="datetime" field="occurred_at" label="출고일시"
                                                     :url="dateUrl" :payload="{ stock_txn_idx: h.stock_txn_idx, work_order_idx: woIdx }"
                                                     :warning="dateWarning(h)" :can-edit="canEditDate && h.status === 'DONE' && !h.is_subcon" @saved="onDateSaved" />
                                 </td>
-                                <td class="truncate px-2 py-1.5" :title="`${h.item_code} ${h.item_name}${h.is_extra ? ' — BOM 외 자재' + (h.extra_reason ? ' ( ' + h.extra_reason + ' )' : '') : ''}`"><span v-if="h.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700 no-underline">BOM 외</span>{{ h.item_code }} {{ h.item_name }}</td>
+                                <td class="truncate px-2 py-1.5" :title="`${itemLabel(h)}${h.is_extra ? ' — BOM 외 자재' + (h.extra_reason ? ' ( ' + h.extra_reason + ' )' : '') : ''}`"><span v-if="h.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700 no-underline">BOM 외</span>{{ itemLabel(h) }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
-                                <td class="text-right px-2 py-1.5">{{ qtyText(h.qty, h.spec_unit, h.spec_value) }}<span v-if="h.consumed_qty" class="text-gray-400"> ( 사용 {{ fmtNum(h.consumed_qty) }} )</span></td>
+                                <td class="text-right px-2 py-1.5">{{ qtyText(h.qty, h.spec_unit, h.spec_value) }}</td>
                                 <td class="text-center px-2 py-1.5 whitespace-nowrap">
                                     <span v-if="h.status === 'CANCELED'" class="inline-block px-1.5 rounded bg-red-50 text-red-600 no-underline">취소</span>
                                     <span v-else-if="isReturned(h)" class="px-1 rounded bg-gray-100 text-gray-600">반납</span>
@@ -280,8 +279,9 @@ import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
 import MaterialReturnPanel from '@core/Components/Production/MaterialReturnPanel.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { useLatest } from '@core/Composables/useLatest';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({

@@ -6,10 +6,10 @@
                고치기 시작하면( input · change ) 빨강을 끈다
      - hint  : 라벨 옆 작은 회색 글자 ( 예 : '비우면 자동' )
      - 슬롯 help : 칸 아래 안내 ( 오류가 없을 때도 보이는 회색 글자 등 )
-     - 슬롯 label-extra : 라벨 옆 작은 단추 등 ( 12-02 · 예 : 규격의 Φ 복사 SymbolCopy )
+     - 슬롯 label-extra : 라벨 옆 작은 단추 등 ( 12-02 · 예 : 규격의 Φ 넣기 SymbolInsert )
      - 바깥 class 는 이 칸( div )에 붙는다 ( col-span-2 등 ) -->
 <template>
-    <div ref="root" :class="{ 'field-has-error': showError }" @input="dismissed = true" @change="dismissed = true">
+    <div ref="root" data-form-field :class="{ 'field-has-error': showError }" @input="dismissed = true" @change="dismissed = true">
         <!-- label-extra 는 <label> 바깥에 ( 12-02 — 안에 두면 label 이 그 단추를 제 컨트롤로 삼아 라벨 글자 hover · 클릭이 단추로 갔다 ) -->
         <div v-if="label && $slots['label-extra']" class="flex items-center gap-1.5 mb-1">
             <label class="text-gray-500 font-medium">

@@ -10,7 +10,7 @@
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중…</p>
         <template v-else-if="b">
             <div class="grid grid-cols-5 gap-x-4 gap-y-1.5 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/70 shrink-0">
-                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ b.item_code }} {{ b.item_name }}</p></div>
+                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ itemLabel(b) }}</p></div>
                 <div><span class="text-xs text-gray-500">LOT</span><p>{{ b.lot_no || '—' }}</p></div>
                 <div><span class="text-xs text-gray-500">창고</span><p>{{ b.warehouse_name }}</p></div>
                 <!-- 남은 수량 : 이 LOT · 창고에 지금 있는 수량 ( 출고 후 다시 읽는다 ) -->
@@ -100,7 +100,7 @@ import { useFormErrors } from '@core/Composables/useFormErrors';
 import MaterialIssuePanel from '@core/Components/Production/MaterialIssuePanel.vue';
 import { qtyText, STOCK_ROUTES } from '@core/Components/Stock/stockCodes';
 import { useFlash } from '@core/Composables/useFlash';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel, itemMain } from '@core/Utils/format';
 
 const props = defineProps({
     balanceIdx: { type: Number,   required: true },
@@ -140,7 +140,7 @@ const casesLoading = ref(false);
 let casesLoaded = false;
 const caseOptions = computed(() => cases.value.map(c => ({
     value: c.key,
-    label: `[${c.kind === 'ORDER' ? '발주' : '출고'}] ${c.ref_no} · ${c.partner_name ?? ''} · ${c.wo_no} ${c.process_name} · ${c.item_name} ${fmtNum(c.qty)}`,
+    label: `[${c.kind === 'ORDER' ? '발주' : '출고'}] ${c.ref_no} · ${c.partner_name ?? ''} · ${c.wo_no} ${c.process_name} · ${itemMain(c)} ${fmtNum(c.qty)}`,
 })));
 watch(mode, async (m) => {
     clearErrors();

@@ -11,7 +11,7 @@
             <BaseButton v-if="trail.length" size="sm" variant="secondary" :title="`${trail[trail.length - 1].dir === 'forward' ? '정추적' : '역추적'} ${trail[trail.length - 1].root.lot_no}`" @click="back">← 이전</BaseButton>
             <span class="px-2 py-0.5 rounded text-xs" :class="cur.dir === 'forward' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'">{{ cur.dir === 'forward' ? '정추적 · 자재 → 출하' : '역추적 · 제품 → 자재' }}</span>
             <span class="font-semibold">{{ cur.root.lot_no }}</span>
-            <span class="text-gray-500">{{ cur.root.item_code }} {{ cur.root.item_name }}</span>
+            <span class="text-gray-500">{{ itemLabel(cur.root) }}</span>
             <span v-if="truncated" class="ml-2 px-1.5 rounded bg-amber-50 text-[11px] text-amber-700">흐름이 길어 일부를 "외 N건" 으로 접었습니다</span>
             <div class="flex-1"></div>
             <!-- 공정 LOT 보기 ( 중간 공정 LOT 를 거친 제품 LOT 가 있을 때만 ) -->
@@ -178,7 +178,7 @@ import '@vue-flow/minimap/dist/style.css';
 import dagre from '@dagrejs/dagre';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import LaneEdge from './LaneEdge.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     dir:  { type: String, default: 'forward' },   // forward 정추적 · backward 역추적

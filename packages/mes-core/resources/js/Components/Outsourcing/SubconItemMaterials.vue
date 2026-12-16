@@ -18,7 +18,7 @@
         </div>
         <LineTable :columns="columns" :empty="!modelValue.length" empty-text="자재 품목을 고르거나 바코드를 찍으세요. ( 자재 없이 출고해도 됩니다 )" min-width="min-w-[760px]" class="max-h-[38vh]">
             <tr v-for="(m, i) in modelValue" :key="m.stock_balance_idx" class="align-middle" :class="num(m.qty) > 0 ? '' : 'text-gray-500'">
-                <td class="px-2 py-1 truncate" :title="`${m.item_code} ${m.item_name}`">{{ m.item_code }} <span class="text-gray-500">{{ m.item_name }}</span></td>
+                <td class="px-2 py-1 truncate" :title="itemLabel(m)"><ItemName :item="m" /></td>
                 <td class="px-2 py-1 truncate" :title="m.lot_no">{{ m.lot_no || 'LOT 없음' }}</td>
                 <td class="px-2 py-1 truncate">{{ m.warehouse_name }}</td>
                 <td class="px-2 py-1 text-right">{{ fmtQty(m.stock, m.spec_unit) }}</td>
@@ -45,10 +45,11 @@ import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { vScanInput } from '@core/Composables/scanInput';
 import { useScanFocusGuard } from '@core/Composables/useScanFocusGuard';
 import { failMsg } from '@core/Composables/useToast';
-import { fmtQty } from '@core/Utils/format';
+import { fmtQty, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     modelValue: { type: Array,  default: () => [] },

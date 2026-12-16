@@ -67,7 +67,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     lots:          { type: Array, default: () => [] },     // 이 지시가 출고한 ( 품목 · LOT ) — 반납 목록의 lots
@@ -84,7 +84,7 @@ const saving = ref(false);
 const errorMsg = ref('');
 toastErrors(errorMsg);
 
-const sourceOptions = computed(() => props.lots.map(l => ({ value: l.key, label: `${l.item_code} ${l.item_name}${l.lot_no ? ' · ' + l.lot_no : ''}` })));
+const sourceOptions = computed(() => props.lots.map(l => ({ value: l.key, label: `${itemLabel(l)}${l.lot_no ? ' · ' + l.lot_no : ''}` })));
 const sourceOf      = (r) => props.lots.find(l => l.key === r.source) ?? null;
 const sourceItemOf  = (r) => sourceOf(r)?.item_idx ?? null;
 

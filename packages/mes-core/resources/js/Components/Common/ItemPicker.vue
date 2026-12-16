@@ -1,4 +1,4 @@
-<!-- 품목 고르기 ( 공통 ) — 품번 · 품명 · 규격으로 찾고, 자재는 없으면 그 자리에서 새로 등록 ( docs/품목-규격구분-설계.md §2-4 )
+<!-- 품목 고르기 ( 공통 ) — 품번 · 품명 · 재질 · 규격으로 찾고, 자재는 없으면 그 자리에서 새로 등록 ( docs/품목-규격구분-설계.md §2-4 )
      - 품목을 고르는 곳은 모두 이것을 쓴다 → 표시 · 찾기 · "현재 선택 불가" 규칙을 여기 한 곳에서
        자재 : 품목 화면 주 자재 · BOM관리 자재 · 대체 자재 · 수주 [자재] 창 / 품목 : 수주 · 발주 · 입고 · 출하 · 작업지시 · 검사기준서 · 리드타임
      - 선택지 = 서버 Item::forPicker() 의 줄 ( item_idx · item_code · item_name · spec · item_type … ) — 거르기( 대분류 · 이미 쓴 것 )는 여는 쪽이 넘긴다
@@ -8,13 +8,14 @@
        서버 모드 ( remote = { types, extra, includeInactive } ) : 공용 검색( common.items.search )에서 30개씩 — 목록 끝까지 스크롤하면 다음 30개
          찾기도 서버에서( 0.3초 뒤 ) · 고른 값의 이름은 current 가 없으면 IDX 로 한 번 불러온다
      - select : 고른 품목 줄( 서버 모드면 remote.extra 칸 — 단가 등 포함 ) — 여는 쪽은 전체 목록 대신 이것으로 단가 · 단위를 채운다
-     - 찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 규격 어딘가에 있으면 ( 규격은 공백 · 대소문자 · x / × 무시 )
+     - 찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 재질 · 규격 어딘가에 있으면 ( 규격은 공백 · 대소문자 · x / × 무시 )
+     - 목록 줄 = 품목 · 재질 · 규격 ( 12-16 · 재질 · 규격은 줄마다 같은 자리 · 보이는 줄에 값이 하나도 없으면 그 자리를 두지 않는다 )
      - [+ 새 자재 등록] ( canCreate ) : 작은 등록 창( QuickMaterialForm ) — 첫 낱말이 있는 품번이면 품번 · 품명을 채우고 나머지를 규격으로
        같은 품번 · 규격이 이미 있으면 그 자재를 고른다 · 등록한 자재는 created 로 알려 여는 쪽 선택지에 더한다
      - 키보드 : 찾기 칸에서 ↓ / ↑ 로 목록 이동( 마우스를 올려도 ) · Enter 로 고름( 고른 줄이 없으면 결과가 하나일 때 그것 ) · Esc 닫기
        닫힌 칸에서 ↓ 로 열기 · 고르거나 닫으면 칸으로 포커스가 돌아온다 ( 다음 칸으로 Tab )
      - 목록은 body 로 띄운다 ( 표 · 모달의 스크롤 영역에 잘리지 않게 · 겹친 모달보다 위 — z 5000 )
-     - [🔍] : 큰 찾기 창( 거래처 PartnerSelect 와 같은 돋보기 아이콘 · 11-16 )( ItemSearchModal — 품번 · 품명 · 규격 · 재질 · 단위 열 · 같은 모드 · 같은 찾기 ) — 11-12 -->
+     - [🔍] : 큰 찾기 창( 거래처 PartnerSelect 와 같은 돋보기 아이콘 · 11-16 )( ItemSearchModal — 품번 · 품명 · 재질 · 규격 · 단위 열 · 같은 모드 · 같은 찾기 ) — 11-12 -->
 <template>
     <div ref="root" class="relative">
         <!-- 고를 수 없을 때 : 배경만 회색( base-input:disabled ) · 고른 값은 읽히게 진하게 ( 흐리게 겹치면 안 보인다 ) · ▾ 숨김 -->
@@ -28,7 +29,7 @@
             <!-- 모달은 z-index 1000 + 쌓인 순번( BaseModal ) — 모달 안에서 열어도 위에 오도록 그보다 높게 -->
             <div v-if="open" ref="pop" class="fixed z-[5000] bg-white border border-gray-300 rounded shadow-lg text-sm" :style="popStyle">
                 <div class="p-1.5 border-b flex items-center gap-1">
-                    <input ref="search" v-model="q" class="base-input flex-1 min-w-0 text-sm px-2 py-1" placeholder="품번 · 품명 · 규격으로 찾기" @keydown.esc.stop="closeAndFocus" @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
+                    <input ref="search" v-model="q" class="base-input flex-1 min-w-0 text-sm px-2 py-1" placeholder="품번 · 품명 · 재질 · 규격으로 찾기" @keydown.esc.stop="closeAndFocus" @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
                     <button type="button" class="shrink-0 h-7 w-7 inline-flex items-center justify-center rounded border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-blue-700" title="큰 창에서 찾기" @click="openBig">
                         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" stroke-linecap="round" /></svg>
                     </button>
@@ -41,8 +42,9 @@
                         :class="[i === active ? 'bg-blue-100' : 'hover:bg-blue-50', Number(m.item_idx) === Number(modelValue) ? 'text-blue-700 font-medium' : '']"
                         @mousemove="active = i" @click="pick(m)">
                         <span v-if="showType" class="shrink-0 text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
-                        <span class="truncate" :title="`${m.item_code} [${m.item_name}]`">{{ m.item_code }} <span class="text-gray-400">[{{ m.item_name }}]</span></span>
-                        <span v-if="m.spec" class="ml-auto shrink-0 text-xs px-1 rounded bg-gray-100 text-gray-600">{{ m.spec }}</span>
+                        <ItemName :item="m" class="flex-1 min-w-0 truncate" :title="itemLabel(m)" />
+                        <span v-if="hasMaterial" class="w-24 shrink-0 truncate text-xs text-gray-500" :title="m.material ?? ''">{{ m.material }}</span>
+                        <span v-if="hasSpec" class="w-32 shrink-0 truncate text-xs"><span v-if="m.spec" class="px-1 rounded bg-gray-100 text-gray-600" :title="m.spec">{{ m.spec }}</span></span>
                     </button>
                     <p v-if="loading" class="px-2.5 py-1.5 text-[11px] text-gray-400">불러오는 중…</p>
                     <p v-else-if="remote && hasMore" class="px-2.5 py-1 text-[11px] text-gray-400">아래로 스크롤하면 30개씩 더 불러옵니다.</p>
@@ -59,10 +61,11 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue';
 import { route } from 'ziggy-js';
-import { itemSpecLabel, specKey } from '@core/Utils/format';
+import { specKey, itemLabel } from '@core/Utils/format';
 import { useModalStore } from '@core/Stores/modalStore';
 import QuickMaterialForm from '@core/Components/Config/QuickMaterialForm.vue';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     modelValue:  { type: [Number, String], default: '' },
@@ -161,24 +164,26 @@ const selected = computed(() => {
     return inOptions.value
         ?? (props.current ? { ...props.current, item_idx: props.modelValue } : { item_idx: props.modelValue, item_name: `#${props.modelValue}` });
 });
-// 고른 값 표시 : "품명 [품번] · 규격" — 고를 수 없는 값이면 ( 현재 선택 불가 )
+// 고른 값 표시 : "품명 [품번] · 재질 · 규격" ( 없는 값은 건너뛴다 · 12-16 재질 ) — 고를 수 없는 값이면 ( 현재 선택 불가 )
 const note = computed(() => unavailable.value ? ((inOptions.value && props.noteOf?.(inOptions.value)) ?? props.currentNote) : '');
 const selectedText = computed(() => selected.value
-    ? itemSpecLabel(selected.value) + (note.value ? ` ( ${note.value} )` : '')
+    ? [itemLabel(selected.value), selected.value.material, selected.value.spec].filter(Boolean).join(' · ') + (note.value ? ` ( ${note.value} )` : '')
     : '');
 
-// 찾기 : 낱말마다 품번 · 품명 · 규격( 정리한 값 포함 ) 중 하나에
+// 찾기 : 낱말마다 품번 · 품명 · 재질 · 규격( 정리한 값 포함 ) 중 하나에
 const matched = computed(() => {
     const words = q.value.trim().toUpperCase().split(/\s+/).filter(Boolean);
     const ex = new Set(props.exclude.map(Number));
     return props.options.filter(m => {
         if (ex.has(Number(m.item_idx))) return false;
-        const hay = `${m.item_code} ${m.item_name} ${m.spec ?? ''}`.toUpperCase();
+        const hay = `${m.item_code} ${m.item_name} ${m.material ?? ''} ${m.spec ?? ''}`.toUpperCase();
         const key = specKey(m.spec);
         return words.every(w => hay.includes(w) || key.includes(specKey(w)));
     });
 });
 const results = computed(() => props.remote ? rows.value : matched.value.slice(0, LIMIT));
+const hasMaterial = computed(() => results.value.some(m => m.material));   // 재질 · 규격 자리 ( 12-16 )
+const hasSpec     = computed(() => results.value.some(m => m.spec));
 const more = computed(() => !props.remote && matched.value.length > LIMIT);
 // 찾는 말이 바뀌면 가리킨 줄을 처음으로 ( 더 불러온 경우는 그대로 )
 watch(q, () => { active.value = -1; });
@@ -203,7 +208,7 @@ function closeAndFocus() {
 
 function place() {
     const r = root.value.getBoundingClientRect();
-    const width = Math.min(Math.max(r.width, 460), window.innerWidth - 16);   // 검색 결과 폭 ( 12-03 · 340 → 460 — 품번 [품명] · 규격이 잘려 보였다 )
+    const width = Math.min(Math.max(r.width, 600), window.innerWidth - 16);   // 검색 결과 폭 ( 12-03 · 340 → 460 / 12-16 · 600 — 재질 자리가 늘었다 )
     const below = window.innerHeight - r.bottom > 320;
     popStyle.value = {
         left: `${Math.min(r.left, window.innerWidth - width - 8)}px`,

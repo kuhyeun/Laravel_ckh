@@ -2,6 +2,8 @@
 //   숫자 : 천 단위 · 소수 최대 6 자리 ( 수량 · 금액 공통 ) / 비어 있으면 0
 //   해당 없음은 '—' ( dash ) — 실제 0 과 구분한다
 
+import { usePage } from '@inertiajs/vue3';
+
 export const fmtNum = (v, digits = 6) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: digits });
 
 // 수량 + 단위 ( "1,200 EA" ) — 단위가 없으면 숫자만
@@ -10,18 +12,24 @@ export const fmtQty = (v, unit = '') => unit ? `${fmtNum(v)} ${unit}` : fmtNum(v
 // 값이 없으면 '—' ( null · undefined · '' ), 있으면 fmt 로
 export const dash = (v, fmt = fmtNum) => (v === null || v === undefined || v === '') ? '—' : fmt(v);
 
-// 품목 표시 — "품명 [품번]" ( 서버 Item::labelOf 와 같은 형식 · 규격 · 재질은 따로 칸 — 스타일 가이드 §5-0-1 )
-//   row 의 item_name · item_code 를 읽는다 ( 글자만 — 그리드 escapeHTML 과 같이 쓴다 )
+// 품목 표시 ( 12-16 ) — 순서 · 모양은 시스템 설정 「품목 표시형식」( Common.item_label_format ) · 서버 Support/ItemLabel 과 같은 규칙
+//   NAME_CODE 「품명 [품번]」( 기본 ) · CODE_NAME 「품번 [품명]」 · NAME 「품명」 · CODE 「품번」 — 고른 값이 비면 있는 쪽을 보인다
+//   row 의 item_name · item_code 를 읽는다 · 품번과 품명을 화면에서 직접 이어 붙이지 않는다 ( 규격 · 재질은 따로 칸 — 스타일 가이드 §5-0-1 )
+export const itemParts = (row) => {
+    const code   = String(row?.item_code ?? '').trim();
+    const name   = String(row?.item_name ?? '').trim();
+    const format = usePage().props?.itemLabelFormat || 'NAME_CODE';
+    const [main, sub] = format.startsWith('CODE') ? [code, name] : [name, code];
+    if (!main) return { main: sub, sub: '' };
+    return { main, sub: format.includes('_') ? sub : '' };
+};
+// 글자만 ( 그리드 escapeHTML · title · 문장 ) — 화면 칸에서 뒤쪽을 흐리게 보이려면 Components/Common/ItemName.vue
 export const itemLabel = (row) => {
-    if (!row) return '';
-    return [row.item_name, row.item_code ? `[${row.item_code}]` : ''].filter(Boolean).join(' ');
+    const { main, sub } = itemParts(row);
+    return main + (sub ? ` [${sub}]` : '');
 };
-
-// 품목 선택지 · 고르기 — "품명 [품번] · 규격" ( 자재는 품번이 같아도 규격이 다르면 다른 품목 — docs/품목-규격구분-설계.md )
-export const itemSpecLabel = (row) => {
-    if (!row) return '';
-    return itemLabel(row) + (row.spec ? ` · ${row.spec}` : '');
-};
+// 좁은 곳( 일정 막대 등 ) — 앞에 오는 값 하나만
+export const itemMain = (row) => itemParts(row).main;
 
 // 표시 글에 규격을 붙인다 — "PN-A 환봉" + "Φ10×1000" → "PN-A 환봉 · Φ10×1000" ( 같은 품번 자재를 구분 )
 export const withSpec = (label, spec) => spec ? `${label} · ${spec}` : label;

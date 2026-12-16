@@ -72,9 +72,9 @@ const modalStore = useModalStore();
 const { showFlash } = useToast();   // 화면 알림 = Toast ( style-guide §7 )
 
 const STATUS_OPTIONS = [
-    { value: 'TODO', label: '검사할 것' },
-    { value: 'DONE', label: '검사 완료' },
     { value: '',     label: '상태 전체' },
+    { value: 'TODO', label: '검사대기' },
+    { value: 'DONE', label: '검사완료' },
 ];
 // 검색 조건 ( 서버 ProcessInspectionController applyKeyword 의 키 — 통합검색은 SearchBar 가 붙인다 )
 const SEARCH_FIELDS = [

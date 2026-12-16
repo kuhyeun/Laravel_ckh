@@ -88,7 +88,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import DefectTypeModal from '@core/Components/Quality/DefectTypeModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import BasicChart from '@core/Components/Basic/BasicChart.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel, itemParts } from '@core/Utils/format';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { COLORS, CHART, cancelBadgeHtml } from '@core/Utils/colors';
 
@@ -186,12 +186,12 @@ const tiles = computed(() => {
     };
     const t = top('defect_type', v => v);
     const i = top('item_code', v => v);
-    const itemName = rows.find(r => r.item_code === i.value)?.item_name ?? '';
+    const topItem = itemParts(rows.find(r => r.item_code === i.value));
     return [
         { label: '불량 건수', value: rows.length.toLocaleString(), sub: '검사 불합격 기록' },
         { label: '불량 수량', value: fmtNum(qty), sub: Object.entries(INSP).map(([k, v]) => `${v.label} ${fmtNum(rows.filter(r => r.insp_type === k).reduce((s, r) => s + r.qty, 0))}`).join(' · ') },
         { label: '가장 많은 유형', value: t.value, sub: t.sub },
-        { label: '가장 많은 품목', value: i.value, sub: `${itemName} · ${i.sub}` },
+        { label: '가장 많은 품목', value: topItem.main || i.value, sub: [topItem.sub, i.sub].filter(Boolean).join(' · ') },
     ];
 });
 
@@ -227,10 +227,10 @@ const monthlyOptions = baseOptions({
 });
 
 // 가로 막대 ( 한 계열 · 많은 순 ) — 누르면 거르기
-function hbar(entries, selected, onPick) {
+function hbar(entries, selected, onPick, labelOf = v => v) {
     return {
         data: {
-            labels: entries.map(e => e[0]),
+            labels: entries.map(e => labelOf(e[0])),
             datasets: [{ label: '불량', data: entries.map(e => e[1]), ...bar,
                 backgroundColor: entries.map(e => !selected || selected === e[0] ? ONE_SERIES : CHART.faded) }],
         },
@@ -243,7 +243,8 @@ function hbar(entries, selected, onPick) {
     };
 }
 const typeChart = computed(() => hbar(Object.entries(sumBy(counted.value, 'defect_type')).sort((a, b) => b[1] - a[1]), pickType.value, v => { pickType.value = pickType.value === v ? '' : v; }));
-const itemChart = computed(() => hbar(Object.entries(sumBy(counted.value, 'item_code')).sort((a, b) => b[1] - a[1]).slice(0, 10), pickItem.value, v => { pickItem.value = pickItem.value === v ? '' : v; }));
+const itemChart = computed(() => hbar(Object.entries(sumBy(counted.value, 'item_code')).sort((a, b) => b[1] - a[1]).slice(0, 10), pickItem.value, v => { pickItem.value = pickItem.value === v ? '' : v; },
+    v => itemLabel(counted.value.find(r => r.item_code === v)) || v));
 const typeData = computed(() => typeChart.value.data);
 const typeOptions = computed(() => typeChart.value.options);
 const itemData = computed(() => itemChart.value.data);

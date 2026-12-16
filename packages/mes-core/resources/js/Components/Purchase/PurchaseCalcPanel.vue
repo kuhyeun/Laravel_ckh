@@ -85,7 +85,7 @@
                                 <input type="checkbox" class="base-checkbox" :checked="picked.has(r.item_idx)" :disabled="!canAdd(r)" @change="togglePick(r.item_idx, $event.target.checked)" />
                             </td>
                             <td class="px-2 py-1.5">
-                                <div class="font-medium" :class="canAdd(r) ? 'text-gray-800' : ''">{{ r.item_code }} <span class="font-normal">{{ r.item_name }}</span></div>
+                                <div class="font-medium" :class="canAdd(r) ? 'text-gray-800' : ''"><ItemName :item="r" /></div>
                                 <div v-if="r.item_spec" class="text-[11px] text-gray-400">{{ r.item_spec }}</div>
                             </td>
                             <td class="px-2 py-1.5 text-center">{{ r.spec_unit }}</td>
@@ -103,7 +103,7 @@
                                 <div v-if="r.sources.length > SRC_MAX" class="text-[11px] text-gray-400 leading-5">외 {{ r.sources.length - SRC_MAX }}건</div>
                             </td>
                             <td class="px-2 py-1.5 text-gray-600 max-w-[10rem]" :title="sourceTitle(r)">
-                                <div v-for="(s, k) in shownSources(r)" :key="k" class="truncate leading-5">{{ s.product }} <span class="text-gray-400">[{{ s.product_code }}]</span></div>
+                                <div v-for="(s, k) in shownSources(r)" :key="k" class="truncate leading-5"><ItemName :item="{ item_code: s.product_code, item_name: s.product }" /></div>
                             </td>
                             <td class="px-2 py-1.5 text-center text-gray-600 tabular-nums" :title="sourceTitle(r)">
                                 <div v-for="(s, k) in shownSources(r)" :key="k" class="leading-5">{{ s.date }}</div>
@@ -127,6 +127,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { fmtNum } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 

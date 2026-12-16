@@ -15,7 +15,7 @@
         <div class="space-y-4">
             <!-- 입고 대기에서 연 수주 줄 ( 12-16 ) -->
             <div v-if="preset" class="border rounded bg-gray-50 px-3 py-2">
-                <p class="font-semibold text-gray-700 truncate">{{ preset.item_code }} <span class="font-normal">{{ withSpec(preset.item_name, preset.item_spec) }}</span></p>
+                <p class="font-semibold text-gray-700 truncate">{{ withSpec(itemLabel(preset), preset.item_spec) }}</p>
                 <p class="mt-0.5 text-xs text-gray-500">{{ preset.order_no }} · {{ preset.partner_name || '고객사 없음' }} · 납품일 {{ preset.due_date || '-' }} · 수주 {{ fmtNum(preset.qty) }} · 입고 {{ fmtNum(preset.linked_qty) }} · 남은 {{ fmtQty(preset.left_qty, preset.spec_unit) }}</p>
             </div>
             <p v-if="unlinkedQty > 0" class="text-xs text-amber-700">이미 받아 둔 미연결 현물이 {{ fmtNum(unlinkedQty) }} 있습니다. 그 물건이면 새로 입고하지 말고 현물 입고 목록에서 체크한 뒤 [연결]을 누르세요.</p>
@@ -115,7 +115,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import { todayYmd } from '@core/Utils/calendar';
-import { fmtNum, fmtQty, withSpec } from '@core/Utils/format';
+import { fmtNum, fmtQty, withSpec, itemLabel } from '@core/Utils/format';
 import { useModalStore } from '@core/Stores/modalStore';
 import RepairShippedPickModal from '@core/Components/Order/RepairShippedPickModal.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';

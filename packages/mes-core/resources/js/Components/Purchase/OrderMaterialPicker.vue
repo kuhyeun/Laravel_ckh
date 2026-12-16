@@ -26,9 +26,9 @@
                     loading-text="불러오는 중…" min-width="min-w-[1116px]"
                     empty-text="발주할 수주 자재가 없습니다. ( 확정 수주 · 진행 중 품목 · 수주 자재 기준 )" @row-click="pick" @unpick="unpick">
                     <template #cell-order_no="{ row: r }">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span></template>
-                    <template #cell-product="{ row: r }">{{ r.product_name }} <span class="text-gray-400">[{{ r.product_code }}]</span> · {{ fmtNum(r.order_qty) }}</template>
+                    <template #cell-product="{ row: r }"><ItemName :item="{ item_code: r.product_code, item_name: r.product_name }" /> · {{ fmtNum(r.order_qty) }}</template>
                     <template #cell-item="{ row: r }">
-                        {{ r.item_name }} <span class="text-gray-400">[{{ r.item_code }}]</span>
+                        <ItemName :item="r" />
                         <span v-if="r.item_spec" class="shrink-0 whitespace-nowrap ml-1 px-1 rounded bg-gray-100 text-gray-600">{{ r.item_spec }}</span>
                         <span v-if="inForm(r)" class="ml-1 text-[11px]">( 담음 )</span>
                         <span v-if="r.via" class="block text-[11px] text-gray-400 truncate" :title="`경유 · ${r.via}`">경유 · {{ r.via }}</span>
@@ -38,7 +38,7 @@
             </div>
             <PickedList class="w-72 shrink-0" :class="boxH" :items="picked" :item-key="keyOf" @remove="unpick" @clear="picked = []">
                 <template #item="{ item: r }">
-                    <p class="truncate font-medium" :title="`${r.item_code} ${r.item_name}`">{{ r.item_code }} <span class="font-normal text-gray-600">{{ r.item_name }}</span></p>
+                    <p class="truncate font-medium" :title="itemLabel(r)"><ItemName :item="r" /></p>
                     <p class="truncate text-gray-400" :title="`${r.order_no} #${r.line_no} · ${r.partner_name ?? ''}`">{{ r.order_no }} #{{ r.line_no }} · 남은 <b class="text-gray-700">{{ fmtNum(r.remain_qty) }}</b> {{ r.spec_unit }}</p>
                 </template>
             </PickedList>
@@ -65,8 +65,8 @@
                     </thead>
                     <tbody>
                         <tr v-for="g in pickedSum" :key="g.item_idx" class="border-t">
-                            <td class="px-2 py-1 truncate" :title="`${g.item_name} [${g.item_code}]`">
-                                {{ g.item_name }} <span class="text-gray-400">[{{ g.item_code }}]</span>
+                            <td class="px-2 py-1 truncate" :title="itemLabel(g)">
+                                <ItemName :item="g" />
                                 <span v-if="g.item_spec" class="ml-1 px-1 rounded bg-gray-100 text-gray-600">{{ g.item_spec }}</span>
                             </td>
                             <td class="px-2 py-1 text-right" :title="g.orders.join(', ')">{{ g.lines }}건</td>
@@ -95,7 +95,8 @@ import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import PickedList from '@core/Components/Common/PickedList.vue';
-import { fmtNum } from '@core/Utils/format';
+import ItemName from '@core/Components/Common/ItemName.vue';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -123,7 +124,7 @@ const boxH = computed(() => pickedSum.value.length ? 'h-[42vh]' : 'h-[60vh]');  
 const columns = [
     { key: 'order_no',     label: '수주', width: 'w-44', format: r => `${r.order_no} #${r.line_no}` },
     { key: 'partner_name', label: '고객', width: 'w-[120px]' },
-    { key: 'product',      label: '제품', width: 'w-[350px]', tip: r => `${r.product_name} [${r.product_code}]` },
+    { key: 'product',      label: '제품', width: 'w-[350px]', tip: r => itemLabel({ item_code: r.product_code, item_name: r.product_name }) },
     { key: 'due_date',     label: '납기', width: 'w-24', align: 'center' },
     { key: 'item',         label: '자재', wrap: true },
     { key: 'need_qty',     label: '필요 수량', width: 'w-20', align: 'right', tip: r => `${fmtNum(r.need_qty)} ${r.spec_unit ?? ''}`.trim() },

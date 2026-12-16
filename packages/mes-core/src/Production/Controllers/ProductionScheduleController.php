@@ -115,7 +115,7 @@ class ProductionScheduleController extends Controller {
                         'wo_no'          => $wo->wo_no,
                         'seq'            => $op->seq,
                         'seq_label'      => \MesCore\Support\OpSeq::label($op->seq, $op->isRmOut()),
-                        'item'           => trim(($wo->item?->item_code ?? '') . ' ' . ($wo->item?->item_name ?? '')),
+                        'item'           => \MesCore\Support\ItemLabel::of($wo->item),
                         'item_spec'      => $wo->item?->spec,
                         'spec_unit'      => $wo->item?->spec_unit,
                         'target'         => (float) $wo->target_qty,

@@ -56,8 +56,8 @@
                     <tr v-for="(l, i) in form.lines" :key="l._key">
                         <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
                         <td v-if="l.kind === 'ITEM'" class="px-2 py-1">
-                            <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span>{{ l.item_code }}</p>
-                            <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ l.item_name }}{{ l.item_spec ? ` · ${l.item_spec}` : '' }}</p>
+                            <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span><ItemName :item="l" /></p>
+                            <p v-if="l.item_spec" class="truncate leading-4 text-gray-500" :title="l.item_spec">{{ l.item_spec }}</p>
                             <FieldError :error="lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx')" />
                         </td>
                         <td v-else class="px-2 py-1">
@@ -146,6 +146,7 @@ import { fmtNum, itemLabel } from '@core/Utils/format';
 import { statusLabel, statusColor } from '@core/Components/Outsourcing/subconOrderCodes';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     order:     { type: Object,   default: null },   // 목록 행 ( subcon_order_idx 로 다시 읽는다 )
@@ -340,7 +341,7 @@ async function issueLine(l) {
     // 품목 외주 ( 11-26 ) : 출고 가능 제한 없음 ( 발주보다 많으면 안내만 )
     if (l.kind === 'ITEM') {
         modalStore.open(SubconIssueForm, {
-            modalTitle: `외주 출고 [ ${form.order_no} · ${l.item_code} ${l.work_name || ''} ]`,
+            modalTitle: `외주 출고 [ ${form.order_no} · ${itemLabel(l)} ${l.work_name || ''} ]`,
             target: { ...l, kind: 'ITEM', available_qty: Math.max(0, num(l.qty) - num(l.issued_qty)) },
             partners: partners.value, now: ctx.now, canMaterial: ctx.canMaterial, orderLine, onDone,
         }, { size: 'xl', closeOnClickOutside: false });

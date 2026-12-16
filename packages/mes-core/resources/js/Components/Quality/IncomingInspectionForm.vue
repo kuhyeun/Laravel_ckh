@@ -16,7 +16,7 @@
                 <div><span class="text-xs text-gray-500">입고</span><p>{{ line.txn_no }} · {{ line.occurred_at }}</p></div>
                 <div><span class="text-xs text-gray-500">구매처</span><p>{{ line.partner_name }}</p></div>
                 <div><span class="text-xs text-gray-500">검사</span><p>{{ inspModeLabel(line.insp_mode) }}</p></div>
-                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ line.item_code }} {{ line.item_name }}</p>
+                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ itemLabel(line) }}</p>
                     <!-- 다른 품목 입고 ( 12-02 ) -->
                     <p v-if="line.other_of" class="text-xs text-amber-700"><b>다른 품목</b> · 발주 품목 : {{ line.other_of }}{{ line.remark ? ` · ${line.remark}` : '' }}</p></div>
                 <div><span class="text-xs text-gray-500">입고 수량</span><p class="font-semibold">{{ qtyText(line.qty, line.spec_unit, line.spec_value) }}</p></div>
@@ -111,7 +111,7 @@ import { measurePayload, blankValues } from '@core/Components/Quality/reportCode
 import { showAlert } from '@core/Utils/message';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { INSP_RESULTS, inspModeLabel, qtyText } from '@core/Components/Stock/stockCodes';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 
 const props = defineProps({

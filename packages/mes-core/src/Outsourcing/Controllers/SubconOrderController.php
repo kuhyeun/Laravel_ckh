@@ -76,7 +76,7 @@ class SubconOrderController extends Controller {
             $lines = DB::table('subcon_order_line as l')->leftJoin('work_order as w', 'w.work_order_idx', '=', 'l.work_order_idx')
                 ->join('item as i', 'i.item_idx', '=', DB::raw('COALESCE(l.item_idx, w.item_idx)'))   // 품목 외주 줄 = 줄 품목 ( 11-26 )
                 ->whereIn('l.subcon_order_idx', $rows->pluck('subcon_order_idx'))->orderBy('l.line_no')
-                ->get(['l.*', 'w.wo_no', 'i.item_name', 'i.spec_unit'])->groupBy('subcon_order_idx');
+                ->get(['l.*', 'w.wo_no', 'i.item_code', 'i.item_name', 'i.spec_unit'])->groupBy('subcon_order_idx');
             $prog = collect($this->orders->lineProgress($lines->flatten()->pluck('subcon_order_line_idx')->all()));
         };
         // 내용( 첫 줄 "지시번호 품명 외 N" ) 정렬 = 첫 줄 지시번호 ( 11-25 )
@@ -93,7 +93,7 @@ class SubconOrderController extends Controller {
                 'subcon_order_idx' => (int) $o->subcon_order_idx, 'order_no' => $o->order_no, 'partner_name' => $o->partner_name,
                 'order_date' => $o->order_date, 'due_date' => $o->due_date,
                 'order_kind' => $o->order_kind, 'kind_label' => SubconOrderService::KINDS[$o->order_kind] ?? $o->order_kind,
-                'summary' => $first ? trim(($first->wo_no ?? '') . ' ' . $first->item_name . ($first->work_name ? " ( {$first->work_name} )" : '')) . ($mine->count() > 1 ? ' 외 ' . ($mine->count() - 1) : '') : '',
+                'summary' => $first ? trim(($first->wo_no ?? '') . ' ' . \MesCore\Support\ItemLabel::of($first) . ($first->work_name ? " ( {$first->work_name} )" : '')) . ($mine->count() > 1 ? ' 외 ' . ($mine->count() - 1) : '') : '',
                 'line_count' => $mine->count(), 'qty' => $qty, 'issued_qty' => $iss, 'received_qty' => $rcv,
                 'spec_unit' => $first?->spec_unit,   // 줄이 하나일 때 수량 단위 ( 11-30 · 여럿이면 화면이 수량을 비운다 )
                 'amount' => round((float) $mine->sum('amount'), 2),

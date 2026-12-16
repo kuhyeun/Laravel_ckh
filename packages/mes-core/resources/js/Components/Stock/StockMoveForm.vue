@@ -7,7 +7,7 @@
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
         <template v-else-if="b">
             <div class="grid grid-cols-3 gap-x-4 gap-y-1.5 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/70">
-                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ b.item_code }} {{ b.item_name }}</p></div>
+                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ itemLabel(b) }}</p></div>
                 <div><span class="text-xs text-gray-500">LOT</span><p>{{ b.lot_no || '—' }}</p></div>
                 <div><span class="text-xs text-gray-500">보내는 창고</span><p>{{ b.warehouse_name }}</p></div>
                 <div><span class="text-xs text-gray-500">현재고</span><p class="font-semibold">{{ qtyText(b.qty, b.spec_unit, b.spec_value) }}</p></div>
@@ -54,7 +54,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { qtyText } from '@core/Components/Stock/stockCodes';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     balanceIdx: { type: Number,   required: true },

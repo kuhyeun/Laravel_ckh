@@ -6,7 +6,7 @@
 <template>
     <div class="mt-3 text-sm">
         <div class="flex items-center gap-2 mb-2">
-            <p class="text-gray-800">{{ item.item_code }} {{ item.item_name }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>
+            <p class="text-gray-800">{{ itemLabel(item) }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>
             <div class="flex-1"></div>
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openNew">+ 새 버전</BaseButton>
         </div>
@@ -48,6 +48,7 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import DrawingVersionForm from '@core/Components/Document/DrawingVersionForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { toastErrors } from '@core/Composables/useFormErrors';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     item:       { type: Object,   required: true },   // { item_idx, item_code, item_name, item_spec }
@@ -92,7 +93,7 @@ function openNew() {
             const v = versions.value.find(x => x.drawing_version_idx === idx);
             if (v && props.canPick) pick(v);
         },
-        modalTitle: `도면 새 버전 [ ${props.item.item_code} ]`,
+        modalTitle: `도면 새 버전 [ ${itemLabel(props.item)} ]`,
     }, { width: 800, closeOnClickOutside: false });
 }
 

@@ -225,7 +225,7 @@ import OrderMaterialPicker from '@core/Components/Purchase/OrderMaterialPicker.v
 import PurchaseCalcPanel from '@core/Components/Purchase/PurchaseCalcPanel.vue';
 import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
-import { withSpec, fmtNum } from '@core/Utils/format';
+import { withSpec, fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
@@ -426,7 +426,7 @@ function openOrderMaterials() {
 // 고른 수주 자재 → 발주 줄 — 빈 줄은 먼저 지운다
 //   [담기]        : 수주 줄마다 따로 · 수량 = 남은 소요 · 단가 = 발주단가
 //   [합쳐서 담기] : 자재마다 한 줄 · 수량 = 남은 소요 합 ( 12-15 · 전에는 − 현재고 — 이 수주 몫 재고까지 빼 모자란 몫을 못 담았다 ) · 출처 = 묶은 수주 줄( 몫 = 남은 소요 ) ( 11-24 )
-const srcLabel = (r) => `${r.order_no} #${r.line_no} · ${withSpec(`${r.product_code} ${r.product_name}`, r.product_spec)}`;
+const srcLabel = (r) => `${r.order_no} #${r.line_no} · ${withSpec(itemLabel({ item_code: r.product_code, item_name: r.product_name }), r.product_spec)}`;
 function addFromOrders(rows, merged = false) {
     form.lines = form.lines.filter(l => l.item_idx !== '' || l.purchase_order_line_idx);
     const base = (r) => ({ ...blankLine(), item_idx: r.item_idx, item_code: r.item_code, item_name: r.item_name, item_spec: r.item_spec, spec_unit: r.spec_unit,
@@ -461,7 +461,7 @@ function addFromCalc(rows) {
     sortLines();
     errors.value = {};
     applyPartnerPrices(form.lines);   // 구매처 단가 ( 11-25 )
-    showFlash(rows.length === 1 ? `발주 품목에 추가했습니다 : ${rows[0].item_code} ${rows[0].item_name}` : `자재 ${rows.length}건을 발주 품목에 추가했습니다.`);
+    showFlash(rows.length === 1 ? `발주 품목에 추가했습니다 : ${itemLabel(rows[0])}` : `자재 ${rows.length}건을 발주 품목에 추가했습니다.`);
 }
 // 품목 줄 정렬 ( 11-24 ) — 품번 → 입고 예정일 → 원래 순서 ( 수주 자재에서 가져온 줄도 수주가 아니라 품목별로 ) · 품목을 안 고른 줄은 뒤로
 //   불러올 때 · 수주 자재 · 계산에서 담을 때만 ( 손으로 고치는 중에는 줄이 움직이지 않게 ) — 저장하면 이 순서가 줄 번호

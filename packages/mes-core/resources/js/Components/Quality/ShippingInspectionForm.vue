@@ -16,7 +16,7 @@
                 <div><span class="text-xs text-gray-500">출하</span><p>{{ line.line_label }} · 예정 {{ line.plan_date }}</p></div>
                 <div><span class="text-xs text-gray-500">고객사</span><p>{{ line.partner_name }}</p></div>
                 <div><span class="text-xs text-gray-500">수주</span><p>{{ line.order_label || '( 품목 출하 )' }}</p></div>
-                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ line.item_code }} {{ line.item_name }}</p></div>
+                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ itemLabel(line) }}</p></div>
                 <div><span class="text-xs text-gray-500">출하 수량</span><p class="font-semibold">{{ fmtQty(line.qty, line.spec_unit) }}</p></div>
                 <div class="col-span-3">
                     <span class="text-xs text-gray-500">LOT</span>
@@ -132,7 +132,7 @@ import InspectionReportSheet from '@core/Components/Quality/InspectionReportShee
 import { measurePayload, blankValues } from '@core/Components/Quality/reportCodes';
 import { showAlert } from '@core/Utils/message';
 import { useCommonCode } from '@core/Composables/useCommonCode';
-import { fmtNum, fmtQty } from '@core/Utils/format';
+import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 
 const props = defineProps({

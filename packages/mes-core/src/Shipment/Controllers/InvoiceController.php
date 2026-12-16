@@ -64,7 +64,7 @@ class InvoiceController extends Controller {
                 'shipment_no'  => $i->shipment?->shipment_no,
                 'trade_date'   => $i->trade_date?->toDateString(),
                 'partner_name' => $i->partner?->partner_name,
-                'item_label'   => $first ? trim(($first->item_code ? "{$first->item_code} " : '') . $first->item_name) . $more : '',
+                'item_label'   => $first ? \MesCore\Support\ItemLabel::of($first) . $more : '',
                 'supply'       => (float) $i->supply,
                 'tax'          => (float) $i->tax,
                 'total'        => (float) $i->total,

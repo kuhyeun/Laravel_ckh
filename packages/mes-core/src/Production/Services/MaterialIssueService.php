@@ -137,12 +137,12 @@ class MaterialIssueService {
         // 생산 가능 수량( 자재 1개로 제품 N개 · 11-12 ) 줄 : 계산식 대신 올림( 지시 수량 ÷ N )
         $yield = (float) ($m->yield_qty ?? 0);
         if ($yield > 0) {
-            $def = ['code' => 'YIELD', 'name' => '생산 가능 수량', 'expr' => 'CEIL( ORDER_QTY / YIELD )', 'kind' => 'QTY'];
+            $def = ['code' => 'YIELD', 'name' => '자재당 생산 수량', 'expr' => 'CEIL( ORDER_QTY / YIELD )', 'kind' => 'QTY'];
         }
         try {
             $tree = Formula::parse($def['expr']);
         } catch (FormulaException $e) {
-            $warnings['W_CALC'] = "계산식 {$def['code']} 오류( {$e->getMessage()} ) — 개당 × 지시 수량으로 계산했습니다.";
+            $warnings['W_CALC'] = "계산식 {$def['code']} 오류( {$e->getMessage()} ) — 제품당 소요 × 지시 수량으로 계산했습니다.";
             $def  = $this->def($defs, CalcDef::DEFAULT_CODE, $warnings);
             $tree = Formula::parse($def['expr']);
         }
@@ -161,7 +161,7 @@ class MaterialIssueService {
             'PACK'      => [$item->pack_qty !== null ? (float) $item->pack_qty : null, '품목 포장 수량'],
             'STOCK'     => [(float) $cands->sum('qty'), '현재고 합계'],
             'ISSUED'    => [$issued, '이미 출고 ( 반납 뺌 )'],
-            'REMAIN'    => [max(0, $base - $issued), '개당 × 지시 − 출고'],
+            'REMAIN'    => [max(0, $base - $issued), '제품당 소요 × 지시 − 출고'],
             'SETUP'     => [$setup, $setupSrc],
         ] + $this->customVars($m, $wo);
 
@@ -970,7 +970,7 @@ class MaterialIssueService {
                 if (!empty($r['substitute_of_idx']) || !empty($r['is_extra']) || !empty($r['repair_auto']) || !in_array($r['work_order_material_idx'], $mainIdxs) || $r['need_qty'] <= self::EPS) {
                     continue;
                 }
-                $name = trim("{$r['item_code']} {$r['item_name']}");
+                $name = \MesCore\Support\ItemLabel::of($r);
                 $unit = $r['result_kind'] === 'SPEC_COUNT' ? '개' : ($r['spec_unit'] ? " {$r['spec_unit']}" : '');
                 $subs = !empty($r['substitute_count']) ? ' ( 대체 자재 포함 )' : '';
                 $warnings[] = $r['issued_qty'] <= self::EPS
@@ -1132,7 +1132,7 @@ class MaterialIssueService {
             $b = CalcDef::BUILTINS[$code];
             return ['code' => $code, 'name' => $b['name'], 'expr' => $b['expr'], 'kind' => $b['kind']];
         }
-        $warnings['W_CALC'] = "계산식 {$code} 가 없어 개당 × 지시 수량으로 계산했습니다.";
+        $warnings['W_CALC'] = "계산식 {$code} 가 없어 제품당 소요 × 지시 수량으로 계산했습니다.";
         return $this->def($defs, CalcDef::DEFAULT_CODE, $warnings);
     }
 

@@ -98,37 +98,38 @@
                     <span v-if="bomLocked" class="text-xs text-amber-600">BOM 자재가 {{ bomLineCount }}건이라 여기서는 수정할 수 없습니다. BOM관리에서 다루세요.</span>
                     <span v-else class="text-xs text-gray-400">저장하면 BOM {{ mainMaterial.bom_line_idx ? '자재가 수정' : 'V1 이 자동 생성' }}됩니다. 비우면 자재가 삭제됩니다.</span>
                 </div>
-                <div class="grid grid-cols-4 gap-x-4 gap-y-2">
-                    <div class="col-span-2">
+                <!-- 자재 + 소요( 제품당 / 자재당 — BOM관리와 같은 칸 ) 를 나란히 · 폭은 내용에 맞게 ( 12-16 · 격자 뺌 ) -->
+                <div class="flex items-start gap-2">
+                    <div class="w-[520px] max-w-full min-w-0">
                         <!-- 품번 · 품명 · 규격으로 찾기 · 없으면 새 자재 등록 ( 품번이 같아도 규격이 다르면 다른 자재 ) -->
                         <ItemPicker v-model="mainMaterial.child_item_idx" :remote="{ types: ['MATERIAL'] }" :exclude="[form.item_idx]" placeholder="( 없음 )" allow-empty size="md"
                             :can-create="canWrite" :disabled="!canWrite || bomLocked"
-                            :current="mainMaterial.child_item_name ? { item_code: mainMaterial.child_item_code, item_name: mainMaterial.child_item_name, spec: mainMaterial.child_item_spec } : null" />
+                            :current="mainMaterial.child_item_name ? { item_code: mainMaterial.child_item_code, item_name: mainMaterial.child_item_name, spec: mainMaterial.child_item_spec } : null" @select="it => mainMaterial.child_item_unit = it?.spec_unit ?? ''" />
                         <FieldError :error="errors['main_material.child_item_idx']" />
-                        <!-- 이미 주 자재가 있는데 다른 자재를 고르면 : 교체 / 대체 자재로 추가 ( docs/대체자재-수주자재-설계.md ) -->
-                        <div v-if="mainChanged" class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-gray-600">
-                            <label class="inline-flex items-center gap-1 cursor-pointer">
-                                <input type="radio" class="accent-blue-600" value="REPLACE" v-model="mainMaterial.mode" :disabled="!canWrite" /> 주 자재 교체
-                            </label>
-                            <label class="inline-flex items-center gap-1 cursor-pointer">
-                                <input type="radio" class="accent-blue-600" value="SUBSTITUTE" v-model="mainMaterial.mode" :disabled="!canWrite" /> 대체 자재로 추가
-                                <span class="text-gray-400">( 주 자재 {{ originalMainName }} 는 그대로 · 소요는 이 자재 기준 )</span>
-                            </label>
-                        </div>
-                        <p v-else-if="mainMaterial.substitute_count" class="mt-0.5 text-xs text-gray-400">대체 자재 {{ mainMaterial.substitute_count }}개 ( BOM관리에서 관리 )</p>
                     </div>
-                    <div>
-                        <BaseInput v-model="mainMaterial.qty" type="number" min="0" class="w-full text-right" placeholder="소요" :disabled="!canWrite || bomLocked || !mainMaterial.child_item_idx" />
-                        <FieldError :error="errors['main_material.qty']" />
+                    <div class="w-52 shrink-0">
+                        <QtyModeInput v-model:qty="mainMaterial.qty" v-model:yield="mainMaterial.yield_qty" :unit="mainMaterial.child_item_unit" :disabled="!canWrite || bomLocked || !mainMaterial.child_item_idx" />
+                        <FieldError :error="errors['main_material.yield_qty'] || errors['main_material.qty'] || ''" />
                     </div>
                 </div>
+                <!-- 이미 주 자재가 있는데 다른 자재를 고르면 : 교체 / 대체 자재로 추가 ( docs/대체자재-수주자재-설계.md ) -->
+                <div v-if="mainChanged" class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-gray-600">
+                    <label class="inline-flex items-center gap-1 cursor-pointer">
+                        <input type="radio" class="accent-blue-600" value="REPLACE" v-model="mainMaterial.mode" :disabled="!canWrite" /> 주 자재 교체
+                    </label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer">
+                        <input type="radio" class="accent-blue-600" value="SUBSTITUTE" v-model="mainMaterial.mode" :disabled="!canWrite" /> 대체 자재로 추가
+                        <span class="text-gray-400">( 주 자재 {{ originalMainName }} 는 그대로 · 소요는 이 자재 기준 )</span>
+                    </label>
+                </div>
+                <p v-else-if="mainMaterial.substitute_count" class="mt-0.5 text-xs text-gray-400">대체 자재 {{ mainMaterial.substitute_count }}개 ( BOM관리에서 관리 )</p>
             </div>
 
             <!-- 비고 : 처음엔 한 줄( 다른 칸과 같은 높이 ) · 길면 모서리를 끌어 늘린다 / ! : 공통 textarea.base-input 이 최소 2줄 높이를 정해 두어서 -->
             <!-- 포함된 세트 ( 11-27 · 세트가 아닌 품목 ) -->
             <div v-if="!isSet && includedSets.length" class="col-span-4 flex items-center flex-wrap gap-1.5 text-xs">
                 <span class="text-gray-500 font-medium mr-1">포함된 세트</span>
-                <span v-for="s in includedSets" :key="s.item_idx" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700" :class="s.is_use !== 'Y' ? 'opacity-50 line-through' : ''" :title="s.item_name">{{ s.item_code }} {{ s.item_name }}</span>
+                <span v-for="s in includedSets" :key="s.item_idx" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700" :class="s.is_use !== 'Y' ? 'opacity-50 line-through' : ''" :title="s.item_name">{{ itemLabel(s) }}</span>
             </div>
             <FormField label="비고" class="col-span-4">
                 <textarea v-model="form.remark" rows="1" class="base-input w-full !min-h-[30px] !py-[5px] !leading-[18px]" style="height: 30px" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
@@ -169,13 +170,12 @@
 
         <!-- 탭 · 공정 ( 제품만 ) -->
         <div v-if="isProduct" v-show="tab === 'routing'" class="pt-4">
-            <div class="flex items-end gap-4 mb-3">
-                <FormField label="라우팅 틀" :error="errors.routing_idx" class="w-80 shrink-0">
+            <div class="flex items-end gap-3 mb-3">
+                <FormField label="라우팅" :error="errors.routing_idx" class="w-80 shrink-0">
                     <BaseSelect :model-value="form.routing_idx" :options="routingOptions" class="w-full" :disabled="!canWrite" @update:model-value="onTemplateChange" />
                 </FormField>
-                <p class="pb-1.5 text-xs text-gray-400 leading-relaxed">
-                    틀의 공정을 불러와 이 품목에 맞게 고칩니다. 저장하면 <b class="font-semibold text-gray-500">이 품목 전용 공정</b>으로 저장되고,<br />
-                    공정 라우팅 관리에서 틀을 고쳐도 이 품목은 바뀌지 않습니다.
+                <p class="flex-1 min-w-0 h-[30px] leading-[30px] truncate text-xs text-gray-400">
+                    저장하면 <b class="font-semibold text-gray-500">이 품목 전용 공정</b>으로 저장되고, 공정 라우팅 관리에서 틀을 고쳐도 이 품목은 바뀌지 않습니다.
                 </p>
             </div>
             <RoutingLinesEditor
@@ -414,6 +414,8 @@ import { ITEM_TYPES, ITEM_KINDS } from '@core/Components/Config/itemCodes';
 import PolicyOverrideField from '@core/Components/Config/PolicyOverrideField.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import RoutingLinesEditor from '@core/Components/Config/RoutingLinesEditor.vue';
+import QtyModeInput from '@core/Components/Config/QtyModeInput.vue';
+import { qtyPayload } from '@core/Utils/materialNeed';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import SpecPicker from '@core/Components/Config/SpecPicker.vue';
 import SpecField from '@core/Components/Common/SpecField.vue';
@@ -421,7 +423,7 @@ import { toLinePayload, totalCycleOf, fmtMin } from '@core/Components/Config/rou
 import { showAlert } from '@core/Utils/message';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { toastErrors } from '@core/Composables/useFormErrors';
@@ -565,7 +567,7 @@ const routingLines = reactive([]);      // 품목 라우팅( ② ) 공정 줄 �
 const baseInfo     = ref(null);         // 지금 틀 { name, is_use } ( 미사용으로 내려간 틀 표시용 )
 const templateLoading = ref(false);
 const bomLineCount = ref(0);
-const mainMaterial = reactive({ bom_line_idx: null, child_item_idx: '', qty: '', calc_code: null, ext_n01: null, substitute_count: 0, mode: 'REPLACE' });
+const mainMaterial = reactive({ bom_line_idx: null, child_item_idx: '', child_item_unit: '', qty: '', yield_qty: null, calc_code: null, ext_n01: null, substitute_count: 0, mode: 'REPLACE' });
 const originalMain = ref(null);   // 저장된 주 자재 { idx, name } — 다른 자재를 고르면 교체 / 대체를 묻는다
 const mainChanged  = computed(() => !!originalMain.value && mainMaterial.child_item_idx !== '' && Number(mainMaterial.child_item_idx) !== Number(originalMain.value.idx));
 const originalMainName = computed(() => originalMain.value?.name ?? '');
@@ -784,7 +786,7 @@ async function save() {
             main_material: (isProduct.value && !bomLocked.value && mainMaterial.child_item_idx !== '')
                 ? {
                     child_item_idx: Number(mainMaterial.child_item_idx),
-                    qty: mainMaterial.qty === '' ? null : mainMaterial.qty,
+                    ...qtyPayload(mainMaterial),   // { qty, yield_qty } — 자재당( 생산 수량 )이면 qty 는 서버가 맞춘다
                     calc_code: mainMaterial.calc_code ?? null,
                     ext_n01: mainMaterial.ext_n01 ?? null,
                     mode: mainChanged.value ? mainMaterial.mode : 'REPLACE',

@@ -79,7 +79,7 @@
                             <tr v-for="pl in picker.lines" :key="pl.purchase_order_line_idx" class="border-t border-blue-100" :class="alreadyAdded(pl) ? 'opacity-40' : ''">
                                 <td class="px-2 py-1 text-center"><input type="checkbox" class="row-check" v-model="picker.checked" :value="pl.purchase_order_line_idx" :disabled="alreadyAdded(pl)" /></td>
                                 <td class="px-2 py-1 whitespace-nowrap">{{ pl.order_no }}-{{ pl.line_no }}</td>
-                                <td class="px-2 py-1 truncate" :title="`${pl.item_code} ${pl.item_name}`"><span v-if="pl.item_type === 'TOOL'" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ pl.item_code }} {{ pl.item_name }}</td>
+                                <td class="px-2 py-1 truncate" :title="itemLabel(pl)"><span v-if="pl.item_type === 'TOOL'" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ itemLabel(pl) }}</td>
                                 <td class="px-2 py-1 text-right">{{ fmt(pl.qty) }}</td>
                                 <td class="px-2 py-1 text-right">{{ fmt(pl.received_qty) }}</td>
                                 <td class="px-2 py-1 text-right font-semibold">{{ fmt(pl.remaining) }}</td>
@@ -106,7 +106,7 @@
                                 <BaseInput v-model="l.remark" size="sm" class="w-full mt-1" maxlength="200" placeholder="메모 ( 예: 재질 SUS303 으로 들어옴 )" />
                             </template>
                             <div v-else-if="l.purchase_order_line_idx" class="flex items-center gap-1.5">
-                                <p class="py-1.5 truncate flex-1 min-w-0" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
+                                <p class="py-1.5 truncate flex-1 min-w-0" :title="itemLabel(l)"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ itemLabel(l) }}</p>
                                 <button v-if="!isTool(l)" type="button" class="shrink-0 px-1.5 h-6 rounded border border-gray-300 text-[11px] text-gray-600 hover:bg-gray-50 hover:text-blue-700"
                                     title="발주 품목과 다른 품목이 섞여 들어왔을 때 — 그만큼 나눠 다른 품목으로 받습니다" @click="addOther(l)">다른 품목</button>
                             </div>
@@ -176,7 +176,7 @@ import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
@@ -331,7 +331,7 @@ function addOther(parent) {
     const at   = form.lines.indexOf(kids.length ? kids[kids.length - 1] : parent) + 1;
     form.lines.splice(at, 0, blankLine({
         purchase_order_line_idx: parent.purchase_order_line_idx, order_label: parent.order_label, remaining: parent.remaining,
-        parent_key: parent._key, other_of: `${parent.item_code} ${parent.item_name}`, warehouse_idx: parent.warehouse_idx,
+        parent_key: parent._key, other_of: itemLabel(parent), warehouse_idx: parent.warehouse_idx,
     }));
 }
 // 수량 : 다른 품목 줄을 늘리면 그만큼 발주 줄을 줄인다 ( 0 아래로는 안 ) — 발주 줄은 그대로 고친다

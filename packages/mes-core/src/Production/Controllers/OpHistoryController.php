@@ -96,7 +96,7 @@ class OpHistoryController extends Controller {
         // [ 키 식 , 이름 식 , 덧붙일 칸 ] — 식은 SQL 문자열 ( 사용자 값이 들어가지 않는다 )
         $day = 'DATE(' . self::DATE_COLUMNS[$v['date_basis']] . ')';
         [$key, $label, $extra] = match ($group) {
-            'item'      => ['i.item_idx', "CONCAT(i.item_name, ' [', i.item_code, ']')", ['COUNT(DISTINCT wo.work_order_idx) as line_count', "COUNT(DISTINCT CASE WHEN wo.status = 'DONE' THEN wo.work_order_idx END) as done_count"]],
+            'item'      => ['i.item_idx', \MesCore\Support\ItemLabel::sql('i'), ['COUNT(DISTINCT wo.work_order_idx) as line_count', "COUNT(DISTINCT CASE WHEN wo.status = 'DONE' THEN wo.work_order_idx END) as done_count"]],
             'process'   => ['p.process_idx', 'p.process_name', ['COUNT(DISTINCT op.work_order_op_idx) as op_count']],
             'operator'  => ['r.operator_idx', "COALESCE(NULLIF(u.user_name, ''), u.user_id)", ['COUNT(DISTINCT op.process_idx) as process_count']],
             'equipment' => ['COALESCE(r.equipment_idx, 0)', "COALESCE(e.equipment_name, '( 미지정 )')", []],

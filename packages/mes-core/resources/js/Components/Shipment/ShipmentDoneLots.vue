@@ -35,7 +35,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import ExcelExportButton from '@core/Components/Common/ExcelExportButton.vue';
 import GridSettingButton from '@core/Components/Common/GridSettingButton.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
-import { fmtQty } from '@core/Utils/format';
+import { fmtQty, itemLabel } from '@core/Utils/format';
 import { COLORS } from '@core/Utils/colors';
 
 const emit = defineEmits(['select']);
@@ -53,7 +53,7 @@ const columns = [
     { header: '생산 입고 일시', name: 'in_at', width: 140, align: 'center', sortable: true, formatter: ({ row, value }) => dim(row, esc(value)) },
     { header: 'LOT', name: 'lot_no', width: 180, sortable: true, formatter: ({ row, value }) => dim(row, esc(value)) },
     { header: '지시 번호', name: 'wo_no', width: 150, formatter: ({ row, value }) => dim(row, esc(value ?? '-')) },
-    { header: '품목', name: 'item_code', minWidth: 180, sortable: true, formatter: ({ row }) => dim(row, `${esc(row.item_code)} <span style="color:${COLORS.gray500}">${esc(row.item_name)}</span>`) },
+    { header: '품목', name: 'item_code', minWidth: 180, sortable: true, formatter: ({ row }) => dim(row, esc(itemLabel(row))) },
     { header: '규격', name: 'item_spec', width: 140, formatter: ({ row, value }) => dim(row, esc(value ?? '-')) },
     { header: '입고 수량', name: 'in_qty', width: 95, align: 'right', formatter: ({ row, value }) => dim(row, fmtQty(value, row.spec_unit)) },
     { header: '지금 재고', name: 'stock_qty', width: 95, align: 'right', formatter: ({ row, value }) => dim(row, fmtQty(value, row.spec_unit)) },

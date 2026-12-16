@@ -32,7 +32,7 @@
                             </td>
                             <td class="px-2 py-1.5 whitespace-nowrap">{{ l.order_no }} <span class="text-gray-400">#{{ l.line_no }}</span><span v-if="l.is_repair" class="ml-1 text-[10px] px-1 rounded bg-amber-50 text-amber-700">현물수정</span></td>
                             <td class="px-2 py-1.5 truncate" :title="l.partner_name">{{ l.partner_name }}</td>
-                            <td class="px-2 py-1.5 truncate" :title="itemText(l)">{{ l.item_name }} <span class="text-gray-400">[{{ l.item_code }}]</span><span v-if="why(l)" class="ml-1 text-[11px] text-amber-600">( {{ why(l) }} )</span></td>
+                            <td class="px-2 py-1.5 truncate" :title="itemText(l)"><ItemName :item="l" /><span v-if="why(l)" class="ml-1 text-[11px] text-amber-600">( {{ why(l) }} )</span></td>
                             <td class="px-2 py-1.5 text-center">{{ l.due_date }}</td>
                             <td class="px-2 py-1.5 text-right tabular-nums">{{ fmtNum(l.order_qty) }}</td>
                             <td v-if="isShip" class="px-2 py-1.5 text-right tabular-nums text-gray-500">{{ fmtNum(l.produced_qty) }}</td>
@@ -56,7 +56,7 @@
                     <div v-for="(l, k) in [...picked.values()]" :key="l.sales_order_line_idx" class="group flex items-start gap-2 px-2.5 py-1.5 border-b border-gray-100 text-xs hover:bg-gray-50">
                         <span class="w-4 shrink-0 text-right text-gray-400 tabular-nums">{{ k + 1 }}</span>
                         <div class="flex-1 min-w-0">
-                            <div class="truncate font-medium text-gray-800" :title="itemText(l)">{{ l.item_name }}</div>
+                            <div class="truncate font-medium text-gray-800" :title="itemText(l)">{{ itemLabel(l) }}</div>
                             <div class="truncate text-gray-500">{{ l.order_no }} #{{ l.line_no }} · 남은 {{ fmtNum(l.remain_qty) }}</div>
                         </div>
                         <button type="button" class="shrink-0 px-0.5 text-gray-300 group-hover:text-gray-500 hover:!text-red-500" title="빼기" @click="toggle(l)">✕</button>
@@ -79,8 +79,9 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { matchKeyword } from '@core/Utils/keyword';
-import { fmtNum, withSpec } from '@core/Utils/format';
+import { fmtNum, withSpec, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -114,7 +115,7 @@ const picked   = ref(new Map());   // 수주 줄 IDX → 줄 ( 고른 순서 )
 const searchInput = ref(null);
 let seq = 0, timer = null;
 
-const itemText = (l) => withSpec(`${l.item_code} ${l.item_name}`, l.item_spec);
+const itemText = (l) => withSpec(itemLabel(l), l.item_spec);
 const KEYS = { order_no: l => l.order_no, partner_name: l => l.partner_name, item_code: l => l.item_code, item_name: l => l.item_name };
 const rows = computed(() => list.value.filter(l => !props.exclude.includes(l.sales_order_line_idx)
     && (!local || matchKeyword(l, q.value, qField.value, KEYS))));

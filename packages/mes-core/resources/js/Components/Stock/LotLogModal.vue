@@ -7,7 +7,7 @@
         <div v-if="lot" class="flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-2 mb-3 bg-gray-50 border border-gray-200 rounded">
             <span><span class="text-xs text-gray-500 mr-1.5">LOT</span><b>{{ lot.lot_no }}</b>
                 <span v-if="lot.original_no && lot.original_no !== lot.lot_no" class="ml-1.5 text-xs text-gray-400">원번호 {{ lot.original_no }}</span></span>
-            <span><span class="text-xs text-gray-500 mr-1.5">품목</span>{{ lot.item_name }} [{{ lot.item_code }}]<span v-if="lot.item_spec" class="text-gray-500"> · {{ lot.item_spec }}</span></span>
+            <span><span class="text-xs text-gray-500 mr-1.5">품목</span>{{ itemLabel(lot) }}<span v-if="lot.item_spec" class="text-gray-500"> · {{ lot.item_spec }}</span></span>
             <span><span class="text-xs text-gray-500 mr-1.5">라벨</span>{{ lot.kind === 'PRODUCT' ? '현품표' : '자재식별표' }} · 발행 {{ lot.label_n }}건<template v-if="lot.label_n !== lot.issued_n"> ( 폐기 {{ lot.label_n - lot.issued_n }} )</template></span>
         </div>
 
@@ -65,6 +65,7 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     lotIdx: { type: Number, required: true },

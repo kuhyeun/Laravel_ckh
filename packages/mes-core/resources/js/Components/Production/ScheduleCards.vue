@@ -34,7 +34,7 @@
                     <button type="button" class="w-full text-left rounded-xl border-2 bg-white px-5 py-4 hover:shadow-md transition-shadow" :class="CARD_BORDER[c.state]" @click="emit('open', c)">
                         <div class="flex items-center gap-3">
                             <span class="text-sm text-gray-500 tabular-nums">{{ c.wo_no }}</span>
-                            <span class="text-lg font-semibold text-gray-900 truncate">{{ c.item_code }} {{ c.item_name }}</span>
+                            <span class="text-lg font-semibold text-gray-900 truncate">{{ itemLabel(c) }}</span>
                             <span v-if="c.item_kind === 'SEMI'" class="px-1.5 rounded bg-gray-100 text-xs text-gray-500">반제품</span>
                             <span class="ml-auto px-2.5 py-0.5 rounded-full text-sm font-semibold" :class="BADGE[c.state]">{{ STATE_LABEL[c.state] }}</span>
                         </div>
@@ -99,7 +99,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 
 const props = defineProps({

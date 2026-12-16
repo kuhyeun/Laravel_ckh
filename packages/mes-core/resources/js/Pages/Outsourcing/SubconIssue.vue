@@ -157,7 +157,7 @@ function onRow(row) {
         ? r.order_line?.subcon_order_line_idx === row.order_line?.subcon_order_line_idx : r.work_order_op_idx === row.work_order_op_idx);
     if (row.kind === 'ITEM') {   // 품목 외주 ( 11-26 ) — 발주 줄에서 · 자재 LOT 고르기
         modalStore.open(SubconIssueForm, {
-            modalTitle: `외주 출고 [ ${row.order_no} · ${row.item_code} ${row.work_name ?? ''} ]`,
+            modalTitle: `외주 출고 [ ${row.order_no} · ${itemLabel(row)} ${row.work_name ?? ''} ]`,
             target: row, orderLine: row.order_line, partners: partners.value, now: ctx.now, canMaterial: ctx.canMaterial,
             onDone: (msg) => { showFlash(msg); load(); },
         }, { size: 'xl', closeOnClickOutside: false });

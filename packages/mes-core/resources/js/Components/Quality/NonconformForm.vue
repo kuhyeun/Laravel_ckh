@@ -78,7 +78,7 @@ import ProductionPlanForm from '@core/Components/Production/ProductionPlanForm.v
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
-import { withSpec, fmtNum } from '@core/Utils/format';
+import { withSpec, fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -94,7 +94,7 @@ const { showFlash } = useToast();
 
 const info     = ref({ actions: [], orders: [] });
 const d        = computed(() => info.value.defect ?? null);
-const label    = computed(() => withSpec(`${d.value.item_code} ${d.value.item_name}`, d.value.item_spec));
+const label    = computed(() => withSpec(itemLabel(d.value), d.value.item_spec));
 const qty      = ref('');
 const remark   = ref('');
 const orderIdx = ref('');

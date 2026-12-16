@@ -664,7 +664,7 @@ class LotTraceController extends Controller {
                 $date   = $r->in_at ? substr((string) $r->in_at, 5, 5) : '';
                 $nodes["L{$lot}"] = [
                     'id' => "L{$lot}", 'kind' => $isProd ? 'PRODUCT' : 'MATERIAL', 'title' => $r->lot_no,
-                    'item' => trim("{$r->item_code} {$r->item_name}"),
+                    'item' => \MesCore\Support\ItemLabel::of($r),
                     'sub'  => $isProd
                         ? $this->join([$wo?->wo_no, $r->item_kind === 'SEMI' ? '반제품' : '', $date ? "생산 {$date}" : '생산 전'])
                         : $this->join([$r->source === 'LEFTOVER' ? '잔재' : '', $r->partner_name, $r->external_lot_no ? "공급처 LOT {$r->external_lot_no}" : '', $r->heat_no ? "Heat {$r->heat_no}" : '', $date ? "입고 {$date}" : '검사대기']),
@@ -689,7 +689,7 @@ class LotTraceController extends Controller {
             foreach (DB::table('work_order as wo')->join('item as i', 'i.item_idx', '=', 'wo.item_idx')->whereIn('wo.work_order_idx', $ids['W'])
                 ->get(['wo.work_order_idx', 'wo.wo_no', 'wo.status', 'wo.target_qty', 'wo.start_date', 'wo.due_date', 'i.item_code', 'i.item_name']) as $w) {
                 $nodes["W{$w->work_order_idx}"] = [
-                    'id' => "W{$w->work_order_idx}", 'kind' => 'WO', 'title' => $w->wo_no, 'item' => trim("{$w->item_code} {$w->item_name}"),
+                    'id' => "W{$w->work_order_idx}", 'kind' => 'WO', 'title' => $w->wo_no, 'item' => \MesCore\Support\ItemLabel::of($w),
                     'sub' => $this->woStatus($w->status) . ' · ' . substr((string) $w->start_date, 5, 5) . ' ~ ' . substr((string) $w->due_date, 5, 5),
                     'qty' => '지시 ' . $this->num((float) $w->target_qty), 'defect' => $defects[$w->work_order_idx] ?? 0, 'defect_label' => '공정 불량',
                     'work_order_idx' => (int) $w->work_order_idx,

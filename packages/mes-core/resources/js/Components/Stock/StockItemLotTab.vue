@@ -8,7 +8,7 @@
 <template>
     <div class="flex-1 min-h-0 flex flex-col">
         <div class="flex items-center gap-3 px-3 py-2 bg-gray-50/70 shrink-0 flex-wrap">
-            <span class="text-sm font-semibold text-gray-700">{{ tab.item.item_code }} {{ tab.item.item_name }}</span>
+            <span class="text-sm font-semibold text-gray-700">{{ itemLabel(tab.item) }}</span>
             <span v-if="tab.item.item_spec" class="text-xs text-gray-500">{{ tab.item.item_spec }}</span>
             <span v-if="tab.item.warehouse_name" class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ tab.item.warehouse_name }}</span>
             <span class="text-xs text-gray-500">합계 <b class="text-blue-700">{{ qtyText(total, tab.item.spec_unit) }}</b> · {{ paging.total.toLocaleString() }}건</span>
@@ -45,6 +45,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import { useToast } from '@core/Composables/useToast';
 import { useLatest } from '@core/Composables/useLatest';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     tab:          { type: Object,  required: true },    // { item: { item_idx, item_code, … }, keyword, with_zero, no_label, page, sort }

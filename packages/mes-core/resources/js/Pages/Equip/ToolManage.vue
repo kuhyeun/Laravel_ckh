@@ -240,7 +240,7 @@ function openTool(row) {
 function openDetail(row) {
     modalStore.open(ToolDetailModal, {
         tool: row, opts: formData.value, canWrite: canWrite.value, onChange: () => { loadTools(); if (histMounted.value) loadHistory(); },
-        modalTitle: `공구 [ ${row.item_code} · ${row.item_name} ]`,
+        modalTitle: `공구 [ ${itemLabel(row)} ]`,
     }, { size: 'xl', closeOnClickOutside: false });
 }
 
@@ -377,7 +377,7 @@ const histColumns = [
     { header: '구분', name: 'kind', width: 80, align: 'center', sortable: true,
       formatter: ({ row }) => row.canceled ? `<span style="color:${COLORS.gray400};text-decoration:line-through">${row.kind_label}</span> ${cancelBadgeHtml()}` : `<span class="${KIND_CLASS[row.kind] ?? ''}" style="font-weight:600">${row.kind_label}</span>` },
     { header: '사유', name: 'reason_label', width: 70, align: 'center' },
-    { header: '공구', name: 'item_code', minWidth: 240, sortable: true, formatter: ({ row }) => struck(row, `${escapeHtml(row.item_name)} [${escapeHtml(row.item_code)}]`) },
+    { header: '공구', name: 'item_code', minWidth: 240, sortable: true, formatter: ({ row }) => struck(row, escapeHtml(itemLabel(row))) },
     { header: '규격', name: 'spec', width: 110, escapeHTML: true },
     { header: '수량', name: 'signed_qty', width: 100, align: 'right',
       formatter: ({ row }) => struck(row, `<span style="color:${row.signed_qty < 0 ? COLORS.red600 : COLORS.blue700}">${row.signed_qty > 0 ? '+' : ''}${num(row.signed_qty)}</span> ${escapeHtml(row.spec_unit ?? '')}`) },
@@ -414,7 +414,7 @@ function onHistPage({ page: p, perPage }) { histPaging.page = p; histPaging.perP
 function onHistSort({ key, dir }) { histSort.key = key; histSort.dir = dir; loadHistFirst(); }
 async function histExportRows() {
     const { data } = await window.axios.get(route('equip.tool.history'), { params: histParams({ export: 1 }) });
-    return (data.rows ?? []).map(r => ({ ...r, kind: r.canceled ? `${r.kind_label} ( 취소 )` : r.kind_label, item_code: `${r.item_name} [${r.item_code}]`, signed_qty: `${r.signed_qty} ${r.spec_unit ?? ''}` }));
+    return (data.rows ?? []).map(r => ({ ...r, kind: r.canceled ? `${r.kind_label} ( 취소 )` : r.kind_label, item_code: itemLabel(r), signed_qty: `${r.signed_qty} ${r.spec_unit ?? ''}` }));
 }
 
 async function cancelChecked() {

@@ -28,8 +28,8 @@
         </div>
         <FieldError :error="errors[errorPrefix]" :mark="false" />
 
-        <LineTable :columns="lineColumns" :empty="!lines.length" empty-text="자재가 없습니다. ( 품목에 활성 BOM 이 없으면 비어 있습니다 )" min-width="min-w-[960px]" size="sm" class="flex-1 min-h-0">
-            <template #head-spec>규격 <SymbolCopy /></template>
+        <LineTable :columns="lineColumns" :empty="!lines.length" empty-text="자재가 없습니다. ( 품목에 활성 BOM 이 없으면 비어 있습니다 )" min-width="min-w-[992px]" size="sm" class="flex-1 min-h-0">
+            <template #head-spec>규격 <SymbolInsert :disabled="ro" /></template>
             <template v-for="(l, i) in lines" :key="keyOf(l)">
                 <tr>
                     <td class="px-1.5 py-1">
@@ -52,12 +52,12 @@
                         </template>
                     </td>
                     <td class="px-1.5 py-1">
-                        <SpecPicker v-model="l.child_item_spec" size="md" :options="specOptions(l)" :new-hint="newSpecHint" :disabled="ro || !l.child_item_idx" placeholder="규격"
+                        <SpecPicker data-symbol-input v-model="l.child_item_spec" size="md" :options="specOptions(l)" :new-hint="newSpecHint" :disabled="ro || !l.child_item_idx" placeholder="규격"
                             @open="loadSpecs(l.child_item_code)" @commit="v => onSpecCommit(l, v)" />
                     </td>
                     <td class="px-1.5 py-1">
                         <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
-                        <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="ro" />
+                        <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :unit="l.child_item_unit" :disabled="ro" />
                         <FieldError :error="(err(i, 'qty') || err(i, 'yield_qty')) ? (err(i, 'yield_qty') || err(i, 'qty')) : ''" />
                     </td>
                     <td v-if="SHOW_OP" class="px-1.5 py-1">
@@ -77,7 +77,7 @@
                                 <col class="w-6">
                                 <col>
                                 <col class="w-40">
-                                <col class="w-44">
+                                <col class="w-52">
                                 <col v-if="SHOW_OP" class="w-44">
                                 <col v-if="SHOW_CALC" class="w-28">
                                 <col v-if="SHOW_CALC" class="w-24">
@@ -94,11 +94,11 @@
                                         <p v-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
                                     </td>
                                     <td class="pr-1.5 py-1">
-                                        <SpecPicker v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
+                                        <SpecPicker data-symbol-input v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
                             @open="loadSpecs(sub.child_item_code)" @commit="v => onSpecCommit(sub, v)" />
                                     </td>
                                     <td class="pr-1.5 py-1">
-                                        <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="ro" />
+                                        <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :unit="sub.child_item_unit" :disabled="ro" />
                                         <FieldError :error="(subErr(i, j, 'qty') || subErr(i, j, 'yield_qty')) ? (subErr(i, j, 'yield_qty') || subErr(i, j, 'qty')) : ''" />
                                     </td>
                                     <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 공정은 주 자재와 같음</td>
@@ -134,8 +134,8 @@ import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import SpecPicker from '@core/Components/Config/SpecPicker.vue';
-import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
-import { specKey, withSpec } from '@core/Utils/format';
+import SymbolInsert from '@core/Components/Common/SymbolInsert.vue';
+import { specKey, withSpec, itemLabel } from '@core/Utils/format';
 import { showAlert } from '@core/Utils/message';
 import { quickMaterial } from '@core/Components/Config/quickMaterial';
 import { rkOf, linkRouting } from '@core/Components/Order/orderMaterial';
@@ -160,7 +160,7 @@ const emit = defineEmits(['close']);
 const lineColumns = computed(() => [
     { key: 'item', label: '자재',             align: 'left', required: true },
     { key: 'spec', label: '규격',             width: 'w-40', align: 'left' },
-    { key: 'qty',  label: '소요 / 생산 가능', width: 'w-44', required: true, title: '[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
+    { key: 'qty',  label: '소요 기준', width: 'w-52', required: true, title: '[제품당] 제품 1개에 드는 자재 양 · [자재당] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
     { key: 'op',   label: '투입 공정',        width: 'w-44', show: SHOW_OP },
     { key: 'calc', label: '계산식',           width: 'w-28', show: SHOW_CALC },
     { key: 'cut',  label: '절단(CUT)',        width: 'w-24', show: SHOW_CALC },
@@ -227,7 +227,7 @@ async function loadItemBom() {
         const { data } = await window.axios.get(route('order.sales.itemBom', props.itemIdx));
         itemBomLines.value = (data.lines ?? []).map(l => ({
             idx: l.source_bom_line_idx, child_item_idx: Number(l.child_item_idx),
-            label: withSpec(`${l.child_item_code} ${l.child_item_name}`, l.child_item_spec),
+            label: withSpec(itemLabel({ item_code: l.child_item_code, item_name: l.child_item_name }), l.child_item_spec),
             subs: (l.substitutes ?? []).map(x => Number(x.child_item_idx)),
         }));
         itemBomLoaded.value = true;

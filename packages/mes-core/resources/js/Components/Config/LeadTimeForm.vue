@@ -12,7 +12,7 @@
                 ( 기본값 ) <span class="ml-2 text-xs font-normal text-gray-400">품목별 행이 없는 품목에 적용됩니다</span>
             </p>
             <p v-else-if="isEdit" class="h-[30px] flex items-center text-gray-700">
-                {{ leadTime.item_name }} <span class="ml-1 text-gray-400">[{{ leadTime.item_code }}]</span>
+                <ItemName :item="leadTime" />
                 <span v-if="leadTime.item_is_use === 'N'" class="ml-1 text-xs text-gray-400">( 미사용 품목 )</span>
             </p>
             <template v-else>
@@ -73,6 +73,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     leadTime: { type: Object,   default: null },   // lead_time_idx 있으면 수정 / is_default = Y 면 기본값 행

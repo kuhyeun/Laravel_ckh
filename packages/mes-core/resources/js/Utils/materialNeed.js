@@ -20,8 +20,8 @@ export const needOfRow = (targetQty, row) => isYield(row) ? (num(row.yield_qty) 
 // 줄의 값이 맞는가 ( 0 보다 큰 수 )
 export const qtyValid = (row) => isYield(row) ? num(row.yield_qty) > 0 : num(row?.qty) > 0;
 
-// 표시 : "개당 2" / "1개로 12개"
-export const perText = (row) => isYield(row) ? `1개로 ${fmtNum(num(row.yield_qty))}개` : `개당 ${fmtNum(num(row?.qty ?? row?.qty_per))}`;
+// 표시 : "제품당 2 EA" / "자재당 12개" ( 12-16 · 전에는 개당 / 1개로 ) · unit = 자재 단위
+export const perText = (row, unit = '') => isYield(row) ? `자재당 ${fmtNum(num(row.yield_qty))}개` : `제품당 ${fmtNum(num(row?.qty ?? row?.qty_per))}${unit ? ` ${unit}` : ''}`;
 // 선 위 글자 : "× 2" / "÷ 12"
 export const perShort = (row) => isYield(row) ? `÷ ${fmtNum(num(row.yield_qty))}` : `× ${fmtNum(num(row?.qty ?? row?.qty_per))}`;
 

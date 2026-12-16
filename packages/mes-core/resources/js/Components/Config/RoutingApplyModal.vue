@@ -35,7 +35,7 @@
             </div>
             <!-- 선택한 품목 ( 12-11 · PickedList ) — 왼쪽 줄을 누르면 여기로 · ✕ 로 빼기 -->
             <PickedList class="w-72 shrink-0 h-[46vh]" :items="pickedRows" item-key="item_idx" heading="반영할 품목"
-                :title="it => `${it.item_code} ${it.item_name ?? ''}`" :sub="it => it.spec || ''" @remove="unpick" @clear="checkedIds = []" />
+                :title="it => itemLabel(it)" :sub="it => it.spec || ''" @remove="unpick" @clear="checkedIds = []" />
         </div>
         <p v-if="checkedCustom" class="mt-2 text-xs text-amber-700">
             ⚠ 고른 품목 중 {{ checkedCustom }}개는 {{ fromSave ? '품목에서 공정을 따로 고친 품목입니다' : '현 라우팅과 다른 품목입니다 ( 품목에서 개인적으로 수정됨 )' }}. 반영하면 현 라우팅과 같은 공정으로 덮어씁니다.
@@ -58,6 +58,7 @@ import { matchKeyword } from '@core/Utils/keyword';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { showAlert } from '@core/Utils/message';
 import { toastErrors } from '@core/Composables/useFormErrors';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     routingIdx:  { type: Number, required: true },

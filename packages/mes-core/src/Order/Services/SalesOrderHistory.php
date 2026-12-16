@@ -41,7 +41,7 @@ class SalesOrderHistory {
             ],
             'lines' => $order->lines->mapWithKeys(fn ($l) => [$l->sales_order_line_idx => [
                 'line_no'    => (int) $l->line_no,
-                'item'       => trim(($l->item?->item_code ?? '') . ' ' . ($l->item?->item_name ?? '')),
+                'item'       => \MesCore\Support\ItemLabel::of($l->item),
                 'unit'       => $l->item?->spec_unit,
                 'qty'        => $num($l->qty),
                 'unit_price' => $num($l->unit_price),

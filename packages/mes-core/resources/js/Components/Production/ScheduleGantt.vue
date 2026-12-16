@@ -43,9 +43,8 @@
                 <div class="flex border-b border-gray-100 hover:bg-blue-50/40 cursor-pointer group" @click="$emit('open', l)">
                     <div class="sticky left-0 z-10 shrink-0 flex items-center gap-1.5 bg-white group-hover:bg-blue-50 border-r border-gray-200 px-2 py-1" :style="{ width: `${LEFT_W}px` }">
                         <span class="w-5 shrink-0 text-gray-400">{{ String(l.line_no).padStart(2, '0') }}</span>
-                        <span class="flex-1 min-w-0 truncate" :title="`${l.wo_no} · ${l.item_name} [${l.item_code}]`">
-                            <span class="font-medium text-gray-800">{{ l.item_code }}</span>
-                            <span class="ml-1 text-gray-500">{{ l.item_name }}</span>
+                        <span class="flex-1 min-w-0 truncate" :title="`${l.wo_no} · ${itemLabel(l)}`">
+                            <ItemName :item="l" class="font-medium text-gray-800" />
                             <span v-if="l.item_kind === 'SEMI'" class="ml-1 text-[10px] text-gray-400">반제품</span>
                         </span>
                         <!-- 입고 / 지시 · 진척 % · 상태 — 칸마다 너비를 두어 붙지 않게 ( 11-23 ) -->
@@ -100,7 +99,8 @@
 
 <script setup>
 import { ref, computed, h, onMounted, onBeforeUnmount } from 'vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     sheets:   { type: Array, required: true },
@@ -230,7 +230,7 @@ const actualText = (x, parentStatus = null) => {
     return r ? `${r.start} ~ ${r.done ? r.end : '진행 중'}` : '실적 없음';
 };
 const lineTip = (l) => [
-    `${l.wo_no} · ${l.item_name} [${l.item_code}]`,
+    `${l.wo_no} · ${itemLabel(l)}`,
     `계획 ${l.start_date ?? ''} ~ ${l.due_date ?? ''}`,
     `실제 ${actualText(l)}`,
     `생산 입고 ${fmtNum(l.received_qty)} / 지시 ${fmtNum(l.target_qty)} ${l.spec_unit ?? ''} · ${pct(l)}%`,

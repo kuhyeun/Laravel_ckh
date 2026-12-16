@@ -34,7 +34,7 @@
                 <div v-if="!picked" class="flex-1 flex items-center justify-center text-sm text-gray-400">왼쪽에서 품목을 고르세요.</div>
                 <template v-else>
                     <div class="shrink-0 px-3 py-2 border-b bg-gray-50/70">
-                        <p class="text-sm font-semibold text-gray-700">{{ picked.item_name }} <span class="font-normal text-gray-400">[{{ picked.item_code }}]</span></p>
+                        <p class="text-sm font-semibold text-gray-700"><ItemName :item="picked" /></p>
                         <p class="text-xs text-gray-500">{{ [picked.item_spec, KIND_LABEL[picked.item_kind]].filter(Boolean).join(' · ') }}</p>
                     </div>
                     <div class="flex-1 min-h-0 overflow-y-auto p-3">
@@ -56,6 +56,7 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { useToast } from '@core/Composables/useToast';
 import { COLORS } from '@core/Utils/colors';
 

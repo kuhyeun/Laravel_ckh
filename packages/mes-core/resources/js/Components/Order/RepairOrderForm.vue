@@ -283,7 +283,7 @@ function openLink(l, i) {
                 props.onSaved?.(data.order, []);
             } catch (e) { /* 창 안 표시는 이미 바뀌었다 */ }
         },
-        modalTitle: `현물 연결 [ ${form.order_no} #${i + 1} ${l.item_code} ]`,
+        modalTitle: `현물 연결 [ ${form.order_no} #${i + 1} ${itemLabel(l)} ]`,
     }, { size: 'lg', closeOnClickOutside: false });
 }
 
@@ -315,7 +315,7 @@ function openRouting(l, i) {
         errors: errors.value,
         errorPrefix: `lines.${i}.routing_lines`,
         onApply: (rows) => Object.assign(l, { routing_lines: rows, routing_dirty: true }),
-        modalTitle: `공정 [ #${i + 1} ${l.item_code} ${l.item_name} ]`,
+        modalTitle: `공정 [ #${i + 1} ${itemLabel(l)} ]`,
     }, { size: 'xl', closeOnClickOutside: false });
 }
 
@@ -344,7 +344,7 @@ function openWorkOrder(l, i) {
     modalStore.open(WorkOrderForm, {
         prefill: {
             item_idx: l.item_idx,
-            item_label: withSpec(`${l.item_code} ${l.item_name}`, l.item_spec),
+            item_label: withSpec(itemLabel(l), l.item_spec),
             target_qty: remaining,
             sources: [{ sales_order_line_idx: l.sales_order_line_idx, order_no: form.order_no, line_no: i + 1,
                         partner_name: partner.value?.partner_name, due_date: l.due_date, remaining, qty: remaining }],

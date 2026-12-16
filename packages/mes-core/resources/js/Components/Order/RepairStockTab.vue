@@ -86,7 +86,7 @@ import { useToast } from '@core/Composables/useToast';
 import { useListAction } from '@core/Composables/useListAction';
 import { showAlert } from '@core/Utils/message';
 import { COLORS } from '@core/Utils/colors';
-import { fmtNum, fmtQty, withSpec } from '@core/Utils/format';
+import { fmtNum, fmtQty, withSpec, itemLabel } from '@core/Utils/format';
 import { todayYmd } from '@core/Utils/calendar';
 import { escapeHtml, pickedText as pickedTextOf } from '@core/Utils/gridTree';
 
@@ -114,14 +114,14 @@ const search = reactive({ date_basis: 'occurred_at', from: '', to: '', keyword: 
 
 // ---- 그리드 ----
 const num  = (v) => (v === null || v === undefined || v === '') ? '' : fmtNum(v);
-const item = (code, name, spec) => code ? escapeHtml(`${code} [${name ?? ''}${spec ? ' · ' + spec : ''}]`) : '';
+const item = (row) => row.item_code ? escapeHtml(withSpec(itemLabel(row), row.item_spec)) : '';
 const columns = [
     { header: '전표 번호', name: 'txn_no', width: 130, sortable: true, escapeHTML: true },
     { header: '입고일', name: 'occurred_at', width: 130, align: 'center', sortable: true },
     { header: '구분', name: 'mode_label', width: 90, align: 'center', escapeHTML: true },
-    // { header: '원래 품목', name: 'from_item', minWidth: 200, formatter: ({ row }) => row.from_item ? item(row.from_item.item_code, row.from_item.item_name, row.from_item.item_spec) : '<span style="color:#9ca3af">( 출하품 )</span>' },
+    // { header: '원래 품목', name: 'from_item', minWidth: 200, formatter: ({ row }) => row.from_item ? item(row.from_item) : '<span style="color:#9ca3af">( 출하품 )</span>' },
     // { header: '원래 LOT · 지시', name: 'from_lot_no', width: 150, formatter: ({ row }) => escapeHtml(row.from_lot_no ?? row.wo_no ?? '') },
-    { header: '현물품', name: 'item_code', minWidth: 250, formatter: ({ row }) => item(row.item_code, row.item_name, row.item_spec) },
+    { header: '현물품', name: 'item_code', minWidth: 250, formatter: ({ row }) => item(row) },
     { header: '현물 LOT', name: 'lot_no', width: 140, escapeHTML: true },
     { header: '받은 창고', name: 'warehouse_name', width: 100, escapeHTML: true },
     { header: '수량', name: 'qty', width: 90, align: 'right', formatter: ({ row }) => escapeHtml(`${num(row.qty)} ${row.spec_unit ?? ''}`) },

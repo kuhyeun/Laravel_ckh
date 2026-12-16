@@ -1,6 +1,6 @@
 // [수주 목록] 탭 ( 12-16 · 생산계획관리 · 작업지시관리 ) — 탭 숫자 · 고른 수주 줄 → 등록 창에 넘길 값
 import { route } from 'ziggy-js';
-import { withSpec } from '@core/Utils/format';
+import { withSpec, itemLabel } from '@core/Utils/format';
 import { todayYmd } from '@core/Utils/calendar';
 
 export const BOARD_ROUTES = { plan: 'production.plan.orderBoard', workOrder: 'production.workOrder.orderBoard' };
@@ -31,7 +31,7 @@ export function workOrderPrefill(rows) {
     const add = (key, r, qty, plan) => {
         if (!groups.has(key)) {
             groups.set(key, {
-                item_idx: r.item_idx, item_label: withSpec(`${r.item_code} ${r.item_name}`, r.item_spec), target_qty: 0, sources: [],
+                item_idx: r.item_idx, item_label: withSpec(itemLabel(r), r.item_spec), target_qty: 0, sources: [],
                 ...(plan ? { production_plan_idx: plan.production_plan_idx, plan_no: plan.plan_no } : {}),
             });
         }

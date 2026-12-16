@@ -11,7 +11,7 @@
     <div class="mt-2 flex flex-col flex-1 min-h-0 h-full text-sm">
         <!-- 머리 -->
         <div class="flex items-center gap-2 pb-2 shrink-0">
-            <span class="font-semibold">{{ item?.item_code }} {{ item?.item_name }}</span>
+            <span class="font-semibold">{{ itemLabel(item) }}</span>
             <span v-if="item?.spec" class="text-gray-500">{{ item.spec }}</span>
             <span v-if="editing" class="px-2 py-0.5 rounded bg-amber-50 text-xs text-amber-700">편집 중<template v-if="dirtyItems.length"> · 고친 품목 {{ dirtyItems.length }}</template></span>
             <div class="flex-1"></div>
@@ -49,18 +49,18 @@
                             </span>
                         </div>
                         <div class="px-2 py-1.5">
-                            <p class="font-semibold text-[13px] truncate" :title="`${data.item_code} ${data.item_name}`">{{ data.item_code }}</p>
-                            <p class="text-[11px] text-gray-600 truncate" :title="data.item_name">{{ data.item_name }}</p>
+                            <p class="font-semibold text-[13px] truncate" :title="itemLabel(data)">{{ itemParts(data).main }}</p>
+                            <p v-if="itemParts(data).sub" class="text-[11px] text-gray-600 truncate" :title="itemParts(data).sub">{{ itemParts(data).sub }}</p>
                             <p v-if="data.specText" class="text-[11px] text-gray-400 truncate" :title="data.specText">{{ data.specText }}</p>
                             <div class="mt-1 flex items-center gap-1.5 text-[11px]">
                                 <span v-if="data.isRoot" class="text-gray-700">수량 <b>{{ fmtNum(data.total) }}</b> {{ data.spec_unit }}</span>
                                 <template v-else>
-                                    <!-- 소요량( 개당 ) / 생산 가능 수량( 1개로 N개 — 필요 = 올림( 위 필요 ÷ N ) · 11-12 ) -->
+                                    <!-- 제품당 소요 / 자재당 생산 수량( 자재 1개로 N개 — 필요 = 올림( 위 필요 ÷ N ) · 11-12 ) -->
                                     <template v-if="editing">
-                                        <button type="button" class="nodrag nopan shrink-0 h-6 px-1 rounded border text-[10px] leading-none"
+                                        <button type="button" class="nodrag nopan shrink-0 h-6 px-1 inline-flex items-center gap-0.5 rounded border text-[10px] leading-none"
                                             :class="data.yieldMode ? 'border-violet-300 bg-violet-50 text-violet-700' : 'border-gray-300 text-gray-600 hover:bg-gray-50'"
-                                            :title="data.yieldMode ? '생산 가능 수량 — 자재 1개로 만드는 수. 누르면 소요량으로' : '소요량 — 위 품목 1개에 드는 양. 누르면 생산 가능 수량( 1개로 N개 )으로'"
-                                            @click.stop="toggleMode(data.key)">{{ data.yieldMode ? '1개로' : '개당' }}</button>
+                                            :title="data.yieldMode ? '자재 1개로 만드는 위 품목 수. 누르면 제품당으로 바꿉니다' : '위 품목 1개에 드는 자재 양. 누르면 자재당( 자재 1개로 만드는 수 )으로 바꿉니다'"
+                                            @click.stop="toggleMode(data.key)">{{ data.yieldMode ? '자재당' : '제품당' }}<ArrowsRightLeftIcon class="w-2.5 h-2.5" /></button>
                                         <input type="number" min="0" step="any" :value="data.yieldMode ? data.yield_qty : data.qty_per"
                                             class="nodrag nopan nowheel w-14 h-6 px-1 rounded border text-right text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-400"
                                             :class="data.invalid ? 'border-red-400' : 'border-gray-300'"
@@ -100,8 +100,8 @@
             <span v-for="k in LEGEND" :key="k" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm border border-black/10" :style="{ background: TYPE[k].mini }"></span>{{ TYPE[k].label }}</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 border-t-2 border-dashed border-gray-400"></span>대체 자재</span>
             <span class="ml-2 text-gray-400">
-                <template v-if="editing">[+ 자재] · [+ 대체] 로 넣고 수량 · [개당] ↔ [1개로]( 자재 1개로 N개 ) 단추로 방식 전환 · ✕ 로 빼기 → [저장] 한 번에 · 같은 품목은 트리 여러 곳에서 같이 바뀝니다</template>
-                <template v-else>굵은 테두리 = 고른 품목 · 화살표 = 들어가는 방향 · 선 위 = 개당 소요( × ) 또는 생산 가능 수량( ÷ · 올림 ) · 필요 = 맨 위 수량에서 차례로 계산</template>
+                <template v-if="editing">[+ 자재] · [+ 대체] 로 넣고 수량 · [제품당] ↔ [자재당]( 자재 1개로 N개 ) 단추로 방식 전환 · ✕ 로 빼기 → [저장] 한 번에 · 같은 품목은 트리 여러 곳에서 같이 바뀝니다</template>
+                <template v-else>굵은 테두리 = 고른 품목 · 화살표 = 들어가는 방향 · 선 위 = 제품당 소요( × ) 또는 자재당 생산 수량( ÷ · 올림 ) · 필요 = 맨 위 수량에서 차례로 계산</template>
             </span>
         </div>
     </div>
@@ -125,7 +125,8 @@ import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel, itemParts } from '@core/Utils/format';
+import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline';
 import { isYield, needOfRow, qtyValid, perText, perShort, qtyPayload } from '@core/Utils/materialNeed';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
@@ -199,7 +200,7 @@ function build() {
         refs[key] = { owner, line, sub, itemIdx: childIdx };
         if (under + subs) parents.push(key);
         out.push({
-            ...it, key, kind, qty_per: row.qty, yield_qty: row.yield_qty ?? null, yieldMode: isYield(row), perText: perText(row), total, loop,
+            ...it, key, kind, qty_per: row.qty, yield_qty: row.yield_qty ?? null, yieldMode: isYield(row), perText: perText(row, it?.spec_unit), total, loop,
             childCount: under + subs, closed: closed.value.has(key),
             canAdd: !loop && it.item_type === 'PRODUCT', invalid: !qtyValid(row),
         });
@@ -297,7 +298,7 @@ function setQty(key, v) {
     if (isYield(row)) row.yield_qty = v; else row.qty = v;
     layout();
 }
-// [개당] ↔ [1개로] : 둘 중 하나만 넣는다 — 방식을 바꿔도 값은 섞지 않는다 ( 11-12 )
+// [제품당] ↔ [자재당] : 둘 중 하나만 넣는다 — 방식을 바꿔도 값은 섞지 않는다 ( 11-12 )
 //   생산 가능 수량으로 저장된 줄을 소요량으로 바꾸면 빈 칸( qty 의 1 ÷ N 을 보여 주지 않는다 ) · 바꿨다가 돌아오면 그 방식에 넣어 둔 값 그대로 ( 줄이 기억 — _keepQty · _keepYield )
 function toggleMode(key) {
     const r = refs[key];
@@ -397,7 +398,7 @@ async function save() {
     const dirty = dirtyItems.value;
     // 수량 검사 ( 빨간 노드 )
     const bad = dirty.filter(idx => boms[idx].lines.some(l => !qtyValid(l) || (l.substitutes ?? []).some(s => !qtyValid(s))));
-    if (bad.length) { errorMsg.value = `소요 · 생산 가능 수량은 0보다 커야 합니다 — ${bad.map(codeOf).join(', ')}`; return; }
+    if (bad.length) { errorMsg.value = `소요 수량은 0보다 커야 합니다 — ${bad.map(codeOf).join(', ')}`; return; }
 
     const unapprove = dirty.filter(idx => boms[idx].approved);
     const created   = dirty.filter(idx => !boms[idx].bom_idx && boms[idx].lines.length);

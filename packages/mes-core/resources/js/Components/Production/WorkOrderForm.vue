@@ -24,23 +24,23 @@
             </p>
 
             <!-- 지시서 칸 — 지시서 번호 · 상태는 수정 창에서만 ( 12-16 · 등록할 때는 아직 없는 값 ) -->
-            <div class="grid gap-x-4 gap-y-3 shrink-0" :class="isEdit ? 'grid-cols-6' : 'grid-cols-4'">
-                <div v-if="isEdit">
+            <div class="flex flex-wrap items-start gap-x-4 gap-y-3 shrink-0">
+                <div v-if="isEdit" class="w-36">
                     <label class="lbl">지시서 번호</label>
                     <p class="h-[30px] flex items-center text-gray-700">{{ sheet.sheet_no || '저장할 때 매깁니다' }}</p>
                 </div>
-                <div v-if="isEdit">
+                <div v-if="isEdit" class="w-20">
                     <label class="lbl">상태</label>
                     <div class="h-[30px] flex items-center gap-2">
                         <span class="font-semibold" :style="{ color: woStatusColor(sheet.status) }">{{ woStatusLabel(sheet.status) }}</span>
                     </div>
                 </div>
-                <div>
+                <div class="w-44">
                     <label class="lbl">착수 예정일 <span class="text-red-500">*</span></label>
                     <BaseDatePicker v-model="sheet.start_date" class="w-full" :disabled="!sheetEditable && !dateEditing" />
                     <p v-if="errors.start_date" class="err">{{ errors.start_date[0] }}</p>
                 </div>
-                <div>
+                <div class="w-44">
                     <label class="lbl">생산 기한 <span class="text-red-500">*</span>
                         <button v-if="sheet.sheet_idx && sheet.date_changes > 0" type="button" class="ml-1 text-[11px] font-normal text-amber-700 hover:underline"
                             title="착수 예정일 · 생산 기한을 바꾼 기록" @click="openDateLogs">변경 이력 {{ sheet.date_changes }}</button>
@@ -49,16 +49,16 @@
                     <p v-if="errors.due_date" class="err">{{ errors.due_date[0] }}</p>
                     <p v-else-if="sheet.due_date && sheet.start_date && sheet.due_date < sheet.start_date" class="text-[11px] text-amber-600">착수 예정일보다 앞입니다</p>
                 </div>
-                <div>
-                    <label class="lbl">담당</label>
-                    <UserSelect v-model="sheet.manager_idx" :users="ctx.workers" empty-label="—" placeholder="" class="w-full" :disabled="!sheetEditable" />
-                </div>
                 <!-- 달력에서 배치 ( 11-12 ) : 생산계획 달력 위에 이 지시서를 올려 보고 날짜를 정한다 → 착수 예정일 · 생산 기한 칸에 -->
-                <div>
+                <div class="w-32">
                     <label class="lbl">일정</label>
                     <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 지시서를 올려 보고 착수 예정일 · 생산 기한을 정합니다" @click="openCalendar">달력에서 {{ sheetEditable ? '배치' : '보기' }}</BaseButton>
                 </div>
-                <div class="col-span-full">
+                <div class="w-32">
+                    <label class="lbl">담당자</label>
+                    <UserSelect v-model="sheet.manager_idx" :users="ctx.workers" empty-label="—" placeholder="" class="w-full" :disabled="!sheetEditable" />
+                </div>
+                <div class="w-full">
                     <label class="lbl">비고</label>
                     <textarea v-model="sheet.remark" rows="1" class="base-input w-full" :class="!sheetEditable ? 'resize-none': 'resize-y'" :disabled="!sheetEditable"></textarea>
                 </div>
@@ -68,7 +68,7 @@
             <div class="flex gap-4 flex-1 min-h-0 mt-4">
                 <!-- 줄 목록 -->
                 <!-- 너비 320px ( 11-18 — 240 에서는 품목 · LOT 이 잘렸다 ) · 품목 이름은 두 줄까지 -->
-                <div class="w-64 shrink-0 flex flex-col self-start max-h-full">
+                <div class="w-80 shrink-0 flex flex-col self-start max-h-full">
                 <div class="flex items-center gap-2 h-9 shrink-0">
                     <span class="text-xs font-semibold text-gray-500">품목 리스트</span>
                     <span class="text-xs text-gray-400">( {{ lines.length }} )</span>
@@ -81,7 +81,7 @@
                         @click="selected = i">
                         <div class="flex items-start gap-1.5">
                             <span class="shrink-0 text-xs text-gray-400 leading-5">{{ String(i + 1).padStart(2, '0') }}</span>
-                            <span class="flex-1 min-w-0 font-medium leading-5 line-clamp-2 break-words" :class="l.status === 'CANCELED' ? 'line-through text-gray-400' : ''" :title="itemLabel(l)">{{ itemLabel(l) || '( 품목 선택 )' }}</span>
+                            <span class="flex-1 min-w-0 font-medium leading-5 line-clamp-2 break-words" :class="l.status === 'CANCELED' ? 'line-through text-gray-400' : ''" :title="lineItemText(l)">{{ lineItemText(l) || '( 품목 선택 )' }}</span>
                             <span v-if="lineHasError(i)" class="text-red-500">•</span>
                             <button v-if="!l.work_order_idx && sheetEditable" type="button" class="text-gray-400 hover:text-red-500" title="저장 안 한 품목 지우기" @click.stop="removeLine(i)">✕</button>
                         </div>
@@ -157,7 +157,7 @@ import { showAlert } from '@core/Utils/message';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
 import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting, finishInfo } from '@core/Components/Production/workOrderLine';
 import Swal from 'sweetalert2';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel, withSpec } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -186,8 +186,8 @@ const lotRuleMissing = computed(() => ctx.lot.enabled && !ctx.lot.rules.length &
 const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
 const fmt = (v) => fmtNum(num(v));   // 빈 칸 · 글자는 0 ( 입력 칸용 ) — 모양은 공용 fmtNum
 // 줄 이름 : 고를 때 · 불러올 때 정한 품목 이름( savedItem ) — 품목 목록을 받아 두지 않는다 ( 서버 모드 ItemPicker )
-const itemLabel = (l) => (l.item_idx ? l.savedItem || `#${l.item_idx}` : '');
-const lineLabel = (l) => `${String(lines.value.indexOf(l) + 1).padStart(2, '0')} ${itemLabel(l)}`;
+const lineItemText = (l) => (l.item_idx ? l.savedItem || `#${l.item_idx}` : '');
+const lineLabel = (l) => `${String(lines.value.indexOf(l) + 1).padStart(2, '0')} ${lineItemText(l)}`;
 
 // ---- 달력에서 배치 ( 11-12 ) — 정한 날짜는 지시서 칸에만 넣는다 ( DB 저장은 아래 [저장] ) ----
 const modalStore = useModalStore();
@@ -196,7 +196,7 @@ function openCalendar() {
     modalStore.open(WorkOrderCalendar, {
         modalTitle: `작업지시 일정 배치${sheet.sheet_no ? ` [ ${sheet.sheet_no} ]` : ''}`,
         startDate: sheet.start_date || '', dueDate: sheet.due_date || '', sheetNo: sheet.sheet_no || '', sheetIdx: sheet.sheet_idx ?? null,
-        title: named.length ? named.map(l => `${itemLabel(l)} ${fmt(l.target_qty)}`).join(' · ') : '품목 없음',
+        title: named.length ? named.map(l => `${lineItemText(l)} ${fmt(l.target_qty)}`).join(' · ') : '품목 없음',
         planIdxs: [...new Set(lines.value.map(l => l.production_plan_idx).filter(Boolean))],
         editable: sheetEditable.value,
         onApply: (start, due) => { sheet.start_date = start; sheet.due_date = due; },
@@ -228,7 +228,7 @@ function openItemsMulti() {
                     continue;
                 }
                 line.item_idx  = it.item_idx;
-                line.savedItem = `${it.item_code} ${it.item_name}${it.spec ? ` · ${it.spec}` : ''}`;
+                line.savedItem = withSpec(itemLabel(it), it.spec);
                 if (!empty) lines.value.push(line);
                 try { await addSemiFor(line, defaults?.semi_parts); } catch (e) { errorMsg.value = '반제품 정보를 불러오지 못했습니다.'; }
                 selected.value = lines.value.indexOf(line);
@@ -588,11 +588,11 @@ async function cancelLine() {
     const l = current.value;
     const semi = lines.value.filter(x => x.work_order_idx && Number(x.parent_work_order_idx) === Number(l.work_order_idx) && x.status !== 'CANCELED');
     const waitSemi = semi.filter(x => x.status === 'WAIT');
-    const head = `${l.wo_no} ( ${itemLabel(l)} )를 취소합니다.`;
+    const head = `${l.wo_no} ( ${lineItemText(l)} )를 취소합니다.`;
 
     let withSemi = false;
     if (waitSemi.length) {
-        const list = waitSemi.map(x => `· ${x.wo_no} ${itemLabel(x)}`).join('\n');
+        const list = waitSemi.map(x => `· ${x.wo_no} ${lineItemText(x)}`).join('\n');
         const rest = semi.length > waitSemi.length ? `\n( 진행 · 완료된 반제품 지시 ${semi.length - waitSemi.length}개는 취소되지 않습니다 )` : '';
         const r = await showAlert('품목 취소', `${head}\n\n연결된 반제품 지시도 함께 취소할까요?\n${list}${rest}`, 'warning', 'confirm', {
             showDenyButton: true, confirmButtonText: '함께 취소', denyButtonText: '현재 품목만', cancelButtonText: '닫기',

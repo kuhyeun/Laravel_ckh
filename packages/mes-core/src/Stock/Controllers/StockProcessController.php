@@ -269,7 +269,7 @@ class StockProcessController extends Controller {
 
         return response()->json(['work_orders' => $rows->map(fn (WorkOrder $w) => [
             'value'  => $w->work_order_idx,
-            'label'  => "{$w->wo_no} · " . trim(($w->item?->item_code ?? '') . ' ' . ($w->item?->item_name ?? '')) . ' · ' . (WorkOrder::STATUSES[$w->status] ?? $w->status),
+            'label'  => "{$w->wo_no} · " . \MesCore\Support\ItemLabel::of($w->item) . ' · ' . (WorkOrder::STATUSES[$w->status] ?? $w->status),
             'status' => $w->status,
         ])->values()]);
     }

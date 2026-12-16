@@ -1,5 +1,6 @@
 // 생산계획 상태 ( 화면 상태 — 서버 ProductionPlan::DISPLAY_STATUSES ) · 색은 STATUS_COLOR ( style-guide §7 )
 import { COLORS, STATUS_COLOR } from '@core/Utils/colors';
+import { itemLabel, itemMain } from '@core/Utils/format';
 
 // color : 글자( 목록 상태 칸 ) · 달력 막대 ( 11-25 · MES_1125 #4 — 계획은 점선 / 작업지시는 색을 채운 막대로 서로 바꿨다 )
 //   bar : 점선 테두리 색 · tint : 옅은 바탕 · barText : 글자 ( 옅은 바탕 위 진한 색 — 대비 4.5 이상 )
@@ -47,10 +48,10 @@ export const sheetBarStyle = (s, today) => {
     return { background: st.fill, color: st.text, borderLeft: `4px solid ${st.line}` };
 };
 export const sheetSwatchStyle = (st) => ({ background: st.fill, borderLeft: `3px solid ${st.line}` });
-const lineItems = (s) => s.lines.length > 1 ? `${s.lines[0].item_name} 외 ${s.lines.length - 1}` : (s.lines[0]?.item_name ?? '');
+const lineItems = (s) => s.lines.length > 1 ? `${itemMain(s.lines[0])} 외 ${s.lines.length - 1}` : itemMain(s.lines[0]);
 export const sheetBarText  = (s) => `지시 ${s.sheet_no} · ${lineItems(s)} · ${s.progress}%`;
 export const sheetBarTitle = (s, today, fmt) => {
     const st = SHEET_STATES.find(x => x.value === sheetState(s, today));
-    const rows = s.lines.map(l => `${l.wo_no} ${l.item_code} ${l.item_name} · 지시 ${fmt(l.target_qty)} · 입고 ${fmt(l.received_qty)}${l.spec_unit ? ' ' + l.spec_unit : ''}`);
+    const rows = s.lines.map(l => `${l.wo_no} ${itemLabel(l)} · 지시 ${fmt(l.target_qty)} · 입고 ${fmt(l.received_qty)}${l.spec_unit ? ' ' + l.spec_unit : ''}`);
     return [`작업지시서 ${s.sheet_no} · ${st?.label ?? s.status} · 진척 ${s.progress}%`, `${s.start_date} ~ ${s.due_date ?? '기한 없음'}`, ...rows].join('\n');
 };

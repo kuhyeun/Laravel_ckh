@@ -70,9 +70,9 @@ const menuCode = page.props.menuCode;
 const canWrite = computed(() => page.props.permissions?.[menuCode]?.can_write === true);
 
 const STATUS_OPTIONS = [
+    { value: '',     label: '상태 전체' },
     { value: 'WAIT', label: '검사대기' },
     { value: 'DONE', label: '검사완료' },
-    { value: '',     label: '상태 전체' },
 ];
 // 검색 조건 ( 서버 IncomingInspectionController applyKeyword 의 키 — 통합검색은 SearchBar 가 붙인다 )
 const SEARCH_FIELDS = [

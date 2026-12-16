@@ -84,6 +84,7 @@ import { showAlert } from '@core/Utils/message';
 import { ITEM_TYPES, itemTypeLabel, itemKindLabel } from '@core/Components/Config/itemCodes';
 import { COLORS } from '@core/Utils/colors';
 import { useToast } from '@core/Composables/useToast';
+import { itemLabel } from '@core/Utils/format';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
@@ -217,7 +218,7 @@ function openModal(item) {
                 showFlash(warnings.length ? `${base} ⚠ ${warnings.join(' / ')}` : base);
                 loadItems();
             },
-            modalTitle: item ? `품목 ${canWrite.value ? '수정' : '상세'} [ ${item.item_code} ]` : '품목 등록',
+            modalTitle: item ? `품목 ${canWrite.value ? '수정' : '상세'} [ ${itemLabel(item)} ]` : '품목 등록',
         },
         { size: 'xl' }
     );

@@ -26,8 +26,7 @@
             <p v-if="search && !shownGroups.length && !shownRuns.length" class="px-3 py-3 text-center text-gray-400">「{{ search }}」 에 맞는 LOT 가 없습니다.</p>
             <template v-for="g in shownGroups" :key="'G' + g.item_idx">
                 <div class="flex items-center gap-2 px-3 py-1 bg-gray-50 border-b border-gray-200">
-                    <span class="font-semibold text-gray-700">{{ g.item_code }}</span>
-                    <span class="text-gray-500 truncate">{{ g.item_name }}</span>
+                    <ItemName :item="g" class="font-semibold text-gray-700 truncate" />
                     <span class="flex-1"></span>
                     <span v-if="!g.lots.some(m => isOn('MATERIAL', m.lot_idx))" class="text-amber-700">⚠ 아직 안 고름</span>
                 </div>
@@ -76,6 +75,7 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { route } from 'ziggy-js';
 import { fmtNum } from '@core/Utils/format';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     opIdx:      { type: Number,  required: true },

@@ -58,7 +58,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
-import { fmtNum, fmtQty, withSpec } from '@core/Utils/format';
+import { fmtNum, fmtQty, withSpec, itemLabel } from '@core/Utils/format';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { toastErrors } from '@core/Composables/useFormErrors';
@@ -99,7 +99,7 @@ const pickedIdx = ref(null);
 const qty       = ref('');
 const busy      = ref(false);
 
-const itemText    = computed(() => line.value ? `${line.value.item_code} ${withSpec(line.value.item_name, line.value.item_spec)}` : '');
+const itemText    = computed(() => line.value ? withSpec(itemLabel(line.value), line.value.item_spec) : '');
 const picked      = computed(() => receipts.value.find(r => r.stock_txn_line_idx === pickedIdx.value) ?? null);
 const maxQty      = computed(() => picked.value ? Math.min(line.value?.left_qty ?? 0, picked.value.unlinked_qty) : 0);
 const diffPartner = (r) => !!line.value?.partner_idx && !!r.partner_idx && r.partner_idx !== line.value.partner_idx;

@@ -109,7 +109,7 @@
 <script setup>
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import { reactive, ref, computed, nextTick, onMounted, onUnmounted } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 
 import BaseButton from '@core/Components/Base/BaseButton.vue';
@@ -348,6 +348,7 @@ async function saveConfig() {
         const { data } = await window.axios.post(route('basic.config.save'), { items });
 
         await loadConfig();   // 저장 후 최신값 재조회 → sections/values 재구성
+        router.reload({ only: ['itemLabelFormat'] });   // 품목 표시형식은 공유값 — 새로고침 없이 다른 화면에 반영 ( 12-16 )
         showFlash(data.changed ? `${data.changed}건 저장되었습니다` : '바뀐 값이 없습니다');
     } catch (e) {
         if (e.response?.status === 403)      showFlash('저장 권한이 없습니다', true);

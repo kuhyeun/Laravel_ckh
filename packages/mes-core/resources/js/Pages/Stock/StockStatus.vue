@@ -55,8 +55,8 @@
                 @click="activeTab = 'sum'">품목별 합계</button>
             <div v-for="t in tabs" :key="t.key" :data-tab="t.key" class="group shrink-0 h-9 flex items-center max-w-[15rem] pl-4 pr-1 -mb-px rounded-t border text-[13px] cursor-pointer"
                 :class="activeTab === t.key ? 'bg-white border-gray-300 border-b-white font-semibold text-gray-800' : 'bg-gray-100 border-transparent border-b-gray-300 text-gray-500 hover:bg-gray-200'"
-                :title="`${t.item.item_code} ${t.item.item_name}${t.item.warehouse_name ? ' · ' + t.item.warehouse_name : ''}`" @click="activeTab = t.key" @mousedown.middle.prevent="closeTab(t.key)">
-                <span class="min-w-0 truncate">{{ t.item.item_code }} <span class="font-normal text-gray-500">{{ t.item.item_name }}<template v-if="t.item.warehouse_name"> · {{ t.item.warehouse_name }}</template></span></span>
+                :title="`${itemLabel(t.item)}${t.item.warehouse_name ? ' · ' + t.item.warehouse_name : ''}`" @click="activeTab = t.key" @mousedown.middle.prevent="closeTab(t.key)">
+                <span class="min-w-0 truncate"><ItemName :item="t.item" /><span v-if="t.item.warehouse_name" class="font-normal text-gray-500"> · {{ t.item.warehouse_name }}</span></span>
                 <button type="button" class="ml-1 w-5 h-5 shrink-0 inline-flex items-center justify-center rounded text-gray-400 hover:bg-gray-300 hover:text-gray-700" title="탭 닫기" @click.stop="closeTab(t.key)">✕</button>
             </div>
         </div>
@@ -140,7 +140,9 @@ import { useLatest } from '@core/Composables/useLatest';
 import { useLabelAccess } from '@core/Composables/useLabelAccess';
 import LabelIssueForm from '@core/Components/Label/LabelIssueForm.vue';
 import StockItemLotTab from '@core/Components/Stock/StockItemLotTab.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { COLORS } from '@core/Utils/colors';
+import { itemLabel } from '@core/Utils/format';
 
 defineOptions({ layout: AppLayout });
 
@@ -349,7 +351,7 @@ function openHistory(row) {
         LotHistory,
         {
             itemIdx: row.item_idx, lotIdx: row.lot_idx, warehouseIdx: row.warehouse_idx, warehouseName: row.warehouse_name,   // 기본 = LOT 전체 · [이 창고만] 이면 그 창고 ( 11-30 )
-            title: `${row.item_code} ${row.item_name} · ${row.lot_no || 'LOT 없음'}`,
+            title: `${itemLabel(row)} · ${row.lot_no || 'LOT 없음'}`,
             balanceIdx: row.key, canMove: perms.can_move, canAdjust: perms.can_adjust, canIssue: perms.can_issue, canReceipt: perms.can_receipt,
             canLabel: label.can_lot,
             onAction: (type, reloadHistory) => openProcess(type, row, reloadHistory),
@@ -367,7 +369,7 @@ function openItemHistory(item) {
         LotHistory,
         {
             itemIdx: item.item_idx, lotIdx: null, warehouseIdx: item.warehouse_idx ?? null,
-            title: `${item.item_code} ${item.item_name} · 모든 LOT${item.warehouse_name ? ` · ${item.warehouse_name}` : ''}`,
+            title: `${itemLabel(item)} · 모든 LOT${item.warehouse_name ? ` · ${item.warehouse_name}` : ''}`,
             scope: props.scope,
             modalTitle: '전체 입출고 이력',
         },
@@ -415,7 +417,7 @@ function openProcess(type, row, reloadHistory = null) {
             {
                 balanceIdx: row.key, itemIdx: row.item_idx, scope: props.scope,
                 onDone: (text, warnings = []) => { showNotice(`${text}${warnings.length ? ` ⚠ ${warnings.join(' / ')}` : ''}`); reloadAll(); reloadHistory?.(); },
-                modalTitle: `출고 [ ${row.lot_no || row.item_code} ]`,
+                modalTitle: `출고 [ ${row.lot_no || itemLabel(row)} ]`,
             },
             { size: 'xl', closeOnClickOutside: false }
         );
@@ -433,7 +435,7 @@ function openProcess(type, row, reloadHistory = null) {
                 reloadAll();
                 reloadHistory?.();
             },
-            modalTitle: isMove ? `창고이동 [ ${row.lot_no || row.item_code} ]` : (props.scope === 'product' ? '제품 재고조정' : '재고조정'),
+            modalTitle: isMove ? `창고이동 [ ${row.lot_no || itemLabel(row)} ]` : (props.scope === 'product' ? '제품 재고조정' : '재고조정'),
         },
         { size: isMove ? 'lg' : 'xl', closeOnClickOutside: false }
     );

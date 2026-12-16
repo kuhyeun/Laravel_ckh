@@ -71,7 +71,7 @@
                                 <input v-if="l.line_status !== 'CANCELED'" type="checkbox" class="row-check" v-model="checked" :value="l.stock_txn_line_idx" />
                             </td>
                             <td class="px-2 py-1.5 text-center text-gray-400">{{ l.line_no }}</td>
-                            <td class="px-2 py-1.5 truncate" :title="`${l.item_code} ${l.item_name}`">{{ l.item_code }} {{ l.item_name }}</td>
+                            <td class="px-2 py-1.5 truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.lot_no">{{ l.lot_no || '—' }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.external_lot_no">{{ l.external_lot_no || '' }}</td>
                             <td class="px-2 py-1.5 truncate" :title="l.heat_no">{{ l.heat_no || '' }}</td>
@@ -136,7 +136,7 @@ import { useLabelAccess } from '@core/Composables/useLabelAccess';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { receiptStatusLabel, receiptStatusColor, qtyText } from '@core/Components/Stock/stockCodes';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({

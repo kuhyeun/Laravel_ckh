@@ -8,12 +8,15 @@
      - commit : 규격을 정했을 때( 목록에서 고름 · Enter · 칸을 떠남 · 새 규격 추가 ) — 규격으로 품목을 바꾸는 곳( 수주 [자재] 창 )이 쓴다
      - 키보드 : ↓ / ↑ 로 목록 이동( 마지막은 [+ 새 규격 추가] ) · Enter 로 고름( 가리킨 줄이 없으면 결과가 하나일 때 그것 · 아니면 입력한 그대로 ) · Esc 닫기
      - 목록은 body 로 띄운다 ( 겹친 모달보다 위 — z 5000 · ItemPicker 와 같다 )
-     - group = 'MATERIAL' ( 11-27 ) : 같은 방식으로 코드관리 재질 — label 로 안내 문구( 「새 재질 추가」 등 )를 바꾼다 -->
+     - group = 'MATERIAL' ( 11-27 ) : 같은 방식으로 코드관리 재질 — label 로 안내 문구( 「새 재질 추가」 등 )를 바꾼다
+     - 새 규격 안내 ( 12-16 ) : 칸 아래에 한 줄이 생겼다 없어지며 화면이 밀려서 → 라벨 줄 오른쪽에 띄운다 ( 자리를 차지하지 않는다 )
+         표 안( options 모드 )은 위에 자리가 없어 칸 안 오른쪽에 「새 규격」 · 자세한 글은 마우스를 올리면 -->
 <template>
     <div ref="root" class="relative">
-        <input ref="input" :value="modelValue ?? ''" class="base-input w-full" :class="sizeClass" :placeholder="placeholder" :disabled="disabled" maxlength="100"
+        <input ref="input" :value="modelValue ?? ''" class="base-input w-full" :class="[sizeClass, hint && options ? '!pr-14' : '']" :placeholder="placeholder" :disabled="disabled" maxlength="100"
             @focus="openList" @input="onInput" @blur="onBlur" @keydown.esc.stop="close" @keydown.enter.prevent="pickActive" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" />
-        <p v-if="hint" class="text-[11px] mt-0.5" :class="hint.cls">{{ hint.text }}</p>
+        <span v-if="hint && options" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-1 rounded bg-amber-50 text-[11px] text-amber-700 cursor-help" :title="hint.title">{{ hint.text }}</span>
+        <span v-else-if="hint" class="absolute right-0 bottom-full mb-1 max-w-[60%] truncate text-[11px] leading-5 text-blue-600" :title="hint.title">{{ hint.text }}</span>
 
         <Teleport to="body">
             <div v-if="open && (results.length || showAdd)" ref="pop" class="fixed z-[5000] bg-white border border-gray-300 rounded shadow-lg text-sm" :style="popStyle">
@@ -83,11 +86,11 @@ const results = computed(() => {
     return specs.value.filter(c => words.every(w => specKey(c.name).includes(w))).slice(0, LIMIT);
 });
 const showAdd = computed(() => !props.options && props.canCreate && text.value !== '' && !exact.value);
-// 칸 아래 안내 : 목록에 있는 규격 / 새 규격( 저장하면 규격 코드에 더해짐 )
+// 안내 : 목록에 있는 규격 / 새 규격( 저장하면 규격 코드에 더해짐 )
 const hint = computed(() => {
     if (text.value === '' || props.disabled) return null;
-    if (props.options) return exact.value || !props.newHint ? null : { text: props.newHint, cls: 'text-amber-600' };
-    return exact.value ? null : { text: `새 ${props.label}입니다. 저장하면 ${props.label} 코드에 추가됩니다.`, cls: 'text-gray-400' };
+    if (props.options) return exact.value || !props.newHint ? null : { text: `새 ${props.label}`, title: props.newHint };
+    return exact.value ? null : { text: `새 ${props.label} · 저장하면 추가`, title: `새 ${props.label}입니다. 저장하면 ${props.label} 코드에 추가됩니다.` };
 });
 
 watch(text, () => { active.value = -1; });

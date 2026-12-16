@@ -16,7 +16,7 @@
             <span class="text-xs text-gray-500">쓰고 남은 자재를 그대로 창고로 돌려놓습니다.</span>
             <div class="flex-1"></div>
             <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 넣습니다. 원 자재 수량은 그대로입니다." @click="openLeft">잔재 입고</BaseButton>
-            <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="지금까지의 실적 수량 × 개당 소요로 쓴 자재를 계산해, 남은 수량을 반납 수량 칸에 넣습니다. 넣은 뒤 고칠 수 있습니다." @click="fillSuggest">남은 수량 계산</BaseButton>
+            <BaseButton v-if="canWrite" variant="secondary" :disabled="saving || loading || !lots.length" title="지금까지의 실적 수량 × 제품당 소요로 쓴 자재를 계산해, 남은 수량을 반납 수량 칸에 넣습니다. 넣은 뒤 고칠 수 있습니다." @click="fillSuggest">남은 수량 계산</BaseButton>
         </div>
 
         <div class="flex-1 min-h-0 overflow-auto px-3 py-2">
@@ -24,7 +24,7 @@
             <p v-else-if="!lots.length" class="py-6 text-center text-sm text-gray-400">이 지시가 출고한 자재가 없습니다.</p>
             <LineTable v-else :columns="lotColumns" min-width="min-w-[1024px]">
                 <tr v-for="l in lots" :key="l.key" class="align-middle">
-                    <td class="truncate px-2 py-1.5" :title="`${l.item_code} ${l.item_name}`">{{ l.item_code }} <span class="text-gray-500">{{ l.item_name }}</span></td>
+                    <td class="truncate px-2 py-1.5" :title="itemLabel(l)"><ItemName :item="l" /></td>
                     <td class="truncate px-2 py-1.5" :title="l.lot_no">{{ l.lot_no || '( LOT 미사용 )' }}</td>
                     <td class="text-right px-2 py-1.5">{{ fmtNum(l.issued) }}</td>
                     <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.consumed) }}</td>
@@ -46,12 +46,12 @@
 
             <!-- 계산 근거 ( [남은 수량 계산] 을 누른 뒤 ) -->
             <div v-if="calcShown && calcNotes.length" class="mt-2 px-3 py-2 rounded border border-blue-100 bg-blue-50/50 text-xs text-gray-700 space-y-0.5">
-                <p class="font-semibold text-blue-800">계산 근거 <span class="font-normal text-gray-500">— 실적 수량 × 개당 소요로 본 값입니다. 실제로 쓴 양과 다르면 수량을 고쳐서 반납하세요.</span></p>
+                <p class="font-semibold text-blue-800">계산 근거 <span class="font-normal text-gray-500">— 실적 수량 × 제품당 소요로 본 값입니다. 실제로 쓴 양과 다르면 수량을 고쳐서 반납하세요.</span></p>
                 <p v-for="n in calcNotes" :key="n.item_idx">
-                    <b>{{ n.item_code }}</b>
+                    <b>{{ itemLabel(n) }}</b>
                     <template v-if="n.calc"> : {{ n.calc.op || '공정' }} 실적 {{ fmtNum(n.calc.done) }} → 쓴 수량 {{ fmtNum(n.calc.used) }} · 출고 {{ fmtNum(n.calc.net) }} → 남음 <b :class="n.suggest > 0 ? 'text-blue-700' : ''">{{ fmtNum(n.suggest) }}</b>
                         <span v-if="n.calc.substitute" class="text-gray-500"> ( 대체 자재 — 주 자재와 합쳐 계산 )</span>
-                        <span v-if="n.calc.approx" class="text-amber-700"> ⚠ 계산식을 쓰는 자재라 개당 소요로만 어림했습니다</span>
+                        <span v-if="n.calc.approx" class="text-amber-700"> ⚠ 계산식을 쓰는 자재라 제품당 소요로만 어림했습니다</span>
                     </template>
                     <template v-else> : BOM 에 없는 자재라 계산하지 않았습니다 ( 직접 넣으세요 )</template>
                 </p>
@@ -84,7 +84,7 @@
                                                     :url="dateUrl" :payload="{ stock_txn_idx: h.stock_txn_idx, work_order_idx: woIdx }"
                                                     :warning="dateWarning(h, 'leftover')" :can-edit="canEditDate && h.status === 'DONE'" @saved="onDateSaved" />
                                 </td>
-                                <td class="truncate px-2 py-1.5" :title="`${h.item_code} ${h.item_name} ${h.item_spec ?? ''}`">{{ h.item_code }} {{ h.item_name }}<span v-if="h.item_spec" class="text-gray-400"> · {{ h.item_spec }}</span></td>
+                                <td class="truncate px-2 py-1.5" :title="`${itemLabel(h)} ${h.item_spec ?? ''}`">{{ itemLabel(h) }}<span v-if="h.item_spec" class="text-gray-400"> · {{ h.item_spec }}</span></td>
                                 <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                 <td class="truncate px-2 py-1.5 text-gray-500" :title="h.source">{{ (h.source ?? '').replace('원 자재 ', '') }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
@@ -145,7 +145,7 @@
                                                 :url="dateUrl" :payload="{ stock_txn_idx: h.stock_txn_idx, work_order_idx: woIdx }"
                                                 :warning="dateWarning(h, 'return')" :can-edit="canEditDate && h.status === 'DONE'" @saved="onDateSaved" />
                             </td>
-                            <td class="truncate px-2 py-1.5" :title="`${h.item_code} ${h.item_name}`">{{ h.item_code }} {{ h.item_name }}</td>
+                            <td class="truncate px-2 py-1.5" :title="itemLabel(h)">{{ itemLabel(h) }}</td>
                             <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                             <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                             <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}</td>
@@ -168,7 +168,7 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import { showAlert } from '@core/Utils/message';
 import { failMsg } from '@core/Composables/useFlash';
-import { fmtNum, fmtQty } from '@core/Utils/format';
+import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import MaterialLeftoverModal from '@core/Components/Production/MaterialLeftoverModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
@@ -176,6 +176,7 @@ import { useLatest } from '@core/Composables/useLatest';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -227,7 +228,7 @@ const calcShown = ref(false);
 const calcNotes = computed(() => {
     const by = new Map();
     lots.value.forEach(l => {
-        const n = by.get(l.item_idx) ?? { item_idx: l.item_idx, item_code: l.item_code, calc: l.calc, suggest: 0 };
+        const n = by.get(l.item_idx) ?? { item_idx: l.item_idx, item_code: l.item_code, item_name: l.item_name, calc: l.calc, suggest: 0 };
         n.suggest += Number(l.suggest) || 0;
         by.set(l.item_idx, n);
     });

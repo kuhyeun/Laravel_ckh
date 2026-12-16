@@ -146,7 +146,7 @@ class PurchaseCalcService {
                 'qty'     => max(0, (float) $r->qty - ($subtract ? (float) $r->produced_qty : 0)),
                 'date'    => $r->due_date,
                 'name'    => $r->order_name ?: $r->order_no,   // 근거 칸 : 수주명 ( 없으면 수주번호 ) — 11-20
-                'label'   => "{$r->order_no} #{$r->line_no} · {$r->item_code} {$r->item_name}",   // 마우스 올리면
+                'label'   => "{$r->order_no} #{$r->line_no} · " . \MesCore\Support\ItemLabel::of($r),   // 마우스 올리면
                 'product' => $r->item_name, 'product_code' => $r->item_code,
             ])->all();
     }
@@ -181,7 +181,7 @@ class PurchaseCalcService {
             'qty'   => max(0, (float) $r->qty - (float) ($produced[$r->production_plan_idx] ?? 0)),
             'date'  => $r->start_date,
             'name'  => $r->plan_no,   // 근거 칸 : 계획번호
-            'label' => "{$r->plan_no} · {$r->item_code} {$r->item_name}",
+            'label' => "{$r->plan_no} · " . \MesCore\Support\ItemLabel::of($r),
             'product' => $r->item_name, 'product_code' => $r->item_code,
         ])->all();
     }
@@ -202,7 +202,7 @@ class PurchaseCalcService {
                 'qty'     => (float) $r->target_qty,
                 'date'    => $r->start_date,
                 'name'    => $r->wo_no,   // 근거 칸 : 지시번호
-                'label'   => "{$r->wo_no} · {$r->item_code} {$r->item_name}",
+                'label'   => "{$r->wo_no} · " . \MesCore\Support\ItemLabel::of($r),
                 'product' => $r->item_name, 'product_code' => $r->item_code,
             ])->all();
     }

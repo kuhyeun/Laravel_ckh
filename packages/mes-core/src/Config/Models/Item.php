@@ -49,12 +49,11 @@ class Item extends Model {
     const UNIT_CODE_GROUP = 'UNIT';
 
     /**
-     * 업무 목록의 품목 표시 — "품명 [품번]" ( 규격 · 재질은 목록에 따로 칸 — 스타일 가이드 §5-0-1 )
+     * 업무 목록의 품목 표시 — 시스템 설정 「품목 표시형식」을 따른다 ( Support/ItemLabel · 12-16 ) ( 규격 · 재질은 목록에 따로 칸 — 스타일 가이드 §5-0-1 )
      *   화면 쪽 같은 형식 : Utils/format.js itemLabel() / short 는 예전 호출과 맞추려고 남김 ( 같은 결과 )
      */
     public static function labelOf(?self $item, bool $short = false): string {
-        if (!$item) return '';
-        return trim(($item->item_name ?? '') . ($item->item_code ? " [{$item->item_code}]" : ''));
+        return \MesCore\Support\ItemLabel::of($item);
     }
 
     protected $fillable = [

@@ -23,7 +23,7 @@
                 <!-- 고른 LOT -->
                 <div v-if="src" class="flex items-center gap-4 px-3 py-2.5 rounded border border-blue-200 bg-blue-50/40">
                     <div class="min-w-0 flex-1">
-                        <p class="font-semibold text-gray-800 truncate">{{ src.item_code }} {{ src.item_name }} <span class="ml-1 text-xs font-normal text-gray-500">{{ src.item_spec || '' }}</span></p>
+                        <p class="font-semibold text-gray-800 truncate">{{ itemLabel(src) }} <span class="ml-1 text-xs font-normal text-gray-500">{{ src.item_spec || '' }}</span></p>
                         <p class="text-xs text-gray-500">LOT {{ src.lot_no }}{{ src.heat_no ? ` · Heat ${src.heat_no}` : '' }}{{ src.spec_value ? ` · 길이 ${fmtNum(src.spec_value)}` : '' }} · {{ src.warehouse_name }} · 재고 <b class="text-gray-700">{{ fmtNum(src.qty) }} {{ src.spec_unit }}</b></p>
                     </div>
                     <FormField label="자를 수량" required :error="errors.qty" class="w-36 shrink-0">
@@ -57,7 +57,7 @@
                     <BaseButton size="sm" variant="secondary" @click="addOutput">+ 결과 추가</BaseButton>
                 </div>
                 <LineTable :columns="outputColumns" :empty="!form.outputs.length" empty-text="[+ 결과 추가] 로 잘라서 나온 품목을 넣으세요." min-width="min-w-[860px]">
-                    <template #head-size>절단 치수 <SymbolCopy /></template>
+                    <template #head-size>절단 치수 <SymbolInsert /></template>
                     <tr v-for="(o, i) in form.outputs" :key="o._key">
                         <td class="px-2 py-2.5 text-center text-gray-400">{{ i + 1 }}</td>
                         <td class="px-1.5 py-1">
@@ -72,7 +72,7 @@
                             <FieldError :error="lineErr(i, 'qty')" />
                         </td>
                         <td class="px-1.5 py-1">
-                            <BaseInput v-model="o.cut_spec" class="w-full" maxlength="100" />
+                            <BaseInput v-model="o.cut_spec" data-symbol-input class="w-full" maxlength="100" />
                             <FieldError :error="lineErr(i, 'cut_spec')" />
                         </td>
                         <td class="px-1.5 py-1"><BaseInput v-model="o.remark" class="w-full" maxlength="200" /></td>
@@ -113,9 +113,9 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
-import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
+import SymbolInsert from '@core/Components/Common/SymbolInsert.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import QuickMaterialForm from '@core/Components/Config/QuickMaterialForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { toastErrors } from '@core/Composables/useFormErrors';
@@ -156,7 +156,7 @@ const lotLoading = ref(false);
 const src        = ref(null);
 const LOT_COLUMNS = [
     { key: 'lot_no',         label: 'LOT',     width: 'w-40' },
-    { key: 'item',           label: '품목',    format: r => `${r.item_code} ${r.item_name}` },
+    { key: 'item',           label: '품목',    format: r => itemLabel(r) },
     { key: 'item_spec',      label: '규격',    width: 'w-28', format: r => r.item_spec || '-' },
     { key: 'heat_no',        label: 'Heat No', width: 'w-24', format: r => r.heat_no || '-' },
     { key: 'spec_value',     label: '길이',    width: 'w-20', align: 'right', format: r => r.spec_value ? fmtNum(r.spec_value) : '-' },

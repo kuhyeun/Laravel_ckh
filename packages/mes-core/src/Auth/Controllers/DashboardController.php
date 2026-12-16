@@ -280,7 +280,7 @@ class DashboardController extends Controller {
     }
 
     private function itemText($r): string {
-        return $r ? trim(($r->item_code ?? '') . ' ' . ($r->item_name ?? '')) : '';
+        return \MesCore\Support\ItemLabel::of($r);
     }
 
     // 눌러서 갈 화면 ( 권한 있는 화면만 · 같은 화면 메뉴가 여럿이면 조회 전용이 아닌 쪽 )

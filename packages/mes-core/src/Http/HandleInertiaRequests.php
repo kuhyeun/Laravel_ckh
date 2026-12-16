@@ -36,6 +36,8 @@ class HandleInertiaRequests extends Middleware {
             // 화면 파일 이름표 ( DevSourceTag ) — 시스템 계정( 레벨 0 )에게만 · 시스템 설정 Common.dev_source_tag ( 11-25 )
             // 공정 순번에서 원자재출고 자리 문자 ( 시스템 설정 production.rm_out_seq_label · 11-26 — 작업지시 공정 줄 편집 중 순번 )
             'rmOutSeq'    => Auth::check() ? \MesCore\Support\OpSeq::rmLabel() : 'M',
+            // 품목 표시 순서 · 모양 ( 시스템 설정 Common.item_label_format · 12-16 — Utils/format.js itemLabel )
+            'itemLabelFormat' => Auth::check() ? \MesCore\Support\ItemLabel::format() : \MesCore\Support\ItemLabel::DEFAULT,
             'devSourceTag' => Auth::check() && (int) Auth::user()->user_level === 0
                 && SystemConfig::get('Common', 'dev_source_tag', 'Y') !== 'N',
             // 자사 정보 ( 11-27 · 자사정보관리 상호 · 로고 ) — 상단 제목 · 모니터링 머리 / 상호가 없으면 화면이 'MES'

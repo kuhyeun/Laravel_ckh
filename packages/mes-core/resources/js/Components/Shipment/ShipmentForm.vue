@@ -220,7 +220,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { showAlert } from '@core/Utils/message';
 import { failMsg } from '@core/Composables/useFlash';
 import { useToast } from '@core/Composables/useToast';
-import { fmtNum, withSpec } from '@core/Utils/format';
+import { fmtNum, withSpec, itemLabel } from '@core/Utils/format';
 import { stageLabel, stageColor, inspectLabel, inspectColor } from '@core/Components/Shipment/shipmentCodes';
 import InvoicePreview from '@core/Components/Shipment/InvoicePreview.vue';
 import DocPreview from '@core/Components/Doc/DocPreview.vue';
@@ -390,7 +390,7 @@ function openOrderLines() {
 }
 async function addSoLine(p) {
     const l = blankLine({
-        sales_order_line_idx: p.sales_order_line_idx, item_idx: p.item_idx, item_label: withSpec(`${p.item_code} ${p.item_name}`, p.item_spec ?? p.spec), spec_unit: p.spec_unit,
+        sales_order_line_idx: p.sales_order_line_idx, item_idx: p.item_idx, item_label: withSpec(itemLabel(p), p.item_spec ?? p.spec), spec_unit: p.spec_unit,
         order_label: `${p.order_no} #${p.line_no}`, due_date: p.due_date, so_remaining: p.remaining,
         unit_price: p.unit_price === null || p.unit_price === undefined ? '' : String(p.unit_price),
     });
@@ -405,7 +405,7 @@ const SALE_REMOTE = { use: 'SALE', extra: ['std_sale_price'] };
 async function addItemLine(it) {
     nextTick(() => { addItemIdx.value = ''; });   // 고르기 칸은 비운다 ( 다음 품목을 바로 · 11-27 — 고른 값이 v-model 로 들어온 뒤에 )
     if (!it) return;
-    const l = blankLine({ item_idx: it.item_idx, item_label: withSpec(`${it.item_code} ${it.item_name}`, it.spec), spec_unit: it.spec_unit,
+    const l = blankLine({ item_idx: it.item_idx, item_label: withSpec(itemLabel(it), it.spec), spec_unit: it.spec_unit,
                           unit_price: it.std_sale_price === null || it.std_sale_price === undefined ? '' : String(it.std_sale_price) });
     lines.value.push(l);
     await loadCands(l);

@@ -77,8 +77,8 @@
                 {{ sentLoading ? '불러오는 중…' : canMaterial ? '아직 보낸 자재가 없습니다 — [자재 출고] 를 눌러 자재 · LOT · 수량을 골라 보내세요.' : '아직 보낸 자재가 없습니다.' }}
             </p>
             <div v-else class="flex flex-wrap gap-1">
-                <span v-for="h in sent" :key="h.stock_txn_line_idx" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px]" :title="`${h.item_code} ${h.item_name} · ${h.warehouse_name} · ${h.occurred_at}`">
-                    {{ h.item_code }} · {{ h.lot_no || 'LOT 없음' }} · {{ fmtQty(h.qty, h.spec_unit) }}
+                <span v-for="h in sent" :key="h.stock_txn_line_idx" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px]" :title="`${itemLabel(h)} · ${h.warehouse_name} · ${h.occurred_at}`">
+                    {{ itemMain(h) }} · {{ h.lot_no || 'LOT 없음' }} · {{ fmtQty(h.qty, h.spec_unit) }}
                 </span>
             </div>
             <p v-if="target.lot_mode === 'RUN' && caseRef" class="mt-1 text-[11px] text-gray-400">보낸 자재 LOT 은 외주 입고로 생기는 생산 LOT 에 자동 연결됩니다. ( 입고 뒤에 보내도 연결 )</p>
@@ -110,7 +110,7 @@ import RunInputPicker from '@core/Components/Production/RunInputPicker.vue';
 import SubconItemMaterials from '@core/Components/Outsourcing/SubconItemMaterials.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
-import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
+import { fmtNum, fmtQty, itemLabel, itemMain } from '@core/Utils/format';
 import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({

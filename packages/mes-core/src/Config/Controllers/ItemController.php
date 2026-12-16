@@ -53,6 +53,7 @@ class ItemController extends Controller {
         'main_material'                => '주 자재',
         'main_material.child_item_idx' => '주 자재',
         'main_material.qty'            => '주 자재 소요',
+        'main_material.yield_qty'      => '주 자재의 자재당 생산 수량',
         'routing_lines'                => '공정',
         'partners'                     => '거래처',
         'partners.*.partner_idx'       => '거래처',
@@ -156,6 +157,7 @@ class ItemController extends Controller {
             'main_material'                 => 'nullable|array',
             'main_material.child_item_idx'  => 'required_with:main_material|integer|exists:item,item_idx',
             'main_material.qty'             => 'required_with:main_material|numeric|gt:0|max:9999999999',
+            'main_material.yield_qty'       => 'nullable|numeric|gt:0|max:9999',   // 자재당 = 자재 1개로 만드는 제품 수 ( 12-16 · 있으면 qty 는 1 ÷ N )
             'main_material.calc_code'       => 'nullable|string|max:30',
             'main_material.ext_n01'         => 'nullable|numeric|min:0|max:9999999999',
             // 이미 주 자재가 있는데 다른 자재를 고르면 : REPLACE 교체( 기본 ) / SUBSTITUTE 대체 자재로 추가 ( 주 자재는 그대로 )
@@ -187,6 +189,7 @@ class ItemController extends Controller {
             'set_items.*'                 => 'integer|distinct',
         ] + RoutingService::lineRules('routing_lines'), ItemRules::MESSAGES + [
             'main_material.qty.gt'                     => '주 자재 소요는 0보다 커야 합니다.',
+            'main_material.yield_qty.gt'               => '주 자재의 자재당 생산 수량은 0보다 커야 합니다.',
             'main_material.qty.required_with'          => '주 자재 소요를 넣으세요.',
             'main_material.child_item_idx.required_with' => '주 자재를 고르세요.',
         ], ItemRules::ATTRIBUTES + self::EXTRA_ATTRIBUTES + RoutingService::lineAttributes('routing_lines'));
@@ -438,7 +441,9 @@ class ItemController extends Controller {
                         'child_item_name' => $line->childItem?->item_name,
                         'child_item_code' => $line->childItem?->item_code,
                         'child_item_spec' => $line->childItem?->spec,
+                        'child_item_unit' => $line->childItem?->spec_unit,
                         'qty'             => $line->qty,
+                        'yield_qty'       => $line->yield_qty,
                         'calc_code'       => $line->calc_code,
                         'ext_n01'         => $line->ext_n01,
                     ];
@@ -676,7 +681,7 @@ class ItemController extends Controller {
             $sub = BomLineSubstitute::firstOrNew(['bom_line_idx' => $line->bom_line_idx, 'child_item_idx' => $mainMaterial['child_item_idx']]);
             $sub->fill([
                 'seq'       => $sub->exists ? $sub->seq : (int) $line->substitutes()->max('seq') + 1,
-                'qty'       => (string) $mainMaterial['qty'],
+                ...\MesCore\Config\Services\BomService::qtyColumns($mainMaterial),
                 'calc_code' => $mainMaterial['calc_code'] ?? null,
                 'ext_n01'   => isset($mainMaterial['ext_n01']) ? (string) $mainMaterial['ext_n01'] : null,
             ])->save();
@@ -690,7 +695,7 @@ class ItemController extends Controller {
         $line->fill([
             'seq'            => 1,
             'child_item_idx' => $mainMaterial['child_item_idx'],
-            'qty'            => $mainMaterial['qty'],
+            ...\MesCore\Config\Services\BomService::qtyColumns($mainMaterial),
             'calc_code'      => $mainMaterial['calc_code'] ?? null,
             'ext_n01'        => $mainMaterial['ext_n01'] ?? null,
         ])->save();

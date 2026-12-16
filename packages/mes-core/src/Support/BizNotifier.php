@@ -64,7 +64,7 @@ class BizNotifier {
     private function orderMsg(object $o, string $refType, string $title, string $lineTable, string $key): array {
         $partner = DB::table('partner')->where('partner_idx', $o->partner_idx)->value('partner_name');
         $items   = DB::table("{$lineTable} as l")->join('item as i', 'i.item_idx', '=', 'l.item_idx')
-            ->where("l.{$key}", $o->{$key})->orderBy('l.line_no')->pluck('i.item_name');
+            ->where("l.{$key}", $o->{$key})->orderBy('l.line_no')->get(['i.item_code', 'i.item_name'])->map(fn ($i) => ItemLabel::main($i));
         $itemTxt = $items->count() ? $items->first() . ($items->count() > 1 ? ' 외 ' . ($items->count() - 1) . '건' : '') : null;
         return [
             'title' => "{$title} · {$o->order_no}",
@@ -158,8 +158,8 @@ class BizNotifier {
     /** 생산완료 — 작업지시 품목 줄의 공정이 모두 끝났을 때 ( $qty = 제품 입고 수량 합 ) */
     public function prodDone(WorkOrder $wo, float $qty, ?string $warehouseName): void {
         $this->later(function () use ($wo, $qty, $warehouseName) {
-            $item = DB::table('item')->where('item_idx', $wo->item_idx)->first(['item_name', 'spec_unit']);
-            $body = trim(($item->item_name ?? '') . ' · 완료 ' . $this->num($qty) . ' ' . ($item->spec_unit ?? '')) . ($warehouseName ? " · {$warehouseName} 입고" : '');
+            $item = DB::table('item')->where('item_idx', $wo->item_idx)->first(['item_code', 'item_name', 'spec_unit']);
+            $body = trim(ItemLabel::main($item) . ' · 완료 ' . $this->num($qty) . ' ' . ($item->spec_unit ?? '')) . ($warehouseName ? " · {$warehouseName} 입고" : '');
             $this->toPage('PROD_DONE', self::PAGE_WO, [
                 'title' => "생산완료 · {$wo->wo_no}", 'body' => $body,
                 'keyword' => $wo->wo_no, 'ref_type' => 'work_order', 'ref_idx' => (int) $wo->work_order_idx,
@@ -197,7 +197,7 @@ class BizNotifier {
                 ->where('r.subcon_receipt_idx', $receiptIdx)
                 ->first(['r.receipt_no', 'r.qty', 'r.status', 'p.partner_name', 'w.wo_no', 'pr.process_name', 's.work_name', 'i.item_name', 'i.item_code', 'i.spec_unit']);
             if (!$r) return;
-            $what = $r->wo_no ? "{$r->wo_no} · {$r->process_name}" : trim(($r->item_name ?? '') . ($r->work_name ? " · {$r->work_name}" : ''));
+            $what = $r->wo_no ? "{$r->wo_no} · {$r->process_name}" : trim(ItemLabel::main($r) . ($r->work_name ? " · {$r->work_name}" : ''));
             $this->toPage('SUBCON_RECEIVED', self::PAGE_SUBCON, [
                 'title' => '외주 입고 · ' . ($r->partner_name ?? $r->receipt_no),
                 'body'  => implode(' · ', array_filter([$what, trim($this->num((float) $r->qty) . ' ' . ($r->spec_unit ?? '')), $r->status === 'WAIT' ? '검사대기' : null, "{$this->actorName()} 님"])),
@@ -250,9 +250,9 @@ class BizNotifier {
     public function purchaseRequested(object $r): void {
         $this->later(function () use ($r) {
             $lines = DB::table('purchase_request_line as l')->join('item as i', 'i.item_idx', '=', 'l.item_idx')
-                ->where('l.purchase_request_idx', $r->purchase_request_idx)->orderBy('l.line_no')->get(['i.item_name', 'l.qty', 'i.spec_unit']);
+                ->where('l.purchase_request_idx', $r->purchase_request_idx)->orderBy('l.line_no')->get(['i.item_code', 'i.item_name', 'l.qty', 'i.spec_unit']);
             $first = $lines->first();
-            $items = $first ? "{$first->item_name} {$this->num((float) $first->qty)} {$first->spec_unit}" . ($lines->count() > 1 ? ' 외 ' . ($lines->count() - 1) . '건' : '') : '';
+            $items = $first ? ItemLabel::main($first) . " {$this->num((float) $first->qty)} {$first->spec_unit}" . ($lines->count() > 1 ? ' 외 ' . ($lines->count() - 1) . '건' : '') : '';
             $need  = $r->need_date ? ' · 필요일 ' . (is_string($r->need_date) ? $r->need_date : $r->need_date->toDateString()) : '';
             $this->notes->send('TOOL_REQUEST_CREATED', $this->notes->usersWithPage(self::PAGE_PO, 'can_write'), [
                 'title' => "공구 구매요청 · {$r->request_no}", 'body' => "{$this->actorName()} 님 · {$items}{$need}",

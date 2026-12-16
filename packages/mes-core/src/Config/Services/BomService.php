@@ -21,13 +21,13 @@ class BomService {
     public const LINE_ATTRIBUTES = [
         'child_item_idx'   => '자재',
         'qty'              => '소요',
-        'yield_qty'        => '생산 가능 수량',
+        'yield_qty'        => '자재당 생산 수량',
         'routing_line_idx' => '투입 지점',
         'calc_code'        => '계산식',
         'ext_n01'          => '기능형 값',
         'substitutes.*.child_item_idx' => '대체 자재',
         'substitutes.*.qty'            => '대체 자재 소요',
-        'substitutes.*.yield_qty'      => '대체 자재 생산 가능 수량',
+        'substitutes.*.yield_qty'      => '대체 자재의 자재당 생산 수량',
         'substitutes.*.calc_code'      => '대체 자재 계산식',
         'substitutes.*.ext_n01'        => '대체 자재 기능형 값',
     ];

@@ -73,6 +73,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { COLORS } from '@core/Utils/colors';
 import { useToast } from '@core/Composables/useToast';
+import { itemLabel } from '@core/Utils/format';
 
 defineOptions({ layout: AppLayout });
 const mainGrid = ref(null);   // 메인 그리드 — 열 설정( 사용자별 ) · 엑셀이 그 설정을 따른다
@@ -190,7 +191,7 @@ function openModal(row) {
     const isNew    = !row?.lead_time_idx;
     const title = row?.is_default === 'Y'
         ? `리드타임 기본값 ${isNew ? '등록' : (canWrite.value ? '수정' : '상세')}`
-        : (row ? `리드타임 ${canWrite.value ? '수정' : '상세'} [ ${row.item_code} ]` : '리드타임 등록');
+        : (row ? `리드타임 ${canWrite.value ? '수정' : '상세'} [ ${itemLabel(row)} ]` : '리드타임 등록');
 
     modalStore.open(
         LeadTimeForm,

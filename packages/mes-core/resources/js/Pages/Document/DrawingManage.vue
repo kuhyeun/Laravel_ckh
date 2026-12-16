@@ -30,7 +30,7 @@
             <p v-if="!item" class="m-auto text-sm text-gray-400">왼쪽에서 품목을 고르세요.</p>
             <template v-else>
                 <div class="flex items-center gap-2 px-3 py-2 bg-gray-50/70 border-b border-gray-200 shrink-0">
-                    <span class="text-sm font-semibold text-gray-800 truncate">{{ item.item_code }} {{ item.item_name }}</span>
+                    <span class="text-sm font-semibold text-gray-800 truncate">{{ itemLabel(item) }}</span>
                     <span v-if="item.item_spec" class="text-xs text-gray-400 truncate">{{ item.item_spec }}</span>
                     <span class="text-xs text-gray-400 shrink-0">버전 {{ vLoading ? '…' : versions.length }}</span>
                     <div class="flex-1"></div>
@@ -83,6 +83,7 @@ import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { COLORS } from '@core/Utils/colors';
 import { PaperClipIcon } from '@heroicons/vue/24/outline';   // 아이콘은 heroicons 로 ( 12-01 · vite 별칭은 24 세트만 )
+import { itemLabel } from '@core/Utils/format';
 
 defineOptions({ layout: AppLayout });
 

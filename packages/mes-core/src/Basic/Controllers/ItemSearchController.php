@@ -7,7 +7,7 @@ use MesCore\Config\Models\Item;
 use MesCore\Http\Controller;
 
 // 품목 고르기( ItemPicker 서버 모드 ) 공용 검색 — 로그인만 ( 여러 화면이 같이 쓴다 · 조회만 )
-//   30개씩 ( 목록 끝까지 스크롤하면 다음 30개 — offset ) · 찾기 = 낱말이 모두 품번 · 품명 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x/× 무시 )
+//   30개씩 ( 목록 끝까지 스크롤하면 다음 30개 — offset ) · 찾기 = 낱말이 모두 품번 · 품명 · 재질 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x/× 무시 )
 //   code 를 주면 그 품번만( 정확히 — 같은 품번의 규격들 : 수주 [자재] 창 규격 칸 )
 //   ids 를 주면 그 품목만 ( 고른 값의 이름 표시 — 다른 거르기는 보지 않는다 )
 //   extra : 화면이 고른 뒤 쓰는 칸만 허용 ( 단가 · 포장 수량 · 라우팅 )
@@ -26,7 +26,7 @@ class ItemSearchController extends Controller {
     public function search(Request $request) {
         $v = $request->validate([
             'q'                => 'nullable|string|max:100',
-            'search_field'     => 'nullable|in:item_code,item_name,spec',
+            'search_field'     => 'nullable|in:item_code,item_name,material,spec',
             'code'             => 'nullable|string|max:40',
             'types'            => 'nullable|array',
             'types.*'          => 'in:MATERIAL,PRODUCT,SET,TOOL',
@@ -70,8 +70,9 @@ class ItemSearchController extends Controller {
                     $q->where(fn ($o) => match ($field) {
                         'item_code' => $o->where('item_code', 'like', $like),
                         'item_name' => $o->where('item_name', 'like', $like),
+                        'material'  => $o->where('material', 'like', $like),
                         'spec'      => $o->where('spec', 'like', $like)->orWhere('spec_key', 'like', $key),
-                        default     => $o->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)
+                        default     => $o->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)->orWhere('material', 'like', $like)
                             ->orWhere('spec', 'like', $like)->orWhere('spec_key', 'like', $key),
                     });
                 }

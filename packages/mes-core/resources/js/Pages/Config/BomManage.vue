@@ -27,8 +27,7 @@
                         :class="selectedItem?.item_idx === it.item_idx ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-50 text-gray-700'"
                         @click="selectItem(it)"
                     >
-                        <span class="truncate">{{ it.item_code }}</span>
-                        <span class="text-[11px] text-gray-400 shrink-0">[{{ it.item_name }}]</span>
+                        <ItemName :item="it" class="min-w-0 truncate" :title="itemLabel(it)" />
                         <span class="flex-1"></span>
                         <span v-if="it.active_version" class="whitespace-nowrap text-[10px] px-1 rounded bg-blue-50 text-blue-600 shrink-0">{{ it.active_version }}</span>
                         <span v-else-if="it.bom_count" class="text-[10px] text-gray-400 shrink-0">{{ it.bom_count }}버전</span>
@@ -40,7 +39,7 @@
             <div class="flex-[3] min-w-0 flex flex-col border border-gray-200 overflow-hidden">
                 <div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b bg-gray-50/70 shrink-0">
                     <span class="text-sm font-semibold text-gray-600">
-                        {{ selectedItem ? withSpec(`${selectedItem.item_name} [${selectedItem.item_code}]`, selectedItem.spec) : 'BOM' }}
+                        {{ selectedItem ? withSpec(itemLabel(selectedItem), selectedItem.spec) : 'BOM' }}
                     </span>
                     <template v-if="selectedItem">
                         <BaseSelect
@@ -107,12 +106,12 @@
                         </div>
 
                         <!-- 최소 너비 = 고정 칸 합 + 자재 칸 160px ( 계산식 · 절단 칸 표시 여부에 따라 ) -->
-                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="자재를 추가하세요." :min-width="SHOW_CALC ? 'min-w-[696px]' : 'min-w-[472px]'" size="sm">
+                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="자재를 추가하세요." :min-width="SHOW_CALC ? 'min-w-[728px]' : 'min-w-[504px]'" size="sm">
                             <template v-for="(l, i) in form.lines" :key="l._rowKey">
                             <tr>
                                 <td class="px-1.5 py-1">
                                     <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
-                                        :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" />
+                                        :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" @select="it => l.child_item_unit = it?.spec_unit ?? ''" />
                                     <FieldError :error="rowError(i, 'child_item_idx')" />
                                     <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) -->
                                     <button type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="l._open = !l._open">
@@ -121,7 +120,7 @@
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
-                                    <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="!canWrite" />
+                                    <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :unit="l.child_item_unit" :disabled="!canWrite" />
                                     <FieldError :error="(rowError(i, 'qty') || rowError(i, 'yield_qty')) ? (rowError(i, 'yield_qty') || rowError(i, 'qty')) : ''" />
                                 </td>
                                 <td v-if="SHOW_OP" class="px-1.5 py-1">
@@ -145,7 +144,7 @@
                                         <colgroup>
                                             <col class="w-6">
                                             <col>
-                                            <col class="w-44">
+                                            <col class="w-52">
                                             <col v-if="SHOW_OP" class="w-44">
                                             <col v-if="SHOW_CALC" class="w-32">
                                             <col v-if="SHOW_CALC" class="w-24">
@@ -161,11 +160,11 @@
                                                 <td class="pr-1.5 py-1">
                                                     <ItemPicker v-model="sub.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx, l.child_item_idx]" placeholder="대체 자재 선택"
                                                         :can-create="canCreateItem" :disabled="!canWrite"
-                                                        :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub.child_item_spec }" />
+                                                        :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub.child_item_spec }" @select="it => sub.child_item_unit = it?.spec_unit ?? ''" />
                                                     <FieldError :error="subError(i, j, 'child_item_idx')" />
                                                 </td>
                                                 <td class="pr-1.5 py-1">
-                                                    <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="!canWrite" />
+                                                    <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :unit="sub.child_item_unit" :disabled="!canWrite" />
                                                     <FieldError :error="(subError(i, j, 'qty') || subError(i, j, 'yield_qty')) ? (subError(i, j, 'yield_qty') || subError(i, j, 'qty')) : ''" />
                                                 </td>
                                                 <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 지점은 주 자재와 같음</td>
@@ -250,17 +249,18 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { useLatest } from '@core/Composables/useLatest';
-import { withSpec } from '@core/Utils/format';
+import { withSpec, itemLabel } from '@core/Utils/format';
 import QtyModeInput from '@core/Components/Config/QtyModeInput.vue';
 import { qtyPayload } from '@core/Utils/materialNeed';
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 // 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
 const lineColumns = computed(() => [
     { key: 'item', label: '자재',             required: true },
-    { key: 'qty',  label: '소요 / 생산 가능', width: 'w-44', required: true, title: '[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
+    { key: 'qty',  label: '소요 기준', width: 'w-52', required: true, title: '[제품당] 제품 1개에 드는 자재 양 · [자재당] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
     { key: 'op',   label: '투입 지점',        width: 'w-44', show: SHOW_OP },
     { key: 'calc', label: '계산식',           width: 'w-32', show: SHOW_CALC },
     { key: 'cut',  label: '절단(CUT)',        width: 'w-24', show: SHOW_CALC },
@@ -272,7 +272,7 @@ const modalStore = useModalStore();
 function openTree() {
     const it = selectedItem.value;
     modalStore.open(BomTree, {
-        itemIdx: it.item_idx, modalTitle: `BOM 트리 [ ${it.item_code} ${it.item_name} ]`,
+        itemIdx: it.item_idx, modalTitle: `BOM 트리 [ ${itemLabel(it)} ]`,
         // 노드의 [BOM 편집] → 그 품목을 연다 ( 왼쪽 목록에 있으면 그 줄을 · 없으면 노드 정보로 )
         onEdit: (n) => selectItem(items.value.find(x => x.item_idx === n.item_idx) ?? n),
         // 트리에서 저장한 뒤 : 왼쪽 목록( 활성 버전 표시 ) · 지금 연 품목을 다시 불러온다
@@ -435,7 +435,7 @@ function openItemsMulti() {
         onPickMany: (items) => items.forEach(it => {
             let l = form.lines.find(x => x.child_item_idx === '' || x.child_item_idx === null);
             if (!l) { addLine(); l = form.lines[form.lines.length - 1]; }
-            Object.assign(l, { child_item_idx: it.item_idx, child_item_code: it.item_code, child_item_name: it.item_name, child_item_spec: it.spec ?? '' });
+            Object.assign(l, { child_item_idx: it.item_idx, child_item_code: it.item_code, child_item_name: it.item_name, child_item_spec: it.spec ?? '', child_item_unit: it.spec_unit });
         }),
     }, { size: 'xl' });
 }

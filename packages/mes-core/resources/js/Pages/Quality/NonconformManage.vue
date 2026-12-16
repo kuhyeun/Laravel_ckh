@@ -116,7 +116,7 @@ async function exportRows() {
 
 function openForm(row) {
     modalStore.open(NonconformForm, {
-        modalTitle: `부적합품 처리 [ ${row.ref_no ?? ''} ${row.item_name ?? ''} ]`,
+        modalTitle: `부적합품 처리 [ ${row.ref_no ?? ''} ${itemLabel(row)} ]`,
         defectIdx: row.defect_idx,
         canWrite: myPerm.value.can_write === true,
         canDelete: myPerm.value.can_delete === true,

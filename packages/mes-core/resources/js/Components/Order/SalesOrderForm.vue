@@ -225,7 +225,7 @@ import SalesDrawingPicker from '@core/Components/Order/SalesDrawingPicker.vue';
 import { qtyErrors } from '@core/Utils/lineQty';
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
-import { withSpec, fmtNum } from '@core/Utils/format';
+import { withSpec, fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 
@@ -350,7 +350,7 @@ function openDrawing(l) {
         item: { item_idx: Number(l.item_idx), item_code: l.item_code, item_name: l.item_name, item_spec: l.item_spec },
         selectedIdx: l.drawing_version_idx, canWrite: props.canWrite, canPick: !readonly.value,
         onPick: (v) => Object.assign(l, { drawing_version_idx: v.drawing_version_idx, drawing_no: v.version_no, drawing_files: v.file_count, drawing_latest_no: v.is_latest ? null : v.latest_no }),
-        modalTitle: `도면 [ ${l.item_code} ]`,
+        modalTitle: `도면 [ ${itemLabel(l)} ]`,
     }, { size: 'xl', closeOnClickOutside: false });
 }
 
@@ -400,7 +400,7 @@ function openMaterial(l, i) {
             errors: errors.value,
             errorPrefix: `lines.${i}.material_lines`,
             onApply: (rows) => Object.assign(l, { material_lines: rows, material_dirty: true, material_modified: true }),
-            modalTitle: `자재 [ #${i + 1} ${l.item_code} ${l.item_name} ]`,
+            modalTitle: `자재 [ #${i + 1} ${itemLabel(l)} ]`,
         },
         { size: 'xl', closeOnClickOutside: false }
     );
@@ -421,7 +421,7 @@ function openRouting(l, i) {
             errors: errors.value,
             errorPrefix: `lines.${i}.routing_lines`,
             onApply: (rows) => Object.assign(l, { routing_lines: rows, routing_dirty: true, routing_modified: true }),
-            modalTitle: `공정 [ #${i + 1} ${l.item_code} ${l.item_name} ]`,
+            modalTitle: `공정 [ #${i + 1} ${itemLabel(l)} ]`,
         },
         { size: 'xl', closeOnClickOutside: false }
     );
@@ -580,7 +580,7 @@ function openWorkOrder(l, i) {
         {
             prefill: {
                 item_idx: l.item_idx,
-                item_label: withSpec(`${l.item_code} ${l.item_name}`, l.item_spec),
+                item_label: withSpec(itemLabel(l), l.item_spec),
                 target_qty: remaining,
                 sources: [{ sales_order_line_idx: l.sales_order_line_idx, order_no: form.order_no, line_no: i + 1,
                             partner_name: form.partner_name, due_date: l.due_date, remaining, qty: remaining }],

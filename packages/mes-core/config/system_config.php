@@ -31,6 +31,14 @@ return [
             'remark' => 'MES 로그인 후 · 사이트 주소( / )로 들어왔을 때 열리는 첫 메뉴 링크 ( 그 메뉴 권한이 없는 사용자는 대시보드 )',
             'etc'    => [ 'type' => 'text' ],
         ],
+        // 품목을 한 글자로 보이는 모든 곳 ( 서버 Support/ItemLabel · 화면 Utils/format.js itemLabel ) — 12-16
+        'item_label_format' => [
+            'name'    => '품목 표시형식',
+            'value'   => 'NAME_CODE',
+            'type'    => 'ENUM',
+            'options' => [ 'NAME_CODE' => '품목명 [품목코드]', 'CODE_NAME' => '품목코드 [품목명]', 'NAME' => '품목명', 'CODE' => '품목코드' ],
+            'remark'  => '품목 검색 · 목록 · 등록 창에서 품목을 보이는 형식입니다. 품번과 품명이 따로 열로 나뉜 표, 출력물, 라벨은 바뀌지 않습니다',
+        ],
         // 화면 파일 이름표 ( DevSourceTag — 페이지 · 모달의 vue 경로 · 누르면 복사 ) · 시스템 계정에게만 보이고 그 계정만 켜고 끈다 ( 11-25 )
         'dev_source_tag' => [
             'name'        => '화면 파일 이름표 표시 ( 시스템 계정 )',

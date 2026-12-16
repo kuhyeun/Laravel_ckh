@@ -72,7 +72,7 @@ class SalesHistoryController extends SalesOrderController {
         $lineIds = $order->lines->pluck('sales_order_line_idx')->all() ?: [0];
         $lineNo  = $order->lines->pluck('line_no', 'sales_order_line_idx');
         // 흐름 문구 : 줄 번호 대신 품목 ( 11-30 ) — 「TST-01 테스트용-01 100 EA」 · 같은 품목 줄은 수량을 합친다
-        $lineItem = $order->lines->mapWithKeys(fn ($l) => [$l->sales_order_line_idx => ['label' => trim(($l->item?->item_code ?? '') . ' ' . ($l->item?->item_name ?? '')), 'unit' => $l->item?->spec_unit]]);
+        $lineItem = $order->lines->mapWithKeys(fn ($l) => [$l->sales_order_line_idx => ['label' => \MesCore\Support\ItemLabel::of($l->item), 'unit' => $l->item?->spec_unit]]);
         $itemsText = fn ($g) => $g->groupBy(fn ($x) => $lineItem[$x->sales_order_line_idx]['label'] ?? '?')
             ->map(fn ($xs, $label) => $label . ' ' . $this->num($xs->sum('qty')) . (($u = $lineItem[$xs->first()->sales_order_line_idx]['unit'] ?? null) ? " {$u}" : ''))
             ->implode(' · ');
@@ -129,7 +129,7 @@ class SalesHistoryController extends SalesOrderController {
                 ->groupBy('w.wo_no', 'i.item_code', 'i.item_name', 'i.spec_unit', DB::raw('DATE(x.occurred_at)'))
                 ->selectRaw('w.wo_no, i.item_code, i.item_name, i.spec_unit, MAX(x.occurred_at) as at, SUM(l.qty) as qty')->get()
                 ->each(function ($r) use (&$ev, $at) { $ev[] = ['at' => $at($r->at), 'kind' => 'stock', 'title' => "제품 입고 {$r->wo_no}",
-                    'detail' => trim("{$r->item_code} {$r->item_name}") . ' ' . $this->num($r->qty) . ($r->spec_unit ? " {$r->spec_unit}" : '')]; });
+                    'detail' => \MesCore\Support\ItemLabel::of($r) . ' ' . $this->num($r->qty) . ($r->spec_unit ? " {$r->spec_unit}" : '')]; });
         }
 
         // 출하

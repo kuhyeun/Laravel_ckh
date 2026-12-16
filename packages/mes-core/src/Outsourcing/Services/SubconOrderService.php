@@ -207,7 +207,7 @@ class SubconOrderService {
             throw ValidationException::withMessages(["lines.{$i}.qty" => ['발주 수량은 0보다 커야 합니다.']]);
         }
         if ($issued > $qty + self::EPS) {
-            $warnings[] = "{$item->item_code} {$item->item_name} : 이미 출고 {$this->num($issued)} — 발주 {$this->num($qty)} 보다 많습니다.";
+            $warnings[] = \MesCore\Support\ItemLabel::of($item) . " : 이미 출고 {$this->num($issued)} — 발주 {$this->num($qty)} 보다 많습니다.";
         }
         return [$item, $was];
     }

@@ -21,8 +21,8 @@
                 <PickTable :columns="SHIP_COLUMNS" :rows="shipments" row-key="shipment_idx" :loading="loading" loading-text="불러오는 중…"
                     empty-text="출하 완료 건이 없습니다." :row-class="() => 'align-top'" @row-click="pickShipment">
                     <template #cell-items="{ row: s }">
-                        <p v-for="(it, k) in s.items" :key="k" class="truncate" :title="`${it.item_code} ${it.item_name}`">
-                            <span class="text-gray-500">{{ it.item_code }}</span> {{ it.item_name }} <span class="text-gray-400">· {{ fmtQty(it.qty, it.spec_unit) }}</span>
+                        <p v-for="(it, k) in s.items" :key="k" class="truncate" :title="itemLabel(it)">
+                            <ItemName :item="it" /> <span class="text-gray-400">· {{ fmtQty(it.qty, it.spec_unit) }}</span>
                         </p>
                     </template>
                 </PickTable>
@@ -140,6 +140,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';

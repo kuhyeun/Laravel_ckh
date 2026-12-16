@@ -33,7 +33,7 @@
                                 <span v-else class="text-[10px] whitespace-nowrap">{{ isUsed(r) ? '이미 있음' : '같은 품목' }}</span>
                             </td>
                             <td class="px-2 py-1.5 whitespace-nowrap">{{ r.order_no }} <span class="text-gray-400">#{{ r.line_no }}</span><span v-if="r.customer_po_no" class="ml-1 text-xs text-gray-400">{{ r.customer_po_no }}</span></td>
-                            <td class="px-2 py-1.5">{{ r.item_code }} {{ r.item_name }}<span v-if="r.item_spec" class="text-xs text-gray-400"> · {{ r.item_spec }}</span></td>
+                            <td class="px-2 py-1.5">{{ itemLabel(r) }}<span v-if="r.item_spec" class="text-xs text-gray-400"> · {{ r.item_spec }}</span></td>
                             <td class="px-2 py-1.5 text-center tabular-nums">{{ r.due_date ?? '' }}</td>
                             <td class="px-2 py-1.5 text-right tabular-nums">{{ fmtNum(r.qty) }}</td>
                             <td class="px-2 py-1.5 text-right tabular-nums font-semibold" :class="r.remaining > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(r.remaining) }}</td>
@@ -58,7 +58,7 @@ import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     partnerIdx: { type: Number,   required: true },

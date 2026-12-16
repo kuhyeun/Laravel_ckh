@@ -46,13 +46,13 @@ class MonitorLocationController extends Controller {
             $op   = $open[$e->equipment_idx] ?? null;
             $cur  = $op ? [
                 'wo_no'  => $op->workOrder?->wo_no,
-                'item'   => trim(($op->workOrder?->item?->item_code ?? '') . ' ' . ($op->workOrder?->item?->item_name ?? '')),
+                'item'   => \MesCore\Support\ItemLabel::of($op->workOrder?->item),
                 'op'     => \MesCore\Support\OpSeq::name($op->seq, $op->isRmOut(), $op->process?->process_name),
                 'qty'    => (float) $op->qty,
                 'target' => (float) ($op->workOrder?->target_qty ?? 0),
                 'unit'   => $op->workOrder?->item?->spec_unit,
             ] : ($last ? [
-                'wo_no' => $last->wo_no, 'item' => trim(($last->item_code ?? '') . ' ' . ($last->item_name ?? '')), 'op' => null,
+                'wo_no' => $last->wo_no, 'item' => \MesCore\Support\ItemLabel::of($last), 'op' => null,
                 'qty' => null, 'target' => null, 'unit' => $last->spec_unit,
             ] : null);
             return [$e->equipment_idx => [

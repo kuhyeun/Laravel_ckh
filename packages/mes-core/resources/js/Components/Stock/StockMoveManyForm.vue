@@ -25,7 +25,7 @@
                     <td class="px-3 py-1.5">
                         <div class="font-medium" :class="skipWhy(l) ? '' : 'text-gray-800'">{{ l.lot_no || '( LOT 없음 )' }}</div>
                         <div v-if="multiItem || l.external_lot_no" class="text-[11px] text-gray-400">
-                            <span v-if="multiItem">{{ l.item_code }} {{ l.item_name }}</span>
+                            <span v-if="multiItem">{{ itemLabel(l) }}</span>
                             <span v-if="l.external_lot_no"> · 공급처 LOT {{ l.external_lot_no }}</span>
                         </div>
                     </td>
@@ -71,6 +71,7 @@ import { useFormErrors } from '@core/Composables/useFormErrors';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     balanceIdxs: { type: Array,    required: true },   // 체크한 잔고 행 ( 품목 × LOT × 창고 )

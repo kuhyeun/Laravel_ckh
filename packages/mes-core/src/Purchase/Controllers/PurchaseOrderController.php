@@ -496,7 +496,7 @@ class PurchaseOrderController extends Controller {
                 'sales_order_line_idx' => (int) $s->sales_order_line_idx,
                 'sales_order_idx'      => $s->salesOrderLine?->sales_order_idx ? (int) $s->salesOrderLine->sales_order_idx : null,   // 눌러서 그 수주 열기 ( 11-25 )
                 'qty'                  => (float) $s->qty,
-                'label'                => $s->salesOrderLine ? "{$s->salesOrderLine->order?->order_no} #{$s->salesOrderLine->line_no} · {$s->salesOrderLine->item?->item_code} {$s->salesOrderLine->item?->item_name}" : "#{$s->sales_order_line_idx}",
+                'label'                => $s->salesOrderLine ? "{$s->salesOrderLine->order?->order_no} #{$s->salesOrderLine->line_no} · " . \MesCore\Support\ItemLabel::of($s->salesOrderLine->item) : "#{$s->sales_order_line_idx}",
             ])->all(),
         ];
     }

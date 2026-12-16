@@ -1,6 +1,7 @@
 // 작업지시서의 품목 줄 ( 화면 상태 ) — WorkOrderForm( 지시서 ) 과 WorkOrderLinePanel( 줄 편집 )이 함께 쓴다
 //   줄 하나 = 지금의 작업지시 하나 ( 품목 · 수량 · 라우팅 · 공정 · 자재 · 생산 LOT · 수주 연결 )
 import { route } from 'ziggy-js';
+import { itemLabel } from '@core/Utils/format';
 
 let keySeq = 0;
 export const nextKey = () => ++keySeq;
@@ -47,7 +48,7 @@ export const lineFromServer = (o) => blankLine({
     item_idx: o.item_idx, target_qty: String(o.target_qty), scan_qty: String(o.scan_qty), run_qty_mode: o.run_qty_mode ?? '',
     lot_rule_idx: o.lot_rule_idx ?? '', routing_idx: o.routing_idx ?? '',
     ops: toOps(o.ops), sources: o.sources.map(s => ({ ...s, qty: String(s.qty_in) })),
-    savedMaterials: o.materials ?? [], savedItem: o.item_spec ? `${o.item_code} ${o.item_name} · ${o.item_spec}` : `${o.item_code} ${o.item_name}`,
+    savedMaterials: o.materials ?? [], savedItem: o.item_spec ? `${itemLabel(o)} · ${o.item_spec}` : itemLabel(o),
     production_plan_idx: o.production_plan_idx ?? null, plan_no: o.plan_no ?? '',
     rework: o.rework ? { type: o.rework } : null,
     item_kind: o.item_kind ?? '',

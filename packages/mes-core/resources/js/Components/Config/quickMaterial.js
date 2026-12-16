@@ -4,6 +4,7 @@
 //   돌려줌 : { item, found, reactivated } / 취소하면 { cancelled: true } — 오류( 403 · 422 )는 그대로 던진다
 import { route } from 'ziggy-js';
 import { showAlert } from '@core/Utils/message';
+import { itemLabel } from '@core/Utils/format';
 
 export async function quickMaterial(payload) {
     const url = route('config.item.quickMaterial');
@@ -13,7 +14,7 @@ export async function quickMaterial(payload) {
     }
 
     const it = data.item;
-    const label = `${it.item_name} [${it.item_code}]${it.spec ? ' · ' + it.spec : ''}`;
+    const label = `${itemLabel(it)}${it.spec ? ' · ' + it.spec : ''}`;
     const r = await showAlert('미사용 자재', `같은 품번 · 규격의 자재가 미사용으로 있습니다.\n${label}\n\n다시 사용으로 바꿔 쓸까요?`, 'question', 'confirm',
         { confirmButtonText: '사용으로 바꿔 쓰기' });
     if (!r.isConfirmed) {

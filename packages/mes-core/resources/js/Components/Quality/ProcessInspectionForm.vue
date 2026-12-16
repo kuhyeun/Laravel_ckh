@@ -19,7 +19,7 @@
                 <div><span class="text-xs text-gray-500">작업지시</span><p>{{ op.wo_no }}</p></div>
                 <div><span class="text-xs text-gray-500">공정</span><p>{{ op.op_name }} <span class="text-xs text-gray-400">( {{ op.kind }} )</span></p></div>
                 <div><span class="text-xs text-gray-500">LOT</span><p>{{ op.lot_no || '—' }}</p></div>
-                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ op.item_code }} {{ op.item_name }}</p></div>
+                <div class="col-span-2"><span class="text-xs text-gray-500">품목</span><p>{{ itemLabel(op) }}</p></div>
                 <div><span class="text-xs text-gray-500">{{ op.is_inspection ? `앞 공정 실적${round?.prev_op ? ` ( ${round.prev_op} )` : ''}` : '이 공정 실적' }}</span><p class="font-semibold">{{ fmtQty(op.base_qty, op.spec_unit) }}</p></div>
             </div>
             <!-- 회차 검사 요약 ( 11-23 ) -->
@@ -258,7 +258,7 @@ import DefectRows from '@core/Components/Quality/DefectRows.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { showAlert } from '@core/Utils/message';
 import { useCommonCode } from '@core/Composables/useCommonCode';
-import { fmtNum, fmtQty } from '@core/Utils/format';
+import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import { STATUS_COLOR } from '@core/Utils/colors';
 import WarehouseSelect from '@core/Components/Common/WarehouseSelect.vue';
 import FormField from '@core/Components/Common/FormField.vue';

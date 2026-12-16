@@ -75,7 +75,7 @@ import ToolStockForm from '@core/Components/Equip/ToolStockForm.vue';
 import { KIND_CLASS } from '@core/Components/Equip/toolCodes';
 import { useModalStore } from '@core/Stores/modalStore';
 import { useToast } from '@core/Composables/useToast';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -118,7 +118,7 @@ function openEdit() {
     modalStore.open(ToolForm, {
         tool: t.value, equipments: props.opts.equipments ?? [], partners: props.opts.partners ?? [], canWrite: props.canWrite,
         onSaved: async (s) => { showFlash(`${s.item_code} 저장했습니다.`); await reload(); props.onChange?.(); },
-        modalTitle: `공구 수정 [ ${t.value.item_code} ]`,
+        modalTitle: `공구 수정 [ ${itemLabel(t.value)} ]`,
     }, { size: 'lg', closeOnClickOutside: false });
 }
 
@@ -130,7 +130,7 @@ function openStock(mode) {
             await reload();
             props.onChange?.();
         },
-        modalTitle: mode === 'OUT' ? `공구 출고 [ ${t.value.item_code} ]` : `공구 입고 ( 구매 외 ) [ ${t.value.item_code} ]`,
+        modalTitle: mode === 'OUT' ? `공구 출고 [ ${itemLabel(t.value)} ]` : `공구 입고 ( 구매 외 ) [ ${itemLabel(t.value)} ]`,
     }, { size: 'md', closeOnClickOutside: false });
 }
 

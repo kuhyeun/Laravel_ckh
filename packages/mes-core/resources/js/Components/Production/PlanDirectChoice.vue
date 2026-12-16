@@ -17,7 +17,7 @@
                     <tbody>
                         <tr v-for="p in sorted" :key="p.production_plan_idx" class="border-t first:border-t-0">
                             <td class="px-2 py-1 text-gray-600">{{ p.plan_no }}</td>
-                            <td class="px-2 py-1 truncate" :title="`${p.item_code} ${p.item_name}`">{{ p.item_code }} {{ p.item_name }}</td>
+                            <td class="px-2 py-1 truncate" :title="itemLabel(p)">{{ itemLabel(p) }}</td>
                             <td class="px-2 py-1 text-right">{{ fmtNum(p.remain_qty) }} {{ p.spec_unit || '' }}</td>
                             <td class="px-2 py-1 text-center text-gray-600">{{ p.start_date }} ~ {{ p.end_date }}</td>
                         </tr>
@@ -44,7 +44,7 @@
 import { ref, computed } from 'vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import { fmtNum } from '@core/Utils/format';
+import { fmtNum, itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     plans:  { type: Array,    required: true },   // 고른 계획 ( 작업지시 가능한 것 )

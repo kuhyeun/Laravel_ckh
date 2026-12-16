@@ -12,25 +12,22 @@
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
 
         <template v-else>
-            <div class="grid grid-cols-4 gap-x-4 gap-y-3">
-                <FormField label="계획번호">
-                    <p class="h-[30px] flex items-center text-gray-700">{{ form.plan_no || '저장할 때 자동으로 매깁니다' }}</p>
+            <!-- 계획번호는 수정 창에서만 ( 등록할 때는 아직 없는 값 ) · 품목은 아래 품목 리스트에 ( 12-16 ) -->
+            <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
+                <FormField v-if="isEdit" label="계획번호" class="w-36">
+                    <p class="h-[30px] flex items-center text-gray-700">{{ form.plan_no }}</p>
                 </FormField>
-                <FormField label="품목">
-                    <p v-if="groups.length > 1" class="h-[30px] flex items-center text-gray-700 truncate" :title="groups.map(g => g.label).join('\n')">{{ itemCount }}개 품목 · 계획 <b class="mx-0.5 text-blue-700">{{ groups.length }}</b>건으로 나눠 등록</p>
-                    <p v-else class="h-[30px] flex items-center text-gray-700 truncate" :title="itemLabel">{{ itemLabel || '품목을 담으면 정해집니다' }}</p>
-                </FormField>
-                <FormField label="생산 시작일" required :error="errors.start_date">
+                <FormField label="생산 시작일" required :error="errors.start_date" class="w-44">
                     <BaseDatePicker v-model="form.start_date" class="w-full" :disabled="readonly" @update:model-value="onStartChange" />
                 </FormField>
-                <FormField label="완료 예정일" required :error="errors.end_date">
+                <FormField label="완료 예정일" required :error="errors.end_date" class="w-44">
                     <BaseDatePicker v-model="form.end_date" class="w-full" :disabled="readonly" />
                 </FormField>
-                <FormField label="비고" class="col-span-3">
-                    <BaseInput v-model="form.remark" class="w-full" maxlength="200" :disabled="readonly" />
-                </FormField>
-                <FormField label="일정">
+                <FormField label="일정" class="w-32">
                     <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 계획을 올려 보고 생산 시작일 · 완료 예정일을 정합니다" @click="openCalendar">달력에서 {{ readonly ? '보기' : '배치' }}</BaseButton>
+                </FormField>
+                <FormField label="비고" class="w-full">
+                    <BaseInput v-model="form.remark" class="w-full" maxlength="200" :disabled="readonly" />
                 </FormField>
             </div>
 
@@ -65,7 +62,7 @@
                     <tr v-for="(s, i) in form.sources" :key="isItemRow(s) ? `i${s.item_idx}` : s.sales_order_line_idx">
                         <td v-if="multi" class="px-2 text-center py-1 leading-[30px]"><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-semibold" :class="GROUP_CLASS[(groupNo(s) - 1) % GROUP_CLASS.length]">{{ groupNo(s) }}</span></td>
                         <td class="px-2 whitespace-nowrap py-1 leading-[30px]"><span v-if="isItemRow(s)" class="text-gray-400">수주 없음</span><template v-else>{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></template></td>
-                        <td class="px-2 truncate py-1 leading-[30px]" :title="`${s.item_code} ${s.item_name}${s.item_spec ? ' · ' + s.item_spec : ''}`">{{ s.item_name }} <span class="text-gray-400">[{{ s.item_code }}]</span></td>
+                        <td class="px-2 truncate py-1 leading-[30px]" :title="`${itemLabel(s)}${s.item_spec ? ' · ' + s.item_spec : ''}`"><ItemName :item="s" /></td>
                         <td class="px-2 truncate py-1 leading-[30px]" :title="s.partner_name">{{ s.partner_name }}</td>
                         <td class="px-2 text-center py-1 leading-[30px]">{{ s.due_date }}</td>
                         <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ isItemRow(s) ? '' : fmtNum(s.order_qty) }}</td>
@@ -129,10 +126,11 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import { todayYmd } from '@core/Utils/calendar';
-import { withSpec, fmtNum } from '@core/Utils/format';
+import { withSpec, fmtNum, itemLabel, itemMain } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 
 const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
@@ -172,7 +170,7 @@ const directed = ref(0);
 const readonly = computed(() => !props.canWrite || form.status === 'CANCELED');
 const isRework       = ref(!!props.rework);
 const canChangeLines = computed(() => directed.value <= 0 && !isRework.value);
-const itemLabel = computed(() => item.value ? withSpec(`${item.value.item_code} ${item.value.item_name}`, item.value.item_spec) : '');
+const planItemText = computed(() => item.value ? withSpec(itemLabel(item.value), item.value.item_spec) : '');
 const unit      = computed(() => item.value?.spec_unit ?? '');
 const totalQty  = computed(() => form.sources.reduce((a, s) => a + (Number(s.qty) || 0), 0));
 // 새 계획의 묶음 ( 12-03 ) : 품목 · 공정 · 자재가 같은 줄끼리 한 계획 — 서버 saveMany 와 같은 열쇠 · 처음 나온 순서
@@ -184,18 +182,17 @@ const groups    = computed(() => {
     const map = new Map();
     form.sources.forEach(s => {
         const k = groupKey(s);
-        if (!map.has(k)) map.set(k, { key: k, label: withSpec(`${s.item_code} ${s.item_name}`, s.item_spec), item_idx: s.item_idx });
+        if (!map.has(k)) map.set(k, { key: k, label: withSpec(itemLabel(s), s.item_spec), item_idx: s.item_idx });
     });
     return [...map.values()];
 });
 const multi     = computed(() => groups.value.length > 1);
-const itemCount = computed(() => new Set(groups.value.map(g => g.item_idx)).size);
 const groupNo   = (s) => groups.value.findIndex(g => g.key === groupKey(s)) + 1;
 // 계획별 합계 — 품목 이름 · 담을 수량 합 · 단위 · 수주 줄 수
 const groupSums = computed(() => groups.value.map(g => {
     const rows = form.sources.filter(s => groupKey(s) === g.key);
     const f = rows[0] ?? {};
-    return { key: g.key, label: g.label, name: f.item_name ?? '', unit: f.spec_unit ?? '', count: rows.length, order: !isItemRow(f), qty: rows.reduce((a, s) => a + (Number(s.qty) || 0), 0) };
+    return { key: g.key, label: g.label, name: itemMain(f), unit: f.spec_unit ?? '', count: rows.length, order: !isItemRow(f), qty: rows.reduce((a, s) => a + (Number(s.qty) || 0), 0) };
 }));
 const GROUP_CLASS = ['bg-blue-100 text-blue-700', 'bg-amber-100 text-amber-800', 'bg-green-100 text-green-700', 'bg-purple-100 text-purple-700', 'bg-pink-100 text-pink-700', 'bg-teal-100 text-teal-700'];
 
@@ -262,7 +259,7 @@ function openCalendar() {
         startDate: form.start_date || '', dueDate: form.end_date || '',
         sheetNo: form.plan_no || '', planIdx: form.production_plan_idx ?? null,
         title: groupSums.value.length ? groupSums.value.map(g => `${g.name} ${fmtNum(g.qty)}`).join(' · ')
-            : (item.value ? `${item.value.item_name} ${fmtNum(totalQty.value)}` : '품목 없음'),   // 수정은 품목 하나 ( groups 가 비어 있다 )
+            : (item.value ? `${itemMain(item.value)} ${fmtNum(totalQty.value)}` : '품목 없음'),   // 수정은 품목 하나 ( groups 가 비어 있다 )
         editable: !readonly.value,
         onApply: (start, due) => { form.start_date = start; form.end_date = due; },
     }, { size: 'full' });
@@ -296,7 +293,7 @@ async function saveSetup(payload, what) {
         showAlert(`${what} 저장`, msg, 'error');
     }
 }
-const setupTitle = () => `${itemLabel.value} · 수주 품목 ${form.sources.length}개`;
+const setupTitle = () => `${planItemText.value} · 수주 품목 ${form.sources.length}개`;
 function openRouting() {
     modalStore.open(OrderLineRoutingForm, {
         initial: setup.value.routing.lines,
@@ -403,3 +400,8 @@ function handleError(e, fallback) {
     }
 }
 </script>
+
+<style scoped>
+/* 라벨 모양 = 작업지시 창( WorkOrderForm 의 .lbl )과 같게 ( 12-16 ) */
+:deep([data-form-field] > label) { font-size: 13px; color: inherit; }
+</style>

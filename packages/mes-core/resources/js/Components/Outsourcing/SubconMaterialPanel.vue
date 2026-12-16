@@ -69,8 +69,8 @@
                             <span v-else-if="m.on_op && !m.is_extra" class="shrink-0 text-[10px] px-1 rounded bg-blue-50 text-blue-700">외주 공정 자재</span>
                             <span v-else-if="m.is_extra" class="shrink-0 text-[10px] px-1 rounded bg-purple-50 text-purple-700">추가 자재</span>
                             <span v-else class="shrink-0 text-[10px] px-1 rounded bg-gray-100 text-gray-600" title="이 작업지시의 다른 공정 자재">지시 자재</span>
-                            <span class="text-sm font-semibold">{{ m.item_code }}</span>
-                            <span class="text-sm text-gray-600 truncate">{{ m.item_name }}<template v-if="m.item_spec"> · {{ m.item_spec }}</template></span>
+                            <ItemName :item="m" class="text-sm font-semibold truncate" />
+                            <span v-if="m.item_spec" class="shrink-0 text-sm text-gray-600">· {{ m.item_spec }}</span>
                             <div class="flex-1"></div>
                             <span class="text-xs text-gray-500">
                                 <template v-if="m.required_qty > 0">지시 소요 {{ fmtNum(m.required_qty) }} · </template>
@@ -131,7 +131,7 @@
                                     <td class="text-center px-2 py-1.5"><input v-if="canWrite && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" /></td>
                                     <td class="px-2 py-1.5">{{ h.txn_no }}</td>
                                     <td class="px-2 py-1.5">{{ h.occurred_at }}</td>
-                                    <td class="truncate px-2 py-1.5" :title="`${h.item_code} ${h.item_name}`">{{ h.item_code }} {{ h.item_name }}</td>
+                                    <td class="truncate px-2 py-1.5" :title="itemLabel(h)">{{ itemLabel(h) }}</td>
                                     <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                     <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                     <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}<span v-if="h.consumed_qty" class="text-gray-400"> ( 사용 {{ fmtNum(h.consumed_qty) }} )</span></td>
@@ -159,6 +159,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ItemName from '@core/Components/Common/ItemName.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';

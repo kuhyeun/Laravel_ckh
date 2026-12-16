@@ -1,11 +1,11 @@
 <!-- 품목 크게 찾기 ( ItemPicker 목록의 [크게 보기] — 11-11 회의 '품목 · 거래처 검색 시 큰 화면 modal' )
      - ItemPicker 와 같은 두 모드 : 서버 모드( remote — common.items.search 30개씩 · [더 보기] ) / 목록 모드( options — 여는 쪽이 준 목록 안에서 )
-     - 찾기 규칙도 같다 : 띄어 쓴 낱말이 모두 품번 · 품명 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 )
+     - 찾기 규칙도 같다 : 띄어 쓴 낱말이 모두 품번 · 품명 · 재질 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 )
      - 행 클릭 · Enter( 결과 하나 또는 가리킨 줄 ) → onPick( 줄 ) 후 닫힘 · ↑ ↓ 로 줄 이동
      - pinned ( 11-25 · MES_1125 #12 ) : 먼저 보이는 탭 — 예 : 외주 자재 출고의 「이 작업지시 BOM」( 단계 들여쓰기 · 자재 · 반제품 · 제품 모두 · 확인용 · 눌러서 고를 수도 )
      - multiple ( 11-27 · 수주 [품목 여러 개] ) : 찾기 목록에서 체크해 여러 개 → [선택한 n개 추가] = onPickMany( 줄 목록 · 고른 순서 )
          검색어를 바꿔도 체크는 남는다 ( 여러 번 찾아 모아서 한 번에 ) · 줄 누르기 · Enter = 체크 토글
-         오른쪽 = 선택한 품목 ( 고른 순서 · 품번 · 품명 · 규격 · ✕ 로 빼기 ) — 지금 목록에 안 보이는 것도 여기 남는다 -->
+         오른쪽 = 선택한 품목 ( 고른 순서 · 품번 · 품명 · 재질 · 규격 · ✕ 로 빼기 ) — 지금 목록에 안 보이는 것도 여기 남는다 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div v-if="pinnedRows.length" class="flex gap-1 border-b mb-2">
@@ -16,11 +16,11 @@
 
         <!-- 먼저 보이는 탭 ( 이 작업지시 BOM 등 ) -->
         <div v-if="tab === 'pinned'" class="border rounded overflow-auto h-[60vh]">
-            <table class="w-full min-w-[820px] table-fixed text-xs">
-                <colgroup><col v-if="multi" class="w-9"><col class="w-20"><col class="w-56"><col><col class="w-32"><col class="w-24"><col class="w-14"><col class="w-36"></colgroup>
+            <table class="w-full min-w-[920px] table-fixed text-xs">
+                <colgroup><col v-if="multi" class="w-9"><col class="w-20"><col class="w-56"><col><col class="w-28"><col class="w-32"><col class="w-24"><col class="w-14"><col class="w-36"></colgroup>
                 <thead class="bg-gray-50 text-gray-500 sticky top-0">
                     <tr><th v-if="multi" class="px-2 py-1.5"><input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="allChecked" :indeterminate="checked.size > 0 && !allChecked" :disabled="!pickableRows.length" title="고를 수 있는 줄 모두" @change="toggleAll" /></th>
-                        <th class="px-2 py-1.5">구분</th><th class="px-2 py-1.5 text-left">품번</th><th class="px-2 py-1.5 text-left">품명</th><th class="px-2 py-1.5 text-left">규격</th>
+                        <th class="px-2 py-1.5">구분</th><th class="px-2 py-1.5 text-left">품번</th><th class="px-2 py-1.5 text-left">품명</th><th class="px-2 py-1.5 text-left">재질</th><th class="px-2 py-1.5 text-left">규격</th>
                         <th class="px-2 py-1.5 text-right">소요</th><th class="px-2 py-1.5">단위</th><th class="px-2 py-1.5 text-left">비고</th></tr>
                 </thead>
                 <tbody>
@@ -33,8 +33,9 @@
                             <span v-if="m.depth > 1" class="text-gray-300 mr-1">└</span>{{ m.item_code }}
                         </td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_name">{{ m.item_name }}</td>
+                        <td class="px-2 py-1.5 truncate" :title="m.material ?? ''">{{ m.material }}</td>
                         <td class="px-2 py-1.5 truncate" :title="m.spec ?? ''">{{ m.spec }}</td>
-                        <td class="px-2 py-1.5 text-right tabular-nums">{{ m.yield_qty ? `1개로 ${fmtNum(m.yield_qty)}` : fmtNum(m.qty_per) }}</td>
+                        <td class="px-2 py-1.5 text-right tabular-nums">{{ perText({ qty: m.qty_per, yield_qty: m.yield_qty || null }) }}</td>
                         <td class="px-2 py-1.5 text-center text-gray-500">{{ m.spec_unit }}</td>
                         <td class="px-2 py-1.5 truncate">
                             <span v-if="m.on_op" class="mr-1 px-1 rounded bg-blue-50 text-blue-700">이 공정</span>
@@ -64,8 +65,8 @@
                         <th v-if="showType" class="px-2 py-1.5">구분</th>
                         <th class="px-2 py-1.5 text-left">품번</th>
                         <th class="px-2 py-1.5 text-left">품명</th>
-                        <th class="px-2 py-1.5 text-left">규격</th>
                         <th class="px-2 py-1.5 text-left">재질</th>
+                        <th class="px-2 py-1.5 text-left">규격</th>
                         <th class="px-2 py-1.5">단위</th>
                     </tr>
                 </thead>
@@ -82,8 +83,8 @@
                         </td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_code">{{ m.item_code }}</td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_name">{{ m.item_name }}</td>
-                        <td class="px-2 py-1.5 truncate" :title="m.spec ?? ''">{{ m.spec }}</td>
                         <td class="px-2 py-1.5 truncate" :title="m.material ?? ''">{{ m.material }}</td>
+                        <td class="px-2 py-1.5 truncate" :title="m.spec ?? ''">{{ m.spec }}</td>
                         <td class="px-2 py-1.5 text-center text-gray-500">{{ m.spec_unit }}</td>
                     </tr>
                 </tbody>
@@ -103,8 +104,8 @@
                 <div v-for="(m, k) in pickedList" :key="m.item_idx" class="group flex items-start gap-2 px-2.5 py-1.5 border-b border-gray-100 text-xs hover:bg-gray-50">
                     <span class="w-4 shrink-0 text-right text-gray-400 tabular-nums">{{ k + 1 }}</span>
                     <div class="flex-1 min-w-0">
-                        <div class="truncate font-medium text-gray-800" :title="m.item_code">{{ m.item_code }}</div>
-                        <div class="truncate text-gray-500" :title="[m.item_name, m.spec].filter(Boolean).join(' · ')">{{ m.item_name }}<template v-if="m.spec"> · {{ m.spec }}</template></div>
+                        <div class="truncate font-medium text-gray-800" :title="itemLabel(m)"><ItemName :item="m" /></div>
+                        <div v-if="m.material || m.spec" class="truncate text-gray-500" :title="[m.material, m.spec].filter(Boolean).join(' · ')">{{ [m.material, m.spec].filter(Boolean).join(' · ') }}</div>
                     </div>
                     <button type="button" class="shrink-0 px-0.5 text-gray-300 group-hover:text-gray-500 hover:!text-red-500" title="빼기" @click="togglePicked(m)">✕</button>
                 </div>
@@ -127,7 +128,9 @@ import { route } from 'ziggy-js';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
-import { specKey, fmtNum } from '@core/Utils/format';
+import ItemName from '@core/Components/Common/ItemName.vue';
+import { specKey, itemLabel } from '@core/Utils/format';
+import { perText } from '@core/Utils/materialNeed';
 
 const props = defineProps({
     value:    { type: [Number, String], default: '' },   // 지금 고른 품목 ( 굵게 )
@@ -175,7 +178,7 @@ const PAGE = 30;
 
 const q       = ref(props.initialQ);
 const qField  = ref('');   // 검색 조건 ( '' = 통합 )
-const KEYWORD_FIELDS = [{ value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'spec', label: '규격' }];
+const KEYWORD_FIELDS = [{ value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'material', label: '재질' }, { value: 'spec', label: '규격' }];
 const active  = ref(-1);
 const rows    = ref([]);
 const hasMore = ref(false);
@@ -192,7 +195,7 @@ const matched = computed(() => {
     return props.options.filter(m => {
         if (ex.has(Number(m.item_idx))) return false;
         const f   = qField.value;
-        const hay = (f ? String(m[f] ?? '') : `${m.item_code} ${m.item_name} ${m.spec ?? ''}`).toUpperCase();
+        const hay = (f ? String(m[f] ?? '') : `${m.item_code} ${m.item_name} ${m.material ?? ''} ${m.spec ?? ''}`).toUpperCase();
         const key = !f || f === 'spec' ? specKey(m.spec) : '';
         return words.every(w => hay.includes(w) || key.includes(specKey(w)));
     });

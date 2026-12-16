@@ -49,6 +49,7 @@ import { showAlert } from '@core/Utils/message';
 import { quickMaterial } from '@core/Components/Config/quickMaterial';
 import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     initial: { type: Object,   default: () => ({}) },   // { item_code, item_name, spec } — 찾던 글
@@ -83,7 +84,7 @@ async function save() {
         const data = await quickMaterial({ ...form, spec: form.spec.trim() || null });
         if (data.cancelled) return;
         if (data.found && !data.reactivated) {
-            await showAlert('새 자재 등록', `같은 품번 · 규격의 자재가 이미 있어 그 자재를 고릅니다.\n${data.item.item_name} [${data.item.item_code}]${data.item.spec ? ' · ' + data.item.spec : ''}`, 'info');
+            await showAlert('새 자재 등록', `같은 품번 · 규격의 자재가 이미 있어 그 자재를 고릅니다.\n${itemLabel(data.item)}${data.item.spec ? ' · ' + data.item.spec : ''}`, 'info');
         }
         props.onDone?.(data.item, data.found);
         emit('close');

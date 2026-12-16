@@ -313,7 +313,7 @@
                         <div class="w-full grid grid-cols-2 gap-3 text-sm">
                             <div><label class="block text-gray-500 font-medium mb-1">품목 ( 목록 모드 · 대분류 배지 )</label><ItemPicker v-model="ch.item" :options="DEMO_ITEMS" show-type /></div>
                             <div><label class="block text-gray-500 font-medium mb-1">공정</label><ProcessPicker v-model="ch.process" :processes="DEMO_PROCESSES" /></div>
-                            <p class="col-span-2 text-xs text-gray-400">찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 ) · 실제 화면은 서버 모드 <code>:remote="{ types: ['PRODUCT'] }"</code></p>
+                            <p class="col-span-2 text-xs text-gray-400">찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 재질 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 ) · 실제 화면은 서버 모드 <code>:remote="{ types: ['PRODUCT'] }"</code></p>
                         </div>
                     </ShowcaseCard>
                     <ShowcaseCard title="MultiSelect ( 여러 개 · 첫 값 = 대표 ) · ListSelect ( 펼친 목록 높이 )" :code="code.multi">
@@ -332,8 +332,8 @@
                             <SpecField v-model="ch.spec2" plain placeholder="예: D6 x 50L" />
                         </div>
                     </ShowcaseCard>
-                    <ShowcaseCard title="SymbolCopy — 규격 라벨 옆 Φ 복사 ( 누르면 클립보드 → 칸에서 Ctrl+V · http 사내 IP 에서도 )" :code="code.symbolCopy">
-                        <FormField label="규격" class="w-72"><template #label-extra><SymbolCopy /></template><BaseInput class="w-full" placeholder="예: Φ10×1000" /></FormField>
+                    <ShowcaseCard title="SymbolInsert — 규격 라벨 옆 Φ 넣기 + 복사 ( 누르면 그 칸의 커서 자리에 · 규격 찾기 칸은 목록도 열림 )" :code="code.symbolCopy">
+                        <FormField label="규격" class="w-72"><template #label-extra><SymbolInsert /></template><BaseInput class="w-full" placeholder="예: Φ10×1000" /></FormField>
                     </ShowcaseCard>
                     <ShowcaseCard title="큰 찾기 창 — 단추에서 바로 열 때 ( ItemSearchModal · PartnerSearchModal · ProcessSearchModal )" :code="code.searchModal">
                         <BaseButton variant="secondary" @click="openItemSearch">품목 찾기</BaseButton>
@@ -446,7 +446,7 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import ExcelImportButton from '@core/Components/Common/ExcelImportButton.vue';
 import GanttTimeline from '@core/Components/Common/GanttTimeline.vue';
 import KeywordField from '@core/Components/Common/KeywordField.vue';
-import SymbolCopy from '@core/Components/Common/SymbolCopy.vue';
+import SymbolInsert from '@core/Components/Common/SymbolInsert.vue';
 import SpecField from '@core/Components/Common/SpecField.vue';
 import PickTable from '@core/Components/Common/PickTable.vue';
 import PickedList from '@core/Components/Common/PickedList.vue';
@@ -715,9 +715,9 @@ const shown = computed(() => rows.value.filter(r => matchKeyword(r, q.value, qFi
 <!-- 라벨 · 기호 바꾸기 -->
 <SpecField v-model="o.cut_spec" label="절단 치수" plain symbol="Φ" />`,
     symbolCopy: `<!-- 라벨 칸 : FormField 의 label-extra 슬롯 / 표 머리 : 글자 옆에 그대로 -->
-<FormField label="규격"><template #label-extra><SymbolCopy /></template><SpecPicker v-model="form.spec" /></FormField>
-<th>규격 <SymbolCopy /></th>
-<SymbolCopy symbol="×" />   <!-- 다른 기호도 -->`,
+<FormField label="규격"><template #label-extra><SymbolInsert /></template><SpecPicker v-model="form.spec" /></FormField>
+<th>규격 <SymbolInsert /></th>   <!-- 넣을 칸에 data-symbol-input -->
+<SymbolInsert symbol="×" />   <!-- 다른 기호도 -->`,
     searchModal: `modalStore.open(ItemSearchModal, {
     modalTitle: '품목 여러 개 추가', remote: { use: 'SALE' }, showType: true, multiple: true,
     onPick: (it) => addLine(it), onPickMany: (list) => list.forEach(addLine),

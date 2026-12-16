@@ -7,7 +7,7 @@
     <div class="mt-3 text-sm flex flex-col" :class="version ? '' : 'min-h-[483px]'">
         <div class="grid grid-cols-3 gap-x-4 gap-y-3">
             <FormField label="품목" class="col-span-2">
-                <p class="h-[30px] flex items-center text-gray-800">{{ item.item_code }} {{ item.item_name }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>
+                <p class="h-[30px] flex items-center text-gray-800">{{ itemLabel(item) }}<span v-if="item.item_spec" class="ml-1 text-gray-400">· {{ item.item_spec }}</span></p>
             </FormField>
             <FormField label="버전 번호" :error="errors.version_no">
                 <BaseInput v-model="form.version_no" class="w-full" maxlength="30" :placeholder="version ? version.version_no : `비우면 ${nextNo}`" />
@@ -40,6 +40,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { showAlert } from '@core/Utils/message';
+import { itemLabel } from '@core/Utils/format';
 
 const props = defineProps({
     item:    { type: Object,   required: true },    // { item_idx, item_code, item_name, item_spec }

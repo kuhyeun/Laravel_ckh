@@ -26,77 +26,81 @@
         <div class="flex-1 min-h-0 overflow-y-auto pr-1">
         <!-- 기본 -->
         <div v-show="tab === 'basic'" class="pt-4 space-y-4">
-            <div class="grid grid-cols-4 gap-x-4 gap-y-3">
+            <!-- 칸 너비 고정 · 왼쪽 정렬 ( 12-16 ) — 세 줄이 같은 세로선 : [ 품목 순번 | 사용처 ] = 품목 = 라우팅 / LOT = 지시 수량 = LOT 규칙 / 상태 = 실적 기본 수량 = BOM -->
+            <div class="space-y-3">
                 <!-- 품목 순번 · 사용처 · LOT · 상태는 수정 창에서만 ( 12-16 ) — 등록할 때 사용처는 기본값 「수동」( blankLine ) · 수주 연결이 있으면 저장할 때 「수주」 -->
-                <template v-if="isEdit">
-                <div>
-                    <label class="lbl">품목 순번</label>
-                    <p class="h-[30px] flex items-center text-gray-700">{{ line.wo_no || '저장할 때 매깁니다' }}</p>
-                </div>
-                <div>
-                    <label class="lbl">사용처</label>
-                    <div v-if="line.sources.length" class="h-[30px] flex items-center"><span class="text-blue-700 font-semibold">수주</span><span class="ml-1 text-xs text-gray-400">( 수주 연결이 있음 )</span></div>
-                    <div v-else class="h-[30px] flex items-center gap-3">
-                        <label v-for="s in [{ v: 'MANUAL', l: '수동' }, { v: 'STOCK', l: '재고' }]" :key="s.v" class="inline-flex items-center gap-1" :class="!structEditable ? 'opacity-60' : 'cursor-pointer'">
-                            <input type="radio" class="accent-blue-600" :value="s.v" v-model="line.source" :disabled="!structEditable" /> {{ s.l }}
-                        </label>
+                <div v-if="isEdit" class="flex flex-wrap items-start gap-x-4 gap-y-3">
+                    <div class="w-[216px]">
+                        <label class="lbl">품목 순번</label>
+                        <p class="h-[30px] flex items-center text-gray-700">{{ line.wo_no || '저장할 때 매깁니다' }}</p>
+                    </div>
+                    <div class="w-[216px]">
+                        <label class="lbl">사용처</label>
+                        <div v-if="line.sources.length" class="h-[30px] flex items-center"><span class="text-blue-700 font-semibold">수주</span><span class="ml-1 text-xs text-gray-400">( 수주 연결이 있음 )</span></div>
+                        <div v-else class="h-[30px] flex items-center gap-3">
+                            <label v-for="s in [{ v: 'MANUAL', l: '수동' }, { v: 'STOCK', l: '재고' }]" :key="s.v" class="inline-flex items-center gap-1" :class="!structEditable ? 'opacity-60' : 'cursor-pointer'">
+                                <input type="radio" class="accent-blue-600" :value="s.v" v-model="line.source" :disabled="!structEditable" /> {{ s.l }}
+                            </label>
+                        </div>
+                    </div>
+                    <div class="w-44">
+                        <label class="lbl">LOT</label>
+                        <p class="h-[30px] flex items-center text-gray-700 whitespace-nowrap">{{ line.lot_no || ( !ctx.lot.enabled ? 'LOT 미사용' : ctx.lot.run_lot ? '실적마다 발급합니다' : '저장할 때 발급합니다' ) }}</p>
+                    </div>
+                    <div class="w-44">
+                        <label class="lbl">상태</label>
+                        <p class="h-[30px] flex items-center font-semibold" :style="{ color: woStatusColor(line.status) }">{{ woStatusLabel(line.status) }}</p>
                     </div>
                 </div>
-                <div>
-                    <label class="lbl">LOT</label>
-                    <p class="h-[30px] flex items-center text-gray-700">{{ line.lot_no || ( !ctx.lot.enabled ? 'LOT 미사용' : ctx.lot.run_lot ? '실적마다 발급합니다' : '저장할 때 발급합니다' ) }}</p>
-                </div>
-                <div>
-                    <label class="lbl">상태</label>
-                    <p class="h-[30px] flex items-center font-semibold" :style="{ color: woStatusColor(line.status) }">{{ woStatusLabel(line.status) }}</p>
-                </div>
-                </template>
 
-                <div class="col-span-2">
-                    <label class="lbl">품목 <span class="text-red-500">*</span></label>
-                    <ItemPicker v-model="line.item_idx" :remote="{ types: ['PRODUCT'] }" size="md" :disabled="!structEditable || !!line.rework" :current="line.savedItem ? { item_name: line.savedItem } : null"
-                        @select="row => { if (row) line.savedItem = withSpec(`${row.item_code} ${row.item_name}`, row.spec); }" @update:model-value="onItemChange" />
-                    <p v-if="errors.item_idx" class="err">{{ errors.item_idx[0] }}</p>
-                    <!-- 출처 생산계획 ( 계획에서 만든 지시 ) -->
-                    <p v-if="line.plan_no" class="mt-0.5 text-[11px] text-blue-700"><span class="shrink-0 whitespace-nowrap px-1 rounded bg-blue-50">계획</span> {{ line.plan_no }}</p>
-                    <p v-if="errors.production_plan_idx" class="err">{{ errors.production_plan_idx[0] }}</p>
-                </div>
-                <div>
-                    <label class="lbl">지시 수량 <span class="text-red-500">*</span></label>
-                    <BaseInput v-model="line.target_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
-                    <p v-if="errors.target_qty" class="err">{{ errors.target_qty[0] }}</p>
-                </div>
-                <!-- 실적 기본 수량 ( 12-08 ) : 실적 등록 창의 양품 수량에 미리 넣을 값 — 진행 중에도 바꿀 수 있다 -->
-                <div>
-                    <label class="lbl">실적 기본 수량</label>
-                    <BaseSelect v-model="line.run_qty_mode" :options="runQtyOptions" class="w-full" :disabled="!runEditable"
-                        title="공정 실적을 등록할 때( 공정흐름표 바코드 · 실적 등록 버튼 ) 양품 수량에 미리 들어갈 값입니다. 지시 수량 전체 = 아직 실적을 넣지 않은 남은 수량" />
-                    <p v-if="errors.run_qty_mode" class="err">{{ errors.run_qty_mode[0] }}</p>
-                </div>
-                <div v-if="SHOW_SCAN_QTY">
-                    <label class="lbl">회당 상승 수량</label>
-                    <BaseInput v-model="line.scan_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
-                    <p v-if="errors.scan_qty" class="err">{{ errors.scan_qty[0] }}</p>
+                <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
+                    <div class="w-[448px]">
+                        <label class="lbl">품목 <span class="text-red-500">*</span></label>
+                        <ItemPicker v-model="line.item_idx" :remote="{ types: ['PRODUCT'] }" size="md" :disabled="!structEditable || !!line.rework" :current="line.savedItem ? { item_name: line.savedItem } : null"
+                            @select="row => { if (row) line.savedItem = withSpec(itemLabel(row), row.spec); }" @update:model-value="onItemChange" />
+                        <p v-if="errors.item_idx" class="err">{{ errors.item_idx[0] }}</p>
+                        <!-- 출처 생산계획 ( 계획에서 만든 지시 ) -->
+                        <p v-if="line.plan_no" class="mt-0.5 text-[11px] text-blue-700"><span class="shrink-0 whitespace-nowrap px-1 rounded bg-blue-50">계획</span> {{ line.plan_no }}</p>
+                        <p v-if="errors.production_plan_idx" class="err">{{ errors.production_plan_idx[0] }}</p>
+                    </div>
+                    <div class="w-44">
+                        <label class="lbl">지시 수량 <span class="text-red-500">*</span></label>
+                        <BaseInput v-model="line.target_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
+                        <p v-if="errors.target_qty" class="err">{{ errors.target_qty[0] }}</p>
+                    </div>
+                    <!-- 실적 기본 수량 ( 12-08 ) : 실적 등록 창의 양품 수량에 미리 넣을 값 — 진행 중에도 바꿀 수 있다 -->
+                    <div class="w-44">
+                        <label class="lbl">실적 기본 수량</label>
+                        <BaseSelect v-model="line.run_qty_mode" :options="runQtyOptions" class="w-full" :disabled="!runEditable"
+                            title="공정 실적을 등록할 때( 공정흐름표 바코드 · 실적 등록 버튼 ) 양품 수량에 미리 들어갈 값입니다. 지시 수량 전체 = 아직 실적을 넣지 않은 남은 수량" />
+                        <p v-if="errors.run_qty_mode" class="err">{{ errors.run_qty_mode[0] }}</p>
+                    </div>
+                    <div v-if="SHOW_SCAN_QTY" class="w-44">
+                        <label class="lbl">회당 상승 수량</label>
+                        <BaseInput v-model="line.scan_qty" type="number" min="0" class="w-full text-right" :disabled="!structEditable" />
+                        <p v-if="errors.scan_qty" class="err">{{ errors.scan_qty[0] }}</p>
+                    </div>
                 </div>
 
-                <div class="col-span-2">
-                    <label class="lbl">라우팅</label>
-                    <BaseSelect v-model="line.routing_idx" :options="routingOptions" class="w-full" :disabled="!structEditable" @update:modelValue="onRoutingChange" />
-                </div>
-                <div class="col-span-2">
-                    <label class="lbl">LOT 규칙</label>
-                    <BaseSelect v-if="ctx.lot.rules.length > 1" v-model="line.lot_rule_idx" :options="ruleOptions" class="w-full" :disabled="!structEditable" />
-                    <p v-else class="h-[30px] flex items-center text-gray-700">{{ ctx.lot.rules[0]?.lot_rule_name ?? '—' }}</p>
-                    <p v-if="errors.lot_rule_idx" class="err">{{ errors.lot_rule_idx[0] }}</p>
-                </div>
-
-                <div class="col-span-4">
-                    <label class="lbl">BOM</label>
-                    <p class="text-gray-700">
-                        <span v-if="!line.item_idx" class="text-gray-400">품목을 고르면 사용 중 BOM 을 보여 줍니다</span>
-                        <template v-else-if="bomInfo">{{ bomInfo }}</template>
-                        <span v-else class="text-amber-700">사용 중 BOM 이 없습니다 — 자재 없는 지시로 저장됩니다</span>
-                    </p>
+                <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
+                    <div class="w-[448px]">
+                        <label class="lbl">라우팅</label>
+                        <BaseSelect v-model="line.routing_idx" :options="routingOptions" class="w-full" :disabled="!structEditable" @update:modelValue="onRoutingChange" />
+                    </div>
+                    <div class="w-44">
+                        <label class="lbl">LOT 규칙</label>
+                        <BaseSelect v-if="ctx.lot.rules.length > 1" v-model="line.lot_rule_idx" :options="ruleOptions" class="w-full" :disabled="!structEditable" />
+                        <p v-else class="h-[30px] flex items-center text-gray-700">{{ ctx.lot.rules[0]?.lot_rule_name ?? '—' }}</p>
+                        <p v-if="errors.lot_rule_idx" class="err">{{ errors.lot_rule_idx[0] }}</p>
+                    </div>
+                    <div class="flex-1 min-w-44">
+                        <label class="lbl">BOM</label>
+                        <p class="min-h-[30px] flex items-center text-gray-700">
+                            <span v-if="!line.item_idx" class="text-gray-400">품목을 고르면 사용 중 BOM 을 보여 줍니다</span>
+                            <template v-else-if="bomInfo">{{ bomInfo }}</template>
+                            <span v-else class="text-amber-700">사용 중 BOM 이 없습니다 — 자재 없는 지시로 저장됩니다</span>
+                        </p>
+                    </div>
                 </div>
             </div>
 
@@ -193,13 +197,13 @@
             <div class="border rounded">
                 <table class="w-full text-xs">
                     <thead class="bg-gray-50 text-gray-500">
-                        <tr><th class="px-2 py-1.5 text-left">자재</th><th class="px-2 py-1.5 text-right">개당 / 생산 가능</th><th class="px-2 py-1.5 text-right">소요 ( 지시 {{ fmt(line.target_qty) }} )</th><th v-if="SHOW_OP" class="px-2 py-1.5 text-left">투입 공정</th><th class="px-2 py-1.5 text-right">현재고</th><template v-if="showIssued"><th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">사용</th><th class="px-2 py-1.5 text-right">보유</th></template></tr>
+                        <tr><th class="px-2 py-1.5 text-left">자재</th><th class="px-2 py-1.5 text-right">소요 기준</th><th class="px-2 py-1.5 text-right">소요 ( 지시 {{ fmt(line.target_qty) }} )</th><th v-if="SHOW_OP" class="px-2 py-1.5 text-left">투입 공정</th><th class="px-2 py-1.5 text-right">현재고</th><template v-if="showIssued"><th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">사용</th><th class="px-2 py-1.5 text-right">보유</th></template></tr>
                     </thead>
                     <tbody>
                         <tr v-if="!materials.length"><td :colspan="(showIssued ? 8 : 5) - (SHOW_OP ? 0 : 1)" class="px-2 py-4 text-center text-gray-400">자재가 없습니다 ( 사용 중 BOM 없음 )</td></tr>
                         <template v-for="m in materials" :key="m.child_item_idx + '-' + m.qty_per + (m.is_extra ? '-x' : '')">
                         <tr class="border-t">
-                            <td class="px-2 py-1"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700" title="BOM 에 없는 자재 — 자재출고 창에서 추가했습니다 ( 소요 없음 )">BOM 외</span>{{ m.item_code }} {{ m.item_name }}</td>
+                            <td class="px-2 py-1"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700" title="BOM 에 없는 자재 — 자재출고 창에서 추가했습니다 ( 소요 없음 )">BOM 외</span>{{ itemLabel(m) }}</td>
                             <td class="px-2 py-1 text-right">{{ m.is_extra ? '-' : perLabel(m) }}</td>
                             <td class="px-2 py-1 text-right font-semibold">{{ m.is_extra ? '-' : `${fmt(need(m))} ${m.spec_unit ?? ''}` }}</td>
                             <td v-if="SHOW_OP" class="px-2 py-1">{{ m.is_extra ? '' : inputOpLabel(m) }}</td>
@@ -212,7 +216,7 @@
                         </tr>
                         <!-- 대체 자재 : 주 자재 대신 · 섞어서 출고할 수 있다 ( 자기 소요 · 투입 공정은 주 자재와 같음 · 자동 채움 안 함 ) -->
                         <tr v-for="sub in (m.substitutes ?? [])" :key="'s' + m.child_item_idx + '-' + sub.child_item_idx" class="text-gray-500">
-                            <td class="px-2 py-1 pl-5"><span class="text-gray-300">└</span> <span class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-gray-100">대체</span> {{ sub.item_code }} {{ sub.item_name }}</td>
+                            <td class="px-2 py-1 pl-5"><span class="text-gray-300">└</span> <span class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-gray-100">대체</span> {{ itemLabel(sub) }}</td>
                             <td class="px-2 py-1 text-right">{{ perLabel(sub) }}</td>
                             <td class="px-2 py-1 text-right">{{ fmt(need(sub)) }} {{ sub.spec_unit }}</td>
                             <td v-if="SHOW_OP" class="px-2 py-1 text-gray-400">주 자재와 같음</td>
@@ -263,8 +267,8 @@ import { blankOp, blankCrew, toOps, applyItemDefaults, applyOrderRouting } from 
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import ProcessPicker from '@core/Components/Common/ProcessPicker.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
-import { withSpec, fmtNum } from '@core/Utils/format';
-import { needOf } from '@core/Utils/materialNeed';
+import { withSpec, fmtNum, itemLabel } from '@core/Utils/format';
+import { needOf, perText } from '@core/Utils/materialNeed';
 
 const props = defineProps({
     line:     { type: Object,  required: true },   // 부모의 줄 객체 ( workOrderLine.blankLine )
@@ -340,7 +344,7 @@ const routingOptions = computed(() => {
     return opts;
 });
 // 빈칸은 이 기능 전에 만든 지시( 값 없음 )일 때만
-const runQtyOptions  = computed(() => [...(props.line.run_qty_mode ? [] : [{ value: '', label: '빈칸 ( 직접 입력 )' }]), { value: 'ALL', label: '지시 수량 전체' }, { value: 'ONE', label: '1개' }]);
+const runQtyOptions  = computed(() => [...(props.line.run_qty_mode ? [] : [{ value: '', label: '빈칸 ( 직접 입력 )' }]), { value: 'ALL', label: '지시 수량 전체' }, { value: 'ONE', label: '1개씩' }]);
 const ruleOptions    = computed(() => props.ctx.lot.rules.map(r => ({ value: r.lot_rule_idx, label: `${r.lot_rule_name} ( ${r.rule_type === 'PRODUCE_END' ? '종료일' : '생산일'} )` })));
 
 const procOf = (o) => props.ctx.processes.find(p => Number(p.process_idx) === Number(o.process_idx));
@@ -362,7 +366,7 @@ const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v)
 const fmt = (v) => fmtNum(num(v));   // 빈 칸 · 글자는 0 ( 입력 칸용 ) — 모양은 공용 fmtNum
 // 자재 소요 : 개당 × 지시 수량 / 생산 가능 수량( 자재 1개로 제품 N개 · 11-12 )이면 올림( 지시 수량 ÷ N ) — 서버 MaterialNeed 와 같은 규칙
 const need     = (m) => needOf(props.line.target_qty, m.qty_per, m.yield_qty);
-const perLabel = (m) => m.yield_qty ? `1개로 ${fmtNum(num(m.yield_qty))}개` : fmt(m.qty_per);
+const perLabel = (m) => perText({ qty: m.qty_per, yield_qty: m.yield_qty || null }, m.spec_unit);
 
 // ---- 자재 ( 새로 고른 품목이면 BOM 미리보기, 아니면 저장된 사본 ) ----
 const materials = computed(() => props.line.bom ? props.line.bom.lines.map(l => ({ ...l })) : props.line.savedMaterials);

@@ -72,7 +72,7 @@ class LabelService {
         return $lots->map(fn (Lot $lot) => [
             'id'           => $lot->lot_idx,
             'barcode_no'   => $lot->lot_no,
-            'item_label'   => trim("{$lot->item?->item_code} {$lot->item?->item_name}"),
+            'item_label'   => \MesCore\Support\ItemLabel::of($lot->item),
             'spec'         => $lot->item?->spec,
             'sub_label'    => implode(' · ', array_filter([$lot->external_lot_no ? "공급처 LOT {$lot->external_lot_no}" : null, $lot->heat_no ? "Heat {$lot->heat_no}" : null])) ?: null,
             'qty'          => $qtyBy[$lot->lot_idx],
