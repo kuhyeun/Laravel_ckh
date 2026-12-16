@@ -2,7 +2,7 @@
      item : item_code · item_name 이 있는 줄 · 글자만 필요하면( title · 그리드 · 문장 ) Utils/format.js itemLabel()
      <ItemName :item="l" class="font-medium" /> -->
 <template>
-    <span>{{ parts.main }}<span v-if="parts.sub" class="font-normal text-gray-400"> [{{ parts.sub }}]</span></span>
+    <span>{{ parts.main }}<span v-if="parts.sub" class="font-normal text-gray-500"> [{{ parts.sub }}]</span></span>
 </template>
 
 <script setup>

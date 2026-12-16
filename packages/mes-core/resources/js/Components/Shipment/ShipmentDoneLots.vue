@@ -11,7 +11,7 @@
         <div class="flex-1 min-w-0 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
                 <span class="text-sm font-semibold text-gray-600">생산완료 품목 · <span class="text-xs text-gray-400">{{ rows.length.toLocaleString() }} LOT</span>
-                    <span class="ml-2 text-xs font-normal text-gray-400">체크한 LOT 을 [선택 품목 출하] 로 출하 등록 창에 담습니다 · 출하 가능이 0 인 LOT 은 담지 않습니다</span>
+                    <span class="ml-2 text-xs font-normal text-gray-400">체크한 LOT 를 [선택 품목 출하] 로 출하 등록 창에 담습니다 · 출하 가능이 0 인 LOT 는 담지 않습니다</span>
                 </span>
                 <div class="flex items-center gap-1.5">
                     <GridSettingButton :grid="grid" />
@@ -20,7 +20,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="grid" :loading="loading" setting-key="doneLots" class="flex-1" :data="rows" :columns="columns" :options="{ rowHeaders: 'checkbox' }"
-                    empty-text="조건에 맞는 생산완료 LOT 이 없습니다." @select="onSelect" />
+                    empty-text="조건에 맞는 생산완료 LOT 가 없습니다." @select="onSelect" />
             </div>
         </div>
     </div>

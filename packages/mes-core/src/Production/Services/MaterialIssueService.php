@@ -187,7 +187,7 @@ class MaterialIssueService {
         $usable  = array_values(array_filter($groups, fn ($g) => !$g['excluded']));
         $default = $usable ? $usable[0] : null;
         if ($usesSpec && !$usable) {
-            $warnings['W_NOLOT'] = $groups ? '물림 · 절단을 빼면 쓸 수 있는 LOT 이 없습니다. 더 긴 규격을 입고해야 합니다.' : '출고할 수 있는 재고가 없습니다.';
+            $warnings['W_NOLOT'] = $groups ? '물림 · 절단을 빼면 쓸 수 있는 LOT 가 없습니다. 더 긴 규격을 입고해야 합니다.' : '출고할 수 있는 재고가 없습니다.';
         }
         $result = $default['value'] ?? ($usesSpec ? null : $this->evaluate($def, $tree, $vars, false)['value']);
         if ($default) {
@@ -199,7 +199,7 @@ class MaterialIssueService {
             $warnings['W_OVER'] = '재고가 부족합니다. ( 부족 ' . $this->num($remain - ($default['stock'] ?? 0)) . ' )';
         }
 
-        // 채움 : 자동이면 기본 묶음의 LOT 을 선입선출로 위에서부터 ( 남은 소요 = 계산 − 이미 출고 — §17-4 )
+        // 채움 : 자동이면 기본 묶음의 LOT 를 선입선출로 위에서부터 ( 남은 소요 = 계산 − 이미 출고 — §17-4 )
         $mode = (string) ($this->policy->get('material.consume_mode', ['item' => $m->child_item_idx]) ?? 'AUTO');
         $need = $needOverride ?? max(0, ($result ?? 0) - $issued);
         if ($autoFill && $mode === 'AUTO' && $default) {
@@ -308,7 +308,7 @@ class MaterialIssueService {
 
     /**
      * 자재출고 창에서 찍은 번호 → 그 LOT · 품목. 지시에 없는 자재면 BOM 외 줄로 더한다 ( 수량은 화면이 찍을 때마다 1 씩 )
-     *   번호 = 라벨의 바코드 번호( = LOT 번호 ) · 폐기된 라벨 / 모르는 번호 / 낼 재고가 없는 LOT 은 422
+     *   번호 = 라벨의 바코드 번호( = LOT 번호 ) · 폐기된 라벨 / 모르는 번호 / 낼 재고가 없는 LOT 는 422
      * @return array{lot_idx:int, lot_no:string, item_idx:int, item_code:?string, item_name:?string, added:bool}
      */
     public function scan(WorkOrder $wo, string $barcodeNo, ?string $reason = null): array {
@@ -325,9 +325,9 @@ class MaterialIssueService {
         }
         $lot = ($r['status'] === 'OK' && !empty($r['lot_idx'])) ? Lot::with('item:item_idx,item_code,item_name')->find($r['lot_idx']) : null;
         if (!$lot) {
-            $fail("{$barcodeNo} : 자재 LOT 을 찾을 수 없는 번호입니다.");
+            $fail("{$barcodeNo} : 자재 LOT 를 찾을 수 없는 번호입니다.");
         }
-        // 낼 수 있는 재고 ( 후보 LOT 과 같은 조건 — 잔고 > 0 · 사용 중 창고 · 재고에 잡힌 LOT )
+        // 낼 수 있는 재고 ( 후보 LOT 와 같은 조건 — 잔고 > 0 · 사용 중 창고 · 재고에 잡힌 LOT )
         $stocked = $lot->in_at !== null && DB::table('stock_balance as b')->join('warehouse as w', 'w.warehouse_idx', '=', 'b.warehouse_idx')
             ->where('b.lot_idx', $lot->lot_idx)->where('b.qty', '>', 0)->where('w.is_use', 'Y')->exists();
         if (!$stocked) {
@@ -546,7 +546,7 @@ class MaterialIssueService {
             $lastWh["{$l->item_idx}:{$l->lot_idx}"] = $l->warehouse_idx;   // 뒤의 것이 덮는다 = 마지막
         }
 
-        // 반납 수량 계산 ( 11-18 ) : 품목마다 남은 수량 → 늦게 낸 LOT 부터 나눠 담는다 ( 먼저 낸 LOT 을 먼저 썼다고 본다 )
+        // 반납 수량 계산 ( 11-18 ) : 품목마다 남은 수량 → 늦게 낸 LOT 부터 나눠 담는다 ( 먼저 낸 LOT 를 먼저 썼다고 본다 )
         $calc    = $this->returnSuggest($wo);
         $suggest = [];
         foreach ($rows->groupBy('item_idx') as $itemIdx => $lots) {
@@ -677,7 +677,7 @@ class MaterialIssueService {
                 // 보유에서 먼저, 모자라면 사용에서 ( 투입 공정이 시작되면 보유를 모두 사용으로 돌리므로 — 실제로는 덜 썼다 )
                 $fromHeld     = min($qty, (float) $stock->qty);
                 $fromConsumed = $qty - $fromHeld;
-                // 반납을 붙일 자재 줄 = 그 LOT 을 낸 출고 줄의 자재 줄 ( 같은 자재가 두 공정에 들어가면 줄마다 남은 소요가 따로라서 — 코드 검사 B-2 )
+                // 반납을 붙일 자재 줄 = 그 LOT 를 낸 출고 줄의 자재 줄 ( 같은 자재가 두 공정에 들어가면 줄마다 남은 소요가 따로라서 — 코드 검사 B-2 )
                 //   출고 줄에 자재 줄이 없을 때만 그 품목의 첫 줄
                 $issuedFor    = StockTxnLine::where('work_order_idx', $wo->work_order_idx)->where('item_idx', $l['item_idx'])->where('lot_idx', $l['lot_idx'])
                     ->where('line_status', 'DONE')->whereNotNull('work_order_material_idx')
@@ -821,7 +821,7 @@ class MaterialIssueService {
                 }
                 $qty = (float) $l['qty'];
 
-                // 잔재 LOT : 원 LOT 번호 + -R순번 ( LOT 을 안 쓰면 LOT 없이 )
+                // 잔재 LOT : 원 LOT 번호 + -R순번 ( LOT 를 안 쓰면 LOT 없이 )
                 $lot = null;
                 if ($lotOn) {
                     $base = ($src->lot_no ?: $wo->wo_no) . '-R';
@@ -867,7 +867,7 @@ class MaterialIssueService {
         return [$txn, array_values($warnings)];
     }
 
-    // 잔재 입고 취소 — 줄 단위 역분개 ( 그 잔재가 창고에 그대로 남아 있을 때만 · LOT 은 재고 0 으로 남는다 )
+    // 잔재 입고 취소 — 줄 단위 역분개 ( 그 잔재가 창고에 그대로 남아 있을 때만 · LOT 는 재고 0 으로 남는다 )
     public function leftoverCancel(WorkOrder $wo, array $lineIdxs): int {
         return DB::transaction(function () use ($wo, $lineIdxs) {
             WorkOrder::whereKey($wo->work_order_idx)->lockForUpdate()->first();

@@ -24,7 +24,7 @@
                         <template v-if="line.lots.length">
                             <span v-for="(l, i) in line.lots" :key="i" class="mr-3">{{ l.lot_no || '( LOT 미사용 )' }} <span class="text-xs text-gray-400">{{ l.warehouse_name }}</span></span>
                         </template>
-                        <span v-else class="text-gray-400">지정한 LOT 이 없습니다</span>
+                        <span v-else class="text-gray-400">지정한 LOT 가 없습니다</span>
                     </p>
                 </div>
             </div>

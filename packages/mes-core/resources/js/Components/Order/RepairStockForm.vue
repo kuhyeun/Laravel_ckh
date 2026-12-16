@@ -1,5 +1,5 @@
 <!-- 현물 입고 ( 12-09 · 현물수정 재설계 2단계 ) — 모달 본체 · 규칙은 RepairStockService
-     - 생산완료품 : 창고에 있는 제품 재고( LOT · 창고 )를 골라 → 그 수량만큼 빼고 현물품( 품번-RP )으로 넣는다 · 현물 LOT 은 원래 LOT 을 부모로
+     - 생산완료품 : 창고에 있는 제품 재고( LOT · 창고 )를 골라 → 그 수량만큼 빼고 현물품( 품번-RP )으로 넣는다 · 현물 LOT 는 원래 LOT 를 부모로
      - 출하품 : 돌아온 물건 — 품목 · 수량 · 받을 창고만 넣어 현물품으로 입고 ( 원래 출하와 잇지 않는다 )
        고객사 · 품목 · [출하품 보기]( 12-11 · 큰 창 RepairShippedPickModal ) : 출하 완료된 줄 참고 — 고르면 품목 · 고객사만 채운다
      - 공정 중은 여기서 하지 않는다 ( 12-15 · 2차 — 공정실적 작업지시 창 [현물 전환]으로만 )
@@ -255,7 +255,7 @@ const resultText = computed(() => {
     if (!code) return '현물품( 품번-RP )으로 입고합니다. 그 품목을 처음 현물로 넣으면 현물품을 자동으로 만듭니다.';
     const qty = Number(form.qty) > 0 ? ` ${fmtNum(form.qty)}` : '';
     const base = form.mode === 'STOCK'
-        ? `${code}${qty} 을 재고에서 빼고 → 현물품 ${code}-RP 로 입고합니다. ( 현물 LOT 은 원래 LOT 에 이어집니다 )`
+        ? `${code}${qty} 을 재고에서 빼고 → 현물품 ${code}-RP 로 입고합니다. ( 현물 LOT 는 원래 LOT 에 이어집니다 )`
         : `→ 현물품 ${code}-RP${qty} 을 입고합니다.`;
     if (!orderLine.value) return base;
     const rest = (Number(form.qty) || 0) - linkQty.value;

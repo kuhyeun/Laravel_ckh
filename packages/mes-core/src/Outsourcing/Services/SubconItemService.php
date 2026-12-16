@@ -20,11 +20,11 @@ use MesCore\Stock\Services\StockService;
  * 품목 외주 ( 11-26 ) — 작업지시 없이 품목으로 외주 발주 → 출고 → 입고 ( SubconService 가 작업지시 공정이 없는 출고를 여기로 넘긴다 )
  *
  *   발주 : 발주 구분 ITEM ( 한 발주에 작업지시 외주 공정과 섞지 않는다 ) · 줄 = 받을 품목( 자재 · 제품 ) · 작업 내용 · 수량 · 단가
- *   출고 : 발주 줄에서만 · 보낼 수량 + 자재 LOT 을 재고에서 직접 고른다( BOM 없음 · 안 골라도 된다 )
+ *   출고 : 발주 줄에서만 · 보낼 수량 + 자재 LOT 를 재고에서 직접 고른다( BOM 없음 · 안 골라도 된다 )
  *          → 자재는 출고 시점에 바로 차감 ( 전표 OUT_SUBCON · 줄마다 −수량 ) · 내보낸 LOT = subcon_issue_lot ( MATERIAL )
  *          발주 남은 수량보다 많이 내면 경고만 · 금액 = 수량 × 발주 단가
  *   입고 : 남은 수량( 출고 − 입고 )까지 · 창고 필수 · 외주 검사( quality.subcon_inspection )를 쓰면 검사대기 → 합격분만
- *          합격분 → 받을 품목의 새 LOT ( 그 품목의 LOT 규칙 · 없으면 내보낸 첫 자재 LOT 번호 + -S순번 · parent_lot = 그 자재 LOT ) 으로 재고 입고 ( IN_SUBCON )
+ *          합격분 → 받을 품목의 새 LOT ( 그 품목의 LOT 규칙 · 없으면 내보낸 첫 자재 LOT 번호 + -S순번 · parent_lot = 그 자재 LOT ) 로 재고 입고 ( IN_SUBCON )
  *          불합격은 불량 기록만 ( 재고 없음 )
  *   취소 : 출고 = 입고가 없을 때 · 자재 재고를 되돌린다 / 입고 = 그 LOT · 창고에 받은 만큼 남아 있을 때 · 재고를 되돌린다
  *   공정 실적 · 작업지시 진행률과는 상관없다 ( 재고에만 )
@@ -188,7 +188,7 @@ class SubconItemService {
         return ['lot_idx' => $lot?->lot_idx, 'stock_txn_idx' => (int) $txn->stock_txn_idx];
     }
 
-    // 입고 취소 ( 트랜잭션 안에서 ) — 받은 LOT · 창고에 그만큼 남아 있어야 · LOT 은 재고 0 으로 남는다
+    // 입고 취소 ( 트랜잭션 안에서 ) — 받은 LOT · 창고에 그만큼 남아 있어야 · LOT 는 재고 0 으로 남는다
     public function cancelReceipt(object $rc): void {
         if (!$rc->stock_txn_idx) return;
         $txn = StockTxn::whereKey($rc->stock_txn_idx)->lockForUpdate()->first();

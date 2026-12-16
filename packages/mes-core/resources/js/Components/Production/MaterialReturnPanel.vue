@@ -3,7 +3,7 @@
      - LOT 마다 출고 · 사용 · 보유 · 반납 · 반납 가능 → 처리( 그대로 반납 — 잔재 재입고 · 폐기는 자리만 ) · 수량 · 창고 → [반납]
      - 아래 : 반납 이력 — 체크 → [반납 취소] ( 그 LOT · 창고에 재고가 남아 있을 때 )
      - 잔재 입고 ( 11-12 · 12-14 부터 머리줄 [잔재 입고] 창 — MaterialLeftoverModal ) : 쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 — 원 자재( 출고 LOT ) · 잔재 품목( 검색 · 새 자재 등록 ) · 수량 · 창고 → [잔재 입고]
-       원 자재 수량은 그대로( 통째로 소모 ) · 잔재 수량은 사람이 넣는다( 견주지 않음 ) · 새 LOT 이 원 LOT 의 잔재로 이어진다( LOT 추적 ) · 이력 체크 → [잔재 입고 취소]
+       원 자재 수량은 그대로( 통째로 소모 ) · 잔재 수량은 사람이 넣는다( 견주지 않음 ) · 새 LOT 가 원 LOT 의 잔재로 이어진다( LOT 추적 ) · 이력 체크 → [잔재 입고 취소]
      - [남은 수량 계산] ( 11-18 ) : 지금까지의 실적 × 개당 소요로 쓴 수량을 어림해, 남은 수량을 반납 수량 칸에 넣는다 ( 제안값 — 고칠 수 있다 · 누를 때 실적을 다시 읽는다 )
        늦게 낸 LOT 부터 담는다 · 대체 자재는 주 자재 기준으로 합쳐 본다 · BOM 외 자재는 계산하지 않는다 · 아래에 계산 근거를 보여 준다
      - MaterialIssuePanel 의 [반납] 탭. routes : { returnPlan, returnSave, returnCancel, leftoverSave, leftoverCancel, editDate }
@@ -24,7 +24,9 @@
             <p v-else-if="!lots.length" class="py-6 text-center text-sm text-gray-400">이 지시가 출고한 자재가 없습니다.</p>
             <LineTable v-else :columns="lotColumns" min-width="min-w-[1024px]">
                 <tr v-for="l in lots" :key="l.key" class="align-middle">
-                    <td class="truncate px-2 py-1.5" :title="itemLabel(l)"><ItemName :item="l" /></td>
+                    <td class="truncate px-2 py-1.5" :title="[itemLabel(l), l.item_material, l.item_spec].filter(Boolean).join(' · ')"><ItemName :item="l" />
+                        <span v-if="l.item_material || l.item_spec" class="block truncate text-[11px] text-gray-500">{{ [l.item_material, l.item_spec].filter(Boolean).join(' · ') }}</span>
+                    </td>
                     <td class="truncate px-2 py-1.5" :title="l.lot_no">{{ l.lot_no || '( LOT 미사용 )' }}</td>
                     <td class="text-right px-2 py-1.5">{{ fmtNum(l.issued) }}</td>
                     <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.consumed) }}</td>
@@ -122,21 +124,21 @@
                 </BaseButton>
             </div>
             <div v-show="historyOpen" class="overflow-auto">
-                <table class="w-full min-w-[1024px] table-fixed text-xs">
+                <table class="w-full min-w-[1240px] table-fixed text-xs">
                     <colgroup>
                         <col class="w-8"><col class="w-32"><col class="w-48">
-                        <col><col class="w-32"><col class="w-28">
+                        <col><col class="w-24"><col class="w-32"><col class="w-32"><col class="w-28">
                         <col class="w-28"><col class="w-14"><col class="w-24">
                     </colgroup>
                     <thead class="bg-gray-50 text-gray-500 sticky top-0">
                         <tr>
                             <th class="px-2 py-1.5"></th><th class="text-left px-2 py-1.5">전표</th><th class="text-left px-2 py-1.5">반납일시</th>
-                            <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th>
+                            <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">재질</th><th class="text-left px-2 py-1.5">규격</th><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th>
                             <th class="text-right px-2 py-1.5">수량</th><th class="text-center px-2 py-1.5">상태</th><th class="text-left px-2 py-1.5">등록자</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-if="!history.length"><td colspan="9" class="px-2 py-2 text-center text-gray-400">반납 이력이 없습니다.</td></tr>
+                        <tr v-if="!history.length"><td colspan="11" class="px-2 py-2 text-center text-gray-400">반납 이력이 없습니다.</td></tr>
                         <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100" :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : ''">
                             <td class="text-center px-2 py-1.5"><input v-if="canCancel && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" /></td>
                             <td class="px-2 py-1.5">{{ h.txn_no }}</td>
@@ -146,6 +148,8 @@
                                                 :warning="dateWarning(h, 'return')" :can-edit="canEditDate && h.status === 'DONE'" @saved="onDateSaved" />
                             </td>
                             <td class="truncate px-2 py-1.5" :title="itemLabel(h)">{{ itemLabel(h) }}</td>
+                            <td class="truncate px-2 py-1.5" :title="h.item_material">{{ h.item_material }}</td>
+                            <td class="truncate px-2 py-1.5" :title="h.item_spec">{{ h.item_spec }}</td>
                             <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                             <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                             <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}</td>

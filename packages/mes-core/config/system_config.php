@@ -68,9 +68,9 @@ return [
         'production_plan' => [ 'name' => '생산계획 시뮬레이션 사용', 'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL', 'visible' => false ],
         'serial'          => [ 'name' => '시리얼 번호 사용',         'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
                                'remark' => '켜야 품목에서 시리얼을 고를 수 있습니다' ],
-        // 절단관리 ( 12-02 ) — 자재 LOT 을 잘라 다른 품목 · 잔재 LOT 으로 ( 자재관리 > 절단관리 메뉴 3013 · 업체마다 켠다 )
+        // 절단관리 ( 12-02 ) — 자재 LOT 를 잘라 다른 품목 · 잔재 LOT 로 ( 자재관리 > 절단관리 메뉴 3013 · 업체마다 켠다 )
         'cutting'         => [ 'name' => '절단 관리 사용',           'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
-                               'remark' => '켜면 자재관리에 절단관리 메뉴가 보입니다 — 자재 LOT 을 잘라 결과 품목별 새 LOT 으로 남기고 절단 이력을 봅니다' ],
+                               'remark' => '켜면 자재관리에 절단관리 메뉴가 보입니다 — 자재 LOT 를 잘라 결과 품목별 새 LOT 로 남기고 절단 이력을 봅니다' ],
         // 현물수정 ( 12-09 · 일부 업체만 ) — 만든 · 만들던 · 출하한 품목을 현물품( 품번-RP )으로 입고해 바뀐 방식으로 다시 생산 ( 수주관리 > 현물수정관리 2005 )
         'repair'          => [ 'name' => '현물수정 사용',            'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
                                'remark' => '켜면 수주관리에 현물수정관리 메뉴가 보입니다 — 품목을 현물품( 품번-RP )으로 입고하고 현물수정 수주 · 작업지시로 다시 생산합니다' ],
@@ -143,11 +143,11 @@ return [
 
     'lot' => [
         'material_source' => [ 'name' => '자재 LOT 번호', 'value' => 'INTERNAL', 'category' => 'RULE', 'type' => 'ENUM', 'editable_by' => 'SYSTEM_ADMIN', 'visible' => true,
-                               'options' => [ 'EXTERNAL' => '공급처 LOT 그대로', 'INTERNAL' => '자체 발급 ( 공급처 LOT 은 표시만 )' ],
+                               'options' => [ 'EXTERNAL' => '공급처 LOT 그대로', 'INTERNAL' => '자체 발급 ( 공급처 LOT 는 표시만 )' ],
                                'depends_on' => [ 'feature.lot', 'Y' ] ],
         // LOT규칙관리가 읽는다 ( W_LOT_NO_SHIP_RULE )
         'shipment_lot'    => [ 'name' => '출하 LOT', 'value' => 'NONE', 'category' => 'RULE', 'type' => 'ENUM',
-                               'remark' => '출하 LOT 을 따로 둘지. 자동 채번이면 LOT규칙관리에 출하일 기준 규칙이 있어야 합니다',
+                               'remark' => '출하 LOT 를 따로 둘지. 자동 채번이면 LOT규칙관리에 출하일 기준 규칙이 있어야 합니다',
                                'options' => [ 'NONE' => '제품 LOT 그대로 출고', 'AUTO' => 'LOT 규칙으로 자동 채번', 'EXTERNAL' => '고객사가 준 번호 입력' ],
                                'depends_on' => [ 'feature.lot', 'Y' ] ],
     ],

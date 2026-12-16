@@ -48,7 +48,7 @@ use MesCore\Support\DateEdit;
  *            지시의 repair_qty = 공정별 전환 합계 → 만들 수량( planQty ) = 지시 − 전환 합계 ( 마지막 공정 · 줄 완료 기준 )
  *            실적 취소 한도 = 뒤 공정이 가져간 수량 + 이 공정 전환 · 전환 가능 수량 = repairOps ( RepairStockService::fromWip )
  *   현물수정 지시 ( 12-15 · 5단계 · RepairIssueService ) : 현물 자재를 쓰는 공정의 실적 저장 = 양품 + 불량 ≤ 연결된 현물( 미출고 ) 확인 → 연결 현물 자동 출고
- *            ( 실적별 LOT 방식이면 그 LOT 을 투입으로 자동 연결 ) · 실적 취소 = 그 출고도 취소
+ *            ( 실적별 LOT 방식이면 그 LOT 를 투입으로 자동 연결 ) · 실적 취소 = 그 출고도 취소
  */
 class OpResultService {
     use \MesCore\Support\FormatsQty;   // str() · num() ( 코드 검사 C-1 )
@@ -115,7 +115,7 @@ class OpResultService {
                 $warnings[] = "지시 수량( {$this->num((float) $wo->target_qty)} )보다 많습니다. ( 초과 생산 )";   // W_OP_OVER
             }
 
-            // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정이면 양품 + 불량 ≤ 연결된 현물 확인 → 연결 현물 자동 출고 ( 투입 LOT 을 고르기 전에 )
+            // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정이면 양품 + 불량 ≤ 연결된 현물 확인 → 연결 현물 자동 출고 ( 투입 LOT 를 고르기 전에 )
             $repairIssue = app(RepairIssueService::class);
             $defectQty   = array_sum(array_map(fn ($r) => max(0.0, (float) ($r['qty'] ?? 0)), $data['defects'] ?? []));
             $repairNeed  = $repairIssue->check($wo, $ops, $op, $qty, $defectQty);
@@ -530,10 +530,10 @@ class OpResultService {
 
     // ---- 진행 중 지시의 공정 수정 뒤 ( 12-09 · WorkOrderService::saveRunning — 같은 트랜잭션 · 지시 행은 잠겨 있다 ) ----
     //   뒤 공정을 빼서 시작된 공정이 마지막이 되면 ( A B C 에서 C 를 빼고 B 에서 마무리 )
-    //   · 마지막 수량 공정이 바뀜 : 새 마지막 수량 공정의 실적 LOT( 공정 LOT )을 제품 LOT 번호로 바꾼다 ( 같은 LOT 이라 추적은 그대로 · 라벨은 다시 )
+    //   · 마지막 수량 공정이 바뀜 : 새 마지막 수량 공정의 실적 LOT( 공정 LOT )를 제품 LOT 번호로 바꾼다 ( 같은 LOT 라 추적은 그대로 · 라벨은 다시 )
     //   · 마지막 공정이 바뀜     : 그 공정( 수량 공정 )의 실적을 실적마다 제품 입고 ( 앞으로의 실적도 바로 입고 — receivesOnRun )
     //   · 모든 공정이 완료       : 줄 완료
-    //   · 반대로 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적 LOT( 제품 LOT )을 공정 LOT 번호로 되돌린다 ( 입고 전일 때만 )
+    //   · 반대로 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적 LOT( 제품 LOT )를 공정 LOT 번호로 되돌린다 ( 입고 전일 때만 )
     //   막는 것 : 제품 입고가 있는데 마지막 공정 바꾸기 ( 이미 제품이 나왔다 ) · 검사 기록이 있는 검사 공정에서 마무리 · 수량 공정이 하나도 없음
     /** @return string[] 경고 */
     public function afterOpsEdit(WorkOrder $wo, Collection $before, ?int $warehouseIdx): array {
@@ -553,7 +553,7 @@ class OpResultService {
             throw ValidationException::withMessages(['ops' => ["마지막 공정( {$this->opName($oldLast)} )에서 이미 제품을 입고해 그 뒤에 공정을 더할 수 없습니다."]]);
         }
         if ((int) $oldLastQty?->work_order_op_idx !== (int) $newLastQty->work_order_op_idx) {
-            // 원래 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적의 제품 LOT 을 공정 LOT 으로 되돌린다 ( 입고 전일 때만 )
+            // 원래 마지막 수량 공정 뒤에 수량 공정을 더함 : 그 실적의 제품 LOT 를 공정 LOT 로 되돌린다 ( 입고 전일 때만 )
             if ($wo->isRunLot() && $hasRuns($oldLastQty)) {
                 if (WorkOrderOpRun::where('work_order_op_idx', $oldLastQty->work_order_op_idx)->where('is_canceled', 'N')->whereNotNull('stock_txn_line_idx')->exists()) {
                     throw ValidationException::withMessages(['ops' => ["{$this->opName($oldLastQty)} 실적을 이미 제품 입고해 그 뒤에 수량 공정을 더할 수 없습니다."]]);
@@ -609,14 +609,14 @@ class OpResultService {
             $tmp = $lots->issueProductionLot($wo->item ?? $wo->load('item')->item, $rule, Carbon::parse($run->worked_at)->toDateString());
             if (!$tmp) continue;
             $no = $tmp->lot_no;
-            $tmp->delete();   // 번호만 받고 ( 순번은 소비 ) 행은 원래 LOT 을 쓴다
+            $tmp->delete();   // 번호만 받고 ( 순번은 소비 ) 행은 원래 LOT 를 쓴다
             $lot->fill(['lot_no' => $no, 'source' => 'PRODUCTION', 'lot_rule_idx' => $rule?->lot_rule_idx])->save();
             $n += $run->is_canceled === 'N' ? 1 : 0;
         }
         return $n;
     }
 
-    // 반대 — 제품 LOT → 공정 LOT 번호 ( issueRunLot 의 공정 LOT 과 같은 모양 · 실적 순 )
+    // 반대 — 제품 LOT → 공정 LOT 번호 ( issueRunLot 의 공정 LOT 와 같은 모양 · 실적 순 )
     private function toProcessLots(WorkOrder $wo, WorkOrderOp $op): int {
         $runs = WorkOrderOpRun::where('work_order_op_idx', $op->work_order_op_idx)->whereNotNull('lot_idx')->orderBy('run_idx')->get();
         $n = 0;
@@ -773,7 +773,7 @@ class OpResultService {
         }
     }
 
-    // 줄 완료 — 아직 입고 안 한 수량( 마지막 수량 공정 실적 − 이미 입고, 수량 공정이 없으면 지시 수량 )을 제품 LOT 으로. 0 이면 입고 없이 완료
+    // 줄 완료 — 아직 입고 안 한 수량( 마지막 수량 공정 실적 − 이미 입고, 수량 공정이 없으면 지시 수량 )을 제품 LOT 로. 0 이면 입고 없이 완료
     private function completeLine(WorkOrder $wo, Collection $ops, ?int $warehouseIdx): array {
         $warnings = [];
         $left     = $this->receiveLeft($wo, $ops);

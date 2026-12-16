@@ -419,7 +419,7 @@ class SubconService {
         $runIdx = null;
         $stockIn = ['lot_idx' => null, 'stock_txn_idx' => null];
         if ($pass > self::EPS && !$issue->work_order_op_idx) {
-            $stockIn = $this->items->receive($rc, $issue, $pass, $at);   // 품목 외주 : 새 LOT 으로 재고 입고 ( 11-26 )
+            $stockIn = $this->items->receive($rc, $issue, $pass, $at);   // 품목 외주 : 새 LOT 로 재고 입고 ( 11-26 )
         } elseif ($pass > self::EPS) {
             $op = WorkOrderOp::find($issue->work_order_op_idx);
             [$run] = $this->results->addRun($op, [

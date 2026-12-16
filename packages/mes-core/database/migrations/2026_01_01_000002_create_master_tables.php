@@ -102,7 +102,7 @@ use Illuminate\Support\Facades\Schema;
 //   lot_rule : 규칙 정의만 담는다. 실제 채번( 순번 카운터 · 발행 )은 작업지시 · 입고 · 출하 개발 때 붙인다
 //   format_spec : 요소의 순서 있는 목록 ( JSON ) — [{ type: ITEM_CD }, { type: DATE, unit: YYMM }, { type: SEQ, digits: 3 } …]
 //     날짜 세밀도가 곧 순번 리셋 주기. 시리얼은 LOT 단위로 리셋
-//   업체가 N개 등록해 두고 발행할 때 고른다 ( 생산 LOT 은 작업지시, 출하 LOT 은 출하등록, 시리얼은 실적에서 자동 )
+//   업체가 N개 등록해 두고 발행할 때 고른다 ( 생산 LOT 는 작업지시, 출하 LOT 는 출하등록, 시리얼은 실적에서 자동 )
 return new class extends Migration {
 
     public function up(): void {

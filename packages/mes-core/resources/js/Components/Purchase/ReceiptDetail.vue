@@ -1,6 +1,6 @@
 <!-- 입고 상세 ( PUR-03 ) — 수정 없음. 줄마다 상태 · [검사]( 같은 검사완료 창 — C안 ) · 선택 품목 취소
      - 검사대기 줄 취소 : 그냥 취소 ( 재고에 없음 ) / 입고완료 줄 취소 : 역분개 + 발주 입고 수량 되돌림
-       그 LOT 이 이미 출고 · 이동됐으면 서버가 막는다 ( 하나라도 막히면 전부 되돌림 )
+       그 LOT 가 이미 출고 · 이동됐으면 서버가 막는다 ( 하나라도 막히면 전부 되돌림 )
      - LOT 번호는 취소해도 남는다 ( 번호 재사용 없음 )
      - 선택 줄 [라벨 발행] : 자재식별표 ( 바코드 = LOT 번호 · feature.barcode · 발행 권한 )
      - 줄 취소 → 그 LOT 의 라벨도 폐기( 사유 '입고 취소' ) — 폐기한 장수를 알리고 붙어 있는 라벨을 떼게 한다
@@ -107,7 +107,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-xs text-gray-400 mt-1">입고는 고치지 않습니다( 입고일시만 [수정] ). 잘못 넣었으면 품목을 취소하고 다시 입고하세요. 이미 출고 · 이동된 LOT 은 취소할 수 없습니다.</p>
+            <p class="text-xs text-gray-400 mt-1">입고는 고치지 않습니다( 입고일시만 [수정] ). 잘못 넣었으면 품목을 취소하고 다시 입고하세요. 이미 출고 · 이동된 LOT 는 취소할 수 없습니다.</p>
         </template>
 
         <ModalFooter>
@@ -155,7 +155,7 @@ const rc       = ref(null);
 const checked  = ref([]);
 const label    = useLabelAccess();
 const canCheck = computed(() => props.canWrite || label.can_lot);   // 줄 선택 = 취소 · 라벨 발행
-// 라벨 발행할 줄 = 고른 줄 중 LOT 이 있는 것 ( 수량 = 입고 수량 )
+// 라벨 발행할 줄 = 고른 줄 중 LOT 가 있는 것 ( 수량 = 입고 수량 )
 // 발주번호 ( 머리 ) — 줄들의 발주 · 하나도 없으면 직접 입고
 const poNos = computed(() => [...new Set((rc.value?._children ?? []).map(l => l.order_no).filter(Boolean))].join(' · ') || '( 직접 )');
 // 검사 칸 — 무검사 / 검사 대기 / 검사 완료 ( 취소 줄은 - )

@@ -133,7 +133,7 @@ class LotRule extends Model {
         return preg_replace('/[^A-Z0-9.\-]/', '', Item::specKey($spec));
     }
 
-    // W_LOT_NO_SHIP_RULE : 출하 LOT 을 자동 채번( lot.shipment_lot = AUTO )하는데 사용 중인 출하일 기준 규칙이 없음
+    // W_LOT_NO_SHIP_RULE : 출하 LOT 를 자동 채번( lot.shipment_lot = AUTO )하는데 사용 중인 출하일 기준 규칙이 없음
     //   설정 화면과 LOT규칙관리가 같이 쓴다. 문제 없으면 null
     public static function shippingRuleWarning(): ?string {
         $policy = app(PolicyService::class);
@@ -143,7 +143,7 @@ class LotRule extends Model {
         if (self::where('rule_type', 'SHIPPING')->where('is_use', 'Y')->exists()) {
             return null;
         }
-        return '출하 LOT 을 자동 채번으로 설정했지만 사용 중인 출하일 기준 LOT 규칙이 없습니다. LOT규칙관리에서 출하일 기준 규칙을 등록하세요.';
+        return '출하 LOT 를 자동 채번으로 설정했지만 사용 중인 출하일 기준 LOT 규칙이 없습니다. LOT규칙관리에서 출하일 기준 규칙을 등록하세요.';
     }
 
     // 화면 미리보기용 예시 값 ( 문서의 예와 같은 모양 )

@@ -319,7 +319,7 @@ table{{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}}td,th{
 <div class="ovw">{overview}</div>
 </div>
 <div class="links"><h3>영역 사이 관계가 많은 곳</h3><ul>{top_html}</ul>
-<p class="sub" style="margin-top:14px">기준정보( 품목 · 거래처 · 창고 · 공정 )는 거의 모든 영역이 가리킵니다. 재고 · LOT 은 구매 입고 · 생산 투입 · 출하 · 현물수정이 모두 지나가는 곳입니다.</p></div>
+<p class="sub" style="margin-top:14px">기준정보( 품목 · 거래처 · 창고 · 공정 )는 거의 모든 영역이 가리킵니다. 재고 · LOT 는 구매 입고 · 생산 투입 · 출하 · 현물수정이 모두 지나가는 곳입니다.</p></div>
 </div>
 <nav><div class="row scroll">{"".join(nav)}</div></nav>
 <div class="find"><input id="q" type="search" placeholder="표 이름으로 찾기 ( 예 : repair_link )" aria-label="표 이름으로 찾기"><span id="hits"></span></div>

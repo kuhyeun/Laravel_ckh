@@ -7,7 +7,7 @@
      - 확정 단계는 없다 · 상태( 발주 · 진행 · 완료 )는 출고 · 입고로 계산 · 취소만 저장
      - 새로 등록하면 ( 11-24 ) 이 창은 닫고 onSaved( 문구, { subcon_order_idx, order_no } ) — 목록이 그 발주를 다시 연다( 행을 눌러 연 화면 그대로 · 바로 [출고] )
      - 품목 외주 ( 11-26 ) : [+ 품목] 으로 작업지시 없이 받을 품목( 자재 · 제품 ) · 작업 내용을 담는다 — 한 발주에 작업지시 외주 공정과 섞지 않는다
-         ( 한쪽 줄이 있으면 다른 쪽 버튼을 잠근다 · 저장한 발주는 그 구분 그대로 ) · [출고] = 자재 LOT 을 골라 바로 차감 · 입고 = 새 LOT 으로 재고 -->
+         ( 한쪽 줄이 있으면 다른 쪽 버튼을 잠근다 · 저장한 발주는 그 구분 그대로 ) · [출고] = 자재 LOT 를 골라 바로 차감 · 입고 = 새 LOT 로 재고 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
@@ -107,7 +107,7 @@
                         </tr>
                     </template>
                 </LineTable>
-                <p v-if="kind === 'ITEM'" class="mt-1.5 text-[11px] text-gray-400">품목 외주 : [출고] 에서 보낼 자재 LOT 을 고르면 그때 바로 재고에서 빠집니다. 입고하면 받을 품목의 새 LOT 으로 재고에 들어옵니다. ( 외주 검사를 쓰면 합격분만 ) 외주 금액 = 출고 수량 × 단가.</p>
+                <p v-if="kind === 'ITEM'" class="mt-1.5 text-[11px] text-gray-400">품목 외주 : [출고] 에서 보낼 자재 LOT 를 고르면 그때 바로 재고에서 빠집니다. 입고하면 받을 품목의 새 LOT 로 재고에 들어옵니다. ( 외주 검사를 쓰면 합격분만 ) 외주 금액 = 출고 수량 × 단가.</p>
                 <p v-else class="mt-1.5 text-[11px] text-gray-400">발주 수량은 자유롭게 넣을 수 있습니다. 출고는 앞 공정에서 생산한 수량만큼만 됩니다. 발주서에서 출고하면 외주 금액 = 출고 수량 × 단가.</p>
                 <p v-if="warnings.length" class="mt-2 text-xs text-amber-700 whitespace-pre-line">⚠ {{ warnings.join('\n⚠ ') }}</p>
             </section>

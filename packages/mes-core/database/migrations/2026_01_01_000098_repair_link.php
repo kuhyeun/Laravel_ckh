@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 //                            issued_qty = 그 연결분 중 생산( 첫 수량 공정 종료 )에 자동 출고된 수량 — 해제 · 입고 취소를 막는 기준
 //   work_order_op.repair_qty : 공정 중 현물 전환 — 그 공정 실적 중 현물로 넘긴 수량 ( 실적 숫자는 그대로 · 다음 공정 한도에서 뺀다 )
 //   wip_txn.kind REPAIR    : 재공 이력 「현물 전환」 ( 그 공정 −수량 ) · repair_line_idx = 현물 입고 줄 ( 전환 공정 하나 = 입고 줄 하나 · 취소 때 되돌림 )
-//   자동 출고 ( 5단계 ) : 현물수정 지시의 현물품 투입 공정 실적 저장 때 연결된 현물 LOT 을 출고( ISSUE_WO )
+//   자동 출고 ( 5단계 ) : 현물수정 지시의 현물품 투입 공정 실적 저장 때 연결된 현물 LOT 를 출고( ISSUE_WO )
 //     stock_txn.repair_run_idx       = 그 출고를 만든 실적 ( 실적 취소 때 같이 취소 )
 //     stock_txn_line.repair_link_idx = 그 출고 줄이 쓴 연결 ( 취소 때 연결의 issued_qty 를 되돌림 )
 //   기존 데이터는 리셋 → 1차 방식 호환 없음

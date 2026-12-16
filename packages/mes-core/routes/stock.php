@@ -51,7 +51,7 @@ Route::prefix('stock')->name('stock.')->middleware([UserAuth::class])->group(fun
         });
     });
 
-    // 절단관리 ( Stock/StockCut · 12-02 · 기능 스위치 feature.cutting — 메뉴 3013 ) — 자재 LOT 을 잘라 결과 LOT 들로 ( StockCutService )
+    // 절단관리 ( Stock/StockCut · 12-02 · 기능 스위치 feature.cutting — 메뉴 3013 ) — 자재 LOT 를 잘라 결과 LOT 들로 ( StockCutService )
     Route::prefix('cut')->name('cut.')->group(function() {
         Route::middleware(MenuAuth::class . ':Stock/StockCut,can_read')->group(function() {
             Route::get('/list', [\MesCore\Stock\Controllers\StockCutController::class, 'list'])->name('list');
@@ -72,7 +72,9 @@ Route::prefix('stock')->name('stock.')->middleware([UserAuth::class])->group(fun
             Route::get('/workOrders', [StockProcessController::class, 'workOrders'])->name('workOrders');
         });
         Route::middleware(MenuAuth::class . ':Production/MaterialIssue,can_write')->group(function() {
+            Route::get('/itemLots', [StockProcessController::class, 'adjustItemLots'])->name('itemLots');   // [+ 기타출고] 창 — 품목의 LOT 재고 ( 12-16 )
             Route::post('/save', [StockProcessController::class, 'miscOut'])->name('save');
+            Route::post('/saveMany', [StockProcessController::class, 'miscOutMany'])->name('saveMany');   // 여러 LOT 한꺼번에 ( 12-16 )
             Route::post('/cancel/{txnIdx}', [StockProcessController::class, 'miscCancel'])->whereNumber('txnIdx')->name('cancel');
             Route::post('/editDate', [StockProcessController::class, 'miscEditDate'])->name('editDate');   // 출고일시만 수정 ( 11-25 )
         });

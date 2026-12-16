@@ -20,7 +20,7 @@
             <label v-if="labelEnabled" class="inline-flex items-center gap-1 text-xs cursor-pointer"><input type="checkbox" class="accent-blue-600" true-value="1" false-value="0" v-model="tab.no_label" @change="loadFirst" /> 라벨 미발행</label>
             <BaseButton size="sm" variant="secondary" :disabled="loading" @click="loadFirst">조회</BaseButton>
             <BaseButton size="sm" variant="secondary" @click="emit('open-all', tab.item)">전체 이력</BaseButton>
-            <BaseButton v-if="canMove" size="sm" variant="primary" :disabled="!movable.length" :title="movable.length ? '' : '옮길 LOT 을 체크하세요'"
+            <BaseButton v-if="canMove" size="sm" variant="primary" :disabled="!movable.length" :title="movable.length ? '' : '옮길 LOT 를 체크하세요'"
                 @click="emit('move', movable)">창고이동{{ movable.length ? ` ( ${movable.length} )` : '' }}</BaseButton>
             <GridSettingButton :grid="grid" />
             <ExcelExportButton :rows="exportRows" :columns="columns" :grid="grid" :filename="`LOT재고_${tab.item.item_code}`" />
@@ -66,7 +66,7 @@ const grid    = ref(null);
 const rows    = ref([]);
 const loading = ref(false);
 const paging  = reactive({ page: props.tab.page ?? 1, perPage: 50, total: 0 });
-const total   = computed(() => rows.value.reduce((s, r) => s + Number(r.qty || 0), 0));   // 이 페이지 합 ( 한 품목 LOT 은 보통 한 페이지 )
+const total   = computed(() => rows.value.reduce((s, r) => s + Number(r.qty || 0), 0));   // 이 페이지 합 ( 한 품목 LOT 는 보통 한 페이지 )
 const checked = ref([]);   // 체크한 행 ( 창고이동 )
 const movable = computed(() => checked.value.filter(r => Number(r.qty || 0) > 0));
 

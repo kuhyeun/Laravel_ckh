@@ -41,7 +41,7 @@
                     <div class="max-h-56 overflow-auto">
                         <!-- 불러오는 동안은 목록을 비워 「불러오는 중」 만 ( 예전 표와 같게 ) -->
                         <PickTable :columns="LOT_COLUMNS" :rows="lotLoading ? [] : lots" row-key="stock_balance_idx" :loading="lotLoading"
-                            loading-text="불러오는 중…" empty-text="재고 있는 자재 LOT 이 없습니다." @row-click="pickSrc" />
+                            loading-text="불러오는 중…" empty-text="재고 있는 자재 LOT 가 없습니다." @row-click="pickSrc" />
                     </div>
                 </div>
             </section>
@@ -50,7 +50,7 @@
             <section class="mt-4">
                 <div class="flex items-center gap-2 mb-1.5">
                     <span class="text-xs font-semibold text-gray-500">② 절단 결과 <span class="text-red-500">*</span></span>
-                    <!-- <span class="text-xs text-gray-400">품목마다 새 LOT 이 만들어집니다</span> -->
+                    <!-- <span class="text-xs text-gray-400">품목마다 새 LOT 가 만들어집니다</span> -->
                     <FieldError :error="errors.outputs" :mark="false" />
                     <div class="flex-1"></div>
                     <BaseButton v-if="canCreateItem" size="sm" variant="secondary" title="품목관리에 없는 자재를 여기서 바로 등록 — 만든 자재가 결과 줄로 들어갑니다" @click="createItem">+ 새 자재 등록</BaseButton>
@@ -170,7 +170,7 @@ async function loadLots() {
         lots.value = data.rows ?? [];
     } catch (e) {
         lots.value = [];
-        errorMsg.value = '자를 LOT 을 불러오지 못했습니다.';
+        errorMsg.value = '자를 LOT 를 불러오지 못했습니다.';
     } finally {
         lotLoading.value = false;
     }

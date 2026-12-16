@@ -31,7 +31,7 @@ class StockController extends Controller {
 
     // 목록 : 품목 × LOT × 창고 ( group=item 이면 품목 × 창고 합계 · item_all 이면 품목 합계( 전 창고 ) — 재고관리 품목 탭 · 11-23 )
     //   item_idx : 그 품목만 ( 재고관리의 품목 LOT 탭 )
-    //   합계 보기에서 LOT · 공급처 LOT · Heat No 로 찾으면 그 LOT 이 있는 품목 ( 합계는 그 품목 전체 )
+    //   합계 보기에서 LOT · 공급처 LOT · Heat No 로 찾으면 그 LOT 가 있는 품목 ( 합계는 그 품목 전체 )
     public function list(Request $request) {
         $v = $request->validate([
             'keyword'       => 'nullable|string|max:100',
@@ -91,7 +91,7 @@ class StockController extends Controller {
         if (!empty($itemType))           $query->where('i.item_type', $itemType);
         if (!empty($v['item_idx']))      $query->where('i.item_idx', (int) $v['item_idx']);
         if (!empty($v['exact_warehouse_idx'])) $query->where('b.warehouse_idx', (int) $v['exact_warehouse_idx']);
-        // 합계에서 LOT 조건 = 그 LOT 이 있는 품목( 품목 × 창고 합계면 그 창고에 ) — 합계 수량은 그 품목 전체
+        // 합계에서 LOT 조건 = 그 LOT 가 있는 품목( 품목 × 창고 합계면 그 창고에 ) — 합계 수량은 그 품목 전체
         $hasLot = fn (string $col) => fn ($q, $kw) => $allWh
             ? $q->whereIn('i.item_idx', fn ($s) => $s->from('stock_balance as b2')
                 ->join('lot as l2', 'l2.lot_idx', '=', 'b2.lot_idx')->where("l2.{$col}", 'like', $kw)->select('b2.item_idx'))

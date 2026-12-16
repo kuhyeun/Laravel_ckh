@@ -11,7 +11,7 @@
      - 품목 탭 ( 화면 옵션 item_tabs · 재고관리만 · 11-23 ) : 첫 탭 [품목별 합계]( 품목 하나 = 한 줄 · 전 창고 — 닫을 수 없음 · 검색바는 이 탭 )
        품목 행 클릭 → 그 품목의 LOT 탭 추가( 이미 열려 있으면 그 탭으로 · 같은 품목 중복 없음 ) · ✕ 로 닫기 · 닫기 전까지 남는다( 화면을 새로 열면 초기화 )
        LOT 탭 = StockItemLotTab — LOT 행 클릭 → 입출고 이력 창 ( 처리 뒤 합계 · 그 탭 같이 새로 ) / [품목별 합계] 체크박스는 없다
-       합계 탭에서 LOT · 공급처 LOT · Heat No 로 찾으면 그 LOT 이 있는 품목
+       합계 탭에서 LOT · 공급처 LOT · Heat No 로 찾으면 그 LOT 가 있는 품목
        창고 거르기가 있는 메뉴( 창고별 재고관리 )는 합계 = 품목 × 창고 · 탭 = 그 품목의 그 창고 LOT ( 같은 품목도 창고가 다르면 다른 탭 )
      - 창고별 재고관리 ( 11-25 ) : 왼쪽 창고 목록( 트리 · 품목 수 / LOT 수 · 재고 없는 창고는 흐리게 · 찾기 ) → 고르면 오른쪽이 그 창고
        상위 창고 = 하위 포함( [하위 창고 포함] 끄면 그 창고만 ) · 그 창고만 보면 창고 열을 뺀다 · 마지막 고른 창고를 기억 ( 브라우저 ) -->
@@ -161,7 +161,7 @@ const sumGroup = usePage().props.pageOptions?.warehouse_filter !== false ? 'item
 const blankFilters = () => ({ with_zero: '0', group: itemTabs ? sumGroup : 'lot', no_label: '0' });   // 거르기 기본값 — 처음 값 · [초기화] 같이 ( 스타일 가이드 §3 )
 const search = reactive({ keyword: '', ...blankFilters() });
 const byItem = computed(() => search.group !== 'lot');
-// 검색 조건 ( 서버 StockController applyKeyword 의 키 ) — 품목 × 창고 합계면 LOT 조건이 없다 ( 품목 탭 합계는 그 LOT 이 있는 품목 )
+// 검색 조건 ( 서버 StockController applyKeyword 의 키 ) — 품목 × 창고 합계면 LOT 조건이 없다 ( 품목 탭 합계는 그 LOT 가 있는 품목 )
 const lotFields = computed(() => itemTabs || search.group !== 'item');
 const searchFields = computed(() => [
     { value: 'item_code', label: '품번' },
@@ -248,7 +248,7 @@ const itemAllColumns = [
 ];
 const columns = computed(() => (search.group === 'item_all' ? itemAllColumns : byItem.value ? itemColumns : lotColumns.filter(c => c.name !== 'label_count' || label.enabled))
     .filter(c => !(oneWarehouse.value && c.name === 'warehouse_name')));
-// LOT 탭 열 : 품목 칸은 탭 머리에 있으니 뺀다 · LOT 은 숨길 수 없다
+// LOT 탭 열 : 품목 칸은 탭 머리에 있으니 뺀다 · LOT 는 숨길 수 없다
 const ITEM_COLS = ['item_code', 'item_name', 'item_spec', 'item_material'];
 const lotTabColumns = computed(() => lotColumns.filter(c => !ITEM_COLS.includes(c.name) && (c.name !== 'label_count' || label.enabled))
     .map(c => c.name === 'lot_no' ? { ...c, lockHide: true } : c));
@@ -428,7 +428,7 @@ function openProcess(type, row, reloadHistory = null) {
         isMove ? StockMoveForm : StockLotAdjustModal,
         {
             balanceIdx: row.key,
-            // 재고조정 = 재고조정 메뉴와 같은 창 ( 11-25 — 수량 조정 · 다른 품목 새 LOT · LOT 분리 · 합치기 · 이 품목 · LOT 을 고른 채로 )
+            // 재고조정 = 재고조정 메뉴와 같은 창 ( 11-25 — 수량 조정 · 다른 품목 새 LOT · LOT 분리 · 합치기 · 이 품목 · LOT 를 고른 채로 )
             ...(isMove ? {} : { scope: props.scope, item: { item_idx: row.item_idx, item_code: row.item_code, item_name: row.item_name, spec: row.item_spec, spec_unit: row.spec_unit } }),
             onDone: (no, warnings = []) => {
                 showFlash(`${no} ${isMove ? '이동' : '조정'}했습니다.`, false, warnings);

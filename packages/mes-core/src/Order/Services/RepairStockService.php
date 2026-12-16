@@ -37,7 +37,7 @@ use MesCore\Stock\Services\StockService;
  *                  현물 LOT 의 부모 = 지시 LOT( 지시 방식 ) · 마지막 실적 LOT( 실적 방식 ) · 없으면 없음
  *   현물품 = RepairItemService::itemFor ( 처음이면 품번-RP 로 자동 생성 ) · 새 LOT 출처 REPAIR ( LOT 기능이 꺼져 있으면 LOT 없이 )
  *   전표 remark = 구분( MODES ) · 줄 remark = 사유( 넣었을 때만 ) · 고객사( partner_idx ) 는 출하품에만 ( 고르면 )
- *   취소 : 모든 줄 역분개 — 받은 현물 LOT · 창고에 받은 만큼 남아 있어야 ( 현물 LOT 은 재고 0 으로 남는다 ) · 공정 중 전환이면 지시를 다시 연다
+ *   취소 : 모든 줄 역분개 — 받은 현물 LOT · 창고에 받은 만큼 남아 있어야 ( 현물 LOT 는 재고 0 으로 남는다 ) · 공정 중 전환이면 지시를 다시 연다
  *   「현물수정 사용」( feature.repair ) 이 꺼져 있으면 막는다
  *
  *   2차 ( 12-15 · docs/현물수정-재설계-2차.md ) — 현물수정 수주가 먼저 · 현물은 나중에 들어와 수주 줄에 연결 ( repair_link )
@@ -311,7 +311,7 @@ class RepairStockService {
                 throw ValidationException::withMessages(['txn' => ['취소할 수 있는 현물 입고가 아닙니다. 새로고침하세요.']]);
             }
             // 수주 줄 연결은 같이 해제한다 ( 12-16 · 전에는 먼저 해제해야 했다 ) — 작업 중이거나 생산에 출고된 연결이 있으면 막는다
-            //   출고 수량도 본다 : LOT 을 안 쓰면 같은 품목 현물 재고가 합쳐져 아래 재고 확인만으로는 이미 쓴 입고를 못 거른다
+            //   출고 수량도 본다 : LOT 를 안 쓰면 같은 품목 현물 재고가 합쳐져 아래 재고 확인만으로는 이미 쓴 입고를 못 거른다
             $links = fn () => RepairLink::whereIn('stock_txn_line_idx', $txn->lines()->pluck('stock_txn_line_idx'));
             $this->assertNotWorking($links()->pluck('sales_order_line_idx')->all(), 'txn');
             $linked = $links()->with('orderLine.order:sales_order_idx,order_no')->lockForUpdate()->get();

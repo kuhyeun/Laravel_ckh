@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
 //   stock_ledger   : 원장 — 추가만. 취소는 역분개( reverses_idx · reversed_by_idx )
 //   stock_balance  : 현재고 ( 품목 × LOT × 창고 × 로케이션 ) — StockService 만 고친다
 //   inspection · defect : 검사 기록 · 불량 ( Phase 1 은 입고 SIMPLE )
-//   lot_idx 0 = LOT 을 쓰지 않음 ( feature.lot 꺼짐 ) — 그래서 원장 · 잔고의 lot_idx 에는 FK 를 걸지 않는다
+//   lot_idx 0 = LOT 를 쓰지 않음 ( feature.lot 꺼짐 ) — 그래서 원장 · 잔고의 lot_idx 에는 FK 를 걸지 않는다
 return new class extends Migration {
 
     public function up(): void {

@@ -166,7 +166,7 @@ class OpResultController extends Controller {
             ? $this->opSubcon($ops->filter(fn (WorkOrderOp $o) => $o->isSubconOp())->pluck('work_order_op_idx')->all())
             : [];
 
-        // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정 — 투입 LOT 은 저장할 때 연결된 현물에서 자동 ( 실적 창은 고르는 칸 대신 안내 )
+        // 현물수정 지시 ( 12-15 ) : 현물 자재를 쓰는 공정 — 투입 LOT 는 저장할 때 연결된 현물에서 자동 ( 실적 창은 고르는 칸 대신 안내 )
         $repairIssue = app(\MesCore\Production\Services\RepairIssueService::class);
         $repairMat   = $repairIssue->material($wo);
         $repairOpIdx = $repairMat ? (int) $repairIssue->inputOp($ops, $repairMat)?->work_order_op_idx : 0;

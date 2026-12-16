@@ -3,7 +3,7 @@
      - 아래 : 이 지시의 출고 이력 — 체크 → 제목줄 오른쪽 [출고 취소 ( n )] ( 보유분 안에서만 · 12-14 · 제목줄을 눌러 접기 )
                출고일시 옆 [수정] ( 11-25 · routes.editDate · 칸에서 그 자리에서 — InlineDateEdit ) : 그 전표의 일시만 고친다 — 같은 전표의 다른 줄도 같이 ( 외주 건 출고 · 취소 줄은 없음 )
      - 쓰는 곳 : 자재출고 화면( Production/MaterialIssue ) · 공정실적 화면의 [출고] ( Production/OpResult — 그 화면 권한으로 부르는 주소 )
-               · 재고관리 LOT 창의 [출고] ( preferBalanceIdx — 그 LOT 을 먼저 채운다 )
+               · 재고관리 LOT 창의 [출고] ( preferBalanceIdx — 그 LOT 를 먼저 채운다 )
      - routes : { plan, history, save, cancel, returnPlan, returnSave, returnCancel } route name. 처리 후 changed, 알림은 flash( text, error )
      - 탭 [출고] / [반납]( MaterialReturnPanel — §15-1 ). 완료 · 취소된 줄은 출고를 끄고 반납 탭으로 연다
      - 대체 자재 ( docs/대체자재-수주자재-설계.md §5.4 ) : 주 자재 카드 바로 뒤 "대체" 카드 — 후보만 보이고 채우지 않는다( 사람이 고른다 ) · 12-14 : 접어 두고 주 자재 이름 옆 [대체재 보기 ( n )] 로 편다 ( 대체재로 낸 적 · 채움이 있으면 펼침 )
@@ -12,7 +12,7 @@
        'BOM 외' 카드 — 소요 · 남음 계산 없이 후보 LOT 만 · 출고한 적이 없으면 ✕ 로 지운다 · 출고 이력에도 'BOM 외' 표시
      - 입력 방식 ( 11-18 · 정책 material.issue_scan + routes.scan ) : 머리줄의 알약 모양 단추 [ BOM 입력 | 바코드 스캔 ] — 출고 / 반납 탭과 다른 모양
        BOM 입력    : 지금까지의 화면 ( 자재 카드 · 자동 채움 · 손으로 수량 )
-       바코드 스캔 : 스캔 칸에 찍으면( 번호 + Enter ) 그 LOT 이 「스캔한 LOT」 표에 1 로 올라가고, 다시 찍을 때마다 1 씩 — 수량은 손으로 고칠 수 있다
+       바코드 스캔 : 스캔 칸에 찍으면( 번호 + Enter ) 그 LOT 가 「스캔한 LOT」 표에 1 로 올라가고, 다시 찍을 때마다 1 씩 — 수량은 손으로 고칠 수 있다
                      자동 채움 없음 · 위에 BOM 자재의 이름 · 필요 · 출고 · 남음 · 이번 스캔을 같이 본다 · 지시에 없는 자재면 BOM 외 줄로 더한 뒤 1
        방식을 바꾸면 넣어 둔 수량은 버리고 다시 불러온다 · 고른 방식은 브라우저에 기억
        스캔 칸 포커스 지키기 : 빈 곳 · 단추를 눌러 포커스가 빠지면 스캔 칸으로 되돌린다 ( 다른 입력 칸에 있을 때 · 알림창이 떠 있을 때는 그대로 ) -->
@@ -72,6 +72,8 @@
                                 <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-teal-50 text-teal-700" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">현물</span>
                                 <ItemName :item="m" class="font-semibold" />
                             </td>
+                            <td class="px-2 py-1.5 truncate" :title="m.item_material">{{ m.item_material }}</td>
+                            <td class="px-2 py-1.5 truncate" :title="m.item_spec">{{ m.item_spec }}</td>
                             <td class="px-2 py-1.5 text-right">{{ m.is_extra || m.substitute_of_idx || m.calc_qty === null ? '—' : `${fmtNum(m.calc_qty)} ${unitOf(m)}` }}</td>
                             <td class="px-2 py-1.5 text-right text-gray-500">{{ fmtNum(m.issued_qty) }}</td>
                             <td class="px-2 py-1.5 text-right" :class="m.need_qty > 0 ? 'text-blue-700 font-semibold' : 'text-green-600'">{{ m.is_extra ? '—' : fmtNum(m.need_qty) }}</td>
@@ -92,7 +94,9 @@
                     </p>
                     <LineTable :columns="scanColumns" :empty="!scannedRows.length" empty-text="아직 찍은 자재가 없습니다." min-width="min-w-[720px]">
                         <tr v-for="{ m, l } in scannedRows" :key="`${m.work_order_material_idx}:${l.stock_balance_idx}`" class="align-middle transition-colors" :class="l._hit ? 'bg-yellow-100' : ''" :data-scan-row="`${m.work_order_material_idx}:${l.stock_balance_idx}`">
-                            <td class="px-2 py-1.5 truncate" :title="itemLabel(m)"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700">BOM 외</span>{{ itemLabel(m) }}</td>
+                            <td class="px-2 py-1.5 truncate" :title="itemLabel(m)"><span v-if="m.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700">BOM 외</span>{{ itemLabel(m) }}
+                                <span v-if="m.item_material || m.item_spec" class="block truncate text-[11px] text-gray-500" :title="[m.item_material, m.item_spec].filter(Boolean).join(' · ')">{{ [m.item_material, m.item_spec].filter(Boolean).join(' · ') }}</span>
+                            </td>
                             <td class="px-2 py-1.5 truncate" :title="l.lot_no">{{ l.lot_no }}<span v-if="l.remnant" class="shrink-0 whitespace-nowrap ml-1 px-1 rounded bg-amber-50 text-amber-700">잔재</span></td>
                             <td class="px-2 py-1.5 truncate" :title="l.warehouse_name">{{ l.warehouse_name }}</td>
                             <td class="px-2 py-1.5 text-right">{{ fmtNum(l.qty) }}</td>
@@ -114,6 +118,8 @@
                         <span v-if="m.is_extra" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-purple-50 text-purple-700 font-semibold" :title="m.extra_reason ? `BOM 에 없는 자재 — ${m.extra_reason}` : '이 작업지시의 BOM 에 없는 자재입니다 ( 출고 창에서 추가 )'">BOM 외</span>
                         <span v-if="m.repair_auto" class="shrink-0 whitespace-nowrap text-[10px] px-1 rounded bg-teal-50 text-teal-700 font-semibold" title="현물 입고에 연결된 현물을 공정 종료 때 자동으로 출고합니다">종료 때 자동 출고</span>
                         <ItemName :item="m" class="text-sm font-semibold truncate" />
+                        <span v-if="m.item_material" class="shrink-0 max-w-[10rem] truncate text-xs" :title="`재질 ${m.item_material}`"><span class="text-gray-400">재질</span> {{ m.item_material }}</span>
+                        <span v-if="m.item_spec" class="shrink-0 max-w-[12rem] truncate text-xs" :title="`규격 ${m.item_spec}`"><span class="text-gray-400">규격</span> {{ m.item_spec }}</span>
                         <!-- 대체재 보기 ( 12-14 ) : 대체 카드는 접어 두고 누르면 바로 아래에 — 같이 보이면 뭘 더 넣어야 하나 헷갈렸다 -->
                         <button v-if="subCount[m.work_order_material_idx]" type="button"
                             class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] whitespace-nowrap transition-colors"
@@ -123,7 +129,7 @@
                             <span v-if="subFilled(m.work_order_material_idx)" class="w-1.5 h-1.5 rounded-full bg-blue-500" title="대체재에 넣은 수량이 있습니다"></span>
                         </button>
                         <!-- <span v-if="!m.is_extra" class="text-xs px-1.5 py-0.5 rounded bg-blue-50 text-blue-700" :title="m.calc_code === 'YIELD' ? '자재 1개로 만드는 제품 수 기준 — 소요 = 올림( 지시 수량 ÷ 생산 가능 수량 )' : m.calc_name">{{ m.calc_code === 'YIELD' ? '생산 가능 수량' : m.calc_code }}</span> -->
-                        <span v-if="m.op_label && !m.is_extra" class="text-xs text-gray-400">투입 {{ m.op_label }}</span>
+                        <!-- <span v-if="m.op_label && !m.is_extra" class="text-xs text-gray-400">투입 {{ m.op_label }}</span> -->
                         <span v-if="m.is_extra && m.extra_reason" class="text-xs text-gray-400 truncate">{{ m.extra_reason }}</span>
                         <div class="flex-1"></div>
                         <span v-if="m.is_extra" class="text-xs text-gray-500">
@@ -216,21 +222,21 @@
                     </BaseButton>
                 </div>
                 <div v-show="historyOpen" class="overflow-auto">
-                    <table class="w-full table-fixed text-xs">
+                    <table class="w-full min-w-[1120px] table-fixed text-xs">
                         <colgroup>
                             <col class="w-8"><col class="w-40">
-                            <col><col class="w-40"><col class="w-24">
+                            <col><col class="w-24"><col class="w-32"><col class="w-40"><col class="w-24">
                             <col class="w-24"><col class="w-28"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
                             <tr>
                                 <th class="px-2 py-1.5"></th><th class="text-left px-2 py-1.5">출고일시</th>
-                                <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th>
+                                <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">재질</th><th class="text-left px-2 py-1.5">규격</th><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th>
                                 <th class="text-right px-2 py-1.5">수량</th><th class="text-center px-2 py-1.5">상태</th><th class="text-left px-2 py-1.5">등록자</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-if="!history.length"><td colspan="9" class="px-2 py-2 text-center text-gray-400">출고 이력이 없습니다.</td></tr>
+                            <tr v-if="!history.length"><td colspan="10" class="px-2 py-2 text-center text-gray-400">출고 이력이 없습니다.</td></tr>
                             <!-- 12-14 : 반납된 줄은 흐리게 · 상태 「반납 / 일부 반납」 · 취소할 수 없는 줄은 체크를 막고 이유를 마우스 올리면 -->
                             <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100 h-[36px]"
                                 :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : (isReturned(h) ? 'text-gray-400' : '')"
@@ -243,6 +249,8 @@
                                                     :warning="dateWarning(h)" :can-edit="canEditDate && h.status === 'DONE' && !h.is_subcon" @saved="onDateSaved" />
                                 </td>
                                 <td class="truncate px-2 py-1.5" :title="`${itemLabel(h)}${h.is_extra ? ' — BOM 외 자재' + (h.extra_reason ? ' ( ' + h.extra_reason + ' )' : '') : ''}`"><span v-if="h.is_extra" class="shrink-0 whitespace-nowrap mr-1 px-1 rounded bg-purple-50 text-purple-700 no-underline">BOM 외</span>{{ itemLabel(h) }}</td>
+                                <td class="truncate px-2 py-1.5" :title="h.item_material">{{ h.item_material }}</td>
+                                <td class="truncate px-2 py-1.5" :title="h.item_spec">{{ h.item_spec }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                 <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                 <td class="text-right px-2 py-1.5">{{ qtyText(h.qty, h.spec_unit, h.spec_value) }}</td>
@@ -305,7 +313,7 @@ const emit = defineEmits(['changed', 'flash']);
 // 스캔한 LOT 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
 const scanColumns = [
     { key: 'item',      label: '자재', align: 'left' },
-    { key: 'lot',       label: 'LOT',  width: 'w-56', align: 'left' },
+    { key: 'lot',       label: 'LOT',  width: 'w-48', align: 'left' },
     { key: 'warehouse', label: '창고', width: 'w-28', align: 'left' },
     { key: 'stock',     label: '잔고', width: 'w-24', align: 'right' },
     { key: 'qty',       label: '출고', width: 'w-32', align: 'right' },
@@ -324,10 +332,12 @@ const lotColumns = [
 // 이 지시의 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
 const needColumns = [
     { key: 'item',      label: '자재',      align: 'left' },
-    { key: 'need',      label: '필요',      width: 'w-24', align: 'right' },
-    { key: 'issued',    label: '출고',      width: 'w-24', align: 'right' },
-    { key: 'left',      label: '남은 수량', width: 'w-24', align: 'right' },
-    { key: 'scanned',   label: '이번 스캔', width: 'w-28', align: 'right' },
+    { key: 'material',  label: '재질',      width: 'w-20', align: 'left' },
+    { key: 'spec',      label: '규격',      width: 'w-28', align: 'left' },
+    { key: 'need',      label: '필요',      width: 'w-20', align: 'right' },
+    { key: 'issued',    label: '출고',      width: 'w-20', align: 'right' },
+    { key: 'left',      label: '남은 수량', width: 'w-20', align: 'right' },
+    { key: 'scanned',   label: '이번 스캔', width: 'w-24', align: 'right' },
     { key: 'del',       label: '',          width: 'w-8' },
 ];
 
@@ -399,7 +409,7 @@ function openSubsOf(m) {
     subsOpen.value = new Set([...subsOpen.value, m.substitute_of_idx]);
 }
 
-// ---- BOM 외 자재 ( 11-13 ) — 고르면 그 지시에 자재 줄이 생긴다 ( 서버 ) → 다시 불러와 후보 LOT 을 보여 준다 ----
+// ---- BOM 외 자재 ( 11-13 ) — 고르면 그 지시에 자재 줄이 생긴다 ( 서버 ) → 다시 불러와 후보 LOT 를 보여 준다 ----
 //   12-14 : 자재 목록 아래 줄 → 머리줄 [BOM 외 자재 추가] 창 ( MaterialExtraAddModal ) · 창에서 [추가] 하면 출고 목록에 'BOM 외' 카드
 const modalStore   = useModalStore();
 const extraAllowed = ref(false);
@@ -480,7 +490,7 @@ async function runScans() {
         scanRunning = false;
     }
 }
-// 그 LOT 의 잔고 줄 — 아직 잔고가 남은 줄 먼저 ( 같은 LOT 이 창고 둘에 있을 수 있다 )
+// 그 LOT 의 잔고 줄 — 아직 잔고가 남은 줄 먼저 ( 같은 LOT 가 창고 둘에 있을 수 있다 )
 function scanRows(lotIdx) {
     const rows = [];
     for (const m of materials.value) if (!m.repair_auto) for (const g of m.groups) for (const l of g.lots) if (l.lot_idx === lotIdx) rows.push({ m, l });
@@ -606,7 +616,7 @@ async function loadPlan() {
     }
 }
 
-// 고른 LOT 을 먼저 : 그 묶음의 채운 합은 그대로 두고, 그 LOT → 나머지( 원래 순서 ) 로 다시 나눈다
+// 고른 LOT 를 먼저 : 그 묶음의 채운 합은 그대로 두고, 그 LOT → 나머지( 원래 순서 ) 로 다시 나눈다
 function preferLot(balanceIdx) {
     for (const m of materials.value) {
         for (const g of m.groups) {

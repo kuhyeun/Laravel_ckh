@@ -119,15 +119,15 @@ class LotTraceController extends Controller {
             'item_code' => fn ($q, $kw) => $q->where('i.item_code', 'like', $kw),
             'item_name' => fn ($q, $kw) => $q->where('i.item_name', 'like', $kw),
             'wo_no'     => fn ($q, $kw) => $q->where('wo.wo_no', 'like', $kw),
-            // 출하번호 ( 완료 출하에 이 LOT 이 나간 것 — 흐름도 맨 위 출하와 같은 기준 · 11-12 )
+            // 출하번호 ( 완료 출하에 이 LOT 가 나간 것 — 흐름도 맨 위 출하와 같은 기준 · 11-12 )
             'shipment_no' => fn ($q, $kw) => $q->whereExists(fn ($e) => $e->from('shipment_pick as pk')
                 ->join('shipment_line as sl', 'sl.shipment_line_idx', '=', 'pk.shipment_line_idx')->join('shipment as s', 's.shipment_idx', '=', 'sl.shipment_idx')
                 ->whereColumn('pk.lot_idx', 't.lot_idx')->where('s.status', 'DONE')->where('s.shipment_no', 'like', $kw)),
             'partner'   => fn ($q, $kw) => $q->whereRaw('1 = 0'),   // 고객사는 출하 줄만
         ]);
 
-        // 출하 LOT ( 완료 출하 · 출하 줄마다 한 줄 — 11-20 : 전에는 출하 줄 × 제품 LOT 이라 LOT 2개를 엮어 내보내면 2줄이었다 )
-        //   제품 LOT · 작업지시는 겹침 없이 쉼표로 · lot_idx = 첫 제품 LOT ( 행 키 · 흐름도는 출하 줄로 연다 ) — 열 순서는 생산 LOT 과 같게 ( UNION )
+        // 출하 LOT ( 완료 출하 · 출하 줄마다 한 줄 — 11-20 : 전에는 출하 줄 × 제품 LOT 라 LOT 2개를 엮어 내보내면 2줄이었다 )
+        //   제품 LOT · 작업지시는 겹침 없이 쉼표로 · lot_idx = 첫 제품 LOT ( 행 키 · 흐름도는 출하 줄로 연다 ) — 열 순서는 생산 LOT 와 같게 ( UNION )
         $shipDate = 'DATE(s.shipped_at)';
         $ship = DB::table('shipment_pick as pk')
             ->join('shipment_line as sl', 'sl.shipment_line_idx', '=', 'pk.shipment_line_idx')
@@ -157,7 +157,7 @@ class LotTraceController extends Controller {
             ->selectRaw('0 as defect_qty');
         $this->applyPeriod($ship, $shipDate, $v);
         $this->applyKeyword($ship, $kw, [
-            // 제품 LOT · 지시번호는 「그 출하 줄에 있는지」로 거른다 ( 묶기 전에 거르면 줄의 다른 LOT 이 빠진다 · 11-20 )
+            // 제품 LOT · 지시번호는 「그 출하 줄에 있는지」로 거른다 ( 묶기 전에 거르면 줄의 다른 LOT 가 빠진다 · 11-20 )
             'lot_no'      => fn ($q, $kw) => $q->where(fn ($w) => $w->orWhereRaw("CONCAT(s.shipment_no, '-', sl.line_no) like ?", [$kw])
                 ->orWhereIn('sl.shipment_line_idx', fn ($e) => $e->from('shipment_pick as p3')->join('lot as l3', 'l3.lot_idx', '=', 'p3.lot_idx')
                     ->where(fn ($w3) => $w3->where('l3.lot_no', 'like', $kw)->orWhere('l3.lot_title', 'like', $kw))->select('p3.shipment_line_idx'))),   // 출하 LOT 번호 · 제품 LOT
@@ -222,7 +222,7 @@ class LotTraceController extends Controller {
     //   실적에 투입 연결이 없으면 그 지시에 출고된 자재를 그 지시의 제품 LOT 에 잇고 선에 '연결 없음'
     //   process = 공정 LOT 보기 : 끄면 자재 LOT → 제품 LOT / 켜면 자재 LOT → 공정 LOT → 제품 LOT
     private bool  $showProcess = false;
-    private array $runMeta = [];   // lot_idx → 실적 정보( 실적 LOT 이면 ) / null
+    private array $runMeta = [];   // lot_idx → 실적 정보( 실적 LOT 면 ) / null
 
     // 노드 키 : L{lot} · W{지시}( 출고만 되고 아직 만든 LOT 가 없는 지시 — 정추적 끝 ) · S{출하 줄} · R{입고 줄} · K{lot}( 재고 ) · X{부모 키}( 외 N건 )
     public function graph(Request $request) {
@@ -236,10 +236,10 @@ class LotTraceController extends Controller {
         if ($shipLine) {
             // 출하 줄 하나에 제품 LOT 여럿 ( 나눠 생산한 것을 한 번에 출하 ) — 모두 시작점
             $roots = DB::table('shipment_pick')->where('shipment_line_idx', $shipLine)->distinct()->orderBy('lot_idx')->pluck('lot_idx')->map(fn ($x) => (int) $x)->all();
-            abort_unless($roots, 404, '출하 LOT 을 찾을 수 없습니다.');
+            abort_unless($roots, 404, '출하 LOT 를 찾을 수 없습니다.');
         } else {
             $roots = [(int) $v['lot_idx']];
-            abort_unless(DB::table('lot')->where('lot_idx', $roots[0])->exists(), 404, 'LOT 을 찾을 수 없습니다.');
+            abort_unless(DB::table('lot')->where('lot_idx', $roots[0])->exists(), 404, 'LOT 를 찾을 수 없습니다.');
         }
         $this->showProcess = $request->boolean('process');
 
@@ -377,7 +377,7 @@ class LotTraceController extends Controller {
         return $out;
     }
 
-    /** LOT 이 나간 출하 줄 ( 완료 출하만 ) — lot_idx · shipment_line_idx · qty */
+    /** LOT 가 나간 출하 줄 ( 완료 출하만 ) — lot_idx · shipment_line_idx · qty */
     private function shipmentsOf(array $lots): Collection {
         return DB::table('shipment_pick as pk')->join('shipment_line as l', 'l.shipment_line_idx', '=', 'pk.shipment_line_idx')
             ->join('shipment as s', 's.shipment_idx', '=', 'l.shipment_idx')->where('s.status', 'DONE')->whereIn('pk.lot_idx', $lots)
@@ -445,7 +445,7 @@ class LotTraceController extends Controller {
         return $out;
     }
 
-    // LOT 합치기 ( 재고조정 LOT 전환 중 기존 LOT 으로 옮긴 것 · 취소 제외 ) — from_lot → to_lot · 옮긴 수량 합
+    // LOT 합치기 ( 재고조정 LOT 전환 중 기존 LOT 로 옮긴 것 · 취소 제외 ) — from_lot → to_lot · 옮긴 수량 합
     //   $side : from = 이 LOT 들에서 나간 것 / to = 이 LOT 들로 들어온 것
     private function mergeLinks(array $lots, string $side): Collection {
         if (!$lots) return collect();
@@ -454,7 +454,7 @@ class LotTraceController extends Controller {
             ->join('stock_txn_line as b', fn ($j) => $j->on('b.stock_txn_idx', '=', 'a.stock_txn_idx')->where('b.pass_qty', '>', 0))
             ->join('lot as tl', 'tl.lot_idx', '=', 'b.lot_idx')
             ->where('t.txn_type', 'LOT_CHANGE')->where('t.status', '!=', 'CANCELED')->where('a.pass_qty', '<', 0)
-            ->where(fn ($w) => $w->whereNull('tl.parent_lot_idx')->orWhereColumn('tl.parent_lot_idx', '!=', 'a.lot_idx'))   // 새 LOT 은 위( parent ) 에서
+            ->where(fn ($w) => $w->whereNull('tl.parent_lot_idx')->orWhereColumn('tl.parent_lot_idx', '!=', 'a.lot_idx'))   // 새 LOT 는 위( parent ) 에서
             ->whereIn($side === 'from' ? 'a.lot_idx' : 'b.lot_idx', $lots)
             ->groupBy('a.lot_idx', 'b.lot_idx')
             ->selectRaw('a.lot_idx as from_lot, b.lot_idx as to_lot, SUM(b.pass_qty) as qty')->get();
@@ -629,7 +629,7 @@ class LotTraceController extends Controller {
             $inQty    = DB::table('stock_ledger')->whereIn('lot_idx', $lots)->where('txn_type', 'IN_PURCHASE')->groupBy('lot_idx')->selectRaw('lot_idx, SUM(qty_delta) as n')->pluck('n', 'lot_idx');
             // LOT 기준 나간 수량 ( LOT 를 만든 입고 — 구매 · 생산 · 잔재 — 말고 원장 합 · 반납 · 취소 되돌림은 상쇄 · 이동은 0 · 11-20 ) / 품목 재고 ( 그 품목 모든 LOT · 창고 합 )
             $outQty   = DB::table('stock_ledger')->whereIn('lot_idx', $lots)->whereNotIn('txn_type', ['IN_PURCHASE', 'IN_PRODUCTION', 'IN_LEFTOVER'])
-                ->where(fn ($q) => $q->where('txn_type', '!=', 'IN_REPAIR')->orWhere('qty_delta', '<', 0))   // 현물 입고 + 는 LOT 을 만든 입고 ( 12-09 )
+                ->where(fn ($q) => $q->where('txn_type', '!=', 'IN_REPAIR')->orWhere('qty_delta', '<', 0))   // 현물 입고 + 는 LOT 를 만든 입고 ( 12-09 )
                 ->groupBy('lot_idx')->selectRaw('lot_idx, -SUM(qty_delta) as n')->pluck('n', 'lot_idx');
             $produced = $this->producedBy($lots);
             $made     = DB::query()->fromSub($this->lotWoQuery(), 'lw')->join('work_order as wo', 'wo.work_order_idx', '=', 'lw.work_order_idx')
@@ -740,7 +740,7 @@ class LotTraceController extends Controller {
     // LOT 이력 ( 원장 — 일시순 )
     public function history(Request $request) {
         $v = $request->validate(['lot_idx' => 'required|integer']);
-        // 생산 LOT( 반제품 )이 다음 지시로 나간 출고는 「자재출고」 대신 「다음 지시 투입」 ( 11-20 — 자재 LOT 출고로 헷갈렸다 )
+        // 생산 LOT( 반제품 )가 다음 지시로 나간 출고는 「자재출고」 대신 「다음 지시 투입」 ( 11-20 — 자재 LOT 출고로 헷갈렸다 )
         $isProduct = DB::table('lot')->where('lot_idx', $v['lot_idx'])->value('source') === 'PRODUCTION';
         $rows = DB::table('stock_ledger as g')
             ->join('stock_txn as x', 'x.stock_txn_idx', '=', 'g.stock_txn_idx')

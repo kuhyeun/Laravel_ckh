@@ -168,7 +168,7 @@
                         <textarea v-model="form.remark" rows="2" class="base-input w-full" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
                     </FormField>
                     <p class="mt-3 text-xs text-gray-400">
-                        여러 규칙을 등록해 두고 발행할 때 고릅니다 — 생산 LOT 은 작업지시, 입고 LOT 은 입고등록, 출하 LOT 은 출하등록, 시리얼은 실적에서 자동.
+                        여러 규칙을 등록해 두고 발행할 때 고릅니다 — 생산 LOT 는 작업지시, 입고 LOT 는 입고등록, 출하 LOT 는 출하등록, 시리얼은 실적에서 자동.
                     </p>
                 </div>
             </div>
@@ -229,7 +229,7 @@ const TYPE_BADGE = {
     SERIAL:        'bg-purple-50 text-purple-700',
 };
 const TYPE_FILTER_OPTIONS = [{ value: '', label: '기준 전체' }, ...TYPE_OPTIONS.map(t => ({ value: t.value, label: t.label }))];
-// 출하 LOT 이 「제품 LOT 그대로」( 시스템설정 lot.shipment_lot = NONE )면 기준 「출하일」 을 숨긴다 ( 12-03 — 그때는 출하일 규칙을 쓰지 않는다 )
+// 출하 LOT 가 「제품 LOT 그대로」( 시스템설정 lot.shipment_lot = NONE )면 기준 「출하일」 을 숨긴다 ( 12-03 — 그때는 출하일 규칙을 쓰지 않는다 )
 //   이미 있는 출하일 규칙을 열었거나 목록에 있으면 그대로 보인다 ( 고치거나 끌 수 있게 )
 const shipmentLot = ref('NONE');
 const showShipping = computed(() => shipmentLot.value !== 'NONE' || form.rule_type === 'SHIPPING' || rules.value.some(r => r.rule_type === 'SHIPPING'));
@@ -367,7 +367,7 @@ const dateEl = computed(() => form.format_spec.find(el => el.type === 'DATE'));
 const seqEl  = computed(() => form.format_spec.find(el => el.type === 'SEQ'));
 
 const seqResetText = computed(() => {
-    if (form.rule_type === 'SERIAL') return 'LOT이 바뀔 때 1로';
+    if (form.rule_type === 'SERIAL') return 'LOT가 바뀔 때 1로';
     const unit = dateEl.value?.unit;
     return { YY: '해가 바뀔 때 1로', YYMM: '달이 바뀔 때 1로', YYMMDD: '날이 바뀔 때 1로' }[unit] ?? '날짜가 없어 리셋 없이 누적';
 });
@@ -402,7 +402,7 @@ const liveWarnings = computed(() => {
         }
     }
     if (form.rule_type === 'SHIPPING' && form.format_spec.some(el => el.type === 'LOT_NO')) {
-        w.push('LOT번호가 든 출하 규칙은 제품 LOT마다 출하 LOT이 따로 발행됩니다.');
+        w.push('LOT번호가 든 출하 규칙은 제품 LOT마다 출하 LOT가 따로 발행됩니다.');
     }
     return w;
 });

@@ -81,7 +81,7 @@ class WorkOrderService {
             $errors['item_idx'] = ['출고된 자재가 있어 품목을 바꿀 수 없습니다. 자재출고에서 출고를 먼저 취소하세요.'];
         }
 
-        // LOT 규칙 : 생산 기준 사용 중 ( LOT 을 쓸 때 )
+        // LOT 규칙 : 생산 기준 사용 중 ( LOT 를 쓸 때 )
         $rule = null;
         if ($this->lots->enabled()) {
             $rules = $this->lots->productionRules();
@@ -279,7 +279,7 @@ class WorkOrderService {
         return [$saved->fresh(self::FORM_RELATIONS), array_values(array_unique($warnings))];
     }
 
-    // 대기 지시만 취소 — LOT 은 남는다( 미사용 ). 진행 중이면 3단계의 미달 종료로
+    // 대기 지시만 취소 — LOT 는 남는다( 미사용 ). 진행 중이면 3단계의 미달 종료로
     public function cancel(WorkOrder $wo): void {
         // 지시 행을 잠근 뒤 다시 읽어 판단 ( 자재출고도 같은 행을 잠근다 — 취소하는 순간 출고가 끼어들어 보유 자재가 남은 채 취소되지 않게 )
         DB::transaction(function () use ($wo) {

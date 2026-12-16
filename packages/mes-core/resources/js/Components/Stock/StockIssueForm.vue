@@ -1,8 +1,8 @@
 <!-- 출고 창 — 재고관리 LOT 행( 이력 창 )의 [출고]. 권한 = 출고관리( Production/MaterialIssue ) 쓰기
-     - [작업지시 출고] : 이 품목을 자재로 쓰는 대기 · 진행 지시를 고르면 출고 패널( MaterialIssuePanel )이 열린다 — 이 LOT 을 먼저 채운다
+     - [작업지시 출고] : 이 품목을 자재로 쓰는 대기 · 진행 지시를 고르면 출고 패널( MaterialIssuePanel )이 열린다 — 이 LOT 를 먼저 채운다
      - [기타출고]     : 지시 소요와 상관없이 이 LOT 에서 몇 개를 빼고 사유를 남긴다 ( 예: 생산은 끝났지만 현장에서 더 씀 )
                         관련 작업지시는 참고로만 — 지시의 출고 · 보유 수량에는 넣지 않는다 / 취소는 출고관리 > 기타출고 탭
-     - [외주]         : 외주 건( 외주 발주 줄 · 발주 없이 나간 외주 출고 )을 골라 이 LOT 에서 수량만큼 — 출고관리 [외주] 탭과 같은 출고( LOT 이 그 외주 건 · 지시에 연결 ) · 11-23
+     - [외주]         : 외주 건( 외주 발주 줄 · 발주 없이 나간 외주 출고 )을 골라 이 LOT 에서 수량만큼 — 출고관리 [외주] 탭과 같은 출고( LOT 가 그 외주 건 · 지시에 연결 ) · 11-23
                         지시에 없는 자재면 그 외주 공정의 추가 자재 줄로 · 취소는 출고관리 > 외주 탭
      - scope=product ( 제품재고 ) : 기타출고만 — 권한 = 제품출고 쓰기 · 관련 작업지시 = 이 제품을 만든 지시 · 취소는 제품출고 > 기타출고 탭 -->
 <template>
@@ -54,7 +54,7 @@
                         <BaseInput v-model="sub.remark" class="w-full" maxlength="200" />
                     </FormField>
                 </div>
-                <p class="mt-2 text-[11px] text-gray-400">이 LOT 이 고른 외주 건( 작업지시의 외주 공정 )으로 나갑니다. 취소는 출고관리 &gt; 외주 탭에서.</p>
+                <p class="mt-2 text-[11px] text-gray-400">이 LOT 가 고른 외주 건( 작업지시의 외주 공정 )으로 나갑니다. 취소는 출고관리 &gt; 외주 탭에서.</p>
             </div>
 
             <!-- 기타출고 -->
@@ -114,8 +114,8 @@ const isProduct = props.scope === 'product';
 
 // 제품은 기타출고만 ( 출하는 출하관리 · 관련 작업지시 = 이 제품을 만든 지시 )
 const MODES = [
-    { key: 'wo',   label: '작업지시 출고', desc: '지시 자재로 출고 — 이 LOT 을 먼저 채웁니다' },
-    { key: 'subcon', label: '외주',      desc: '외주 건( 외주 발주 · 외주 출고 )으로 — LOT 이 그 외주 건에 연결됩니다' },
+    { key: 'wo',   label: '작업지시 출고', desc: '지시 자재로 출고 — 이 LOT 를 먼저 채웁니다' },
+    { key: 'subcon', label: '외주',      desc: '외주 건( 외주 발주 · 외주 출고 )으로 — LOT 가 그 외주 건에 연결됩니다' },
     { key: 'misc', label: '기타출고',     desc: isProduct ? '출하가 아닌 출고( 샘플 · 폐기 등 ) — 사유를 남깁니다' : '지시 소요와 상관없이 빼고 사유를 남깁니다' },
 ].filter(t => !isProduct || t.key === 'misc')
  .filter(t => t.key !== 'subcon' || route().has('outsourcing.material.cases'));   // 외주 모듈을 끈 업체는 외주 없음 ( 12-09 )

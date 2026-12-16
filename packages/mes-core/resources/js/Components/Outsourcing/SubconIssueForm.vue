@@ -3,7 +3,7 @@
      - 외주처 필수 · 외주 금액 = 외주에 드는 총 비용( 계산 없이 입력 그대로 · 기록만 )
      - 출고 자재 LOT ( 11-24 ) : [자재 출고] → 출고관리 [외주] 와 같은 창( SubconMaterialModal ) — 이 외주 건으로 자재를 보낸다 · 보낸 자재는 칩으로
          발주에서 출고 = 그 발주 줄 건( 출고 전에도 ) / 발주 없이 = 출고를 저장해야 건이 생긴다 → 저장 뒤 「자재도 보낼까요?」
-         공정 LOT 추적 지시면 그 자재 LOT 은 외주 입고로 생긴 실적 LOT 에 자동 연결( 입고 전 · 후 · 취소하면 해제 — SubconMaterialService )
+         공정 LOT 추적 지시면 그 자재 LOT 는 외주 입고로 생긴 실적 LOT 에 자동 연결( 입고 전 · 후 · 취소하면 해제 — SubconMaterialService )
      - 출고 제품 LOT ( 공정 LOT 추적 지시 · 앞 수량 공정이 있을 때만 — 첫 공정이 외주면 숨김 ) : 앞 공정 실적 LOT 선택 — 후보가 있으면 필수 · 외주 입고가 완료되면 새 LOT 의 투입 LOT 로 자동 연결
      - 외주 발주 ( 11-23 · docs/외주발주-설계.md ) : 발주서에서 열면( orderLine ) 외주처 고정 · 금액 = 출고 수량 × 발주 단가
        외주 출고 메뉴에서 열면 그 외주처 · 공정의 발주( target.order_lines )를 고를 수 있다( 안 골라도 된다 — 발주 없이 출고 · 금액 = 총액 입력 )
@@ -81,7 +81,7 @@
                     {{ itemMain(h) }} · {{ h.lot_no || 'LOT 없음' }} · {{ fmtQty(h.qty, h.spec_unit) }}
                 </span>
             </div>
-            <p v-if="target.lot_mode === 'RUN' && caseRef" class="mt-1 text-[11px] text-gray-400">보낸 자재 LOT 은 외주 입고로 생기는 생산 LOT 에 자동 연결됩니다. ( 입고 뒤에 보내도 연결 )</p>
+            <p v-if="target.lot_mode === 'RUN' && caseRef" class="mt-1 text-[11px] text-gray-400">보낸 자재 LOT 는 외주 입고로 생기는 생산 LOT 에 자동 연결됩니다. ( 입고 뒤에 보내도 연결 )</p>
         </div>
         <!-- 출고 제품 LOT : 앞 공정 실적 LOT ( 첫 공정이 외주면 숨김 ) -->
         <RunInputPicker v-if="target.lot_mode === 'RUN' && hasPrev" class="mt-4 pt-3 border-t" :op-idx="target.work_order_op_idx" v-model="form.inputs"

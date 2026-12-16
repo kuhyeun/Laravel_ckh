@@ -24,7 +24,9 @@ Route::prefix('product')->name('product.')->middleware([UserAuth::class, ItemSco
             Route::get('/misc/workOrders', [StockProcessController::class, 'workOrders'])->name('misc.workOrders');
         });
         Route::middleware(MenuAuth::class . ':Product/ProductIssue,can_write')->group(function() {
+            Route::get('/misc/itemLots', [StockProcessController::class, 'adjustItemLots'])->name('misc.itemLots');   // [+ 기타출고] 창 — 품목의 LOT 재고 ( 12-16 )
             Route::post('/misc/save', [StockProcessController::class, 'miscOut'])->name('misc.save');
+            Route::post('/misc/saveMany', [StockProcessController::class, 'miscOutMany'])->name('misc.saveMany');   // 여러 LOT 한꺼번에 ( 12-16 )
             Route::post('/misc/cancel/{txnIdx}', [StockProcessController::class, 'miscCancel'])->whereNumber('txnIdx')->name('misc.cancel');
             Route::post('/misc/editDate', [StockProcessController::class, 'miscEditDate'])->name('misc.editDate');   // 출고일시만 수정 ( 11-25 )
         });

@@ -8,7 +8,7 @@ use MesCore\Stock\Models\Lot;
 use MesCore\Support\RecordsAccount;
 
 // 작업지시 품목 줄 ( PRD-03 ) — docs/screens/50-생산.md
-//   지시서( WorkOrderSheet ) 한 장에 여러 줄. 품목 · 라우팅 · BOM 사본 · 공정 · 자재 · 생산 LOT 은 줄마다
+//   지시서( WorkOrderSheet ) 한 장에 여러 줄. 품목 · 라우팅 · BOM 사본 · 공정 · 자재 · 생산 LOT 는 줄마다
 //   저장 · LOT 발급 · 공정 / 자재 사본 · 취소는 WorkOrderService, 지시서 단위는 WorkOrderSheetService
 class WorkOrder extends Model {
     use \MesCore\Support\SerializesLocalDate;   // 날짜 JSON = KST ( 12-02 · 기본은 UTC 로 바꿔 9 시간 어긋나 보였다 )

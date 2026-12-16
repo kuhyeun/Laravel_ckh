@@ -18,7 +18,7 @@ use MesCore\Support\OpSeq;
  * 성적서 관리 ( 12-01 · Document/CertManage ) — 첨부 파일( attachment )을 두 갈래로 모아 본다 · 새 테이블 없음
  *   [수주] orders : 수주 목록 + 성적서( CERT ) 수 — 오른쪽 파일은 공용 첨부 API( ref_type sales_order · 수주 첨부 탭과 같은 파일 · 이 화면 권한으로도 올림 )
  *   [LOT]  lots   : 검사 화면에서 올린 파일 ( 조회 · 받기만 )
- *          수입 = 입고 품목( receipt_line → 그 LOT ) · 공정 = 지시 공정( work_order_op → 지시 LOT · 없으면 작업지시 번호 / 실적 LOT 은 검색에만 )
+ *          수입 = 입고 품목( receipt_line → 그 LOT ) · 공정 = 지시 공정( work_order_op → 지시 LOT · 없으면 작업지시 번호 / 실적 LOT 는 검색에만 )
  *          출하 = 출하 품목( shipment_line → 출하 LOT 배정 shipment_pick )
  *   download : [LOT] 탭 받기 — 검사 화면 권한이 없어도 이 화면 읽기 권한으로 ( 검사 · 수주 첨부만 )
  */
@@ -61,7 +61,7 @@ class CertController extends Controller {
     }
 
     // ---- [LOT] ----
-    public const NO_LOT = '( LOT 없음 )';   // LOT 을 못 찾은 파일 ( 출하 배정 전 등 )
+    public const NO_LOT = '( LOT 없음 )';   // LOT 를 못 찾은 파일 ( 출하 배정 전 등 )
 
     // 왼쪽 : LOT 목록 ( 12-02 — LOT 하나에 성적서 여럿 · 고르면 오른쪽에 그 LOT 의 파일 ) — 파일이 LOT 여럿에 걸리면 각 LOT 에 다 센다
     public function lotGroups(Request $request) {
@@ -120,7 +120,7 @@ class CertController extends Controller {
         $rows = collect();
         foreach ($types as $t) $rows = $rows->concat($this->{'rows' . ucfirst(strtolower($t))}($v));
 
-        // 검색어 ( LOT 은 줄마다 여럿이라 여기서 )
+        // 검색어 ( LOT 는 줄마다 여럿이라 여기서 )
         $kw = trim((string) ($v['keyword'] ?? ''));
         if ($kw !== '') {
             $needle = mb_strtolower($kw);
@@ -195,7 +195,7 @@ class CertController extends Controller {
         $runLots = $runOps ? DB::table('work_order_op_run as r')->join('lot as l', 'l.lot_idx', '=', 'r.lot_idx')
             ->whereIn('r.work_order_op_idx', $runOps)->where('r.is_canceled', 'N')->orderBy('r.run_idx')
             ->get(['r.work_order_op_idx', DB::raw(Lot::showSql('l') . ' AS lot_no')])->groupBy('work_order_op_idx') : collect();
-        // 보이는 LOT = 지시 LOT( 없으면 작업지시 번호 ) 하나 · 실적 LOT( WO-…-P020-003 )은 안 보이고 검색에만 ( 12-01 )
+        // 보이는 LOT = 지시 LOT( 없으면 작업지시 번호 ) 하나 · 실적 LOT( WO-…-P020-003 )는 안 보이고 검색에만 ( 12-01 )
         return $rows->map(fn ($r) => $this->base($r, 'PROCESS', [$r->lot_no ?: $r->wo_no],
             trim($r->wo_no . ' · ' . OpSeq::name($r->seq, OpSeq::isRmKey($r->system_key), $r->process_name), ' ·'), null,
             ($runLots[$r->op_idx] ?? collect())->pluck('lot_no')->all()));

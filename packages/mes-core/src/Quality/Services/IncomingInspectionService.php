@@ -109,11 +109,11 @@ class IncomingInspectionService {
                 throw ValidationException::withMessages(['inspected_at' => ['검사일시가 입고 일시( ' . substr((string) $receivedAt, 0, 16) . ' )보다 이릅니다.']]);
             }
             $warn = null;
-            if ((float) $line->pass_qty > 0) {   // 합격분이 있으면 원장 일시가 바뀐다 — 소급 규칙 · 그 LOT 이 이미 나간 시각보다 늦출 수 없다
+            if ((float) $line->pass_qty > 0) {   // 합격분이 있으면 원장 일시가 바뀐다 — 소급 규칙 · 그 LOT 가 이미 나간 시각보다 늦출 수 없다
                 $warn = $dates->checkLedger($at);
                 $used = $line->lot_idx ? DB::table('stock_ledger')->where('lot_idx', $line->lot_idx)->where('stock_txn_idx', '!=', $line->stock_txn_idx)->min('occurred_at') : null;
                 if ($used && $at->gt(Carbon::parse($used))) {
-                    throw ValidationException::withMessages(['inspected_at' => ['이 LOT 이 ' . substr((string) $used, 0, 16) . ' 에 이미 출고 · 이동됐습니다. 그보다 늦출 수 없습니다.']]);
+                    throw ValidationException::withMessages(['inspected_at' => ['이 LOT 가 ' . substr((string) $used, 0, 16) . ' 에 이미 출고 · 이동됐습니다. 그보다 늦출 수 없습니다.']]);
                 }
             }
             $dates->move($inspection, $at, $dates->moveStockLine($line->stock_txn_line_idx, $at));

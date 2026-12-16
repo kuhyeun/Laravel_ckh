@@ -3,7 +3,7 @@
      - 줄마다 검사 여부를 정책으로 미리 보여 준다 ( 저장할 때 서버가 다시 정한다 )
        무검사 줄은 저장하면 바로 재고, 검사 줄은 검사대기 ( 재고 없음 — 결정 ② )
      - LOT : 자재 기준 규칙이 여럿이면 고른다 · 거래처 요소가 ASK 면 [LOT 번호에 거래처 넣기]
-             공급처 LOT 을 그대로 쓰는 설정( EXTERNAL )이면 공급처 LOT 필수
+             공급처 LOT 를 그대로 쓰는 설정( EXTERNAL )이면 공급처 LOT 필수
      - 수정은 없다 ( 저장 후에는 줄 취소 → 다시 입고 )
      - preset { item_idx, warehouse_idx } : 재고관리의 [입고] — 그 품목 · 창고로 직접 추가 줄 하나를 채워 연다 ( 입고는 늘 새 LOT )
      - poPreset { partner_idx, line_idxs } ( 12-01 · 입고관리 「입고 대기」 탭 ) : 그 구매처를 고르고 그 발주 품목을 담아 연다
@@ -35,7 +35,7 @@
                     </label>
                 </FormField>
                 <FormField v-else-if="lot.enabled && lot.source === 'EXTERNAL'" label="LOT 번호">
-                    <p class="h-[30px] flex items-center text-xs text-gray-500">공급처 LOT 을 그대로 씁니다 ( 품목마다 입력 )</p>
+                    <p class="h-[30px] flex items-center text-xs text-gray-500">공급처 LOT 를 그대로 씁니다 ( 품목마다 입력 )</p>
                 </FormField>
             </div>
 

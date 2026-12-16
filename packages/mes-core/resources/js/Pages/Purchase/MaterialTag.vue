@@ -1,8 +1,8 @@
 <!-- 물품표 ( 3012 ) / 자재관리 > 물품표 — 자재 LOT 의 라벨( 자재식별표 )을 바로 미리보기 · 인쇄 ( 서버 MaterialTagController · 11-13 )
      출하관리 > 현품표( 7005 · ShipmentTag )와 같은 방식 — 대상만 자재 LOT
-     - 목록 : 자재 LOT 1개 = 1행 ( 입고 수량 · 지금 재고 · 마지막 인쇄 ) — 입고가 취소된 LOT 은 없다
+     - 목록 : 자재 LOT 1개 = 1행 ( 입고 수량 · 지금 재고 · 마지막 인쇄 ) — 입고가 취소된 LOT 는 없다
      - 행 클릭 = 그 LOT / 체크 → [미리보기 · 인쇄] = 고른 LOT 전부 → 라벨 미리보기( LabelPreview ) — 상세 창 없이 바로
-       라벨이 없는 LOT 은 기본 양식 · 기본 장수( 입고 수량 ÷ 입수 )로 발행해서 보여 준다 · 있으면 가장 최근 라벨 ( 다시 발행하지 않는다 )
+       라벨이 없는 LOT 는 기본 양식 · 기본 장수( 입고 수량 ÷ 입수 )로 발행해서 보여 준다 · 있으면 가장 최근 라벨 ( 다시 발행하지 않는다 )
        장수를 바꿔 발행하려면 입고관리 · 재고관리의 [라벨 발행]
      - 양식 선택 ( 11-18 ) : 위의 「양식」에서 고르면 이번 인쇄만 그 양식으로 그린다 — 발행 기록은 그대로 ( 「발행한 양식 그대로」 = 예전 동작 ) -->
 <template>
@@ -33,7 +33,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="grid" :loading="loading" setting-key="list" class="flex-1" :data="rows" :columns="columns" :options="{ rowHeaders: 'checkbox' }"
-                    empty-text="조건에 맞는 자재 LOT 이 없습니다." @row-click="onRowClick" @select="sel => checked = sel" />
+                    empty-text="조건에 맞는 자재 LOT 가 없습니다." @row-click="onRowClick" @select="sel => checked = sel" />
             </div>
         </div>
     </div>

@@ -1,5 +1,5 @@
 <!-- 품목 외주 출고 — 보낼 자재 LOT 고르기 ( 11-26 · SubconIssueForm 안 ) — BOM 없이 재고에서 직접
-     - [자재 품목] 고르기 → 그 품목의 재고 LOT( 사용 중 창고 · 잔고 > 0 )이 줄로 들어온다 · 수량은 비어 있다( 넣은 줄만 출고 )
+     - [자재 품목] 고르기 → 그 품목의 재고 LOT( 사용 중 창고 · 잔고 > 0 )가 줄로 들어온다 · 수량은 비어 있다( 넣은 줄만 출고 )
      - 바코드 · LOT 번호 + Enter → 그 LOT 줄 · 수량 = 그 LOT 재고 전량 ( 이미 있으면 그 줄에 맞춘다 )
      - 스캔 칸 포커스 늘 ( 12-03 · useScanFocusGuard — 원자재출고와 같이 ) · 자재 품목 칸은 남는 폭( 최대 xl )
      - v-model = [ { stock_balance_idx, item_idx, item_code, item_name, spec_unit, lot_no, warehouse_name, stock, qty } ] — 출고할 때 수량이 있는 줄만 보낸다

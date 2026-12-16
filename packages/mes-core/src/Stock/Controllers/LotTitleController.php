@@ -27,7 +27,7 @@ class LotTitleController extends Controller {
     private function find(int $lotIdx): Lot {
         abort_unless($this->perm->canPageForMe(self::READ, 'can_read'), 403, 'Permission Denied.');
         $lot = Lot::with('item:item_idx,item_type')->find($lotIdx);
-        abort_unless($lot, 404, 'LOT 을 찾을 수 없습니다.');
+        abort_unless($lot, 404, 'LOT 를 찾을 수 없습니다.');
         return $lot;
     }
 

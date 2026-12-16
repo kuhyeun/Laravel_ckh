@@ -96,7 +96,7 @@ class ShipmentService {
      * 품목의 출하 후보 — 잔고 > 0 · 사용 중 창고 · 입고된 LOT( 검사대기 · 불합격 제외 ) · 선입선출
      *   reserved = 다른 출하대기가 지정한 수량 / available = 잔고 − reserved ( 지금 출하는 빼고 계산 )
      *   own ( 12-15 ) = 그 수주 줄의 작업지시로 생산 입고된 LOT — 맨 위로 ( 수주 줄에서 담은 줄만 · 막지는 않는다 )
-     *     예 : 원래 수주 SO 줄 = 원래 생산 LOT · 현물수정 수주 RP 줄 = 다시 만든 LOT 이 먼저 채워진다
+     *     예 : 원래 수주 SO 줄 = 원래 생산 LOT · 현물수정 수주 RP 줄 = 다시 만든 LOT 가 먼저 채워진다
      */
     public function candidates(int $itemIdx, ?int $exceptShipmentIdx = null, ?int $soLineIdx = null): Collection {
         $reserved = $this->reservedMap([$itemIdx], $exceptShipmentIdx);
@@ -269,7 +269,7 @@ class ShipmentService {
                     }
                 }
 
-                // 줄 저장 — 수량 · LOT 이 바뀌면 검사를 다시
+                // 줄 저장 — 수량 · LOT 가 바뀌면 검사를 다시
                 $line = $line ?? new ShipmentLine(['shipment_idx' => $s->shipment_idx]);
                 $changed = !$line->exists || abs((float) $line->qty - $qty) > self::EPS || (int) $line->item_idx !== (int) $item->item_idx
                     || $this->pickSig($line->exists ? $line->picks->map(fn ($x) => ['lot_idx' => $x->lot_idx, 'warehouse_idx' => $x->warehouse_idx, 'qty' => $x->qty])->all() : []) !== $this->pickSig($picks);
@@ -425,7 +425,7 @@ class ShipmentService {
                     $bal = StockBalance::where(['item_idx' => $p->item_idx, 'lot_idx' => $p->lot_idx, 'warehouse_idx' => $p->warehouse_idx, 'location_idx' => 0])->lockForUpdate()->first();
                     if (!$bal || (float) $bal->qty + self::EPS < (float) $p->qty) {
                         $lot = $p->lot?->lot_no ? "{$p->lot->lot_no} " : '';
-                        throw ValidationException::withMessages(['status' => ["{$lot}재고( " . $this->num((float) ($bal->qty ?? 0)) . ' )가 지정 수량( ' . $this->num((float) $p->qty) . ' )보다 적습니다. LOT 을 다시 지정하세요.']]);
+                        throw ValidationException::withMessages(['status' => ["{$lot}재고( " . $this->num((float) ($bal->qty ?? 0)) . ' )가 지정 수량( ' . $this->num((float) $p->qty) . ' )보다 적습니다. LOT 를 다시 지정하세요.']]);
                     }
                     $tl = StockTxnLine::create([
                         'stock_txn_idx'     => $txn->stock_txn_idx,

@@ -5,7 +5,7 @@
      - 아래 : 이 지시의 출고 이력 — 체크 → [출고 취소] ( 보유분 안에서만 )
      - 탭 [외주] ( 11-23 · docs/외주발주-설계.md ) : 외주 건( 외주 발주 줄 · 발주 없는 외주 출고 )으로 자재를 보낸다 — 수량은 손으로 ( SubconMaterialPanel ) -->
 <template>
-    <!-- [기타출고] 탭 : 재고관리 LOT 창의 [출고 → 기타출고] 이력 + 취소 -->
+    <!-- [기타출고] 탭 : [+ 기타출고]( 12-16 ) · 이력( 재고관리 LOT 창의 [출고 → 기타출고] 포함 ) + 취소 -->
     <StockTxnHistory v-if="tab === 'misc'" type="misc">
         <template #head>
             <div class="flex items-center gap-1">

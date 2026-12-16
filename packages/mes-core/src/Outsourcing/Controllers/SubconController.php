@@ -174,7 +174,7 @@ class SubconController extends Controller {
         }
         $lot = ($r['status'] === 'OK' && !empty($r['lot_idx'])) ? \MesCore\Stock\Models\Lot::find($r['lot_idx']) : null;
         if (!$lot) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['code' => ["{$code} : LOT 을 찾을 수 없는 번호입니다."]]);
+            throw \Illuminate\Validation\ValidationException::withMessages(['code' => ["{$code} : LOT 를 찾을 수 없는 번호입니다."]]);
         }
         $lots = collect($issues->lotCandidates(collect([$lot->item_idx]))[$lot->item_idx] ?? [])->where('lot_idx', (int) $lot->lot_idx)->values();
         if ($lots->isEmpty()) {

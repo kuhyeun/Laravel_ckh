@@ -8,7 +8,7 @@ use MesCore\Config\Models\Item;
 use MesCore\Config\Models\Partner;
 use MesCore\Support\RecordsAccount;
 
-// LOT — 입고 줄마다 새로 ( 같은 공급처 LOT 이 다시 와도 합치지 않는다 ). 발급은 LotService
+// LOT — 입고 줄마다 새로 ( 같은 공급처 LOT 가 다시 와도 합치지 않는다 ). 발급은 LotService
 //   in_at : 처음 재고에 잡힌 시각( 선입선출 기준 ). 검사대기 · 전량 불합격이면 NULL
 //   표시 번호 ( 11-24 · docs/LOT표시번호-설계.md ) : lot_title 이 있으면 그것 · 없으면 lot_no
 //     모델의 lot_no 를 읽으면 표시 번호가 나온다 ( 관계로 부를 때 lot_title 도 같이 고를 것 — 'lot:lot_idx,lot_no,lot_title' )

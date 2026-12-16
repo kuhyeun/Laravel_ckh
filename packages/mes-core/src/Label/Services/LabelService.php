@@ -151,7 +151,7 @@ class LabelService {
             ? ['id' => $lotIdx, 'label_count' => $last->label_count, 'label_qty' => $last->label_qty]
             : collect($this->draftLots([['lot_idx' => $lotIdx]]))->map(fn ($d) => ['id' => $d['id'], 'label_count' => $d['label_count'], 'label_qty' => $d['label_qty']])->first();
         if (!$row) {
-            throw ValidationException::withMessages(['rows' => 'LOT 을 찾을 수 없습니다.']);
+            throw ValidationException::withMessages(['rows' => 'LOT 를 찾을 수 없습니다.']);
         }
         return $this->issue(BarcodeLabel::TARGET_LOT, $template->label_template_idx, [$row])[0];
     }
@@ -166,7 +166,7 @@ class LabelService {
             'lot.item:item_idx,item_code,item_name,item_type,spec,material,spec_unit',
             'lot.partner:partner_idx,partner_name',
         ])->whereIn('label_idx', $labelIdxs)->where('status', 'ISSUED')->orderBy('label_idx')->get();
-        // 현품표의 지시 번호 ( 11-25 ) — 그 LOT 으로 생산 입고한 작업지시 ( 여럿이면 첫 번호 )
+        // 현품표의 지시 번호 ( 11-25 ) — 그 LOT 로 생산 입고한 작업지시 ( 여럿이면 첫 번호 )
         $woNo = DB::table('stock_txn_line as tl')->join('stock_txn as t', 't.stock_txn_idx', '=', 'tl.stock_txn_idx')
             ->join('work_order as w', 'w.work_order_idx', '=', 'tl.work_order_idx')
             ->where('t.txn_type', 'IN_PRODUCTION')->where('tl.line_status', '!=', 'CANCELED')
@@ -186,7 +186,7 @@ class LabelService {
         $defaults = [];   // 종류별 기본 양식 ( 한 번만 읽는다 )
         return $labels->map(function (BarcodeLabel $b) use ($codeType, $override, $imagesOf, $woNo, &$defaults) {
             // 이번 인쇄 양식 : 고른 양식이 이 LOT 의 종류( 자재식별표 · 현품표 )와 같으면 그것
-            //   아니면 발행 때 양식 — 그 양식의 종류가 다르면( 11-25 전에 제품 LOT 을 자재식별표로 발행한 것 ) 그 종류의 기본 양식
+            //   아니면 발행 때 양식 — 그 양식의 종류가 다르면( 11-25 전에 제품 LOT 를 자재식별표로 발행한 것 ) 그 종류의 기본 양식
             $kind = $this->kindOf($b->lot);
             $tpl  = $override && $override->target === $kind ? $override : $b->template;
             if ($tpl->target !== $kind) {
@@ -262,7 +262,7 @@ class LabelService {
             ]))->count();
     }
 
-    // LOT 의 라벨 전부 폐기 ( 입고 취소 등 — 그 LOT 이 없던 일이 될 때 ) → 폐기한 장수
+    // LOT 의 라벨 전부 폐기 ( 입고 취소 등 — 그 LOT 가 없던 일이 될 때 ) → 폐기한 장수
     public function scrapLot(int $lotIdx, string $reason): int {
         $labels = BarcodeLabel::where('lot_idx', $lotIdx)->where('status', 'ISSUED')->get();
         $this->scrap($labels->pluck('label_idx')->all(), $reason);

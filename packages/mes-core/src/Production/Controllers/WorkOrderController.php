@@ -650,6 +650,7 @@ class WorkOrderController extends Controller {
                     'item_code'      => $s->childItem?->item_code,
                     'item_name'      => $s->childItem?->item_name,
                     'item_spec'      => $s->childItem?->spec,
+                    'item_material'  => $s->childItem?->material,
                     'spec_unit'      => $s->childItem?->spec_unit,
                     'qty_per'        => (float) $s->qty_per,
                     'yield_qty'      => $s->yield_qty !== null ? (float) $s->yield_qty : null,

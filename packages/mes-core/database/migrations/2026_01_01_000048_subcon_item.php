@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 // 품목 외주 ( 11-26 ) — 작업지시 없이 품목으로 외주 발주 · 출고 · 입고
 //   subcon_order.order_kind : OP = 작업지시 외주 공정 ( 지금 그대로 ) / ITEM = 품목 외주 ( 한 발주에 섞지 않는다 )
 //   발주 줄 · 출고 : 작업지시 · 공정을 비울 수 있다 + 받을 품목( item_idx ) · 작업 내용( work_name )
-//   출고 : 자재 LOT 을 바로 차감 ( 전표 OUT_SUBCON — stock_txn_idx ) · 내보낸 LOT 은 subcon_issue_lot ( MATERIAL )
-//   입고 : 합격분을 받을 품목의 새 LOT 으로 재고 입고 ( 전표 IN_SUBCON — stock_txn_idx · lot_idx )
+//   출고 : 자재 LOT 를 바로 차감 ( 전표 OUT_SUBCON — stock_txn_idx ) · 내보낸 LOT 는 subcon_issue_lot ( MATERIAL )
+//   입고 : 합격분을 받을 품목의 새 LOT 로 재고 입고 ( 전표 IN_SUBCON — stock_txn_idx · lot_idx )
 //   lot.source + SUBCON : 품목 외주 입고로 생긴 LOT ( parent_lot_idx = 내보낸 첫 자재 LOT )
 return new class extends Migration {
 

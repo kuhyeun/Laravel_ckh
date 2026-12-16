@@ -79,7 +79,7 @@ class StockProcessController extends Controller {
             'lines'                     => 'required|array|min:1|max:200',
             'lines.*.stock_balance_idx' => 'required|integer|distinct',
             'lines.*.qty'               => 'required|numeric|gt:0|max:999999999999',
-        ], ['lines.*.qty.gt' => '수량은 0보다 커야 합니다.', 'lines.required' => '옮길 LOT 이 없습니다.'], [
+        ], ['lines.*.qty.gt' => '수량은 0보다 커야 합니다.', 'lines.required' => '옮길 LOT 가 없습니다.'], [
             'to_warehouse_idx' => '받는 창고', 'occurred_at' => '이동일시', 'remark' => '비고', 'lines.*.qty' => '이동 수량',
         ]);
         $this->assertMoveAllowed(array_map(fn ($l) => (int) $l['stock_balance_idx'], $v['lines']));
@@ -121,7 +121,7 @@ class StockProcessController extends Controller {
         return $this->history($request, self::ADJUST_TYPES, 'adjusts');
     }
 
-    // 재고조정 창 ( 11-25 ) — 고른 품목의 LOT × 창고 재고 · 합칠 LOT 후보( 그 품목의 모든 LOT ) · 창고 선택지
+    // 재고조정 창 ( 11-25 ) · 기타출고 창 ( 12-16 ) — 고른 품목의 LOT × 창고 재고 · 합칠 LOT 후보( 그 품목의 모든 LOT ) · 창고 선택지
     public function adjustItemLots(Request $request) {
         $v = $request->validate(['item_idx' => 'required|integer']);
         $this->assertItemInScope($request, (int) $v['item_idx']);
@@ -225,12 +225,54 @@ class StockProcessController extends Controller {
             'occurred_at'       => 'required|date_format:Y-m-d\TH:i',
             'remark'            => 'required|string|max:200',
             'work_order_idx'    => 'nullable|integer|exists:work_order,work_order_idx',
-        ], ['qty.gt' => '수량은 0보다 커야 합니다.', 'remark.required' => '메모( 출고 사유 )를 넣으세요.'], [
+        ], ['qty.gt' => '수량은 0보다 커야 합니다.', 'remark.required' => '출고 사유를 넣으세요.'], [
             'qty' => '수량', 'occurred_at' => '출고일시', 'remark' => '메모', 'work_order_idx' => '관련 작업지시',
         ]);
         $this->assertBalanceInScope($request, (int) $data['stock_balance_idx']);
 
         return $this->run(fn () => $this->miscs->out($data), '기타출고');
+    }
+
+    // 여러 LOT 한꺼번에 ( [+ 기타출고] 창 · 12-16 ) — 출고일시 · 사유는 공통 · 줄마다 수량
+    //   LOT 마다 전표 하나( StockMiscOutService::out — 이력 · 취소는 그대로 ) · 한 줄이라도 실패하면 전부 되돌린다
+    public function miscOutMany(Request $request) {
+        $v = $request->validate([
+            'occurred_at'               => 'required|date_format:Y-m-d\TH:i',
+            'remark'                    => 'required|string|max:200',
+            'lines'                     => 'required|array|min:1|max:200',
+            'lines.*.stock_balance_idx' => 'required|integer|distinct',
+            'lines.*.qty'               => 'required|numeric|gt:0|max:999999999999',
+        ], ['lines.*.qty.gt' => '수량은 0보다 커야 합니다.', 'lines.required' => '출고할 LOT 의 수량을 넣으세요.', 'remark.required' => '출고 사유를 넣으세요.'], [
+            'occurred_at' => '출고일시', 'remark' => '사유', 'lines.*.qty' => '출고 수량',
+        ]);
+        foreach ($v['lines'] as $l) {
+            $this->assertBalanceInScope($request, (int) $l['stock_balance_idx']);
+        }
+
+        try {
+            [$nos, $warnings] = DB::transaction(function () use ($v) {
+                $nos = []; $warnings = [];
+                foreach (array_values($v['lines']) as $i => $l) {
+                    try {
+                        [$txn, $w] = $this->miscs->out([
+                            'stock_balance_idx' => (int) $l['stock_balance_idx'], 'qty' => $l['qty'],
+                            'occurred_at' => $v['occurred_at'], 'remark' => $v['remark'],
+                        ]);
+                    } catch (ValidationException $e) {
+                        throw ValidationException::withMessages(["lines.{$i}.qty" => collect($e->errors())->flatten()->all()]);
+                    }
+                    $nos[] = $txn->txn_no;
+                    $warnings = array_merge($warnings, $w);
+                }
+                return [$nos, array_values(array_unique($warnings))];
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('기타출고( 여러 LOT ) 실패 : ' . $e->getMessage());
+            return response()->json(['message' => 'Failed'], 500);
+        }
+        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'txn_nos' => $nos, 'count' => count($nos)]);
     }
 
     public function miscCancel(Request $request, int $txnIdx) {

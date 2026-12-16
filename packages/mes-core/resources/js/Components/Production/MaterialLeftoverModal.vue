@@ -4,7 +4,7 @@
      - [입고] → 패널의 onSave( { occurred_at, remark, lines } ) — 성공하면 '' · 실패하면 오류 문구 ( 창은 그대로 ) -->
 <template>
     <div class="flex flex-col gap-3 text-sm">
-        <p class="text-xs text-gray-500">쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 넣습니다. 원 자재 수량은 그대로입니다. 새 LOT 은 원 LOT 의 잔재로 이어집니다.</p>
+        <p class="text-xs text-gray-500">쓰고 남은 토막을 다른 품목( 규격이 다른 자재 )으로 창고에 넣습니다. 원 자재 수량은 그대로입니다. 새 LOT 는 원 LOT 의 잔재로 이어집니다.</p>
 
         <div>
             <div class="flex items-center mb-1.5">
@@ -12,14 +12,14 @@
                 <div class="flex-1"></div>
                 <BaseButton size="sm" variant="secondary" :disabled="saving" @click="addRow">+ 잔재</BaseButton>
             </div>
-            <!-- 12-14 : 잔재 하나 = 두 줄 — 위 원 자재( 넓게 · 60% ) / 아래 잔재 품목 · 수량 · 창고 ( 원 자재 이름 · LOT 이 길어 한 줄 표에선 잘렸다 ) -->
+            <!-- 12-14 : 잔재 하나 = 두 줄 — 위 원 자재( 넓게 · 60% ) / 아래 잔재 품목 · 수량 · 창고 ( 원 자재 이름 · LOT 가 길어 한 줄 표에선 잘렸다 ) -->
             <div class="border rounded divide-y divide-gray-200 text-xs">
                 <p v-if="!rows.length" class="px-2 py-4 text-center text-gray-400">[+ 잔재] 로 줄을 더하세요.</p>
                 <div v-for="(r, i) in rows" :key="r._key" class="px-2 py-2 space-y-1.5" :class="i % 2 ? 'bg-gray-50/60' : ''">
                     <div class="flex items-center gap-2">
                         <span class="w-16 shrink-0 text-gray-500">원 자재 <span class="text-red-500">*</span></span>
                         <BaseSelect v-model="r.source" :options="sourceOptions" size="md" class="w-[60%]" placeholder="출고한 LOT" />
-                        <!-- 출고 수량 ( 12-14 · 보기만 — 고칠 수 없다 ) : 고른 원 자재 LOT 을 이 지시가 낸 수량 -->
+                        <!-- 출고 수량 ( 12-14 · 보기만 — 고칠 수 없다 ) : 고른 원 자재 LOT 를 이 지시가 낸 수량 -->
                         <span class="shrink-0 text-gray-500 ml-2">출고</span>
                         <span class="w-28 shrink-0 h-[30px] px-2 inline-flex items-center justify-end rounded border border-gray-200 bg-gray-100 text-gray-700 tabular-nums select-none"
                             title="이 작업지시가 낸 수량 ( 고칠 수 없습니다 )">{{ sourceOf(r) ? `${fmtNum(sourceOf(r).issued)} ${sourceOf(r).spec_unit ?? ''}` : '—' }}</span>

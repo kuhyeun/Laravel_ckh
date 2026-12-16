@@ -1,12 +1,12 @@
 <!-- 절단관리 ( 3013 · 12-02 ) / 자재관리 > 절단관리 — 기능 스위치 「절단 관리 사용」( feature.cutting )을 켜야 메뉴가 보인다
      - 목록 : 절단 한 건 = 머리 행( 자른 LOT · 자른 수량 · 결과 요약 ) + 펼치면 결과 줄( 품목 · 새 LOT · 수량 · 절단 치수 · 창고 )
-     - [+ 절단 등록] ( 쓰기 권한 ) → StockCutForm · 행 클릭 → 취소 ( 삭제 권한 · 결과 LOT 을 아직 안 썼을 때 )
+     - [+ 절단 등록] ( 쓰기 권한 ) → StockCutForm · 행 클릭 → 취소 ( 삭제 권한 · 결과 LOT 를 아직 안 썼을 때 )
      - 결과 LOT 라벨은 물품표 메뉴에서 ( 절단으로 생긴 LOT 도 나온다 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
             <BaseButton v-if="canWrite" size="sm" variant="primary" @click="openForm">+ 절단 등록</BaseButton>
-            <span class="text-xs text-gray-400">자재 LOT 을 잘라 결과 품목마다 새 LOT 으로 남깁니다{{ canDelete ? ' · 행을 누르면 취소할 수 있습니다' : '' }} · 결과 LOT 라벨은 물품표에서</span>
+            <span class="text-xs text-gray-400">자재 LOT 를 잘라 결과 품목마다 새 LOT 로 남깁니다{{ canDelete ? ' · 행을 누르면 취소할 수 있습니다' : '' }} · 결과 LOT 라벨은 물품표에서</span>
         </div>
 
         <SearchBar :model-value="search" :date-bases="DATE_BASES" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirstPage">
@@ -138,7 +138,7 @@ function openForm() {
 // 행 클릭 → 취소 ( 삭제 권한 · 완료된 절단 )
 async function onRowClick(row) {
     if (!canDelete.value || row.status !== 'DONE') return;
-    const r = await showAlert('절단 취소', `${row.txn_no}\n자른 LOT 재고를 되돌리고 결과 LOT 들의 재고를 뺍니다.\n결과 LOT 을 이미 썼으면 취소할 수 없습니다.`, 'warning', 'confirm');
+    const r = await showAlert('절단 취소', `${row.txn_no}\n자른 LOT 재고를 되돌리고 결과 LOT 들의 재고를 뺍니다.\n결과 LOT 를 이미 썼으면 취소할 수 없습니다.`, 'warning', 'confirm');
     if (!r.isConfirmed) return;
     try {
         const { data } = await window.axios.post(route('stock.cut.cancel', row.stock_txn_idx));

@@ -19,7 +19,7 @@
                 선택 {{ pickedCount }}<template v-if="groups.length"> · {{ missingItems.length ? `자재 ${missingItems.length}종 선택안함` : `자재 ${groups.length}종 모두 ✓` }}</template>
             </span>
         </div>
-        <p v-if="!loading && !hasAny" class="px-3 py-2 rounded border border-dashed border-gray-300 text-gray-400">{{ hiddenCount ? '더할 수 있는 투입 LOT 가 없습니다. ( 후보가 모두 이 실적에 이미 연결돼 있음 )' : '고를 LOT 가 없습니다 — 앞 공정 실적 LOT · 출고된 자재 LOT 이 없습니다. 비워 두고 진행합니다.' }}</p>
+        <p v-if="!loading && !hasAny" class="px-3 py-2 rounded border border-dashed border-gray-300 text-gray-400">{{ hiddenCount ? '더할 수 있는 투입 LOT 가 없습니다. ( 후보가 모두 이 실적에 이미 연결돼 있음 )' : '고를 LOT 가 없습니다 — 앞 공정 실적 LOT · 출고된 자재 LOT 가 없습니다. 비워 두고 진행합니다.' }}</p>
 
         <div v-if="hasAny" class="rounded border border-gray-200 overflow-hidden bg-white">
             <!-- 자재 : 품목마다 -->
@@ -132,7 +132,7 @@ const shownGroups = computed(() => {
         .filter(g => g.lots.length);
 });
 const shownRuns = computed(() => {
-    if (!kw.value || props.searchField === 'item_code' || props.searchField === 'item_name') return runs.value;   // 앞 공정 LOT 은 같은 품목
+    if (!kw.value || props.searchField === 'item_code' || props.searchField === 'item_name') return runs.value;   // 앞 공정 LOT 는 같은 품목
     return runs.value.filter(r => props.searchField === 'lot_no' ? hit(r.lot_no) : hit(r.lot_no, cand.prev_op));
 });
 

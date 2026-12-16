@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 // 현품표 ( 7005 ) — 11-25 · MES_1125 #13 : 출하 줄 라벨 → 생산 입고된 제품 LOT 의 라벨 ( 물품표 3012 와 같은 방식 )
 //   목록 : 생산 입고( IN_PRODUCTION )가 살아 있는 LOT 1개 = 1행 ( 지시 번호 · 입고 수량 · 지금 재고 · 발행 라벨 수 · 마지막 인쇄 )
 //   sheets : LOT 마다 가장 최근 발행 라벨 · 없으면 기본 양식 · 기본 장수로 발행( LabelService::labelsForLots ) → 인쇄용 데이터 ( 제목 「현품표」 )
-//   출하 때 이 바코드를 찍으면 그 LOT 이 출하 LOT 으로 1 씩 ( ShipmentForm 스캔 ) · 예전 출하 줄 라벨 발행은 없앴다
+//   출하 때 이 바코드를 찍으면 그 LOT 가 출하 LOT 로 1 씩 ( ShipmentForm 스캔 ) · 예전 출하 줄 라벨 발행은 없앴다
 //   [인쇄] 기록은 라벨 미리보기( LabelPreview → label.printed — 현품표 쓰기 권한 포함 )
 //   doneLots ( 11-27 ) : 출하관리 「생산완료 품목」 탭 — 같은 목록 + 출하 가능( 사용 창고 재고 − 출하대기 지정 ) · 수주 · 고객사 ( 출하관리 읽기 권한 )
 class ShipmentTagController extends Controller {
@@ -148,7 +148,7 @@ class ShipmentTagController extends Controller {
         $in = DB::table('stock_txn_line as tl')->join('stock_txn as t', 't.stock_txn_idx', '=', 'tl.stock_txn_idx')
             ->leftJoin('work_order as w', 'w.work_order_idx', '=', 'tl.work_order_idx')
             ->leftJoin('lot as nl', 'nl.lot_idx', '=', 'tl.lot_idx')
-            // 그 LOT 을 만든 전환 = 같은 전표의 뺀 줄이 그 LOT 의 원 LOT
+            // 그 LOT 를 만든 전환 = 같은 전표의 뺀 줄이 그 LOT 의 원 LOT
             ->leftJoin('stock_txn_line as sa', fn ($j) => $j->on('sa.stock_txn_idx', '=', 'tl.stock_txn_idx')->on('sa.lot_idx', '=', 'nl.parent_lot_idx')->where('sa.pass_qty', '<', 0))
             // 생산 입고 + LOT 전환으로 생긴 제품 LOT 의 받은 줄 ( 11-25 · 재고조정 — 수량 = 받은 수량 )
             ->where(fn ($q) => $q->whereIn('t.txn_type', ['IN_PRODUCTION', 'IN_SUBCON'])   // + 품목 외주 입고 ( 11-26 · 제품 )

@@ -17,7 +17,7 @@ use MesCore\Support\DateEdit;
  *   그대로 두는 것 : recorded_at( 서버 — 불변 ) · 전표 번호( 옛 날짜가 남는다 ) · 검사 완료 · 품목 취소로 나중에 올린 원장 행
  *   막는 것 : 취소된 전표 · 미래 · 소급 차단( StockService::checkBackdate ) · 뒤따른 기록( 검사 완료 · 품목 취소 )보다 늦게
  *             $lotIdxs( 이 전표가 만든 LOT ) 를 다른 전표가 이미 쓴 시각보다 늦게 ( 입고 전에 출고된 꼴이 된다 )
- *             이 전표가 쓴 LOT 이 들어온 시각( in_at )보다 앞으로 — 늦추기 · 앞당기기 쪽으로만 본다 ( 이미 어긋난 옛 자료는 바로잡을 수 있게 )
+ *             이 전표가 쓴 LOT 가 들어온 시각( in_at )보다 앞으로 — 늦추기 · 앞당기기 쪽으로만 본다 ( 이미 어긋난 옛 자료는 바로잡을 수 있게 )
  *   부르는 쪽이 트랜잭션을 연다 — 전표 행을 잠근 뒤 $extra( 옛 일시, 새 일시, 전표 ) 로 업무별 칸( LOT in_at 등 )을 더 옮긴다
  */
 class StockTxnDateService {
@@ -60,18 +60,18 @@ class StockTxnDateService {
             ]]);
         }
 
-        // 이 전표가 만든 LOT 을 다른 전표가 이미 쓴 시각보다 늦출 수 없다
+        // 이 전표가 만든 LOT 를 다른 전표가 이미 쓴 시각보다 늦출 수 없다
         $lots = $lotIdxs ? array_values(array_filter(array_map('intval', $lotIdxs($txn)))) : [];
         if ($lots && $at->gt($old)) {
             $used = DB::table('stock_ledger')->whereIn('lot_idx', $lots)->where('stock_txn_idx', '!=', $txn->stock_txn_idx)->min('occurred_at');
             if ($used && $at->gt(Carbon::parse($used))) {
                 throw ValidationException::withMessages([$field => [
-                    '이 전표의 LOT 이 ' . substr($used, 0, 16) . ' 에 이미 출고 · 이동됐습니다. 그보다 늦출 수 없습니다.',
+                    '이 전표의 LOT 가 ' . substr($used, 0, 16) . ' 에 이미 출고 · 이동됐습니다. 그보다 늦출 수 없습니다.',
                 ]]);
             }
         }
 
-        // 이 전표가 쓴 ( 만들지 않은 ) LOT 은 그 LOT 이 들어온 시각보다 앞당길 수 없다 ( 들어오기 전에 출고된 꼴 )
+        // 이 전표가 쓴 ( 만들지 않은 ) LOT 는 그 LOT 가 들어온 시각보다 앞당길 수 없다 ( 들어오기 전에 출고된 꼴 )
         $first = DB::table('stock_txn_line as l')->join('lot', 'lot.lot_idx', '=', 'l.lot_idx')
             ->where('l.stock_txn_idx', $txn->stock_txn_idx)->where('l.lot_idx', '>', 0)->whereNotIn('l.lot_idx', $lots ?: [0])
             ->whereNotNull('lot.in_at')->orderByDesc('lot.in_at')->first(['lot.lot_no', 'lot.in_at']);

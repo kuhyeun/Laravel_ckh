@@ -1,10 +1,10 @@
 <!-- 현품표 ( 7005 ) / 출하관리 > 현품표 — 생산 입고된 제품 LOT 의 라벨( 현품표 )을 바로 미리보기 · 인쇄 ( 서버 ShipmentTagController )
-     11-25 · MES_1125 #13 : 출하 완료 줄 라벨 → 생산 완료( 제품 입고 ) 뒤 현품표 · 출하 등록 때 이 바코드를 찍어 출하 LOT 으로 ( ShipmentForm 스캔 )
+     11-25 · MES_1125 #13 : 출하 완료 줄 라벨 → 생산 완료( 제품 입고 ) 뒤 현품표 · 출하 등록 때 이 바코드를 찍어 출하 LOT 로 ( ShipmentForm 스캔 )
      자재관리 > 물품표( MaterialTag )와 같은 방식 — 대상만 제품 LOT ( 생산 입고 IN_PRODUCTION )
      - 목록 : 제품 LOT 1개 = 1행 ( 지시 번호 · 입고 수량 · 지금 재고 · 마지막 인쇄 )
      - 행 클릭 = 그 LOT / 체크 → [미리보기 · 인쇄] — 라벨이 없으면 기본 양식 · 기본 장수( 입고 수량 ÷ 입수 )로 발행
      - LOT 표시 번호 변경 · [새로 발행] ( 미리보기 ) · 양식 선택
-     - [재고없음 제외] ( 11-27 · 기본 체크 ) : 체크하면 지금 재고가 없는 LOT 은 빼고 보인다 ( 서버 stock=Y ) · 끄면 전부 -->
+     - [재고없음 제외] ( 11-27 · 기본 체크 ) : 체크하면 지금 재고가 없는 LOT 는 빼고 보인다 ( 서버 stock=Y ) · 끄면 전부 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
@@ -36,7 +36,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="grid" :loading="loading" setting-key="list" class="flex-1" :data="rows" :columns="columns" :options="{ rowHeaders: 'checkbox' }"
-                    empty-text="조건에 맞는 제품 LOT 이 없습니다. ( 생산 실적으로 제품이 입고되면 나옵니다 )" @row-click="onRowClick" @select="sel => checked = sel" />
+                    empty-text="조건에 맞는 제품 LOT 가 없습니다. ( 생산 실적으로 제품이 입고되면 나옵니다 )" @row-click="onRowClick" @select="sel => checked = sel" />
             </div>
         </div>
     </div>

@@ -7,9 +7,9 @@
             <div class="inline-flex rounded border border-gray-300 overflow-hidden">
                 <button v-for="t in DIRS" :key="t.key" type="button" class="px-4 h-[30px] text-sm" :class="dir === t.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="changeDir(t.key)">{{ t.label }}</button>
             </div>
-            <span class="text-xs text-gray-400">{{ dir === 'forward' ? '자재 LOT 을 누르면 → 어느 지시 · 제품 · 출하로 갔는지' : '생산 · 출하 LOT 을 누르면 → 어떤 자재 · 반제품 · 입고에서 왔는지' }}</span>
+            <span class="text-xs text-gray-400">{{ dir === 'forward' ? '자재 LOT 를 누르면 → 어느 지시 · 제품 · 출하로 갔는지' : '생산 · 출하 LOT 를 누르면 → 어떤 자재 · 반제품 · 입고에서 왔는지' }}</span>
         </div>
-        <p v-if="!lotEnabled" class="mb-2 text-xs text-amber-700">LOT 기능이 꺼져 있습니다 ( 시스템설정 ) — LOT 이 만들어지지 않아 추적할 수 없습니다.</p>
+        <p v-if="!lotEnabled" class="mb-2 text-xs text-amber-700">LOT 기능이 꺼져 있습니다 ( 시스템설정 ) — LOT 가 만들어지지 않아 추적할 수 없습니다.</p>
 
         <SearchBar :model-value="search" :date-bases="dateBases" :fields="fields" :loading="loading" :blank="blankFilters" @search="loadFirstPage" />
 
@@ -20,7 +20,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="grid" :key="dir" :loading="loading" :setting-key="dir" class="flex-1" :data="rows" :columns="columns"
-                    :pagination="paging" empty-text="조건에 맞는 LOT 이 없습니다." @row-click="openFlow" @page="onPage" @sort="onSort" />
+                    :pagination="paging" empty-text="조건에 맞는 LOT 가 없습니다." @row-click="openFlow" @page="onPage" @sort="onSort" />
             </div>
         </div>
     </div>

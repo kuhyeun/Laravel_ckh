@@ -203,8 +203,8 @@ class ShipmentController extends Controller {
     }
 
     /**
-     * 현품표 스캔 ( 11-25 ) — 그 제품 LOT 이 어느 수주에서 나왔는지 : LOT → 생산 입고 · 지시 LOT → 작업지시 → work_order_source → 수주 줄
-     *   LOT 전환( 분리 · 다른 품목 )으로 생긴 LOT 은 원 LOT 을 따라 올라간다
+     * 현품표 스캔 ( 11-25 ) — 그 제품 LOT 가 어느 수주에서 나왔는지 : LOT → 생산 입고 · 지시 LOT → 작업지시 → work_order_source → 수주 줄
+     *   LOT 전환( 분리 · 다른 품목 )으로 생긴 LOT 는 원 LOT 를 따라 올라간다
      *   lines = 출하할 수 있는 수주 줄( 확정 · 열림 · 남은 수량 ) — 납기 순 / had_orders = 수주에서 나온 LOT 인지 ( 다 출하된 경우 구분 )
      */
     public function lotOrders(Request $request) {

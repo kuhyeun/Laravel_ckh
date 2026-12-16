@@ -42,7 +42,7 @@
                 <label class="lbl">비고</label>
                 <BaseInput v-model="form.remark" class="w-full" :disabled="!canWrite" />
             </div>
-            <p class="col-span-4 text-xs text-gray-400">{{ receipt.wo_no ? '합격 수량만 외주 공정 실적( 재고 · 다음 공정 기준 )으로 들어갑니다.' : '합격 수량만 받을 품목의 새 LOT 으로 재고에 들어갑니다. ( 품목 외주 )' }} 불합격분은 불량으로 기록됩니다.</p>
+            <p class="col-span-4 text-xs text-gray-400">{{ receipt.wo_no ? '합격 수량만 외주 공정 실적( 재고 · 다음 공정 기준 )으로 들어갑니다.' : '합격 수량만 받을 품목의 새 LOT 로 재고에 들어갑니다. ( 품목 외주 )' }} 불합격분은 불량으로 기록됩니다.</p>
         </div>
 
         <div v-else-if="inspection" class="mt-4 px-3 py-2.5 rounded border" :class="inspection.fail_qty > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">

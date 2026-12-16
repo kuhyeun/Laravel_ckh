@@ -33,13 +33,13 @@ export const STOCK_ROUTES = {
         list: 'stock.list', history: 'stock.history', warehouses: 'stock.warehouses',
         adjustList: 'stock.adjust.list', adjustReasons: 'stock.adjust.reasons', adjustSave: 'stock.adjust.save', adjustCancel: 'stock.adjust.cancel', adjustEditDate: 'stock.adjust.editDate',
         adjustItemLots: 'stock.adjust.itemLots', adjustLotChange: 'stock.adjust.lotChange',   // 재고조정 창 ( 11-25 )
-        miscList: 'stock.misc.list', miscWorkOrders: 'stock.misc.workOrders', miscSave: 'stock.misc.save', miscCancel: 'stock.misc.cancel', miscEditDate: 'stock.misc.editDate',
+        miscList: 'stock.misc.list', miscItemLots: 'stock.misc.itemLots', miscWorkOrders: 'stock.misc.workOrders', miscSave: 'stock.misc.save', miscSaveMany: 'stock.misc.saveMany', miscCancel: 'stock.misc.cancel', miscEditDate: 'stock.misc.editDate',
     },
     product: {
         list: 'product.stock.list', history: 'product.stock.history', warehouses: 'product.stock.warehouses',
         adjustList: 'product.adjust.list', adjustReasons: 'product.adjust.reasons', adjustSave: 'product.adjust.save', adjustCancel: 'product.adjust.cancel', adjustEditDate: 'product.adjust.editDate',
         adjustItemLots: 'product.adjust.itemLots', adjustLotChange: 'product.adjust.lotChange',
-        miscList: 'product.issue.misc.list', miscWorkOrders: 'product.issue.misc.workOrders', miscSave: 'product.issue.misc.save', miscCancel: 'product.issue.misc.cancel', miscEditDate: 'product.issue.misc.editDate',
+        miscList: 'product.issue.misc.list', miscItemLots: 'product.issue.misc.itemLots', miscWorkOrders: 'product.issue.misc.workOrders', miscSave: 'product.issue.misc.save', miscSaveMany: 'product.issue.misc.saveMany', miscCancel: 'product.issue.misc.cancel', miscEditDate: 'product.issue.misc.editDate',
         productionList: 'product.receipt.list', shipmentList: 'product.issue.shipments',
     },
 };

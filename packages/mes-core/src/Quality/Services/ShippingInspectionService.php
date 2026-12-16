@@ -76,7 +76,7 @@ class ShippingInspectionService {
             $lots = $line->picks->pluck('lot_idx')->unique();
             $this->defects->recordRows($inspection, [
                 'item_idx'          => $line->item_idx,
-                'lot_idx'           => $lots->count() === 1 ? (int) $lots->first() : 0,   // LOT 이 여럿이면 줄 단위로만
+                'lot_idx'           => $lots->count() === 1 ? (int) $lots->first() : 0,   // LOT 가 여럿이면 줄 단위로만
                 'partner_idx'       => $line->shipment->partner_idx,
                 'shipment_line_idx' => $line->shipment_line_idx,
                 'occurred_at'       => $at,
@@ -130,7 +130,7 @@ class ShippingInspectionService {
             $book = $this->stock->balanceQty((int) $p->item_idx, (int) $p->lot_idx, (int) $p->warehouse_idx);
             if ($book + self::EPS < $take) {
                 $lot = $p->lot?->lot_no ? "{$p->lot->lot_no} " : '';
-                throw ValidationException::withMessages(['fail_qty' => ["{$lot}재고( {$this->num($book)} )가 폐기할 불량 수량( {$this->num($take)} )보다 적습니다. 출하 창에서 LOT 을 다시 지정하세요."]]);
+                throw ValidationException::withMessages(['fail_qty' => ["{$lot}재고( {$this->num($book)} )가 폐기할 불량 수량( {$this->num($take)} )보다 적습니다. 출하 창에서 LOT 를 다시 지정하세요."]]);
             }
             $txn ??= \MesCore\Stock\Models\StockTxn::create([
                 'txn_no'         => $this->stock->nextTxnNo(self::SCRAP_NO, $at),

@@ -18,12 +18,12 @@ use MesCore\Stock\Models\StockTxnLine;
  * LOT 전환 ( 11-25 · 재고조정 창 ) — 원 LOT 에서 빼서( − ) 대상 LOT 에 넣는다( + ) · 전표 LOT_CHANGE 두 줄
  *
  *   mode NEW_ITEM : 다른 품목의 새 LOT ( 같은 품목 구분 — 자재는 자재로 · 제품은 제품으로 ) · 받는 수량 따로 ( 단위가 다를 수 있다 )
- *        SPLIT    : 같은 품목의 새 LOT 으로 떼어 낸다
- *        MERGE    : 같은 품목의 다른 LOT 으로 옮긴다 ( 그 LOT 의 다른 창고로도 )
+ *        SPLIT    : 같은 품목의 새 LOT 로 떼어 낸다
+ *        MERGE    : 같은 품목의 다른 LOT 로 옮긴다 ( 그 LOT 의 다른 창고로도 )
  *   새 LOT = LotService::issueChangeLot ( 그 품목 규칙으로 번호 · parent_lot_idx = 원 LOT · source CONVERT )
  *   줄 : 1 = 원 LOT ( book_qty 전 → qty 뒤 · pass_qty − ) / 2 = 대상 LOT ( 같게 · pass_qty + ) — 재고조정 이력이 그대로 보여 준다
  *   사유 필수 ( ADJUST_REASON · 기타면 상세 ) · 원 LOT 재고보다 많이 뺄 수 없다
- *   취소 : 두 줄 역분개 — 대상 LOT · 창고에 받은 만큼 남아 있어야 · 새 LOT 은 재고 0 으로 남는다
+ *   취소 : 두 줄 역분개 — 대상 LOT · 창고에 받은 만큼 남아 있어야 · 새 LOT 는 재고 0 으로 남는다
  */
 class StockLotChangeService {
     use \MesCore\Support\FormatsQty;
@@ -43,7 +43,7 @@ class StockLotChangeService {
      */
     public function change(array $data): array {
         if (!$this->lots->enabled()) {
-            throw ValidationException::withMessages(['mode' => ['LOT 기능이 꺼져 있어 LOT 을 바꿀 수 없습니다. ( 시스템설정 )']]);
+            throw ValidationException::withMessages(['mode' => ['LOT 기능이 꺼져 있어 LOT 를 바꿀 수 없습니다. ( 시스템설정 )']]);
         }
         $mode = $data['mode'];
         if (!isset(self::MODES[$mode])) {
@@ -108,10 +108,10 @@ class StockLotChangeService {
                 $toItem = $item;
                 $toLot  = Lot::whereKey((int) ($data['to_lot_idx'] ?? 0))->where('item_idx', $item->item_idx)->first();
                 if (!$toLot) {
-                    throw ValidationException::withMessages(['to_lot_idx' => ['합칠 LOT 을 고르세요. ( 같은 품목 )']]);
+                    throw ValidationException::withMessages(['to_lot_idx' => ['합칠 LOT 를 고르세요. ( 같은 품목 )']]);
                 }
                 if ((int) $toLot->lot_idx === (int) $src->lot_idx) {
-                    throw ValidationException::withMessages(['to_lot_idx' => ['같은 LOT 입니다. 다른 LOT 을 고르세요.']]);
+                    throw ValidationException::withMessages(['to_lot_idx' => ['같은 LOT 입니다. 다른 LOT 를 고르세요.']]);
                 }
             }
             $toBook = $this->stock->balanceQty($toItem->item_idx, $toLot->lot_idx, $toWh);

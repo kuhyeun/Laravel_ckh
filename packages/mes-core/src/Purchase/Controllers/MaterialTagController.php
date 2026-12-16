@@ -10,9 +10,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 // 물품표 ( 3012 · 11-13 ) — 자재 LOT 의 라벨( 자재식별표 )을 바로 미리보기 · 인쇄 ( 현품표 7005 와 같은 방식 )
-//   목록 : 자재 LOT 1개 = 1행 ( 입고 수량 · 지금 재고 · 발행 라벨 수 · 마지막 인쇄 ) — 입고가 살아 있는 LOT 만 ( 입고 취소된 LOT 은 빠진다 )
+//   목록 : 자재 LOT 1개 = 1행 ( 입고 수량 · 지금 재고 · 발행 라벨 수 · 마지막 인쇄 ) — 입고가 살아 있는 LOT 만 ( 입고 취소된 LOT 는 빠진다 )
 //   sheets : LOT 마다 가장 최근 발행 라벨 · 없으면 기본 양식 · 기본 장수로 발행( LabelService::labelsForLots ) → 인쇄용 데이터
-//            양식을 고르면( label_template_idx · 11-18 ) 이번 인쇄만 그 양식으로 그린다 — 발행 기록은 그대로 · 새로 발행하는 LOT 은 그 양식으로
+//            양식을 고르면( label_template_idx · 11-18 ) 이번 인쇄만 그 양식으로 그린다 — 발행 기록은 그대로 · 새로 발행하는 LOT 는 그 양식으로
 //   [인쇄] 기록은 라벨 미리보기( LabelPreview → label.printed — 물품표 쓰기 권한 포함 )
 class MaterialTagController extends Controller {
     use SearchesKeyword;
@@ -107,11 +107,11 @@ class MaterialTagController extends Controller {
     }
 
     // 자재 LOT ( 품목 대분류 = 자재 ) 중 살아 있는 입고가 있는 것 + 입고 수량 ( 구매 입고 · 수동 입고 · 잔재 — 취소된 줄 제외 )
-    //   반납( IN_RETURN )은 뺀다 — 나갔던 자재가 같은 LOT 으로 돌아온 것이라 입고 수량이 아니다
+    //   반납( IN_RETURN )은 뺀다 — 나갔던 자재가 같은 LOT 로 돌아온 것이라 입고 수량이 아니다
     private function lots() {
         $in = DB::table('stock_txn_line as tl')->join('stock_txn as t', 't.stock_txn_idx', '=', 'tl.stock_txn_idx')
             ->leftJoin('lot as nl', 'nl.lot_idx', '=', 'tl.lot_idx')
-            // 그 LOT 을 만든 전환 = 같은 전표의 뺀 줄이 그 LOT 의 원 LOT
+            // 그 LOT 를 만든 전환 = 같은 전표의 뺀 줄이 그 LOT 의 원 LOT
             ->leftJoin('stock_txn_line as sa', fn ($j) => $j->on('sa.stock_txn_idx', '=', 'tl.stock_txn_idx')->on('sa.lot_idx', '=', 'nl.parent_lot_idx')->where('sa.pass_qty', '<', 0))
             // 입고 + LOT 전환 · 절단으로 생긴 LOT 의 받은 줄 ( 11-25 · 재고조정 / 12-02 · 절단관리 )
             ->where(fn ($w) => $w->where(fn ($x) => $x->where('t.txn_type', 'like', 'IN\_%')->whereNotIn('t.txn_type', ['IN_PRODUCTION', 'IN_RETURN']))

@@ -15,12 +15,12 @@ use MesCore\Stock\Models\StockTxnLine;
 
 /**
  * 절단 ( 12-02 · 자재관리 > 절단관리 — 기능 스위치 feature.cutting )
- *   자재 LOT 하나를 잘라 결과 줄( 다른 품목 · 같은 품목 잔재 — 여럿 )마다 새 LOT 으로 · 전표 CUT
+ *   자재 LOT 하나를 잘라 결과 줄( 다른 품목 · 같은 품목 잔재 — 여럿 )마다 새 LOT 로 · 전표 CUT
  *   줄 1 = 원 LOT ( pass_qty − · book_qty 전 → qty 뒤 ) / 줄 2 … = 결과 LOT ( pass_qty + ) — 재고조정 LOT 전환( StockLotChangeService )과 같은 모양
  *   새 LOT = LotService::issueChangeLot ( 그 품목 규칙 · parent_lot_idx = 원 LOT · source CONVERT — LOT 추적 · 물품표가 그대로 따라온다 )
  *   절단 치수( cut_spec ) : 결과 줄마다 표기용 글자 — 계산에는 쓰지 않는다
  *   결과 품목 : 사용 중 자재 ( 품목관리에 없으면 화면에서 [+ 새 자재 등록] 으로 만든 뒤 고른다 )
- *   취소 : 결과 LOT 에 받은 만큼 남아 있어야 ( 이미 쓴 LOT 이 있으면 막는다 ) — 원장 역분개 · 새 LOT 은 재고 0 으로 남는다
+ *   취소 : 결과 LOT 에 받은 만큼 남아 있어야 ( 이미 쓴 LOT 가 있으면 막는다 ) — 원장 역분개 · 새 LOT 는 재고 0 으로 남는다
  */
 class StockCutService {
     use \MesCore\Support\FormatsQty;
@@ -144,7 +144,7 @@ class StockCutService {
                 if ($have + self::EPS < (float) $line->pass_qty) {
                     $no = Lot::whereKey($line->lot_idx)->value('lot_no');
                     throw ValidationException::withMessages(['txn' => [
-                        "결과 LOT( {$no} )을 이미 써서 되돌릴 수 없습니다. ( 받은 {$this->num((float) $line->pass_qty)} · 현재고 {$this->num($have)} )",
+                        "결과 LOT( {$no} )를 이미 써서 되돌릴 수 없습니다. ( 받은 {$this->num((float) $line->pass_qty)} · 현재고 {$this->num($have)} )",
                     ]]);
                 }
             }

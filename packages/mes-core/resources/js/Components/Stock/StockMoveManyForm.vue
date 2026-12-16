@@ -2,7 +2,7 @@
      - 받는 창고 · 이동일시 · 비고는 공통 · LOT 마다 이동 수량( 기본 = 현재고 전량 · [전량] )
      - 받는 창고와 지금 창고가 같은 줄 · 수량이 비었거나 0 인 줄은 옮기지 않는다 ( 줄에 표시 )
      - 저장 = stock.move.saveMany — LOT 마다 이동 전표 하나( 창고이동 이력 · 취소는 그대로 ) · 한 줄이라도 실패하면 전부 되돌림
-     - LOT 번호는 그대로 ( 같은 LOT 이 창고 둘에 나뉠 수 있다 — 출고 화면에는 창고별로 따로 보인다 ) -->
+     - LOT 번호는 그대로 ( 같은 LOT 가 창고 둘에 나뉠 수 있다 — 출고 화면에는 창고별로 따로 보인다 ) -->
 <template>
     <div class="mt-3 text-sm">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
@@ -45,7 +45,7 @@
                     </td>
                 </tr>
             </LineTable>
-            <p class="mt-2 text-xs text-gray-400">LOT 번호는 그대로 옮깁니다. 일부만 옮기면 같은 LOT 이 두 창고에 나뉘고, 출고 화면에는 창고별로 따로 보입니다.</p>
+            <p class="mt-2 text-xs text-gray-400">LOT 번호는 그대로 옮깁니다. 일부만 옮기면 같은 LOT 가 두 창고에 나뉘고, 출고 화면에는 창고별로 따로 보입니다.</p>
         </template>
         <p v-else class="py-8 text-center text-red-500">{{ errorMsg || '옮길 LOT 재고가 없습니다.' }}</p>
 

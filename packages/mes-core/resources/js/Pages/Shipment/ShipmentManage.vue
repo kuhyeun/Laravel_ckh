@@ -178,7 +178,7 @@ const doneList    = ref(null);
 const doneChecked = ref([]);      // 체크한 LOT ( 출하 가능한 것만 )
 watch(tab, t => { if (t === 'done') doneOpened.value = true; });
 
-// 선택 품목 출하 — 새 출하 창에 고른 LOT 을 담는다 ( 수주 · 고객사는 창이 LOT 으로 찾는다 )
+// 선택 품목 출하 — 새 출하 창에 고른 LOT 를 담는다 ( 수주 · 고객사는 창이 LOT 로 찾는다 )
 function openFormWithLots() {
     const lots = doneChecked.value.map(r => ({ lot_idx: r.lot_idx, lot_no: r.lot_no }));
     if (!lots.length) return;

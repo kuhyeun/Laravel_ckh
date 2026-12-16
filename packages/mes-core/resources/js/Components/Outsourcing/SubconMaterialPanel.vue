@@ -5,7 +5,7 @@
        소요 계산 없이 LOT · 창고마다 수량을 손으로 넣는다 → [출고] ( 자재출고와 같은 전표 · 외주 건이 남는다 )
      - 아래 : 이 외주 건으로 나간 자재 이력 — 체크 → [출고 취소] ( 보유분 안에서만 )
      - fixedCase ( 11-24 ) : 외주 출고 창의 [자재 출고] 창 — 왼쪽 목록 없이 그 외주 건만 { kind, ref_idx } · 출고 · 취소하면 changed
-     - 공정 LOT 추적 지시면 이 건으로 나간 자재 LOT 은 외주 입고로 생긴 실적 LOT 에 자동 연결된다 ( 입고 전 · 후 모두 · 취소하면 해제 ) -->
+     - 공정 LOT 추적 지시면 이 건으로 나간 자재 LOT 는 외주 입고로 생긴 실적 LOT 에 자동 연결된다 ( 입고 전 · 후 모두 · 취소하면 해제 ) -->
 <template>
     <div class="flex-1 min-h-0 flex gap-3">
         <!-- 외주 건 -->
@@ -70,7 +70,8 @@
                             <span v-else-if="m.is_extra" class="shrink-0 text-[10px] px-1 rounded bg-purple-50 text-purple-700">추가 자재</span>
                             <span v-else class="shrink-0 text-[10px] px-1 rounded bg-gray-100 text-gray-600" title="이 작업지시의 다른 공정 자재">지시 자재</span>
                             <ItemName :item="m" class="text-sm font-semibold truncate" />
-                            <span v-if="m.item_spec" class="shrink-0 text-sm text-gray-600">· {{ m.item_spec }}</span>
+                            <span v-if="m.item_material" class="shrink-0 max-w-[10rem] truncate text-xs text-gray-600" :title="`재질 ${m.item_material}`"><span class="text-gray-400">재질</span> {{ m.item_material }}</span>
+                            <span v-if="m.item_spec" class="shrink-0 max-w-[12rem] truncate text-xs text-gray-600" :title="`규격 ${m.item_spec}`"><span class="text-gray-400">규격</span> {{ m.item_spec }}</span>
                             <div class="flex-1"></div>
                             <span class="text-xs text-gray-500">
                                 <template v-if="m.required_qty > 0">지시 소요 {{ fmtNum(m.required_qty) }} · </template>
@@ -117,21 +118,23 @@
                         <span class="text-sm font-semibold text-gray-600">이 외주 건의 자재 출고 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
                     </div>
                     <div class="overflow-auto">
-                        <table class="w-full min-w-[820px] table-fixed text-xs">
-                            <colgroup><col class="w-8"><col class="w-32"><col class="w-32"><col><col class="w-44"><col class="w-28"><col class="w-32"><col class="w-14"></colgroup>
+                        <table class="w-full min-w-[1120px] table-fixed text-xs">
+                            <colgroup><col class="w-8"><col class="w-32"><col class="w-32"><col><col class="w-24"><col class="w-32"><col class="w-44"><col class="w-28"><col class="w-32"><col class="w-14"></colgroup>
                             <thead class="bg-gray-50 text-gray-500 sticky top-0">
                                 <tr>
-                                    <th></th><th class="text-left px-2 py-1.5">전표</th><th class="text-left px-2 py-1.5">출고일시</th><th class="text-left px-2 py-1.5">자재</th>
+                                    <th></th><th class="text-left px-2 py-1.5">전표</th><th class="text-left px-2 py-1.5">출고일시</th><th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">재질</th><th class="text-left px-2 py-1.5">규격</th>
                                     <th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th><th class="text-right px-2 py-1.5">수량</th><th class="text-center px-2 py-1.5">상태</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-if="!history.length"><td colspan="8" class="px-2 py-2 text-center text-gray-400">이 외주 건으로 나간 자재가 없습니다.</td></tr>
+                                <tr v-if="!history.length"><td colspan="10" class="px-2 py-2 text-center text-gray-400">이 외주 건으로 나간 자재가 없습니다.</td></tr>
                                 <tr v-for="h in history" :key="h.stock_txn_line_idx" class="border-t border-gray-100" :class="h.status === 'CANCELED' ? 'text-gray-400 line-through' : ''">
                                     <td class="text-center px-2 py-1.5"><input v-if="canWrite && h.status === 'DONE'" type="checkbox" class="row-check" :value="h.stock_txn_line_idx" v-model="checked" /></td>
                                     <td class="px-2 py-1.5">{{ h.txn_no }}</td>
                                     <td class="px-2 py-1.5">{{ h.occurred_at }}</td>
                                     <td class="truncate px-2 py-1.5" :title="itemLabel(h)">{{ itemLabel(h) }}</td>
+                                    <td class="truncate px-2 py-1.5" :title="h.item_material">{{ h.item_material }}</td>
+                                    <td class="truncate px-2 py-1.5" :title="h.item_spec">{{ h.item_spec }}</td>
                                     <td class="truncate px-2 py-1.5" :title="h.lot_no">{{ h.lot_no }}</td>
                                     <td class="truncate px-2 py-1.5" :title="h.warehouse_name">{{ h.warehouse_name }}</td>
                                     <td class="text-right px-2 py-1.5">{{ fmtQty(h.qty, h.spec_unit) }}<span v-if="h.consumed_qty" class="text-gray-400"> ( 사용 {{ fmtNum(h.consumed_qty) }} )</span></td>

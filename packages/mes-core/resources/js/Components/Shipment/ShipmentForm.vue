@@ -1,7 +1,7 @@
 <!-- 출하 등록 · 처리 ( SHP-02 ) — 모달 본체. docs/screens/60-출하.md §0-1 · §2 · 스타일 가이드 적용
      - 단계 : 출하대기 → ( 결재 — 설정 ) → ( 출하검사 — 설정 · 품목 ) → 출하처리. 위 단계 표시 · 아래 단계 버튼
      - 출하대기 : 고객사 · 예정일 · 줄( [+ 수주 줄] / [+ 품목] ) · 줄마다 LOT 지정( 선입선출 채움 — 가용 = 잔고 − 다른 출하대기 − 이 출하의 다른 줄 ( 12-15 ) )
-       수주 줄에서 담은 줄은 그 수주 작업지시로 만든 LOT 이 맨 위( 「이 수주」 · 12-15 — 원래 수주 · 현물수정 수주를 함께 담으면 각자 자기 LOT )
+       수주 줄에서 담은 줄은 그 수주 작업지시로 만든 LOT 가 맨 위( 「이 수주」 · 12-15 — 원래 수주 · 현물수정 수주를 함께 담으면 각자 자기 LOT )
      - 고친 뒤에는 저장해야 결재 요청 · 출하처리를 누를 수 있다 ( 저장된 그대로 나간다 )
      - 결재 대기 · 완료 · 취소 건은 읽기 전용. 완료 건은 [수정]으로 출하 일시 · 출하 예정일 칸만 열어 [저장] ( 출고 원장 일시도 함께 · 11-25 )
      - 현품표 스캔 ( 11-25 · MES_1125 #13 ) : 제품 LOT 현품표( 현품표 7005 · 생산 입고 뒤 발행 )를 찍으면 그 LOT 지정 + 1 · 다시 찍을 때마다 + 1
@@ -9,10 +9,10 @@
        예전 [출하 라벨]( 출하 줄 라벨 )은 없앴다 ( 라벨 양식의 출하 라벨 → 현품표 양식 )
      - 스캔 ( 11-25 ) : 줄이 없어도 스캔 칸이 늘 보인다 · 찍으면 LOT → 작업지시 → 수주 줄을 찾아( lotOrders ) 그 수주 줄을 자동으로 담는다
        이미 그 수주 줄 · 같은 품목 줄이 있으면 거기에 · 수주가 여럿이면 스캔 칸 아래에서 고르기 · 다른 고객사 수주면 막음 ( 고객사가 비어 있으면 그 수주 고객사로 )
-       수주 없이 만든 LOT · 수주를 다 출하한 LOT 은 「수주 없이」 품목 줄로
+       수주 없이 만든 LOT · 수주를 다 출하한 LOT 는 「수주 없이」 품목 줄로
        다른 입력 칸 · 선택 칸에 있지 않으면 커서는 늘 스캔 칸 ( 위에 다른 창이 떠 있으면 건드리지 않는다 )
-     - 선택 품목 출하 ( 11-27 · presetLots ) : 출하관리 「생산완료 품목」 탭에서 체크한 LOT 을 새 출하 창에 담는다 — 스캔과 같은 처리( addLot )로
-       수주 줄 · 고객사를 찾아 담고 수량은 1 씩이 아니라 그 LOT 의 출하 가능 전량( 수주 남은 수량까지 ) · 담지 못한 LOT 은 위에 모아 알린다 -->
+     - 선택 품목 출하 ( 11-27 · presetLots ) : 출하관리 「생산완료 품목」 탭에서 체크한 LOT 를 새 출하 창에 담는다 — 스캔과 같은 처리( addLot )로
+       수주 줄 · 고객사를 찾아 담고 수량은 1 씩이 아니라 그 LOT 의 출하 가능 전량( 수주 남은 수량까지 ) · 담지 못한 LOT 는 위에 모아 알린다 -->
 <template>
     <div ref="root" class="mt-3 text-sm flex flex-col min-h-0">
         <!-- 선택 품목 출하 결과 ( 11-27 ) -->
@@ -98,7 +98,7 @@
             <div v-if="scanChoice" class="mb-2 border rounded border-amber-300 bg-amber-50/60 shrink-0">
                 <div class="flex items-center gap-2 px-2.5 py-1.5 text-xs">
                     <span class="font-semibold text-amber-800">{{ scanChoice.lot_no }} — 어느 수주로 출하할까요?</span>
-                    <span class="text-amber-700">이 LOT 을 만든 작업지시가 수주 {{ scanChoice.lines.length }}건을 묶었습니다</span>
+                    <span class="text-amber-700">이 LOT 를 만든 작업지시가 수주 {{ scanChoice.lines.length }}건을 묶었습니다</span>
                     <div class="flex-1"></div>
                     <button type="button" class="text-gray-500 hover:text-gray-800" @click="chooseScan(null)">취소</button>
                 </div>
@@ -331,7 +331,7 @@ const steps = computed(() => {
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const picked    = (l) => l.cands.reduce((s, c) => s + num(c.fill), 0);
-// 이 출하서의 다른 줄이 같은 LOT · 창고에 지정한 수량 ( 12-15 — 전에는 안 빼 두 줄이 같은 LOT 을 겹쳐 채웠다 · 저장 때 서버가 막았다 )
+// 이 출하서의 다른 줄이 같은 LOT · 창고에 지정한 수량 ( 12-15 — 전에는 안 빼 두 줄이 같은 LOT 를 겹쳐 채웠다 · 저장 때 서버가 막았다 )
 const others = (l, c) => lines.value.reduce((s, x) => x === l || x.item_idx !== l.item_idx ? s : s + x.cands.filter(y => y.key === c.key).reduce((t, y) => t + num(y.fill), 0), 0);
 const free   = (l, c) => Math.max(0, c.available - others(l, c));   // 이 줄의 가용
 const available = (l) => l.cands.reduce((s, c) => s + free(l, c), 0);
@@ -417,7 +417,7 @@ function openItemsMulti() {
         remote: SALE_REMOTE, showType: true, multiple: true,
         onPickMany: async (items) => {
             for (const it of items) await addItemLine(it);
-            if (items.length) showFlash(`품목 ${items.length}개를 더했습니다. 수량 · LOT 을 확인하세요.`);
+            if (items.length) showFlash(`품목 ${items.length}개를 더했습니다. 수량 · LOT 를 확인하세요.`);
         },
     }, { size: 'xl' });
 }
@@ -628,7 +628,7 @@ function openInspection(l) {
 const modalStore = useModalStore();
 
 // ---- 현품표 스캔 ( 11-25 · MES_1125 #13 ) ----
-//   번호 → label.lookup → 제품 LOT → 그 LOT 이 후보에 있는 줄의 지정 + 1 ( 같은 LOT 이 여러 창고면 가용이 남은 첫 칸 )
+//   번호 → label.lookup → 제품 LOT → 그 LOT 가 후보에 있는 줄의 지정 + 1 ( 같은 LOT 가 여러 창고면 가용이 남은 첫 칸 )
 //   그 줄을 처음 찍으면 선입선출 지정을 비운다 · 출하 수량 = 지정 합 ( 손으로 고칠 수 있다 )
 const canScan = computed(() => route().has('label.lookup') && label.enabled);   // 바코드 기능이 켜졌을 때 ( useLabelAccess — 불러온 뒤 켜진다 )
 const scanEl  = ref(null);
@@ -671,7 +671,7 @@ async function addLot(lotIdx, no, all) {
     }
     const soIdxs = new Set((info.lines ?? []).map(o => o.sales_order_line_idx));
 
-    // 줄을 담기 전에 그 LOT 의 출하 가능 재고부터 ( 없으면 줄을 만들지 않는다 — 11-25 · 같은 LOT 을 다시 찍어도 줄이 늘지 않게 )
+    // 줄을 담기 전에 그 LOT 의 출하 가능 재고부터 ( 없으면 줄을 만들지 않는다 — 11-25 · 같은 LOT 를 다시 찍어도 줄이 늘지 않게 )
     const itemIdx = info.item?.item_idx ?? null;
     if (itemIdx && !lines.value.some(l => hitsIn(l).some(c => c.available > 0))) {
         let avail = 0;
@@ -682,7 +682,7 @@ async function addLot(lotIdx, no, all) {
         if (!(avail > 0)) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 재고 0 이거나 다른 출하대기에 잡혀 있음 )`, true); return false; }
     }
 
-    // 1 ) 이미 담은 그 수주 줄( 남은 수량이 찬 줄은 건너뛴다 ) → 2 ) 수주가 없거나 다 나간 LOT 이면 같은 품목 줄 — 있는 줄은 다시 만들지 않는다
+    // 1 ) 이미 담은 그 수주 줄( 남은 수량이 찬 줄은 건너뛴다 ) → 2 ) 수주가 없거나 다 나간 LOT 면 같은 품목 줄 — 있는 줄은 다시 만들지 않는다
     const full = (l) => l.so_remaining !== null && l.so_remaining !== undefined && num(l.qty) + (all ? 0 : 1) > Number(l.so_remaining) + (all ? -1e-9 : 1e-9);
     let line = lines.value.find(l => l.sales_order_line_idx && soIdxs.has(l.sales_order_line_idx) && !full(l));
     if (!line && !soIdxs.size) line = lines.value.find(l => hitsIn(l).length) ?? (itemIdx ? lines.value.find(l => !l.sales_order_line_idx && Number(l.item_idx) === Number(itemIdx)) : null);
@@ -717,7 +717,7 @@ async function addLot(lotIdx, no, all) {
     }
     if (!hitsIn(line).length) { say(`${no} : 출하할 재고가 없는 LOT 입니다. ( 다른 출하대기에 잡혀 있거나 재고 0 )`, true); return false; }
 
-    // 그 LOT 이 처음 찍히는 줄이면 선입선출 지정을 비운다
+    // 그 LOT 가 처음 찍히는 줄이면 선입선출 지정을 비운다
     if (!line._scanned) {
         line.cands.forEach(c => { c.fill = ''; });
         line._scanned = true;
@@ -751,7 +751,7 @@ async function addLot(lotIdx, no, all) {
     return true;
 }
 
-// 선택 품목 출하 ( 11-27 ) — 창을 연 뒤 고른 LOT 을 차례로 담는다 ( 스캔과 같은 순서 처리 · 수주를 골라야 하면 스캔 칸 아래에서 기다린다 )
+// 선택 품목 출하 ( 11-27 ) — 창을 연 뒤 고른 LOT 를 차례로 담는다 ( 스캔과 같은 순서 처리 · 수주를 골라야 하면 스캔 칸 아래에서 기다린다 )
 const presetNote = ref(null);
 async function applyPresetLots() {
     if (!props.presetLots.length || props.shipmentIdx) return;
@@ -800,7 +800,7 @@ async function applyPresetSoLines() {
     if (ok) dirty.value = true;
     presetNote.value = {
         warn: skipped.length > 0,
-        text: `고른 수주 품목 ${p.line_idxs.length}개 중 ${ok}개를 담았습니다. 수량 · LOT 을 확인하고 [저장]하면 출하대기가 됩니다.`
+        text: `고른 수주 품목 ${p.line_idxs.length}개 중 ${ok}개를 담았습니다. 수량 · LOT 를 확인하고 [저장]하면 출하대기가 됩니다.`
             + (skipped.length ? `\n확인할 줄 :\n· ${skipped.join('\n· ')}` : ''),
     };
 }

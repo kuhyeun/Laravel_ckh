@@ -27,7 +27,7 @@ use MesCore\Stock\Services\StockService;
  *   등록 : 줄마다 LOT 발급 → 입고검사 정책( 품목 · 구매처 )으로 갈림
  *          검사 안 함 → 바로 입고완료( 원장 + ) / 검사함 → 검사대기( 재고 없음 )
  *   입고완료( confirm ) : 재고에 잡을 수량( 무검사 = 수량, 검사 = 합격 )만 원장 + · 발주 줄 입고 수량 +
- *   되돌리기( unconfirm ) : 역분개 · 발주 입고 수량 − . 그 LOT 이 이미 출고 · 이동됐으면 막음 ( §16-4 )
+ *   되돌리기( unconfirm ) : 역분개 · 발주 입고 수량 − . 그 LOT 가 이미 출고 · 이동됐으면 막음 ( §16-4 )
  *   수정은 없다 — 취소 후 다시 입고 ( 원장이 추가만이므로 )
  *   줄 취소 : 그 LOT 에 발행된 라벨도 폐기( 사유 '입고 취소' ) — 붙어 있는 라벨을 찍으면 폐기 알림
  *   다른 품목 입고 ( 12-02 · 잘못 들어온 자재 ) : 발주 줄( A )에 딸린 입고 줄의 품목이 B — 등록 때 A 10 을 A 8 + B 2 로 나눠 받는다
@@ -76,7 +76,7 @@ class ReceiptService {
 
         $lines      = array_values($data['lines']);
         $items      = Item::whereIn('item_idx', array_column($lines, 'item_idx'))->get()->keyBy('item_idx');
-        // 공구( 12-01 )는 LOT 을 매기지 않는다 — 공구만 받는 입고는 LOT 규칙 · 공급처 LOT 이 없어도 된다
+        // 공구( 12-01 )는 LOT 를 매기지 않는다 — 공구만 받는 입고는 LOT 규칙 · 공급처 LOT 가 없어도 된다
         $allTool    = $items->isNotEmpty() && collect($lines)->every(fn ($r) => $items->get($r['item_idx'])?->item_type === Item::TYPE_TOOL);
 
         // LOT 규칙 ( INTERNAL 일 때만 ) · 거래처 넣기
@@ -99,7 +99,7 @@ class ReceiptService {
                 $errors["lines.{$i}.warehouse_idx"] = ['사용 중 창고를 고르세요.'];
             }
             if ($external && $item->item_type !== Item::TYPE_TOOL && blank($row['external_lot_no'] ?? null)) {
-                $errors["lines.{$i}.external_lot_no"] = ['공급처 LOT 번호를 넣으세요. ( 공급처 LOT 을 그대로 쓰는 설정 )'];
+                $errors["lines.{$i}.external_lot_no"] = ['공급처 LOT 번호를 넣으세요. ( 공급처 LOT 를 그대로 쓰는 설정 )'];
             }
 
             $label = $item->item_code;
@@ -223,7 +223,7 @@ class ReceiptService {
 
     /**
      * 입고완료 되돌리기 — 역분개 · 발주 입고 수량 − ( 트랜잭션 안에서 )
-     *   그 LOT 이 이미 출고 · 이동돼 현재고가 모자라면 막는다 ( §16-4 )
+     *   그 LOT 가 이미 출고 · 이동돼 현재고가 모자라면 막는다 ( §16-4 )
      */
     public function unconfirm(StockTxnLine $line): void {
         $pass = (float) $line->pass_qty;
@@ -231,7 +231,7 @@ class ReceiptService {
             $have = $this->stock->balanceQty($line->item_idx, $line->lot_idx, $line->warehouse_idx);
             if ($have < $pass) {
                 throw ValidationException::withMessages(['line' => [
-                    "이 LOT 은 이미 출고 · 이동돼 되돌릴 수 없습니다. ( 입고 {$this->num($pass)} · 현재고 {$this->num($have)} )",
+                    "이 LOT 는 이미 출고 · 이동돼 되돌릴 수 없습니다. ( 입고 {$this->num($pass)} · 현재고 {$this->num($have)} )",
                 ]]);
             }
             StockLedger::where('stock_txn_line_idx', $line->stock_txn_line_idx)
@@ -243,7 +243,7 @@ class ReceiptService {
         $this->addReceived($line, '-' . (string) $line->pass_qty, exceptLine: true);   // 이 줄의 불합격도 빠진다
     }
 
-    // 줄 취소 — 검사대기는 그냥, 입고완료는 되돌린 뒤. LOT 은 남는다( 번호 재사용 없음 )
+    // 줄 취소 — 검사대기는 그냥, 입고완료는 되돌린 뒤. LOT 는 남는다( 번호 재사용 없음 )
     //   그 LOT 의 라벨은 폐기 ( 검사대기 줄도 라벨을 뽑았을 수 있다 ) → 폐기한 라벨 장수
     public function cancelLine(StockTxnLine $line): int {
         // 줄을 잠근 뒤 다시 읽어 판단 ( 입고검사도 같은 줄을 잠근다 — 전에는 취소하는 순간 검사가 완료되면 낡은 '검사대기' 로 보고 덮어써

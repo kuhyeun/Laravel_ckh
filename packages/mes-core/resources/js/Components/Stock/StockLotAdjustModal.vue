@@ -1,13 +1,13 @@
 <!-- 재고조정 창 ( 11-25 ) — 재고조정 · 제품 재고조정 메뉴의 [+ 재고조정]
      1 품목 고르기 → 2 그 품목의 LOT × 창고 재고에서 하나 고르기 → 3 작업
        - 수량 조정        : 센 수량으로 맞춤 ( 예전 재고조정 그대로 — adjustSave )
-       - 다른 품목 새 LOT : 이 LOT 에서 빼서 다른 품목( 같은 구분 )의 새 LOT 으로 · 받는 수량 따로 ( 단위가 다를 수 있다 )
-       - LOT 분리         : 같은 품목의 새 LOT 으로 떼어 냄
-       - 다른 LOT 에 합치기 : 같은 품목의 기존 LOT 으로 옮김
+       - 다른 품목 새 LOT : 이 LOT 에서 빼서 다른 품목( 같은 구분 )의 새 LOT 로 · 받는 수량 따로 ( 단위가 다를 수 있다 )
+       - LOT 분리         : 같은 품목의 새 LOT 로 떼어 냄
+       - 다른 LOT 에 합치기 : 같은 품목의 기존 LOT 로 옮김
        LOT 전환 세 가지 = adjustLotChange ( StockLotChangeService ) · 새 LOT 번호는 비우면 그 품목 규칙으로 자동
        11-30 : LOT 전환 세 가지는 관리자( user_level 0 · 1 )만 보인다 — 일반 계정은 수량 조정만 ( 서버도 막음 )
      사유 필수( ADJUST_REASON · 기타면 상세 ) · 취소는 재고조정 이력에서
-     재고관리 · 제품재고 LOT 창의 [재고조정] ( 11-25 ) : item · balanceIdx 를 넘기면 그 품목 · LOT 을 고른 채로 연다
+     재고관리 · 제품재고 LOT 창의 [재고조정] ( 11-25 ) : item · balanceIdx 를 넘기면 그 품목 · LOT 를 고른 채로 연다
      · LOT 재고 표 = PickTable ( 12-11 ) -->
 <template>
     <div class="text-sm flex flex-col gap-3">
@@ -27,7 +27,7 @@
             <div class="max-h-[200px] overflow-y-auto">
                 <!-- 불러오는 동안은 목록을 비워 「불러오는 중」 만 ( 예전 표와 같게 ) · 고른 줄 = activeKey + 굵게 -->
                 <PickTable :columns="lotColumns" :rows="loading ? [] : shownBalances" row-key="stock_balance_idx" :loading="loading"
-                    loading-text="불러오는 중…" empty-text="재고가 있는 LOT 이 없습니다." :active-key="sel?.stock_balance_idx ?? null"
+                    loading-text="불러오는 중…" empty-text="재고가 있는 LOT 가 없습니다." :active-key="sel?.stock_balance_idx ?? null"
                     :row-class="b => b.stock_balance_idx === sel?.stock_balance_idx ? 'text-blue-800 font-semibold' : ''" @row-click="pickBalance" />
             </div>
         </div>
@@ -39,7 +39,7 @@
                 <div class="inline-flex rounded border border-gray-300 overflow-hidden">
                     <button v-for="m in visibleModes" :key="m.key" type="button" class="px-3 h-[30px] text-[13px] border-l first:border-l-0 border-gray-300 disabled:opacity-40 disabled:cursor-not-allowed"
                         :class="mode === m.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
-                        :disabled="m.lot && (!lotEnabled || !sel.lot_idx)" :title="m.lot && !sel.lot_idx ? 'LOT 이 없는 재고입니다' : ''" @click="setMode(m.key)">{{ m.label }}</button>
+                        :disabled="m.lot && (!lotEnabled || !sel.lot_idx)" :title="m.lot && !sel.lot_idx ? 'LOT 가 없는 재고입니다' : ''" @click="setMode(m.key)">{{ m.label }}</button>
                 </div>
             </div>
             <p class="-mt-1 ml-16 text-xs text-gray-500">{{ MODES.find(m => m.key === mode)?.hint }}</p>
@@ -131,9 +131,9 @@ const itemType  = isProduct ? 'PRODUCT' : 'MATERIAL';
 
 const MODES = [
     { key: 'ADJUST',   label: '수량 조정',        lot: false, hint: '센 수량으로 맞춥니다. ( 장부와의 차이만큼 늘리거나 줄임 )' },
-    { key: 'NEW_ITEM', label: '다른 품목 새 LOT', lot: true,  hint: '이 LOT 에서 뺀 만큼 다른 품목의 새 LOT 을 만듭니다. 새 LOT 은 이 LOT 에서 나온 것으로 추적됩니다.' },
-    { key: 'SPLIT',    label: 'LOT 분리',         lot: true,  hint: '같은 품목의 새 LOT 으로 떼어 냅니다. 공급처 · 공급처 LOT · Heat No · 입고일을 그대로 물려받습니다.' },
-    { key: 'MERGE',    label: '다른 LOT 에 합치기', lot: true, hint: '같은 품목의 기존 LOT 으로 수량을 옮깁니다. ( 그 LOT 의 다른 창고로도 )' },
+    { key: 'NEW_ITEM', label: '다른 품목 새 LOT', lot: true,  hint: '이 LOT 에서 뺀 만큼 다른 품목의 새 LOT 를 만듭니다. 새 LOT 는 이 LOT 에서 나온 것으로 추적됩니다.' },
+    { key: 'SPLIT',    label: 'LOT 분리',         lot: true,  hint: '같은 품목의 새 LOT 로 떼어 냅니다. 공급처 · 공급처 LOT · Heat No · 입고일을 그대로 물려받습니다.' },
+    { key: 'MERGE',    label: '다른 LOT 에 합치기', lot: true, hint: '같은 품목의 기존 LOT 로 수량을 옮깁니다. ( 그 LOT 의 다른 창고로도 )' },
 ];
 
 // LOT 전환은 관리자( 0 · 1 )만 ( 11-30 · 서버 StockProcessController::lotChange 와 같은 기준 )

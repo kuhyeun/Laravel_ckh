@@ -232,7 +232,7 @@ class LotRuleController extends Controller {
 
         if ($type === 'SHIPPING' && $byType->has('LOT_NO')) {
             // W_SHIP_LOT_SPLIT
-            $warnings[] = 'LOT번호가 든 출하 규칙은 제품 LOT마다 출하 LOT이 따로 발행됩니다.';
+            $warnings[] = 'LOT번호가 든 출하 규칙은 제품 LOT마다 출하 LOT가 따로 발행됩니다.';
         }
 
         return $warnings;

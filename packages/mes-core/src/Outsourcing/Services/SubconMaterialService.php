@@ -22,7 +22,7 @@ use MesCore\Stock\Models\StockTxnLine;
  *   수량 : 소요 계산 없이 사람이 넣는다 · LOT · 창고 = 재고 잔고에서 고른다
  *   issueBalance() : 재고관리 LOT 창 [출고 → 외주] — 그 LOT · 창고에서 수량만큼 이 외주 건으로 ( 자재 줄은 addMaterial 과 같이 )
  *   LOT 연결 ( 11-24 · 공정 LOT 추적 지시 ) : 외주 입고로 생긴 실적 LOT ← 그 외주 건으로 나간 자재 LOT ( 투입 · 수량 없음 )
- *     입고 때( linkRun ) · 입고 뒤 자재를 더 내면( issue ) 이미 생긴 입고 LOT 에도 · 자재 출고를 취소하면 그 LOT 이 이 건에 더 없을 때 연결 해제
+ *     입고 때( linkRun ) · 입고 뒤 자재를 더 내면( issue ) 이미 생긴 입고 LOT 에도 · 자재 출고를 취소하면 그 LOT 가 이 건에 더 없을 때 연결 해제
  *     외주 건 = 발주 줄( 그 줄로 나간 외주 출고들의 입고 ) · 발주 없는 외주 출고( 그 출고의 입고 )
  *   출고 · 취소는 자재출고와 같은 기계 ( MaterialIssueService::issue · cancel ) — 전표에 외주 건( subcon_order_line_idx / subcon_issue_idx )을 남긴다
  */
@@ -134,7 +134,7 @@ class SubconMaterialService {
             'materials' => $mats->map(fn (WorkOrderMaterial $m) => [
                 'work_order_material_idx' => (int) $m->work_order_material_idx,
                 'item_idx'  => (int) $m->child_item_idx,
-                'item_code' => $m->childItem?->item_code, 'item_name' => $m->childItem?->item_name, 'item_spec' => $m->childItem?->spec,
+                'item_code' => $m->childItem?->item_code, 'item_name' => $m->childItem?->item_name, 'item_spec' => $m->childItem?->spec, 'item_material' => $m->childItem?->material,
                 'spec_unit' => $m->childItem?->spec_unit,
                 'on_op'     => (int) $m->work_order_op_idx === (int) $op->work_order_op_idx,   // 외주 공정에 붙은 자재
                 'is_extra'  => $m->is_extra === 'Y',
@@ -146,7 +146,7 @@ class SubconMaterialService {
                 'lots'      => ($lots[$m->child_item_idx] ?? collect())->values()->all(),
             ])->concat($pending->map(fn ($i) => [
                 'work_order_material_idx' => null, 'item_idx' => (int) $i->item_idx,
-                'item_code' => $i->item_code, 'item_name' => $i->item_name, 'item_spec' => $i->spec, 'spec_unit' => $i->spec_unit,
+                'item_code' => $i->item_code, 'item_name' => $i->item_name, 'item_spec' => $i->spec, 'item_material' => $i->material, 'spec_unit' => $i->spec_unit,
                 'on_op' => true, 'is_extra' => true, 'removable' => true, 'pending' => true,   // 아직 줄 없음 — 출고할 때 만든다
                 'required_qty' => 0.0, 'issued_qty' => 0.0, 'sent_qty' => 0.0,
                 'lots' => ($lots[$i->item_idx] ?? collect())->values()->all(),
@@ -206,13 +206,13 @@ class SubconMaterialService {
     }
 
     private function history(string $col, int $refIdx): Collection {
-        return StockTxnLine::with(['txn', 'item:item_idx,item_code,item_name,spec,spec_unit', 'lot:lot_idx,lot_no,lot_title', 'warehouse:warehouse_idx,warehouse_name'])
+        return StockTxnLine::with(['txn', 'item:item_idx,item_code,item_name,spec,material,spec_unit', 'lot:lot_idx,lot_no,lot_title', 'warehouse:warehouse_idx,warehouse_name'])
             ->whereHas('txn', fn ($q) => $q->where('txn_type', MaterialIssueService::TXN_TYPE)->where($col, $refIdx))
             ->orderByDesc('stock_txn_line_idx')->get()
             ->map(fn (StockTxnLine $l) => [
                 'stock_txn_line_idx' => (int) $l->stock_txn_line_idx, 'work_order_material_idx' => (int) $l->work_order_material_idx,
                 'txn_no' => $l->txn?->txn_no, 'occurred_at' => substr((string) $l->txn?->occurred_at, 0, 16),
-                'item_code' => $l->item?->item_code, 'item_name' => $l->item?->item_name, 'item_spec' => $l->item?->spec, 'spec_unit' => $l->item?->spec_unit,
+                'item_code' => $l->item?->item_code, 'item_name' => $l->item?->item_name, 'item_spec' => $l->item?->spec, 'item_material' => $l->item?->material, 'spec_unit' => $l->item?->spec_unit,
                 'lot_no' => $l->lot?->lot_no, 'warehouse_name' => $l->warehouse?->warehouse_name,
                 'qty' => (float) $l->qty, 'consumed_qty' => (float) $l->consumed_qty, 'status' => $l->line_status, 'remark' => $l->txn?->remark,
             ]);

@@ -1,6 +1,6 @@
 <!-- 성적서 관리 ( 12-01 · Document/CertManage ) — 서버 Document/CertController ( DATA 관리 메뉴 — 도면 · CAD · NC 와 같은 Document ) · 새 테이블 없이 첨부 파일을 모아 본다
      - [수주] 왼쪽 수주 목록( 성적서 수 ) · 오른쪽 고른 수주의 성적서 — 수주 창 첨부 탭과 같은 파일( ref_type sales_order · 구분 성적서만 · 여기서 올리면 성적서 )
-     - [LOT]  수입 · 공정 · 출하 검사 창에서 올린 파일 — LOT 별로 찾는다( 출하 · 공정은 LOT 이 여럿일 수 있음 ) · 조회 · 받기만( 올리기 · 지우기는 각 검사 창 )
+     - [LOT]  수입 · 공정 · 출하 검사 창에서 올린 파일 — LOT 별로 찾는다( 출하 · 공정은 LOT 가 여럿일 수 있음 ) · 조회 · 받기만( 올리기 · 지우기는 각 검사 창 )
      - 권한 : 보기 · 받기 = 읽기 / [수주] 올리기 = 쓰기 / 지우기 = 쓰기 ( 서버 — 수주 첨부와 같은 규칙 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
@@ -65,7 +65,7 @@
                     </div>
                 </div>
                 <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
-                    <div v-if="!lotPicked" class="flex-1 flex items-center justify-center text-sm text-gray-400">왼쪽에서 LOT 을 고르세요.</div>
+                    <div v-if="!lotPicked" class="flex-1 flex items-center justify-center text-sm text-gray-400">왼쪽에서 LOT 를 고르세요.</div>
                     <template v-else>
                         <div class="shrink-0 px-3 py-2 border-b bg-gray-50/70">
                             <p class="text-sm font-semibold text-gray-700">{{ lotPicked.lot_no }} <span class="font-normal text-gray-500">· {{ itemLabel(lotPicked) }}</span></p>
@@ -194,7 +194,7 @@ const LOT_COLS = [
 const FILE_COLS = [
     { header: '올린 날', name: 'created_at', width: 124, align: 'center' },
     { header: '검사', name: 'insp_type', width: 56, align: 'center', formatter: ({ value }) => INSP_LABEL[value] ?? value },
-    // LOT 이 여럿이면 한 줄로 「첫 LOT 외 n」 · 마우스를 올리면 전부 ( 12-01 · 줄 높이가 늘어 다른 목록과 달라 보였다 )
+    // LOT 가 여럿이면 한 줄로 「첫 LOT 외 n」 · 마우스를 올리면 전부 ( 12-01 · 줄 높이가 늘어 다른 목록과 달라 보였다 )
     { header: 'LOT', name: 'lot_text', width: 220,
       formatter: ({ row }) => !row.lots.length ? `<span style="color:${COLORS.gray400}">—</span>`
           : `<span title="${esc(row.lots.join('\n'))}">${esc(row.lots[0])}${row.lots.length > 1 ? ` <span style="color:${COLORS.gray500}">외 ${row.lots.length - 1}</span>` : ''}</span>` },
@@ -235,7 +235,7 @@ async function lLoad() {
         const { data } = await window.axios.get(route('document.cert.lotGroups'), { params: lParams({ page: lPaging.page, perPage: lPaging.perPage }) });
         lRows.value = data.rows ?? [];
         Object.assign(lPaging, { total: data.total ?? 0, page: data.page ?? 1, perPage: data.perPage ?? lPaging.perPage });
-        // 고른 LOT 이 새 목록에 있으면 파일도 다시 · 없으면 비움
+        // 고른 LOT 가 새 목록에 있으면 파일도 다시 · 없으면 비움
         const keep = lotPicked.value && lRows.value.find(r => r.lot_no === lotPicked.value.lot_no);
         if (keep) pickLot(keep); else { lotPicked.value = null; lotFiles.value = []; }
     } catch (e) {
