@@ -53,46 +53,31 @@
                     </template>
                 </div>
                 <FieldError :error="errors.lines" :mark="false" />
-                <div class="border border-gray-200 rounded overflow-x-auto">
-                    <table class="w-full min-w-[1000px] table-fixed text-sm">
-                        <colgroup>
-                            <col class="w-8"><col><col class="w-24"><col class="w-16"><col class="w-28"><col class="w-28"><col class="w-24"><col class="w-44"><col v-if="canWrite" class="w-8">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500 text-xs">
-                            <tr>
-                                <th class="px-2 py-2">#</th><th class="px-2 py-2 text-left">품목 <span class="text-red-400">*</span></th>
-                                <th class="px-2 py-2 text-right">수량 <span class="text-red-400">*</span></th><th class="px-2 py-2">단위</th><th class="px-2 py-2 text-right">단가</th>
-                                <th class="px-2 py-2 text-right">공급가액</th><th class="px-2 py-2 text-right">세액</th><th class="px-2 py-2 text-left">비고</th><th v-if="canWrite"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!lines.length"><td :colspan="canWrite ? 9 : 8" class="px-2 py-6 text-center text-gray-400">품목을 추가하세요.</td></tr>
-                            <tr v-for="(l, i) in lines" :key="l._k" class="border-t border-gray-100 align-top">
-                                <td class="px-2 py-1.5 text-center text-gray-400 leading-[30px]">{{ i + 1 }}</td>
-                                <td class="px-1.5 py-1">
-                                    <ItemPicker v-model="l.item_idx" :remote="SALE_REMOTE" show-type :disabled="!canWrite" :exclude="usedItems(l)" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="it => onItemPicked(l, it)" />
-                                    <FieldError :error="lineErr(i)" />
-                                </td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" size="md" min="0" class="w-full text-right" :class="errors[`lines.${i}.qty`] ? '!border-red-400' : ''" :disabled="!canWrite" />
-                                    <p v-if="errors[`lines.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lines.${i}.qty`][0] }}</p></td>
-                                <td class="px-2 py-1 text-center text-gray-500 leading-[30px]">{{ l.unit }}</td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" /></td>
-                                <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[0]) }}</td>
-                                <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[1]) }}</td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="!canWrite" /></td>
-                                <td v-if="canWrite" class="px-1 py-1 text-center"><button type="button" class="inline-flex items-center h-[30px] px-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
-                            </tr>
-                        </tbody>
-                        <tfoot v-if="lines.length" class="bg-gray-50/70 border-t border-gray-200">
-                            <tr class="font-semibold">
-                                <td colspan="5" class="px-2 py-2 text-right text-gray-500">합계</td>
-                                <td class="px-2 py-2 text-right tabular-nums">{{ fmtNum(sum.supply) }}</td>
-                                <td class="px-2 py-2 text-right tabular-nums">{{ fmtNum(sum.tax) }}</td>
-                                <td :colspan="canWrite ? 2 : 1" class="px-2 py-2 text-blue-700 tabular-nums">{{ fmtNum(sum.supply + sum.tax) }} 원</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                <LineTable :columns="lineColumns" :empty="!lines.length" empty-text="품목을 추가하세요." min-width="min-w-[1000px]" size="sm">
+                    <tr v-for="(l, i) in lines" :key="l._k">
+                        <td class="px-2 py-1.5 text-center text-gray-400 leading-[30px]">{{ i + 1 }}</td>
+                        <td class="px-1.5 py-1">
+                            <ItemPicker v-model="l.item_idx" :remote="SALE_REMOTE" show-type :disabled="!canWrite" :exclude="usedItems(l)" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="it => onItemPicked(l, it)" />
+                            <FieldError :error="lineErr(i)" />
+                        </td>
+                        <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" size="md" min="0" class="w-full text-right" :class="errors[`lines.${i}.qty`] ? '!border-red-400' : ''" :disabled="!canWrite" />
+                            <p v-if="errors[`lines.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lines.${i}.qty`][0] }}</p></td>
+                        <td class="px-2 py-1 text-center text-gray-500 leading-[30px]">{{ l.unit }}</td>
+                        <td class="px-1.5 py-1"><BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" /></td>
+                        <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[0]) }}</td>
+                        <td class="px-2 py-1 text-right tabular-nums leading-[30px]">{{ fmtNum(amt(l)[1]) }}</td>
+                        <td class="px-1.5 py-1"><BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="!canWrite" /></td>
+                        <td v-if="canWrite" class="px-1 py-1 text-center"><button type="button" class="inline-flex items-center h-[30px] px-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
+                    </tr>
+                    <template #foot="{ span }">
+                        <tr class="font-semibold">
+                            <td colspan="5" class="px-2 py-2 text-right text-gray-500">합계</td>
+                            <td class="px-2 py-2 text-right tabular-nums">{{ fmtNum(sum.supply) }}</td>
+                            <td class="px-2 py-2 text-right tabular-nums">{{ fmtNum(sum.tax) }}</td>
+                            <td :colspan="span - 7" class="px-2 py-2 text-blue-700 tabular-nums">{{ fmtNum(sum.supply + sum.tax) }} 원</td>
+                        </tr>
+                    </template>
+                </LineTable>
             </section>
         </template>
 
@@ -129,6 +114,7 @@ import { fmtNum } from '@core/Utils/format';
 import { qtyErrors } from '@core/Utils/lineQty';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     invoiceIdx: { type: Number,   default: null },
@@ -137,6 +123,19 @@ const props = defineProps({
     onSaved:    { type: Function, default: null },   // ( 글 ) — 목록 새로고침
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'no',     label: '#',        width: 'w-8' },
+    { key: 'item',   label: '품목',     align: 'left', required: true },
+    { key: 'qty',    label: '수량',     width: 'w-24', align: 'right', required: true },
+    { key: 'unit',   label: '단위',     width: 'w-16' },
+    { key: 'price',  label: '단가',     width: 'w-28', align: 'right' },
+    { key: 'supply', label: '공급가액', width: 'w-28', align: 'right' },
+    { key: 'tax',    label: '세액',     width: 'w-24', align: 'right' },
+    { key: 'remark', label: '비고',     width: 'w-44', align: 'left' },
+    { key: 'del',    label: '',         width: 'w-8', show: props.canWrite },
+]);
 const modalStore = useModalStore();
 const { showFlash } = useToast();
 

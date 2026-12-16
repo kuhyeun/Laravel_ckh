@@ -106,107 +106,82 @@
                             </div>
                         </div>
 
-                        <div class="border rounded overflow-x-auto">
-                            <!-- 최소 너비 = 고정 칸 합 + 자재 칸 160px ( 계산식 · 절단 칸 표시 여부에 따라 ) -->
-                            <table class="w-full table-fixed text-sm" :class="SHOW_CALC ? 'min-w-[696px]' : 'min-w-[472px]'">
-                                <colgroup>
-                                    <col>
-                                    <col class="w-44">
-                                    <col v-if="SHOW_OP" class="w-44">
-                                    <col v-if="SHOW_CALC" class="w-32">
-                                    <col v-if="SHOW_CALC" class="w-24">
-                                    <col v-if="canWrite" class="w-10">
-                                </colgroup>
-                                <thead class="bg-gray-50 text-gray-500">
-                                    <tr>
-                                        <th class="px-2 py-1.5 font-medium">자재 <span class="text-red-400">*</span></th>
-                                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
-                                        <th v-if="SHOW_OP" class="px-2 py-1.5 font-medium">투입 지점</th>
-                                        <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">계산식</th>
-                                        <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">절단(CUT)</th>
-                                        <th v-if="canWrite" class="px-2 py-1.5"></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-if="!form.lines.length">
-                                        <td :colspan="(canWrite ? 4 : 3) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="px-2 py-6 text-center text-gray-400">자재를 추가하세요.</td>
-                                    </tr>
-                                    <template v-for="(l, i) in form.lines" :key="l._rowKey">
-                                    <tr class="border-t align-top">
-                                        <td class="px-1.5 py-1">
-                                            <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
-                                                :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" />
-                                            <FieldError :error="rowError(i, 'child_item_idx')" />
-                                            <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) -->
-                                            <button type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="l._open = !l._open">
-                                                대체 자재 {{ l.substitutes.length }} {{ l._open ? '▴' : '▾' }}
-                                            </button>
-                                        </td>
-                                        <td class="px-1.5 py-1">
-                                            <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
-                                            <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="!canWrite" />
-                                            <FieldError :error="(rowError(i, 'qty') || rowError(i, 'yield_qty')) ? (rowError(i, 'yield_qty') || rowError(i, 'qty')) : ''" />
-                                        </td>
-                                        <td v-if="SHOW_OP" class="px-1.5 py-1">
-                                            <BaseSelect v-model="l.routing_line_idx" :options="routingOptions" size="md" class="w-full" :disabled="!canWrite || !hasRouting" />
-                                            <FieldError :error="rowError(i, 'routing_line_idx')" />
-                                        </td>
-                                        <td v-if="SHOW_CALC" class="px-1.5 py-1">
-                                            <BaseInput v-model="l.calc_code" size="md" class="w-full" placeholder="예: BAR_CUT" :disabled="!canWrite" />
-                                        </td>
-                                        <td v-if="SHOW_CALC" class="px-1.5 py-1">
-                                            <BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                        </td>
-                                        <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
-                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="자재 삭제" @click="form.lines.splice(i, 1)">✕</button>
-                                        </td>
-                                    </tr>
-                                    <!-- 대체 자재 : 소요는 대체 자재 기준 ( 출고 때 주 자재 대신 · 섞어서 낸다 — 자동 채움은 주 자재만 ) -->
-                                    <tr v-if="l._open" class="bg-gray-50/70">
-                                        <td :colspan="(canWrite ? 4 : 3) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
-                                            <table class="w-full table-fixed text-xs">
-                                                <colgroup>
-                                                    <col class="w-6">
-                                                    <col>
-                                                    <col class="w-44">
-                                                    <col v-if="SHOW_OP" class="w-44">
-                                                    <col v-if="SHOW_CALC" class="w-32">
-                                                    <col v-if="SHOW_CALC" class="w-24">
-                                                    <col v-if="canWrite" class="w-10">
-                                                </colgroup>
-                                                <tbody>
-                                                    <!-- 고정 레이아웃이라 안내 문구는 전체 칸을 덮는다 -->
-                                                    <tr v-if="!l.substitutes.length">
-                                                        <td :colspan="(canWrite ? 5 : 4) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다. 이 자재 대신 쓸 수 있는 자재를 넣으면 자재 출고 때 대신 · 섞어서 낼 수 있습니다.</td>
-                                                    </tr>
-                                                    <tr v-for="(sub, j) in l.substitutes" :key="sub._rowKey" class="align-top">
-                                                        <td class="text-gray-300 py-1 leading-[30px]">└</td>
-                                                        <td class="pr-1.5 py-1">
-                                                            <ItemPicker v-model="sub.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx, l.child_item_idx]" placeholder="대체 자재 선택"
-                                                                :can-create="canCreateItem" :disabled="!canWrite"
-                                                                :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub.child_item_spec }" />
-                                                            <FieldError :error="subError(i, j, 'child_item_idx')" />
-                                                        </td>
-                                                        <td class="pr-1.5 py-1">
-                                                            <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="!canWrite" />
-                                                            <FieldError :error="(subError(i, j, 'qty') || subError(i, j, 'yield_qty')) ? (subError(i, j, 'yield_qty') || subError(i, j, 'qty')) : ''" />
-                                                        </td>
-                                                        <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 지점은 주 자재와 같음</td>
-                                                        <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="!canWrite" /></td>
-                                                        <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" /></td>
-                                                        <td v-if="canWrite" class="text-center py-1 leading-[30px]">
-                                                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
-                                                        </td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                            <BaseButton v-if="canWrite" size="sm" variant="secondary" class="mt-1" @click="addSubstitute(l)">+ 대체 자재</BaseButton>
-                                        </td>
-                                    </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
+                        <!-- 최소 너비 = 고정 칸 합 + 자재 칸 160px ( 계산식 · 절단 칸 표시 여부에 따라 ) -->
+                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="자재를 추가하세요." :min-width="SHOW_CALC ? 'min-w-[696px]' : 'min-w-[472px]'" size="sm">
+                            <template v-for="(l, i) in form.lines" :key="l._rowKey">
+                            <tr>
+                                <td class="px-1.5 py-1">
+                                    <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
+                                        :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" />
+                                    <FieldError :error="rowError(i, 'child_item_idx')" />
+                                    <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) -->
+                                    <button type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="l._open = !l._open">
+                                        대체 자재 {{ l.substitutes.length }} {{ l._open ? '▴' : '▾' }}
+                                    </button>
+                                </td>
+                                <td class="px-1.5 py-1">
+                                    <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
+                                    <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="!canWrite" />
+                                    <FieldError :error="(rowError(i, 'qty') || rowError(i, 'yield_qty')) ? (rowError(i, 'yield_qty') || rowError(i, 'qty')) : ''" />
+                                </td>
+                                <td v-if="SHOW_OP" class="px-1.5 py-1">
+                                    <BaseSelect v-model="l.routing_line_idx" :options="routingOptions" size="md" class="w-full" :disabled="!canWrite || !hasRouting" />
+                                    <FieldError :error="rowError(i, 'routing_line_idx')" />
+                                </td>
+                                <td v-if="SHOW_CALC" class="px-1.5 py-1">
+                                    <BaseInput v-model="l.calc_code" size="md" class="w-full" placeholder="예: BAR_CUT" :disabled="!canWrite" />
+                                </td>
+                                <td v-if="SHOW_CALC" class="px-1.5 py-1">
+                                    <BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
+                                </td>
+                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="자재 삭제" @click="form.lines.splice(i, 1)">✕</button>
+                                </td>
+                            </tr>
+                            <!-- 대체 자재 : 소요는 대체 자재 기준 ( 출고 때 주 자재 대신 · 섞어서 낸다 — 자동 채움은 주 자재만 ) -->
+                            <tr v-if="l._open" class="border-t-0 bg-gray-50/70">
+                                <td :colspan="(canWrite ? 4 : 3) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
+                                    <table class="w-full table-fixed text-xs">
+                                        <colgroup>
+                                            <col class="w-6">
+                                            <col>
+                                            <col class="w-44">
+                                            <col v-if="SHOW_OP" class="w-44">
+                                            <col v-if="SHOW_CALC" class="w-32">
+                                            <col v-if="SHOW_CALC" class="w-24">
+                                            <col v-if="canWrite" class="w-10">
+                                        </colgroup>
+                                        <tbody>
+                                            <!-- 고정 레이아웃이라 안내 문구는 전체 칸을 덮는다 -->
+                                            <tr v-if="!l.substitutes.length">
+                                                <td :colspan="(canWrite ? 5 : 4) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다. 이 자재 대신 쓸 수 있는 자재를 넣으면 자재 출고 때 대신 · 섞어서 낼 수 있습니다.</td>
+                                            </tr>
+                                            <tr v-for="(sub, j) in l.substitutes" :key="sub._rowKey" class="align-top">
+                                                <td class="text-gray-300 py-1 leading-[30px]">└</td>
+                                                <td class="pr-1.5 py-1">
+                                                    <ItemPicker v-model="sub.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx, l.child_item_idx]" placeholder="대체 자재 선택"
+                                                        :can-create="canCreateItem" :disabled="!canWrite"
+                                                        :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub.child_item_spec }" />
+                                                    <FieldError :error="subError(i, j, 'child_item_idx')" />
+                                                </td>
+                                                <td class="pr-1.5 py-1">
+                                                    <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="!canWrite" />
+                                                    <FieldError :error="(subError(i, j, 'qty') || subError(i, j, 'yield_qty')) ? (subError(i, j, 'yield_qty') || subError(i, j, 'qty')) : ''" />
+                                                </td>
+                                                <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 지점은 주 자재와 같음</td>
+                                                <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="!canWrite" /></td>
+                                                <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" /></td>
+                                                <td v-if="canWrite" class="text-center py-1 leading-[30px]">
+                                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <BaseButton v-if="canWrite" size="sm" variant="secondary" class="mt-1" @click="addSubstitute(l)">+ 대체 자재</BaseButton>
+                                </td>
+                            </tr>
+                            </template>
+                        </LineTable>
 
                         <!-- 버전 이력 -->
                         <div v-if="versions.length" class="mt-5">
@@ -280,6 +255,17 @@ import QtyModeInput from '@core/Components/Config/QtyModeInput.vue';
 import { qtyPayload } from '@core/Utils/materialNeed';
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
+
+// 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'item', label: '자재',             required: true },
+    { key: 'qty',  label: '소요 / 생산 가능', width: 'w-44', required: true, title: '[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
+    { key: 'op',   label: '투입 지점',        width: 'w-44', show: SHOW_OP },
+    { key: 'calc', label: '계산식',           width: 'w-32', show: SHOW_CALC },
+    { key: 'cut',  label: '절단(CUT)',        width: 'w-24', show: SHOW_CALC },
+    { key: 'del',  label: '',                 width: 'w-10', show: canWrite.value },
+]);
 
 // BOM 트리 ( 활성 BOM · 하위까지 — 11-12 )
 const modalStore = useModalStore();

@@ -28,119 +28,93 @@
         </div>
         <FieldError :error="errors[errorPrefix]" :mark="false" />
 
-        <div class="flex-1 min-h-0 overflow-y-auto overflow-x-auto border rounded">
-            <table class="w-full table-fixed min-w-[960px] text-sm">
-                <colgroup>
-                    <col>
-                    <col class="w-40">
-                    <col class="w-44">
-                    <col v-if="SHOW_OP" class="w-44">
-                    <col v-if="SHOW_CALC" class="w-28">
-                    <col v-if="SHOW_CALC" class="w-24">
-                    <col v-if="!ro" class="w-10">
-                </colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0">
-                    <tr>
-                        <th class="px-2 py-1.5 font-medium text-left">자재 <span class="text-red-400">*</span></th>
-                        <th class="px-2 py-1.5 font-medium text-left">규격 <SymbolCopy /></th>
-                        <th class="px-2 py-1.5 font-medium" title="[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다">소요 / 생산 가능 <span class="text-red-400">*</span></th>
-                        <th v-if="SHOW_OP" class="px-2 py-1.5 font-medium">투입 공정</th>
-                        <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">계산식</th>
-                        <th v-if="SHOW_CALC" class="px-2 py-1.5 font-medium">절단(CUT)</th>
-                        <th v-if="!ro" class="px-2 py-1.5"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!lines.length">
-                        <td :colspan="(ro ? 4 : 5) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="px-2 py-6 text-center text-gray-400">자재가 없습니다. ( 품목에 활성 BOM 이 없으면 비어 있습니다 )</td>
-                    </tr>
-                    <template v-for="(l, i) in lines" :key="keyOf(l)">
-                        <tr class="border-t align-top">
-                            <td class="px-1.5 py-1">
-                                <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx]" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
-                                    :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l._item_spec }" @select="it => applyItem(l, it)" />
-                                <span v-if="l.child_procure_type === 'SUPPLIED'" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-purple-50 text-purple-700" title="고객이 주는 자재입니다 ( 품목관리의 조달 구분 ) — 발주 대상에서 빠집니다">사급</span>
-                                <FieldError :error="err(i, 'child_item_idx')" />
-                                <p v-if="!SHOW_SUBS && subHasError(i)" class="mt-0.5 text-[11px] text-red-500">대체 자재에 오류가 있습니다. BOM관리에서 품목 BOM 을 확인하세요.</p>
-                                <button v-if="SHOW_SUBS" type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="toggle(l)">
-                                    대체 자재 {{ l.substitutes.length }} {{ open.has(keyOf(l)) ? '▴' : '▾' }}
-                                </button>
-                                <!-- 품목 BOM 에 어떻게 등록되는지 ( 품목 BOM 에 없는 자재일 때 ) — 품목 BOM 줄이 둘 이상이면 고른다 -->
-                                <template v-if="!ro && bomNote(l)">
-                                    <p v-if="bomNote(l).text" class="mt-0.5 text-[11px] text-blue-600">{{ bomNote(l).text }}</p>
-                                    <div v-else class="mt-1 flex items-center gap-1.5 text-[11px] text-blue-600">
-                                        <span class="shrink-0">품목 BOM :</span>
-                                        <BaseSelect :model-value="l.item_bom_target || String(itemBomLines[0].idx)" :options="bomTargetOptions" size="md" class="flex-1"
-                                            @update:model-value="v => l.item_bom_target = v" />
-                                    </div>
-                                </template>
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <SpecPicker v-model="l.child_item_spec" size="md" :options="specOptions(l)" :new-hint="newSpecHint" :disabled="ro || !l.child_item_idx" placeholder="규격"
-                                    @open="loadSpecs(l.child_item_code)" @commit="v => onSpecCommit(l, v)" />
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
-                                <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="ro" />
-                                <FieldError :error="(err(i, 'qty') || err(i, 'yield_qty')) ? (err(i, 'yield_qty') || err(i, 'qty')) : ''" />
-                            </td>
-                            <td v-if="SHOW_OP" class="px-1.5 py-1">
-                                <BaseSelect v-model="l._routing_rk" :options="routingOptions" size="md" class="w-full" :disabled="ro" />
-                            </td>
-                            <td v-if="SHOW_CALC" class="px-1.5 py-1"><BaseInput v-model="l.calc_code" size="md" class="w-full" placeholder="예: BAR_CUT" :disabled="ro" /></td>
-                            <td v-if="SHOW_CALC" class="px-1.5 py-1"><BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="ro" /></td>
-                            <td v-if="!ro" class="px-1.5 text-center py-1 leading-[30px]">
-                                <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="자재 삭제" @click="lines.splice(i, 1)">✕</button>
-                            </td>
-                        </tr>
-                        <tr v-if="SHOW_SUBS && open.has(keyOf(l))" class="bg-gray-50/70">
-                            <td :colspan="(ro ? 4 : 5) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
-                                <!-- 바깥 표가 min-w 를 가지므로 안쪽 표는 셀 너비를 그대로 채운다 -->
-                                <table class="w-full table-fixed text-xs">
-                                    <colgroup>
-                                        <col class="w-6">
-                                        <col>
-                                        <col class="w-40">
-                                        <col class="w-44">
-                                        <col v-if="SHOW_OP" class="w-44">
-                                        <col v-if="SHOW_CALC" class="w-28">
-                                        <col v-if="SHOW_CALC" class="w-24">
-                                        <col v-if="!ro" class="w-10">
-                                    </colgroup>
-                                    <tbody>
-                                        <tr v-if="!l.substitutes.length"><td :colspan="(ro ? 5 : 6) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다.</td></tr>
-                                        <tr v-for="(sub, j) in l.substitutes" :key="keyOf(sub)" class="align-top">
-                                            <td class="text-gray-300 py-1 leading-[30px]">└</td>
-                                            <td class="pr-1.5 py-1">
-                                                <ItemPicker v-model="sub.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx, l.child_item_idx]" placeholder="대체 자재 선택" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
-                                                    :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub._item_spec }" @select="it => applyItem(sub, it)" />
-                                                <FieldError :error="subErr(i, j, 'child_item_idx')" />
-                                                <p v-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
-                                            </td>
-                                            <td class="pr-1.5 py-1">
-                                                <SpecPicker v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
-                                    @open="loadSpecs(sub.child_item_code)" @commit="v => onSpecCommit(sub, v)" />
-                                            </td>
-                                            <td class="pr-1.5 py-1">
-                                                <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="ro" />
-                                                <FieldError :error="(subErr(i, j, 'qty') || subErr(i, j, 'yield_qty')) ? (subErr(i, j, 'yield_qty') || subErr(i, j, 'qty')) : ''" />
-                                            </td>
-                                            <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 공정은 주 자재와 같음</td>
-                                            <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="ro" /></td>
-                                            <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="ro" /></td>
-                                            <td v-if="!ro" class="text-center py-1 leading-[30px]">
-                                                <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                                <BaseButton v-if="!ro" size="sm" variant="secondary" class="mt-1" @click="addSub(l)">+ 대체 자재</BaseButton>
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="lineColumns" :empty="!lines.length" empty-text="자재가 없습니다. ( 품목에 활성 BOM 이 없으면 비어 있습니다 )" min-width="min-w-[960px]" size="sm" class="flex-1 min-h-0">
+            <template #head-spec>규격 <SymbolCopy /></template>
+            <template v-for="(l, i) in lines" :key="keyOf(l)">
+                <tr>
+                    <td class="px-1.5 py-1">
+                        <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx]" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
+                            :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l._item_spec }" @select="it => applyItem(l, it)" />
+                        <span v-if="l.child_procure_type === 'SUPPLIED'" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-purple-50 text-purple-700" title="고객이 주는 자재입니다 ( 품목관리의 조달 구분 ) — 발주 대상에서 빠집니다">사급</span>
+                        <FieldError :error="err(i, 'child_item_idx')" />
+                        <p v-if="!SHOW_SUBS && subHasError(i)" class="mt-0.5 text-[11px] text-red-500">대체 자재에 오류가 있습니다. BOM관리에서 품목 BOM 을 확인하세요.</p>
+                        <button v-if="SHOW_SUBS" type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="toggle(l)">
+                            대체 자재 {{ l.substitutes.length }} {{ open.has(keyOf(l)) ? '▴' : '▾' }}
+                        </button>
+                        <!-- 품목 BOM 에 어떻게 등록되는지 ( 품목 BOM 에 없는 자재일 때 ) — 품목 BOM 줄이 둘 이상이면 고른다 -->
+                        <template v-if="!ro && bomNote(l)">
+                            <p v-if="bomNote(l).text" class="mt-0.5 text-[11px] text-blue-600">{{ bomNote(l).text }}</p>
+                            <div v-else class="mt-1 flex items-center gap-1.5 text-[11px] text-blue-600">
+                                <span class="shrink-0">품목 BOM :</span>
+                                <BaseSelect :model-value="l.item_bom_target || String(itemBomLines[0].idx)" :options="bomTargetOptions" size="md" class="flex-1"
+                                    @update:model-value="v => l.item_bom_target = v" />
+                            </div>
+                        </template>
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <SpecPicker v-model="l.child_item_spec" size="md" :options="specOptions(l)" :new-hint="newSpecHint" :disabled="ro || !l.child_item_idx" placeholder="규격"
+                            @open="loadSpecs(l.child_item_code)" @commit="v => onSpecCommit(l, v)" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
+                        <QtyModeInput v-model:qty="l.qty" v-model:yield="l.yield_qty" :disabled="ro" />
+                        <FieldError :error="(err(i, 'qty') || err(i, 'yield_qty')) ? (err(i, 'yield_qty') || err(i, 'qty')) : ''" />
+                    </td>
+                    <td v-if="SHOW_OP" class="px-1.5 py-1">
+                        <BaseSelect v-model="l._routing_rk" :options="routingOptions" size="md" class="w-full" :disabled="ro" />
+                    </td>
+                    <td v-if="SHOW_CALC" class="px-1.5 py-1"><BaseInput v-model="l.calc_code" size="md" class="w-full" placeholder="예: BAR_CUT" :disabled="ro" /></td>
+                    <td v-if="SHOW_CALC" class="px-1.5 py-1"><BaseInput v-model="l.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="ro" /></td>
+                    <td v-if="!ro" class="px-1.5 text-center py-1 leading-[30px]">
+                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="자재 삭제" @click="lines.splice(i, 1)">✕</button>
+                    </td>
+                </tr>
+                <tr v-if="SHOW_SUBS && open.has(keyOf(l))" class="border-t-0 bg-gray-50/70">
+                    <td :colspan="(ro ? 4 : 5) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
+                        <!-- 바깥 표가 min-w 를 가지므로 안쪽 표는 셀 너비를 그대로 채운다 -->
+                        <table class="w-full table-fixed text-xs">
+                            <colgroup>
+                                <col class="w-6">
+                                <col>
+                                <col class="w-40">
+                                <col class="w-44">
+                                <col v-if="SHOW_OP" class="w-44">
+                                <col v-if="SHOW_CALC" class="w-28">
+                                <col v-if="SHOW_CALC" class="w-24">
+                                <col v-if="!ro" class="w-10">
+                            </colgroup>
+                            <tbody>
+                                <tr v-if="!l.substitutes.length"><td :colspan="(ro ? 5 : 6) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다.</td></tr>
+                                <tr v-for="(sub, j) in l.substitutes" :key="keyOf(sub)" class="align-top">
+                                    <td class="text-gray-300 py-1 leading-[30px]">└</td>
+                                    <td class="pr-1.5 py-1">
+                                        <ItemPicker v-model="sub.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx, l.child_item_idx]" placeholder="대체 자재 선택" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
+                                            :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub._item_spec }" @select="it => applyItem(sub, it)" />
+                                        <FieldError :error="subErr(i, j, 'child_item_idx')" />
+                                        <p v-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
+                                    </td>
+                                    <td class="pr-1.5 py-1">
+                                        <SpecPicker v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
+                            @open="loadSpecs(sub.child_item_code)" @commit="v => onSpecCommit(sub, v)" />
+                                    </td>
+                                    <td class="pr-1.5 py-1">
+                                        <QtyModeInput v-model:qty="sub.qty" v-model:yield="sub.yield_qty" :disabled="ro" />
+                                        <FieldError :error="(subErr(i, j, 'qty') || subErr(i, j, 'yield_qty')) ? (subErr(i, j, 'yield_qty') || subErr(i, j, 'qty')) : ''" />
+                                    </td>
+                                    <td v-if="SHOW_OP" class="pr-1.5 text-gray-400 py-1 leading-[30px]">투입 공정은 주 자재와 같음</td>
+                                    <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.calc_code" size="md" class="w-full" placeholder="계산식" :disabled="ro" /></td>
+                                    <td v-if="SHOW_CALC" class="pr-1.5 py-1"><BaseInput v-model="sub.ext_n01" type="number" min="0" size="md" class="w-full text-right" :disabled="ro" /></td>
+                                    <td v-if="!ro" class="text-center py-1 leading-[30px]">
+                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="대체 자재 삭제" @click="l.substitutes.splice(j, 1)">✕</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <BaseButton v-if="!ro" size="sm" variant="secondary" class="mt-1" @click="addSub(l)">+ 대체 자재</BaseButton>
+                    </td>
+                </tr>
+            </template>
+        </LineTable>
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">{{ ro ? '닫기' : '취소' }}</BaseButton>
@@ -182,6 +156,17 @@ const props = defineProps({
 });
 const emit = defineEmits(['close']);
 
+// 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'item', label: '자재',             align: 'left', required: true },
+    { key: 'spec', label: '규격',             width: 'w-40', align: 'left' },
+    { key: 'qty',  label: '소요 / 생산 가능', width: 'w-44', required: true, title: '[개당] 제품 1개에 드는 양 · [1개로] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
+    { key: 'op',   label: '투입 공정',        width: 'w-44', show: SHOW_OP },
+    { key: 'calc', label: '계산식',           width: 'w-28', show: SHOW_CALC },
+    { key: 'cut',  label: '절단(CUT)',        width: 'w-24', show: SHOW_CALC },
+    { key: 'del',  label: '',                 width: 'w-10', show: !ro.value },
+]);
+
 const ro = computed(() => props.readonly || props.locked);
 // _item_spec : 지금 고른 품목의 규격 ( 규격 칸을 바꾸면 이것과 견줘 품목을 바꾼다 )
 const withItemSpec = (r) => ({ ...r, _item_spec: r._item_spec ?? r.child_item_spec ?? '' });
@@ -192,6 +177,7 @@ const SHOW_CALC = false;
 import { SHOW_INPUT_OP as SHOW_OP } from '@core/Utils/features';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 // 대체 자재 칸( ▾ 대체 자재 n ) : 숨김 — 자재를 바꾸면 품목 BOM 에 대체 자재로 등록되므로 같은 일을 두 곳에서 하면 헷갈린다
 //   값은 그대로 오간다 ( 품목 BOM 에서 온 대체 자재는 이 수주 자재에 복사되어 자재 출고 때 섞어 낼 수 있다 ) · 다시 쓰려면 true
 const SHOW_SUBS = false;

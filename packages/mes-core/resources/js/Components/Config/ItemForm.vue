@@ -255,65 +255,38 @@
             </div>
             <FieldError :error="errors.partners" :mark="false" />
 
-            <div class="overflow-x-auto border rounded">
-                <table class="w-full min-w-[860px] table-fixed text-sm">
-                    <colgroup>
-                        <col class="w-12">
-                        <col class="w-72">
-                        <col class="w-36">
-                        <col class="w-40">
-                        <col class="w-36">
-                        <col>
-                        <col v-if="canWrite" class="w-10">
-                    </colgroup>
-                    <thead class="bg-gray-50 text-gray-500">
-                        <tr>
-                            <th class="px-2 py-1.5 font-medium">주</th>
-                            <th class="px-2 py-1.5 font-medium">거래처 <span class="text-red-400">*</span></th>
-                            <th class="px-2 py-1.5 font-medium">담당자</th>
-                            <th class="px-2 py-1.5 font-medium">번호</th>
-                            <th class="px-2 py-1.5 font-medium">단가</th>
-                            <th class="px-2 py-1.5 font-medium">비고</th>
-                            <th v-if="canWrite" class="px-2 py-1.5"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-if="!itemPartners.length">
-                            <td :colspan="canWrite ? 7 : 6" class="px-2 py-4 text-center text-gray-400">거래처가 없습니다.</td>
-                        </tr>
-                        <tr v-for="(p, i) in itemPartners" :key="p._rowKey" class="border-t align-top" :class="p.is_main === 'Y' ? 'bg-blue-50/40' : ''">
-                            <td class="px-1.5 py-1 text-center">
-                                <label class="inline-flex items-center justify-center h-[30px] w-full" :class="canWrite ? 'cursor-pointer' : 'cursor-not-allowed'" title="주 거래처">
-                                    <input type="radio" name="item-main-partner" class="accent-blue-600" :checked="p.is_main === 'Y'" :disabled="!canWrite" @change="setMainPartner(i)" />
-                                </label>
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <PartnerSelect v-model="p.partner_idx" :options="supplierPartners" :current="p.partner_name ? { partner_name: p.partner_name } : null" current-note="구매처 아님 · 미사용" placeholder="구매처 선택" class="w-full" :disabled="!canWrite" />
-                                <FieldError :error="rowError(i, 'partner_idx')" />
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <BaseInput v-model="p.contact_name" maxlength="50" :disabled="!canWrite" />
-                                <FieldError :error="rowError(i, 'contact_name')" />
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <BaseInput v-model="p.contact_phone" maxlength="30" placeholder="010-0000-0000" :disabled="!canWrite" />
-                                <FieldError :error="rowError(i, 'contact_phone')" />
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <BaseInput v-model="p.unit_price" type="number" min="0" class="w-full text-right" :disabled="!canWrite" />
-                                <FieldError :error="rowError(i, 'unit_price')" />
-                            </td>
-                            <td class="px-1.5 py-1">
-                                <BaseInput v-model="p.remark" maxlength="500" :disabled="!canWrite" />
-                                <FieldError :error="rowError(i, 'remark')" />
-                            </td>
-                            <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
-                                <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removePartner(i)">✕</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <LineTable :columns="partnerColumns" :empty="!itemPartners.length" empty-text="거래처가 없습니다." min-width="min-w-[860px]" size="sm">
+                <tr v-for="(p, i) in itemPartners" :key="p._rowKey" :class="p.is_main === 'Y' ? 'bg-blue-50/40' : ''">
+                    <td class="px-1.5 py-1 text-center">
+                        <label class="inline-flex items-center justify-center h-[30px] w-full" :class="canWrite ? 'cursor-pointer' : 'cursor-not-allowed'" title="주 거래처">
+                            <input type="radio" name="item-main-partner" class="accent-blue-600" :checked="p.is_main === 'Y'" :disabled="!canWrite" @change="setMainPartner(i)" />
+                        </label>
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <PartnerSelect v-model="p.partner_idx" :options="supplierPartners" :current="p.partner_name ? { partner_name: p.partner_name } : null" current-note="구매처 아님 · 미사용" placeholder="구매처 선택" class="w-full" :disabled="!canWrite" />
+                        <FieldError :error="rowError(i, 'partner_idx')" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <BaseInput v-model="p.contact_name" maxlength="50" :disabled="!canWrite" />
+                        <FieldError :error="rowError(i, 'contact_name')" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <BaseInput v-model="p.contact_phone" maxlength="30" placeholder="010-0000-0000" :disabled="!canWrite" />
+                        <FieldError :error="rowError(i, 'contact_phone')" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <BaseInput v-model="p.unit_price" type="number" min="0" class="w-full text-right" :disabled="!canWrite" />
+                        <FieldError :error="rowError(i, 'unit_price')" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <BaseInput v-model="p.remark" maxlength="500" :disabled="!canWrite" />
+                        <FieldError :error="rowError(i, 'remark')" />
+                    </td>
+                    <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removePartner(i)">✕</button>
+                    </td>
+                </tr>
+            </LineTable>
         </div>
 
         <!-- 탭 4 · 추가정보 -->
@@ -434,6 +407,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import FormField from '@core/Components/Common/FormField.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { ITEM_TYPES, ITEM_KINDS } from '@core/Components/Config/itemCodes';
@@ -552,6 +526,16 @@ const form = reactive({
 });
 
 // ---- 거래처 탭 ( 11-25 ) ----
+// 거래처 표의 열 ( LineTable )
+const partnerColumns = computed(() => [
+    { key: 'main',    label: '주',     width: 'w-12' },
+    { key: 'partner', label: '거래처', width: 'w-72', required: true },
+    { key: 'contact', label: '담당자', width: 'w-36' },
+    { key: 'phone',   label: '번호',   width: 'w-40' },
+    { key: 'price',   label: '단가',   width: 'w-36' },
+    { key: 'remark',  label: '비고' },
+    { key: 'del',     label: '',       width: 'w-10', show: props.canWrite },
+]);
 const itemPartners     = reactive([]);   // [{ item_partner_idx, _rowKey, partner_idx, partner_name, is_main, contact_name, contact_phone, unit_price, remark }]
 const supplierPartners = ref([]);        // 고를 수 있는 구매처 ( 사용 중 )
 let partnerSeq = 0;

@@ -79,45 +79,24 @@
                     사용 중인 설비가 없습니다. 설비관리에서 먼저 등록하세요.
                 </p>
 
-                <div class="overflow-x-auto border rounded">
-                    <table class="w-full min-w-[424px] table-fixed text-sm">
-                        <colgroup>
-                            <col>
-                            <col class="w-16">
-                            <col class="w-40">
-                            <col v-if="!readonly" class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5 font-medium">설비 <span class="text-red-400">*</span></th>
-                                <th class="px-2 py-1.5 font-medium">기본</th>
-                                <th class="px-2 py-1.5 font-medium">물림·세팅 손실</th>
-                                <th v-if="!readonly" class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.equipments.length">
-                                <td :colspan="readonly ? 3 : 4" class="px-2 py-4 text-center text-gray-400">등록된 설비가 없습니다.</td>
-                            </tr>
-                            <tr v-for="(r, i) in form.equipments" :key="r._rowKey" class="border-t align-top">
-                                <td class="px-1.5 py-1">
-                                    <BaseSelect v-model="r.equipment_idx" :options="rowEquipmentOptions(r)" size="md" class="w-full" placeholder="설비 선택" :disabled="readonly" />
-                                    <FieldError :error="rowError(i, 'equipment_idx')" />
-                                </td>
-                                <td class="px-1.5 py-1 text-center leading-[30px]">
-                                    <input type="radio" class="accent-blue-600" :checked="r.is_default === 'Y'" :disabled="readonly" @change="setDefault(i)" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="r.setup_loss" type="number" min="0" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="rowError(i, 'setup_loss')" />
-                                </td>
-                                <td v-if="!readonly" class="px-1.5 text-center py-1 leading-[30px]">
-                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeEquipment(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="equipColumns" :empty="!form.equipments.length" empty-text="등록된 설비가 없습니다." min-width="min-w-[424px]" size="sm">
+                    <tr v-for="(r, i) in form.equipments" :key="r._rowKey">
+                        <td class="px-1.5 py-1">
+                            <BaseSelect v-model="r.equipment_idx" :options="rowEquipmentOptions(r)" size="md" class="w-full" placeholder="설비 선택" :disabled="readonly" />
+                            <FieldError :error="rowError(i, 'equipment_idx')" />
+                        </td>
+                        <td class="px-1.5 py-1 text-center leading-[30px]">
+                            <input type="radio" class="accent-blue-600" :checked="r.is_default === 'Y'" :disabled="readonly" @change="setDefault(i)" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="r.setup_loss" type="number" min="0" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="rowError(i, 'setup_loss')" />
+                        </td>
+                        <td v-if="!readonly" class="px-1.5 text-center py-1 leading-[30px]">
+                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeEquipment(i)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
             </div>
 
             <FormField label="비고" class="mt-4">
@@ -149,6 +128,7 @@ import { showAlert } from '@core/Utils/message';
 import { PROCESS_TYPES, INSPECTION_KINDS } from '@core/Components/Config/processCodes';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     process:  { type: Object,   default: null },   // 목록 행 ( process_idx 로 상세 재조회 )
@@ -156,6 +136,14 @@ const props = defineProps({
     onSaved:  { type: Function, default: null },
 });
 const emit = defineEmits(['close']);
+
+// 설비 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const equipColumns = computed(() => [
+    { key: 'equip',   label: '설비',           required: true },
+    { key: 'default', label: '기본',           width: 'w-16' },
+    { key: 'loss',    label: '물림·세팅 손실', width: 'w-40' },
+    { key: 'del',     label: '',               width: 'w-10', show: !readonly.value },
+]);
 
 const isEdit   = computed(() => !!props.process?.process_idx);
 const isSystem = computed(() => props.process?.is_system === 'Y');

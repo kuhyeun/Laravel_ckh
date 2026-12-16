@@ -52,89 +52,61 @@
                     <BaseButton v-if="!readonly" size="sm" variant="secondary" :disabled="kind === 'OP'" :title="kind === 'OP' ? '작업지시 외주 발주에는 품목을 넣을 수 없습니다' : '품목 목록에서 체크해 한 번에 여러 개'" @click="openItemPick(true)">+ 품목 여러 개</BaseButton>
                 </div>
                 <FieldError :error="errors.lines" :mark="false" />
-                <div class="border rounded overflow-x-auto">
-                    <table class="w-full table-fixed text-xs min-w-[1120px]">
-                        <colgroup>
-                            <col class="w-8"><col><col class="w-24"><col class="w-20"><col class="w-20">
-                            <col class="w-24"><col class="w-32"><col class="w-28"><col class="w-32"><col class="w-24">
-                            <col v-if="canIssue" class="w-16"><col v-if="!readonly" class="w-8">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5">#</th>
-                                <th class="px-2 py-1.5 text-left">{{ kind === 'ITEM' ? '받을 품목' : '작업지시 · 품목' }}</th>
-                                <th class="px-2 py-1.5 text-left">{{ kind === 'ITEM' ? '작업 내용' : '외주 공정' }}</th>
-                                <th class="px-2 py-1.5 text-right" title="앞 수량 공정의 실적 ( 앞 공정이 없으면 지시 수량 )">앞 공정</th>
-                                <th class="px-2 py-1.5 text-right" title="앞 공정 생산 − 그 공정에 이미 출고 ( 발주 상관없이 )">출고 가능</th>
-                                <th class="px-2 py-1.5 text-right">발주 수량 *</th>
-                                <th class="px-2 py-1.5 text-right">단가</th>
-                                <th class="px-2 py-1.5 text-right">금액</th>
-                                <th class="px-2 py-1.5">납기</th>
-                                <th class="px-2 py-1.5 text-right">출고 / 입고</th>
-                                <th v-if="canIssue" class="px-2 py-1.5"></th>
-                                <th v-if="!readonly" class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.lines.length">
-                                <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">[+ 외주 공정] 으로 작업지시의 외주 공정을, [+ 품목] 으로 작업지시 없이 품목을 담으세요. ( 한 발주에 섞을 수 없습니다 )</td>
-                            </tr>
-                            <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                                <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
-                                <td v-if="l.kind === 'ITEM'" class="px-2 py-1">
-                                    <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span>{{ l.item_code }}</p>
-                                    <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ l.item_name }}{{ l.item_spec ? ` · ${l.item_spec}` : '' }}</p>
-                                    <FieldError :error="lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx')" />
-                                </td>
-                                <td v-else class="px-2 py-1">
-                                    <p class="truncate leading-4 pt-0.5" :title="l.wo_no">{{ l.wo_no }}</p>
-                                    <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ itemLabel(l) }}</p>
-                                    <FieldError :error="lineError(i, 'work_order_op_idx')" />
-                                </td>
-                                <td v-if="l.kind === 'ITEM'" class="px-1.5 py-1">
-                                    <BaseInput v-model="l.work_name" size="md" class="w-full" maxlength="100" placeholder="예: 도금" :disabled="readonly" />
-                                </td>
-                                <td v-else class="px-2 py-1 leading-[30px] font-medium truncate">{{ l.process_name }}</td>
-                                <td class="px-2 py-1 leading-[30px] text-right">{{ l.has_prev ? fmtNum(l.base_qty) : '—' }}</td>
-                                <td class="px-2 py-1 leading-[30px] text-right font-semibold" :class="l.available_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ l.kind === 'ITEM' ? '—' : fmtNum(l.available_qty) }}</td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'qty')" />
-                                    <p v-if="overBase(l)" class="text-[11px] text-amber-700" title="출고는 앞 공정 생산만큼만 됩니다">⚠ 앞 공정 생산 {{ fmtNum(l.base_qty) }} 보다 많음</p>
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'unit_price')" />
-                                </td>
-                                <td class="px-2 py-1 leading-[30px] text-right">{{ fmtNum(lineAmount(l)) }}</td>
-                                <td class="px-1.5 py-1">
-                                    <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
-                                </td>
-                                <td class="px-2 py-1 leading-[30px] text-right">
-                                    <span :class="l.issued_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.issued_qty) }}</span>
-                                    <span class="text-gray-300"> / </span>
-                                    <span :class="l.received_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.received_qty) }}</span>
-                                </td>
-                                <td v-if="canIssue" class="px-1 py-1 text-center">
-                                    <BaseButton v-if="l.subcon_order_line_idx && form.status !== 'CANCELED'" size="sm" variant="secondary" class="mt-0.5 whitespace-nowrap" @click="issueLine(l)">출고</BaseButton>
-                                </td>
-                                <td v-if="!readonly" class="px-1 py-1 text-center">
-                                    <button type="button" class="mt-2 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.issued_qty > 0"
-                                        :title="l.issued_qty > 0 ? '출고가 있어 지울 수 없습니다' : '품목 지우기'" @click="removeLine(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot v-if="form.lines.length" class="bg-gray-50 border-t">
-                            <tr>
-                                <td colspan="5" class="px-2 py-1.5 text-right text-gray-500">합계</td>
-                                <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(totalQty) }}</td>
-                                <td></td>
-                                <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(totalAmount) }}</td>
-                                <td :colspan="colCount - 8"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="[+ 외주 공정] 으로 작업지시의 외주 공정을, [+ 품목] 으로 작업지시 없이 품목을 담으세요. ( 한 발주에 섞을 수 없습니다 )" min-width="min-w-[1152px]">
+                    <tr v-for="(l, i) in form.lines" :key="l._key">
+                        <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
+                        <td v-if="l.kind === 'ITEM'" class="px-2 py-1">
+                            <p class="truncate leading-4 pt-0.5" :title="itemLabel(l)"><span class="text-[10px] px-1 mr-1 rounded" :class="l.item_type === 'MATERIAL' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'">{{ l.item_type === 'MATERIAL' ? '자재' : '제품' }}</span>{{ l.item_code }}</p>
+                            <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ l.item_name }}{{ l.item_spec ? ` · ${l.item_spec}` : '' }}</p>
+                            <FieldError :error="lineError(i, 'item_idx') || lineError(i, 'work_order_op_idx')" />
+                        </td>
+                        <td v-else class="px-2 py-1">
+                            <p class="truncate leading-4 pt-0.5" :title="l.wo_no">{{ l.wo_no }}</p>
+                            <p class="truncate leading-4 text-gray-500" :title="itemLabel(l)">{{ itemLabel(l) }}</p>
+                            <FieldError :error="lineError(i, 'work_order_op_idx')" />
+                        </td>
+                        <td v-if="l.kind === 'ITEM'" class="px-1.5 py-1">
+                            <BaseInput v-model="l.work_name" size="md" class="w-full" maxlength="100" placeholder="예: 도금" :disabled="readonly" />
+                        </td>
+                        <td v-else class="px-2 py-1 leading-[30px] font-medium truncate">{{ l.process_name }}</td>
+                        <td class="px-2 py-1 leading-[30px] text-right">{{ l.has_prev ? fmtNum(l.base_qty) : '—' }}</td>
+                        <td class="px-2 py-1 leading-[30px] text-right font-semibold" :class="l.available_qty > 0 ? 'text-blue-700' : 'text-gray-400'">{{ l.kind === 'ITEM' ? '—' : fmtNum(l.available_qty) }}</td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'qty')" />
+                            <p v-if="overBase(l)" class="text-[11px] text-amber-700" title="출고는 앞 공정 생산만큼만 됩니다">⚠ 앞 공정 생산 {{ fmtNum(l.base_qty) }} 보다 많음</p>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'unit_price')" />
+                        </td>
+                        <td class="px-2 py-1 leading-[30px] text-right">{{ fmtNum(lineAmount(l)) }}</td>
+                        <td class="px-1.5 py-1">
+                            <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
+                        </td>
+                        <td class="px-2 py-1 leading-[30px] text-right">
+                            <span :class="l.issued_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.issued_qty) }}</span>
+                            <span class="text-gray-300"> / </span>
+                            <span :class="l.received_qty > 0 ? 'text-gray-800' : 'text-gray-400'">{{ fmtNum(l.received_qty) }}</span>
+                        </td>
+                        <td v-if="canIssue" class="px-1 py-1 text-center">
+                            <BaseButton v-if="l.subcon_order_line_idx && form.status !== 'CANCELED'" size="sm" variant="secondary" class="mt-0.5 whitespace-nowrap" @click="issueLine(l)">출고</BaseButton>
+                        </td>
+                        <td v-if="!readonly" class="px-1 py-1 text-center">
+                            <button type="button" class="mt-2 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.issued_qty > 0"
+                                :title="l.issued_qty > 0 ? '출고가 있어 지울 수 없습니다' : '품목 지우기'" @click="removeLine(i)">✕</button>
+                        </td>
+                    </tr>
+                    <template #foot="{ span }">
+                        <tr>
+                            <td colspan="5" class="px-2 py-1.5 text-right text-gray-500">합계</td>
+                            <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(totalQty) }}</td>
+                            <td></td>
+                            <td class="px-2 py-1.5 text-right font-semibold">{{ fmtNum(totalAmount) }}</td>
+                            <td :colspan="span - 8"></td>
+                        </tr>
+                    </template>
+                </LineTable>
                 <p v-if="kind === 'ITEM'" class="mt-1.5 text-[11px] text-gray-400">품목 외주 : [출고] 에서 보낼 자재 LOT 을 고르면 그때 바로 재고에서 빠집니다. 입고하면 받을 품목의 새 LOT 으로 재고에 들어옵니다. ( 외주 검사를 쓰면 합격분만 ) 외주 금액 = 출고 수량 × 단가.</p>
                 <p v-else class="mt-1.5 text-[11px] text-gray-400">발주 수량은 자유롭게 넣을 수 있습니다. 출고는 앞 공정에서 생산한 수량만큼만 됩니다. 발주서에서 출고하면 외주 금액 = 출고 수량 × 단가.</p>
                 <p v-if="warnings.length" class="mt-2 text-xs text-amber-700 whitespace-pre-line">⚠ {{ warnings.join('\n⚠ ') }}</p>
@@ -173,6 +145,7 @@ import { showAlert } from '@core/Utils/message';
 import { fmtNum, itemLabel } from '@core/Utils/format';
 import { statusLabel, statusColor } from '@core/Components/Outsourcing/subconOrderCodes';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     order:     { type: Object,   default: null },   // 목록 행 ( subcon_order_idx 로 다시 읽는다 )
@@ -181,6 +154,22 @@ const props = defineProps({
     onSaved:   { type: Function, default: null },   // 저장 · 출고 · 취소 뒤 ( 문구 ) — 목록 새로고침
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'no',     label: '#',                      width: 'w-8' },
+    { key: 'item',   label: kind.value === 'ITEM' ? '받을 품목' : '작업지시 · 품목', align: 'left' },
+    { key: 'work',   label: kind.value === 'ITEM' ? '작업 내용' : '외주 공정', width: 'w-24', align: 'left' },
+    { key: 'prev',   label: '앞 공정',                width: 'w-20', align: 'right', title: '앞 수량 공정의 실적 ( 앞 공정이 없으면 지시 수량 )' },
+    { key: 'avail',  label: '출고 가능',              width: 'w-20', align: 'right', title: '앞 공정 생산 − 그 공정에 이미 출고 ( 발주 상관없이 )' },
+    { key: 'qty',    label: '발주 수량',              width: 'w-24', align: 'right', required: true },
+    { key: 'price',  label: '단가',                   width: 'w-32', align: 'right' },
+    { key: 'amount', label: '금액',                   width: 'w-28', align: 'right' },
+    { key: 'due',    label: '납기',                   width: 'w-40' },
+    { key: 'inout',  label: '출고 / 입고',            width: 'w-24', align: 'right' },
+    { key: 'issue',  label: '',                       width: 'w-16', show: canIssue.value },
+    { key: 'del',    label: '',                       width: 'w-8', show: !readonly.value },
+]);
 const modalStore = useModalStore();
 const { showFlash } = useToast();
 
@@ -200,7 +189,6 @@ const users    = ref([]);
 const ctx      = reactive({ now: '', today: '', canIssue: false, canMaterial: true });
 const canIssue = computed(() => ctx.canIssue && isEdit.value);
 // # · 작업지시/품목 · 공정 · 앞 공정 · 출고 가능 · 수량 · 단가 · 금액 · 납기 · 출고/입고 = 10 ( + 출고 · 삭제 )
-const colCount = computed(() => 10 + (canIssue.value ? 1 : 0) + (readonly.value ? 0 : 1));
 
 const loading  = ref(true);
 const saving   = ref(false);

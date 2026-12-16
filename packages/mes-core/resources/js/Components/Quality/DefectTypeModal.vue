@@ -9,49 +9,32 @@
             <BaseButton v-if="canWrite" size="sm" variant="secondary" :disabled="loading || busy" @click="add">+ 추가</BaseButton>
         </div>
 
-        <div class="border border-gray-200 rounded overflow-auto max-h-[55vh]">
-            <table class="w-full table-fixed">
-                <colgroup><col class="w-36"><col class="w-40"><col><col class="w-20"><col class="w-14"><col class="w-14"></colgroup>
-                <thead class="sticky top-0 z-[1] bg-gray-50 text-xs text-gray-500">
-                    <tr>
-                        <th class="px-2 py-1.5 text-left">코드키 <span class="text-red-500">*</span></th>
-                        <th class="px-2 py-1.5 text-left">유형 이름 <span class="text-red-500">*</span></th>
-                        <th class="px-2 py-1.5 text-left">설명</th>
-                        <th class="px-2 py-1.5 text-center">정렬</th>
-                        <th class="px-2 py-1.5 text-center">사용</th>
-                        <th class="px-2 py-1.5 text-center">삭제</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="loading"><td colspan="6" class="px-2 py-6 text-center text-gray-400">불러오는 중…</td></tr>
-                    <tr v-else-if="!rows.length"><td colspan="6" class="px-2 py-6 text-center text-gray-400">등록한 불량유형이 없습니다.</td></tr>
-                    <tr v-for="r in rows" v-else :key="r.uid" class="border-t align-top" :class="r.is_use === 'N' ? 'bg-gray-50' : ''">
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.system_code_key" size="sm" placeholder="예: SCRATCH" maxlength="30" :disabled="!canWrite || !!r.system_code_idx"
-                                :title="r.system_code_idx ? '코드키는 등록 후 바꿀 수 없습니다' : ''" />
-                            <FieldError :error="r.errors.system_code_key" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.system_code_name" size="sm" maxlength="200" :disabled="!canWrite" />
-                            <FieldError :error="r.errors.system_code_name" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.system_code_desc" size="sm" maxlength="200" :disabled="!canWrite" />
-                            <FieldError :error="r.errors.system_code_desc" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.sort_order" type="number" size="sm" min="0" :empty-value="0" :disabled="!canWrite" />
-                            <FieldError :error="r.errors.sort_order" />
-                        </td>
-                        <td class="px-1.5 py-2 text-center"><input v-model="r.is_use" type="checkbox" class="accent-blue-600" true-value="Y" false-value="N" :disabled="!canWrite" /></td>
-                        <td class="px-1.5 py-1 text-center">
-                            <button v-if="!r.system_code_idx || (canDelete && r.saved.is_use === 'Y')" type="button" class="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
-                                :disabled="busy" title="삭제" @click="remove(r)"><TrashIcon class="w-4 h-4" /></button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="columns" :empty="loading || !rows.length" :empty-text="loading ? '불러오는 중…' : '등록한 불량유형이 없습니다.'" size="sm" class="max-h-[55vh]">
+            <tr v-for="r in rows" :key="r.uid" :class="r.is_use === 'N' ? 'bg-gray-50' : ''">
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.system_code_key" size="sm" placeholder="예: SCRATCH" maxlength="30" :disabled="!canWrite || !!r.system_code_idx"
+                        :title="r.system_code_idx ? '코드키는 등록 후 바꿀 수 없습니다' : ''" />
+                    <FieldError :error="r.errors.system_code_key" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.system_code_name" size="sm" maxlength="200" :disabled="!canWrite" />
+                    <FieldError :error="r.errors.system_code_name" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.system_code_desc" size="sm" maxlength="200" :disabled="!canWrite" />
+                    <FieldError :error="r.errors.system_code_desc" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.sort_order" type="number" size="sm" min="0" :empty-value="0" :disabled="!canWrite" />
+                    <FieldError :error="r.errors.sort_order" />
+                </td>
+                <td class="px-1.5 py-2 text-center"><input v-model="r.is_use" type="checkbox" class="accent-blue-600" true-value="Y" false-value="N" :disabled="!canWrite" /></td>
+                <td class="px-1.5 py-1 text-center">
+                    <button v-if="!r.system_code_idx || (canDelete && r.saved.is_use === 'Y')" type="button" class="p-1 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
+                        :disabled="busy" title="삭제" @click="remove(r)"><TrashIcon class="w-4 h-4" /></button>
+                </td>
+            </tr>
+        </LineTable>
 
         <ModalFooter>
             <BaseButton variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -71,6 +54,7 @@ import { clearCommonCodeCache } from '@core/Composables/useCommonCode';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     modalTitle: { type: String, default: '' },
@@ -78,6 +62,16 @@ const props = defineProps({
     canDelete:  { type: Boolean, default: false },
     onChanged:  { type: Function, default: null },   // 저장 · 삭제한 뒤 ( 화면이 선택지 · 목록을 다시 읽는다 )
 });
+
+// 불량유형 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = [
+    { key: 'key',  label: '코드키',    width: 'w-36', align: 'left', required: true },
+    { key: 'name', label: '유형 이름', width: 'w-40', align: 'left', required: true },
+    { key: 'desc', label: '설명',      align: 'left' },
+    { key: 'sort', label: '정렬',      width: 'w-20' },
+    { key: 'use',  label: '사용',      width: 'w-14' },
+    { key: 'del',  label: '삭제',      width: 'w-14' },
+];
 defineEmits(['close']);
 
 const FIELDS = ['system_code_key', 'system_code_name', 'system_code_desc', 'sort_order', 'is_use'];

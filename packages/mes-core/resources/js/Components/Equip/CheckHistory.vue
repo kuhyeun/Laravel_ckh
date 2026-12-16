@@ -12,47 +12,30 @@
             <div class="flex-1"></div>
             <BaseButton v-if="canAdd && !editing" size="sm" variant="primary" @click="startAdd">+ 추가</BaseButton>
         </div>
-        <div class="border rounded overflow-auto max-h-[40vh]">
-            <table class="w-full table-fixed text-xs">
-                <colgroup><col class="w-36" /><col class="w-28" /><col class="w-32" /><col class="w-40" /><col /><col class="w-24" /><col class="w-20" /></colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0 z-[1]">
-                    <tr>
-                        <th class="px-2 py-1.5 text-left">점검일 *</th>
-                        <th class="px-2 py-1.5 text-left">구분</th>
-                        <th class="px-2 py-1.5 text-left">결과</th>
-                        <th class="px-2 py-1.5 text-left">{{ checkerLabel }}</th>
-                        <th class="px-2 py-1.5 text-left">내용</th>
-                        <th class="px-2 py-1.5">입력자</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="canAdd && editing" class="border-t bg-blue-50/40 align-top">
-                        <td class="px-1.5 py-1"><BaseDatePicker v-model="row.check_date" class="w-full" /><p v-if="errors.check_date" class="text-[11px] text-red-500">{{ errors.check_date[0] }}</p></td>
-                        <td class="px-1.5 py-1"><BaseSelect v-model="row.check_type" :options="typeOptions" class="w-full" /></td>
-                        <td class="px-1.5 py-1"><BaseSelect v-model="row.result" :options="resultOptions" class="w-full" /></td>
-                        <td class="px-1.5 py-1"><BaseInput v-model="row.checker" class="w-full" maxlength="100" :placeholder="checkerPlaceholder" /></td>
-                        <td class="px-1.5 py-1"><BaseInput v-model="row.content" class="w-full" maxlength="500" @keyup.enter="add" /></td>
-                        <td colspan="2" class="px-1.5 py-1 text-right whitespace-nowrap">
-                            <BaseButton size="sm" variant="primary" :disabled="adding" @click="add">저장</BaseButton>
-                            <BaseButton size="sm" variant="secondary" class="ml-1" :disabled="adding" @click="editing = false">취소</BaseButton>
-                        </td>
-                    </tr>
-                    <tr v-if="!checks.length && !editing"><td colspan="7" class="px-2 py-4 text-center text-gray-400">점검 이력이 없습니다.</td></tr>
-                    <tr v-for="c in checks" :key="c.check_idx" class="border-t">
-                        <td class="px-2 py-1.5 tabular-nums">{{ c.check_date }}</td>
-                        <td class="px-2 py-1.5">{{ c.check_type_label }}</td>
-                        <td class="px-2 py-1.5 font-semibold" :class="resultClass[c.result]">{{ c.result_label }}</td>
-                        <td class="px-2 py-1.5 truncate" :title="c.checker">{{ c.checker }}</td>
-                        <td class="px-2 py-1.5 truncate" :title="c.content">{{ c.content }}</td>
-                        <td class="px-2 py-1.5 text-center text-gray-400 truncate" :title="c.created_at">{{ c.created_by }}</td>
-                        <td class="px-1 text-center">
-                            <button v-if="canWrite" type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="이 이력 지우기" @click="emit('remove', c)">✕</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="columns" :empty="!checks.length && !editing" empty-text="점검 이력이 없습니다." class="max-h-[40vh]">
+            <tr v-if="canAdd && editing" class="bg-blue-50/40">
+                <td class="px-1.5 py-1"><BaseDatePicker v-model="row.check_date" class="w-full" /><p v-if="errors.check_date" class="text-[11px] text-red-500">{{ errors.check_date[0] }}</p></td>
+                <td class="px-1.5 py-1"><BaseSelect v-model="row.check_type" :options="typeOptions" class="w-full" /></td>
+                <td class="px-1.5 py-1"><BaseSelect v-model="row.result" :options="resultOptions" class="w-full" /></td>
+                <td class="px-1.5 py-1"><BaseInput v-model="row.checker" class="w-full" maxlength="100" :placeholder="checkerPlaceholder" /></td>
+                <td class="px-1.5 py-1"><BaseInput v-model="row.content" class="w-full" maxlength="500" @keyup.enter="add" /></td>
+                <td colspan="2" class="px-1.5 py-1 text-right whitespace-nowrap">
+                    <BaseButton size="sm" variant="primary" :disabled="adding" @click="add">저장</BaseButton>
+                    <BaseButton size="sm" variant="secondary" class="ml-1" :disabled="adding" @click="editing = false">취소</BaseButton>
+                </td>
+            </tr>
+            <tr v-for="c in checks" :key="c.check_idx" class="align-middle">
+                <td class="px-2 py-1.5 tabular-nums">{{ c.check_date }}</td>
+                <td class="px-2 py-1.5">{{ c.check_type_label }}</td>
+                <td class="px-2 py-1.5 font-semibold" :class="resultClass[c.result]">{{ c.result_label }}</td>
+                <td class="px-2 py-1.5 truncate" :title="c.checker">{{ c.checker }}</td>
+                <td class="px-2 py-1.5 truncate" :title="c.content">{{ c.content }}</td>
+                <td class="px-2 py-1.5 text-center text-gray-400 truncate" :title="c.created_at">{{ c.created_by }}</td>
+                <td class="px-1 text-center">
+                    <button v-if="canWrite" type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="이 이력 지우기" @click="emit('remove', c)">✕</button>
+                </td>
+            </tr>
+        </LineTable>
     </section>
 </template>
 
@@ -62,6 +45,7 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { todayYmd } from '@core/Utils/calendar';
 
 const props = defineProps({
@@ -78,6 +62,17 @@ const props = defineProps({
     onAdd:       { type: Function, default: null },     // ( row ) => Promise<boolean> — true 면 입력 줄을 비운다
 });
 const emit = defineEmits(['remove']);
+
+// 점검 이력 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = computed(() => [
+    { key: 'date',    label: '점검일',           width: 'w-40', align: 'left', required: true },
+    { key: 'type',    label: '구분',             width: 'w-28', align: 'left' },
+    { key: 'result',  label: '결과',             width: 'w-32', align: 'left' },
+    { key: 'checker', label: props.checkerLabel, width: 'w-40', align: 'left' },
+    { key: 'content', label: '내용',             align: 'left' },
+    { key: 'by',      label: '입력자',           width: 'w-24' },
+    { key: 'del',     label: '',                 width: 'w-20' },
+]);
 
 const typeOptions   = computed(() => Object.entries(props.types).map(([value, label]) => ({ value, label })));
 const resultOptions = computed(() => Object.entries(props.results).map(([value, label]) => ({ value, label })));

@@ -22,43 +22,27 @@
         <div class="flex-1 min-h-0 overflow-auto px-3 py-2">
             <p v-if="loading" class="py-6 text-center text-sm text-gray-400">불러오는 중…</p>
             <p v-else-if="!lots.length" class="py-6 text-center text-sm text-gray-400">이 지시가 출고한 자재가 없습니다.</p>
-            <table v-else class="w-full min-w-[1024px] table-fixed text-xs">
-                <colgroup>
-                    <col><col class="w-40">
-                    <col class="w-20"><col class="w-20"><col class="w-20">
-                    <col class="w-20"><col class="w-20">
-                    <col class="w-32"><col class="w-28"><col class="w-36">
-                </colgroup>
-                <thead class="bg-gray-50 text-gray-500">
-                    <tr>
-                        <th class="text-left px-2 py-1.5">자재</th><th class="text-left px-2 py-1.5">LOT</th>
-                        <th class="text-right px-2 py-1.5">출고</th><th class="text-right px-2 py-1.5">사용</th><th class="text-right px-2 py-1.5">보유</th>
-                        <th class="text-right px-2 py-1.5">반납</th><th class="text-right px-2 py-1.5">반납 가능</th>
-                        <th class="text-left px-2 py-1.5">처리</th><th class="text-right px-2 py-1.5">수량</th><th class="text-left px-2 py-1.5">창고</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="l in lots" :key="l.key" class="border-t border-gray-100">
-                        <td class="truncate px-2 py-1.5" :title="`${l.item_code} ${l.item_name}`">{{ l.item_code }} <span class="text-gray-500">{{ l.item_name }}</span></td>
-                        <td class="truncate px-2 py-1.5" :title="l.lot_no">{{ l.lot_no || '( LOT 미사용 )' }}</td>
-                        <td class="text-right px-2 py-1.5">{{ fmtNum(l.issued) }}</td>
-                        <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.consumed) }}</td>
-                        <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.held) }}</td>
-                        <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.returned) }}</td>
-                        <td class="text-right font-semibold px-2 py-1.5" :class="l.returnable > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(l.returnable) }}</td>
-                        <td class="px-1.5 py-1">
-                            <BaseSelect v-model="l.mode" :options="MODES" size="md" class="w-full" :disabled="!canWrite || l.returnable <= 0" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="l.fill" type="number" min="0" size="md" class="w-full text-right"
-                                :class="over(l) ? '!border-red-400 !text-red-600' : ''" :disabled="!canWrite || l.returnable <= 0" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" :disabled="!canWrite || l.returnable <= 0" />
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <LineTable v-else :columns="lotColumns" min-width="min-w-[1024px]">
+                <tr v-for="l in lots" :key="l.key" class="align-middle">
+                    <td class="truncate px-2 py-1.5" :title="`${l.item_code} ${l.item_name}`">{{ l.item_code }} <span class="text-gray-500">{{ l.item_name }}</span></td>
+                    <td class="truncate px-2 py-1.5" :title="l.lot_no">{{ l.lot_no || '( LOT 미사용 )' }}</td>
+                    <td class="text-right px-2 py-1.5">{{ fmtNum(l.issued) }}</td>
+                    <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.consumed) }}</td>
+                    <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.held) }}</td>
+                    <td class="text-right text-gray-500 px-2 py-1.5">{{ fmtNum(l.returned) }}</td>
+                    <td class="text-right font-semibold px-2 py-1.5" :class="l.returnable > 0 ? 'text-blue-700' : 'text-gray-400'">{{ fmtNum(l.returnable) }}</td>
+                    <td class="px-1.5 py-1">
+                        <BaseSelect v-model="l.mode" :options="MODES" size="md" class="w-full" :disabled="!canWrite || l.returnable <= 0" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <BaseInput v-model="l.fill" type="number" min="0" size="md" class="w-full text-right"
+                            :class="over(l) ? '!border-red-400 !text-red-600' : ''" :disabled="!canWrite || l.returnable <= 0" />
+                    </td>
+                    <td class="px-1.5 py-1">
+                        <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" :disabled="!canWrite || l.returnable <= 0" />
+                    </td>
+                </tr>
+            </LineTable>
 
             <!-- 계산 근거 ( [남은 수량 계산] 을 누른 뒤 ) -->
             <div v-if="calcShown && calcNotes.length" class="mt-2 px-3 py-2 rounded border border-blue-100 bg-blue-50/50 text-xs text-gray-700 space-y-0.5">
@@ -191,6 +175,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { useLatest } from '@core/Composables/useLatest';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import { stockTxnDateWarning } from '@core/Components/Stock/stockTxnDateEdit';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -200,6 +185,20 @@ const props = defineProps({
     routes:    { type: Object, required: true },   // { returnPlan, returnSave, returnCancel, leftoverSave, leftoverCancel }
 });
 const emit = defineEmits(['changed', 'flash']);
+
+// 반납 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lotColumns = [
+    { key: 'item',       label: '자재',      align: 'left' },
+    { key: 'lot',        label: 'LOT',       width: 'w-40', align: 'left' },
+    { key: 'issued',     label: '출고',      width: 'w-20', align: 'right' },
+    { key: 'used',       label: '사용',      width: 'w-20', align: 'right' },
+    { key: 'held',       label: '보유',      width: 'w-20', align: 'right' },
+    { key: 'returned',   label: '반납',      width: 'w-20', align: 'right' },
+    { key: 'returnable', label: '반납 가능', width: 'w-20', align: 'right' },
+    { key: 'mode',       label: '처리',      width: 'w-32', align: 'left' },
+    { key: 'qty',        label: '수량',      width: 'w-28', align: 'right' },
+    { key: 'warehouse',  label: '창고',      width: 'w-36', align: 'left' },
+];
 
 // 처리 : 그대로 반납 — 잔재( 다른 품목으로 )는 아래 [잔재 입고] · 폐기는 재고-수불 §8 ( 자리만 )
 const MODES = [

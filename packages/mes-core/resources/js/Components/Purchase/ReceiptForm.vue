@@ -93,89 +93,56 @@
                     </div>
                 </div>
 
-                <div class="border rounded overflow-x-auto">
-                    <!-- 최소 폭 = 고정 칸 1088 + 품목 280 — 넓으면 가로 스크롤 ( 11-12 ) -->
-                    <table class="w-full table-fixed min-w-[1256px] text-xs">
-                        <colgroup>
-                            <col class="w-10">
-                            <col>
-                            <col class="w-40">
-                            <col class="w-24">
-                            <col class="w-28">
-                            <col class="w-40">
-                            <col class="w-36">
-                            <col class="w-36">
-                            <col class="w-20">
-                            <col class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5">#</th>
-                                <th class="px-2 py-1.5 text-left">품목 *</th>
-                                <th class="px-2 py-1.5 text-left">발주</th>
-                                <th class="px-2 py-1.5 text-right">남은 수량</th>
-                                <th class="px-2 py-1.5 text-right">입고 수량 *</th>
-                                <th class="px-2 py-1.5 text-left">창고 *</th>
-                                <th class="px-2 py-1.5 text-left">공급처 LOT{{ lot.source === 'EXTERNAL' ? ' *' : '' }}</th>
-                                <th class="px-2 py-1.5 text-left">Heat No</th>
-                                <th class="px-2 py-1.5">검사</th>
-                                <th class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.lines.length">
-                                <td colspan="11" class="px-2 py-4 text-center text-gray-400">구매처를 고르고 발주를 불러오거나 직접 추가하세요.</td>
-                            </tr>
-                            <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-middle">
-                                <td class="px-2 py-1.5 text-center text-gray-400">{{ i + 1 }}</td>
-                                <td class="px-1.5 py-1">
-                                    <!-- 다른 품목 줄 ( 12-02 ) -->
-                                    <template v-if="l.parent_key">
-                                        <p class="mb-0.5 text-[11px] text-amber-700"><span class="px-1 rounded bg-amber-50 font-semibold">다른 품목</span> 발주 품목 : {{ l.other_of }}</p>
-                                        <ItemPicker v-model="l.item_idx" :remote="RECEIPT_REMOTE" :exclude="[parentOf(l)?.item_idx]" :can-create="canCreateItem" create-procure="BUY" show-type placeholder="실제로 들어온 품목"
-                                            @select="row => onItemPicked(l, row)" />
-                                        <BaseInput v-model="l.remark" size="sm" class="w-full mt-1" maxlength="200" placeholder="메모 ( 예: 재질 SUS303 으로 들어옴 )" />
-                                    </template>
-                                    <div v-else-if="l.purchase_order_line_idx" class="flex items-center gap-1.5">
-                                        <p class="py-1.5 truncate flex-1 min-w-0" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
-                                        <button v-if="!isTool(l)" type="button" class="shrink-0 px-1.5 h-6 rounded border border-gray-300 text-[11px] text-gray-600 hover:bg-gray-50 hover:text-blue-700"
-                                            title="발주 품목과 다른 품목이 섞여 들어왔을 때 — 그만큼 나눠 다른 품목으로 받습니다" @click="addOther(l)">다른 품목</button>
-                                    </div>
-                                    <ItemPicker v-else v-model="l.item_idx" :remote="RECEIPT_REMOTE" show-type @select="row => onItemPicked(l, row)" />
-                                    <FieldError :error="lineError(i, 'item_idx')" />
-                                </td>
-                                <td class="px-2 py-1.5 text-gray-600 whitespace-nowrap">{{ l.order_label || '( 직접 )' }}
-                                    <FieldError :error="lineError(i, 'purchase_order_line_idx')" />
-                                </td>
-                                <td class="px-2 py-1.5 text-right text-gray-500">{{ l.purchase_order_line_idx && !l.parent_key ? fmt(l.remaining) : '—' }}</td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput :model-value="l.qty" type="number" min="0" size="md" class="w-full text-right" @update:model-value="v => setQty(l, v)" />
-                                    <FieldError :error="lineError(i, 'qty')" />
-                                    <p v-if="l.purchase_order_line_idx && !l.parent_key && groupQty(l) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" @update:model-value="rememberWarehouse" />
-                                    <FieldError :error="lineError(i, 'warehouse_idx')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" placeholder="공구 — LOT 없음" disabled />
-                                    <BaseInput v-else v-model="l.external_lot_no" size="md" class="w-full" maxlength="50" placeholder="공급처 LOT" />
-                                    <FieldError :error="lineError(i, 'external_lot_no')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" disabled />
-                                    <BaseInput v-else v-model="l.heat_no" size="md" class="w-full" maxlength="50" />
-                                    <FieldError :error="lineError(i, 'heat_no')" />
-                                </td>
-                                <td v-if="isTool(l)" class="px-2 py-1.5 text-center text-gray-400" title="공구는 수입검사를 하지 않습니다">—</td>
-                                <td v-else class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
-                                <td class="px-1 py-1 text-center">
-                                    <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="removeLine(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <!-- 최소 폭 = 고정 칸 1088 + 품목 280 — 넓으면 가로 스크롤 ( 11-12 ) -->
+                <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="구매처를 고르고 발주를 불러오거나 직접 추가하세요." min-width="min-w-[1256px]">
+                    <tr v-for="(l, i) in form.lines" :key="l._key" class="align-middle">
+                        <td class="px-2 py-1.5 text-center text-gray-400">{{ i + 1 }}</td>
+                        <td class="px-1.5 py-1">
+                            <!-- 다른 품목 줄 ( 12-02 ) -->
+                            <template v-if="l.parent_key">
+                                <p class="mb-0.5 text-[11px] text-amber-700"><span class="px-1 rounded bg-amber-50 font-semibold">다른 품목</span> 발주 품목 : {{ l.other_of }}</p>
+                                <ItemPicker v-model="l.item_idx" :remote="RECEIPT_REMOTE" :exclude="[parentOf(l)?.item_idx]" :can-create="canCreateItem" create-procure="BUY" show-type placeholder="실제로 들어온 품목"
+                                    @select="row => onItemPicked(l, row)" />
+                                <BaseInput v-model="l.remark" size="sm" class="w-full mt-1" maxlength="200" placeholder="메모 ( 예: 재질 SUS303 으로 들어옴 )" />
+                            </template>
+                            <div v-else-if="l.purchase_order_line_idx" class="flex items-center gap-1.5">
+                                <p class="py-1.5 truncate flex-1 min-w-0" :title="`${l.item_code} ${l.item_name}`"><span v-if="isTool(l)" class="mr-1 px-1 rounded text-[10px] bg-amber-50 text-amber-700">공구</span>{{ l.item_code }} {{ l.item_name }}</p>
+                                <button v-if="!isTool(l)" type="button" class="shrink-0 px-1.5 h-6 rounded border border-gray-300 text-[11px] text-gray-600 hover:bg-gray-50 hover:text-blue-700"
+                                    title="발주 품목과 다른 품목이 섞여 들어왔을 때 — 그만큼 나눠 다른 품목으로 받습니다" @click="addOther(l)">다른 품목</button>
+                            </div>
+                            <ItemPicker v-else v-model="l.item_idx" :remote="RECEIPT_REMOTE" show-type @select="row => onItemPicked(l, row)" />
+                            <FieldError :error="lineError(i, 'item_idx')" />
+                        </td>
+                        <td class="px-2 py-1.5 text-gray-600 whitespace-nowrap">{{ l.order_label || '( 직접 )' }}
+                            <FieldError :error="lineError(i, 'purchase_order_line_idx')" />
+                        </td>
+                        <td class="px-2 py-1.5 text-right text-gray-500">{{ l.purchase_order_line_idx && !l.parent_key ? fmt(l.remaining) : '—' }}</td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput :model-value="l.qty" type="number" min="0" size="md" class="w-full text-right" @update:model-value="v => setQty(l, v)" />
+                            <FieldError :error="lineError(i, 'qty')" />
+                            <p v-if="l.purchase_order_line_idx && !l.parent_key && groupQty(l) > num(l.remaining)" class="text-[11px] text-amber-600">남은 수량 초과</p>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <WarehouseSelect v-model="l.warehouse_idx" :options="warehouses" size="md" class="w-full" @update:model-value="rememberWarehouse" />
+                            <FieldError :error="lineError(i, 'warehouse_idx')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" placeholder="공구 — LOT 없음" disabled />
+                            <BaseInput v-else v-model="l.external_lot_no" size="md" class="w-full" maxlength="50" placeholder="공급처 LOT" />
+                            <FieldError :error="lineError(i, 'external_lot_no')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-if="isTool(l)" model-value="" size="md" class="w-full" disabled />
+                            <BaseInput v-else v-model="l.heat_no" size="md" class="w-full" maxlength="50" />
+                            <FieldError :error="lineError(i, 'heat_no')" />
+                        </td>
+                        <td v-if="isTool(l)" class="px-2 py-1.5 text-center text-gray-400" title="공구는 수입검사를 하지 않습니다">—</td>
+                        <td v-else class="px-2 py-1.5 text-center" :class="l.insp_mode && l.insp_mode !== 'NONE' ? 'text-amber-700 font-semibold' : 'text-gray-500'">{{ l.insp_mode ? inspModeLabel(l.insp_mode) : '' }}</td>
+                        <td class="px-1 py-1 text-center">
+                            <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="품목 삭제" @click="removeLine(i)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
                 <p class="text-xs text-gray-400 mt-1">무검사 품목은 저장하면 바로 재고에 잡힙니다. 검사 품목은 검사대기로 남고, 검사완료한 합격분만 재고에 잡힙니다. 저장하면 품목마다 LOT 번호가 매겨집니다. ( 공구는 LOT · 검사 없이 바로 재고 )</p>
             </section>
 
@@ -212,6 +179,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { fmtNum } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     onSaved: { type: Function, default: null },   // 저장 후 ( { stock_txn_idx, txn_no, status }, 경고 )
@@ -219,6 +187,20 @@ const props = defineProps({
     poPreset: { type: Object, default: null },    // { partner_idx, line_idxs } — 그 구매처 · 그 발주 품목을 담아 연다 ( 입고 대기 탭 · 12-01 )
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'no',        label: '#',          width: 'w-10' },
+    { key: 'item',      label: '품목',       align: 'left', required: true },
+    { key: 'order',     label: '발주',       width: 'w-40', align: 'left' },
+    { key: 'remain',    label: '남은 수량',  width: 'w-24', align: 'right' },
+    { key: 'qty',       label: '입고 수량',  width: 'w-28', align: 'right', required: true },
+    { key: 'warehouse', label: '창고',       width: 'w-40', align: 'left', required: true },
+    { key: 'extLot',    label: '공급처 LOT', width: 'w-36', align: 'left', required: lot.source === 'EXTERNAL' },
+    { key: 'heat',      label: 'Heat No',    width: 'w-36', align: 'left' },
+    { key: 'insp',      label: '검사',       width: 'w-20' },
+    { key: 'del',       label: '',           width: 'w-10' },
+]);
 
 const WH_KEY = 'mes.receipt.warehouse';   // 직전에 고른 창고 ( 이 브라우저만 )
 

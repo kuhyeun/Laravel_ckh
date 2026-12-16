@@ -6,44 +6,24 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <p class="text-xs text-gray-500 mb-2 shrink-0">체크를 끄면 화면에서 숨깁니다 ( 엑셀에는 숨긴 열로 나갑니다 ). 이름 · 너비를 비우면 원래 값으로 돌아갑니다.</p>
-        <div class="flex-1 min-h-0 overflow-y-auto overflow-x-auto border border-gray-200 rounded">
-            <table class="w-full min-w-[504px] table-fixed text-sm">
-                <colgroup>
-                    <col class="w-10">
-                    <col>
-                    <col class="w-32">
-                    <col class="w-24">
-                    <col class="w-20">
-                </colgroup>
-                <thead class="bg-gray-50 text-xs text-gray-500 sticky top-0">
-                    <tr>
-                        <th class="px-2 py-1.5">표시</th>
-                        <th class="px-2 py-1.5 text-left">이름</th>
-                        <th class="px-2 py-1.5 text-left">원래 이름</th>
-                        <th class="px-2 py-1.5">너비( px )</th>
-                        <th class="px-2 py-1.5">순서</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="(c, i) in list" :key="c.name" class="border-t border-gray-100" :class="[dragIdx === i ? 'opacity-40' : '', overIdx === i && dragIdx !== i ? 'bg-blue-50' : '']"
-                        draggable="true" @dragstart="dragIdx = i" @dragover.prevent="overIdx = i" @dragleave="overIdx = null" @drop="drop(i)" @dragend="dragIdx = overIdx = null">
-                        <td class="px-2 py-1 text-center">
-                            <input type="checkbox" class="row-check accent-blue-600" :checked="!c.hidden" :disabled="c.lockHide" :title="c.lockHide ? '꼭 있어야 하는 열입니다' : ''" @change="c.hidden = !$event.target.checked" />
-                        </td>
-                        <td class="px-2 py-1"><BaseInput v-model="c.header" size="md" class="w-full" :placeholder="c.origHeader" maxlength="50" /></td>
-                        <td class="px-2 py-1 text-xs text-gray-400 truncate" :title="c.origHeader">{{ c.origHeader }}</td>
-                        <td class="px-2 py-1">
-                            <BaseInput v-model="c.width" type="number" min="20" size="md" class="w-full text-right" :placeholder="c.origWidth ? String(c.origWidth) : '자동'" :title="c.origWidth ? '' : '남는 폭을 채우는 열 — 넣은 값은 최소 너비가 됩니다'" :class="widthBad(c) ? 'border-red-400' : ''" />
-                        </td>
-                        <td class="px-2 py-1 text-center whitespace-nowrap">
-                            <span class="cursor-grab text-gray-300 mr-1" title="끌어서 옮기기">⠿</span>
-                            <button type="button" class="px-1 text-gray-500 hover:text-blue-700 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)">↑</button>
-                            <button type="button" class="px-1 text-gray-500 hover:text-blue-700 disabled:opacity-30" :disabled="i === list.length - 1" @click="move(i, 1)">↓</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="settingColumns" min-width="min-w-[504px]" size="sm" class="flex-1 min-h-0">
+            <tr v-for="(c, i) in list" :key="c.name" class="align-middle" :class="[dragIdx === i ? 'opacity-40' : '', overIdx === i && dragIdx !== i ? 'bg-blue-50' : '']"
+                draggable="true" @dragstart="dragIdx = i" @dragover.prevent="overIdx = i" @dragleave="overIdx = null" @drop="drop(i)" @dragend="dragIdx = overIdx = null">
+                <td class="px-2 py-1 text-center">
+                    <input type="checkbox" class="row-check accent-blue-600" :checked="!c.hidden" :disabled="c.lockHide" :title="c.lockHide ? '꼭 있어야 하는 열입니다' : ''" @change="c.hidden = !$event.target.checked" />
+                </td>
+                <td class="px-2 py-1"><BaseInput v-model="c.header" size="md" class="w-full" :placeholder="c.origHeader" maxlength="50" /></td>
+                <td class="px-2 py-1 text-xs text-gray-400 truncate" :title="c.origHeader">{{ c.origHeader }}</td>
+                <td class="px-2 py-1">
+                    <BaseInput v-model="c.width" type="number" min="20" size="md" class="w-full text-right" :placeholder="c.origWidth ? String(c.origWidth) : '자동'" :title="c.origWidth ? '' : '남는 폭을 채우는 열 — 넣은 값은 최소 너비가 됩니다'" :class="widthBad(c) ? 'border-red-400' : ''" />
+                </td>
+                <td class="px-2 py-1 text-center whitespace-nowrap">
+                    <span class="cursor-grab text-gray-300 mr-1" title="끌어서 옮기기">⠿</span>
+                    <button type="button" class="px-1 text-gray-500 hover:text-blue-700 disabled:opacity-30" :disabled="i === 0" @click="move(i, -1)">↑</button>
+                    <button type="button" class="px-1 text-gray-500 hover:text-blue-700 disabled:opacity-30" :disabled="i === list.length - 1" @click="move(i, 1)">↓</button>
+                </td>
+            </tr>
+        </LineTable>
 
         <div class="flex items-center gap-2 mt-4 pt-4 border-t shrink-0">
             <BaseButton size="sm" variant="secondary" :disabled="busy" @click="reset">기본값으로</BaseButton>
@@ -59,6 +39,7 @@
 import { ref, reactive } from 'vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
 const props = defineProps({
@@ -67,6 +48,15 @@ const props = defineProps({
     onReset: { type: Function, required: true },   // () → Promise
 });
 const emit = defineEmits(['close']);
+
+// 열 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const settingColumns = [
+    { key: 'show',  label: '표시',       width: 'w-14' },
+    { key: 'name',  label: '이름',       align: 'left' },
+    { key: 'orig',  label: '원래 이름',  width: 'w-32', align: 'left' },
+    { key: 'width', label: '너비( px )', width: 'w-24' },
+    { key: 'order', label: '순서',       width: 'w-20' },
+];
 
 const list = reactive(props.columns.map(c => ({
     name:       c.name,

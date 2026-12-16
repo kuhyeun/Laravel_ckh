@@ -95,44 +95,37 @@
                     <div class="flex-1"></div>
                     <BaseButton v-if="canWrite" variant="secondary" @click="addRow">+ 공지 추가</BaseButton>
                 </div>
-                <table class="w-full text-sm table-fixed">
-                    <colgroup><col class="w-8"><col class="w-14"><col><col class="w-[22rem]"><col class="w-24"><col class="w-24"><col class="w-12"></colgroup>
-                    <thead class="text-xs text-gray-500 bg-gray-50">
-                        <tr><th></th><th class="px-2 py-1.5">순서</th><th class="px-2 py-1.5 text-left">내용</th><th class="px-2 py-1.5">게시 기간 <span class="font-normal text-gray-400">( 비우면 항상 )</span></th><th class="px-2 py-1.5">사용</th><th class="px-2 py-1.5">오늘</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        <tr v-if="!rows.length"><td colspan="7" class="px-3 py-6 text-center text-gray-400">공지가 없습니다.<template v-if="canWrite"> [+ 공지 추가] 로 넣으세요.</template></td></tr>
-                        <tr v-for="(r, i) in rows" :key="r._key" class="border-t align-middle" :class="[dragIndex === i ? 'opacity-40' : '', r.is_use !== 'Y' ? 'bg-gray-50/60' : '']"
-                            :draggable="canWrite" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
-                            <td class="px-1 py-1.5 text-center text-gray-300" :class="canWrite ? 'cursor-move' : ''">≡</td>
-                            <td class="px-2 py-1.5 text-center text-gray-500">{{ i + 1 }}</td>
-                            <td class="px-2 py-1.5">
-                                <BaseInput v-model="r.content" class="w-full" maxlength="200" placeholder="공지 내용 ( 200자까지 )" :disabled="!canWrite" />
-                                <p v-if="errors[`notices.${i}.content`]" class="err">{{ errors[`notices.${i}.content`][0] }}</p>
-                            </td>
-                            <td class="px-2 py-1.5">
-                                <div class="flex items-center gap-1">
-                                    <BaseDatePicker v-model="r.start_date" mode="datetime" clearable class="flex-1" placeholder="처음부터" :disabled="!canWrite" />
-                                    <span class="text-gray-400">~</span>
-                                    <BaseDatePicker v-model="r.end_date" mode="datetime" clearable class="flex-1" placeholder="끝없이" :disabled="!canWrite" />
-                                </div>
-                                <p v-if="errors[`notices.${i}.end_date`]" class="err">{{ errors[`notices.${i}.end_date`][0] }}</p>
-                            </td>
-                            <!-- 사용 · 오늘 : 세로 가운데 ( 글자 기준선 정렬이면 1 ~ 2px 내려간다 — flex 로 · 11-27 ) -->
-                            <td class="px-2 py-1.5">
-                                <div class="flex items-center justify-center">
-                                    <input type="checkbox" class="w-4 h-4 m-0" :checked="r.is_use === 'Y'" :disabled="!canWrite" @change="r.is_use = $event.target.checked ? 'Y' : 'N'" />
-                                </div>
-                            </td>
-                            <td class="px-2 py-1.5 text-xs">
-                                <div class="flex items-center justify-center leading-none" :class="STATE_CLASS[stateOf(r)]">{{ STATE_LABEL[stateOf(r)] }}</div>
-                            </td>
-                            <td class="px-1 py-1.5 text-center">
-                                <button v-if="canWrite && (!r.notice_idx || canDelete)" type="button" class="text-gray-400 hover:text-red-500" title="지우기 ( 저장할 때 삭제 )" @click="rows.splice(i, 1)">✕</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <LineTable :columns="rowColumns" :empty="!rows.length" :empty-text="`공지가 없습니다.${canWrite ? ' [+ 공지 추가] 로 넣으세요.' : ''}`" size="sm" class="border-0 rounded-none">
+                    <tr v-for="(r, i) in rows" :key="r._key" class="align-middle" :class="[dragIndex === i ? 'opacity-40' : '', r.is_use !== 'Y' ? 'bg-gray-50/60' : '']"
+                        :draggable="canWrite" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
+                        <td class="px-1 py-1.5 text-center text-gray-300" :class="canWrite ? 'cursor-move' : ''">≡</td>
+                        <td class="px-2 py-1.5 text-center text-gray-500">{{ i + 1 }}</td>
+                        <td class="px-2 py-1.5">
+                            <BaseInput v-model="r.content" class="w-full" maxlength="200" placeholder="공지 내용 ( 200자까지 )" :disabled="!canWrite" />
+                            <p v-if="errors[`notices.${i}.content`]" class="err">{{ errors[`notices.${i}.content`][0] }}</p>
+                        </td>
+                        <td class="px-2 py-1.5">
+                            <div class="flex items-center gap-1">
+                                <BaseDatePicker v-model="r.start_date" mode="datetime" clearable class="flex-1" placeholder="처음부터" :disabled="!canWrite" />
+                                <span class="text-gray-400">~</span>
+                                <BaseDatePicker v-model="r.end_date" mode="datetime" clearable class="flex-1" placeholder="끝없이" :disabled="!canWrite" />
+                            </div>
+                            <p v-if="errors[`notices.${i}.end_date`]" class="err">{{ errors[`notices.${i}.end_date`][0] }}</p>
+                        </td>
+                        <!-- 사용 · 오늘 : 세로 가운데 ( 글자 기준선 정렬이면 1 ~ 2px 내려간다 — flex 로 · 11-27 ) -->
+                        <td class="px-2 py-1.5">
+                            <div class="flex items-center justify-center">
+                                <input type="checkbox" class="w-4 h-4 m-0" :checked="r.is_use === 'Y'" :disabled="!canWrite" @change="r.is_use = $event.target.checked ? 'Y' : 'N'" />
+                            </div>
+                        </td>
+                        <td class="px-2 py-1.5 text-xs">
+                            <div class="flex items-center justify-center leading-none" :class="STATE_CLASS[stateOf(r)]">{{ STATE_LABEL[stateOf(r)] }}</div>
+                        </td>
+                        <td class="px-1 py-1.5 text-center">
+                            <button v-if="canWrite && (!r.notice_idx || canDelete)" type="button" class="text-gray-400 hover:text-red-500" title="지우기 ( 저장할 때 삭제 )" @click="rows.splice(i, 1)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
             </section>
         </div>
     </div>
@@ -150,7 +143,19 @@ import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { NOTICE_DEFAULT_SEC } from '@core/Components/Monitor/monitorNotice';
 import UrgentHistoryModal from '@core/Components/Config/UrgentHistoryModal.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+
+// 공지 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const rowColumns = [
+    { key: 'grip',    label: '',          width: 'w-8' },
+    { key: 'no',      label: '순서',      width: 'w-14' },
+    { key: 'content', label: '내용',      align: 'left' },
+    { key: 'period',  label: '게시 기간', width: 'w-[28rem]', note: '( 비우면 항상 )' },
+    { key: 'use',     label: '사용',      width: 'w-24' },
+    { key: 'today',   label: '오늘',      width: 'w-24' },
+    { key: 'del',     label: '',          width: 'w-12' },
+];
 
 const modalStore = useModalStore();
 

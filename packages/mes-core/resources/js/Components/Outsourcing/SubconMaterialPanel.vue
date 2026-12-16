@@ -80,24 +80,17 @@
                                 :title="m.pending ? '빼기 ( 아직 출고 전 )' : '이 추가 자재 지우기 ( 출고한 적 없음 )'" @click="removeMaterial(m)">✕</button>
                         </div>
                         <div class="overflow-x-auto px-2 py-1.5">
-                            <table class="w-full min-w-[640px] table-fixed text-xs">
-                                <colgroup><col class="w-56"><col><col class="w-24"><col class="w-24"><col class="w-32"></colgroup>
-                                <thead class="bg-gray-50 text-gray-500">
-                                    <tr><th class="text-left px-2 py-1.5">LOT</th><th class="text-left px-2 py-1.5">창고</th><th class="text-center px-2 py-1.5">입고일</th><th class="text-right px-2 py-1.5">잔고</th><th class="text-right px-2 py-1.5">출고</th></tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-if="!m.lots.length"><td colspan="5" class="text-gray-400 px-2 py-1.5">출고할 수 있는 재고가 없습니다.</td></tr>
-                                    <tr v-for="l in m.lots" :key="l.stock_balance_idx" class="border-t border-gray-100">
-                                        <td class="px-2 py-1.5">{{ l.lot_no || '( LOT 미사용 )' }}<span v-if="l.remnant" class="ml-1 px-1 rounded bg-amber-50 text-amber-700">잔재</span></td>
-                                        <td class="truncate px-2 py-1.5" :title="l.warehouse_name">{{ l.warehouse_name }}</td>
-                                        <td class="text-center text-gray-500 px-2 py-1.5">{{ l.in_at }}</td>
-                                        <td class="text-right px-2 py-1.5">{{ fmtNum(l.qty) }}</td>
-                                        <td class="px-1.5 py-1">
-                                            <BaseInput v-model="l.fill" type="number" min="0" size="md" class="w-full text-right" :class="over(l) ? '!border-red-400 !text-red-600' : ''" :disabled="!canWrite" />
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <LineTable :columns="lotColumns" :empty="!m.lots.length" empty-text="출고할 수 있는 재고가 없습니다." min-width="min-w-[640px]">
+                                <tr v-for="l in m.lots" :key="l.stock_balance_idx" class="align-middle">
+                                    <td class="px-2 py-1.5">{{ l.lot_no || '( LOT 미사용 )' }}<span v-if="l.remnant" class="ml-1 px-1 rounded bg-amber-50 text-amber-700">잔재</span></td>
+                                    <td class="truncate px-2 py-1.5" :title="l.warehouse_name">{{ l.warehouse_name }}</td>
+                                    <td class="text-center text-gray-500 px-2 py-1.5">{{ l.in_at }}</td>
+                                    <td class="text-right px-2 py-1.5">{{ fmtNum(l.qty) }}</td>
+                                    <td class="px-1.5 py-1">
+                                        <BaseInput v-model="l.fill" type="number" min="0" size="md" class="w-full text-right" :class="over(l) ? '!border-red-400 !text-red-600' : ''" :disabled="!canWrite" />
+                                    </td>
+                                </tr>
+                            </LineTable>
                         </div>
                     </div>
 
@@ -165,6 +158,7 @@ import KeywordField from '@core/Components/Common/KeywordField.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { useToast, failMsg } from '@core/Composables/useToast';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
@@ -175,6 +169,15 @@ const props = defineProps({
     fixedCase: { type: Object,  default: null },   // { kind, ref_idx } — 그 외주 건만 ( 11-24 )
 });
 const emit = defineEmits(['changed']);
+
+// LOT 별 출고 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lotColumns = [
+    { key: 'lot',       label: 'LOT',    width: 'w-56', align: 'left' },
+    { key: 'warehouse', label: '창고',   align: 'left' },
+    { key: 'inAt',      label: '입고일', width: 'w-24' },
+    { key: 'qty',       label: '잔고',   width: 'w-24', align: 'right' },
+    { key: 'fill',      label: '출고',   width: 'w-32', align: 'right' },
+];
 const { showFlash } = useToast();
 const ITEM_REMOTE = { types: ['MATERIAL'] };
 

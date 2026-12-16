@@ -20,121 +20,93 @@
         </div>
         <FieldError :error="errors[errorPrefix]" :mark="false" />
 
-        <div class="border rounded overflow-x-auto">
-            <table class="w-full min-w-[960px] table-fixed text-sm">
-                <colgroup>
-                    <col class="w-8">
-                    <col class="w-14">
-                    <col>
-                    <col class="w-32">
-                    <col class="w-72">
-                    <col class="w-72">
-                    <col v-if="!readonly" class="w-10">
-                </colgroup>
-                <thead class="bg-gray-50 text-gray-500">
-                    <tr>
-                        <th class="px-2 py-1.5"></th>
-                        <th class="px-2 py-1.5 font-medium">순서</th>
-                        <th class="px-2 py-1.5 font-medium">공정 <span class="text-red-400">*</span></th>
-                        <th class="px-2 py-1.5 font-medium" title="공정 1개를 만드는 데 걸리는 시간 ( 분 · 소수 가능 — 1.5 = 1분 30초 )">개당 예상시간(분)</th>
-                        <th class="px-2 py-1.5 font-medium" title="이 공정에서 쓸 설비와 우선순위 ( 1 이 먼저 ) — 비우면 공정의 기본 설비">설비 ( 우선순위 )</th>
-                        <th class="px-2 py-1.5 font-medium">초 · 중 · 종 검사</th>
-                        <th v-if="!readonly" class="px-2 py-1.5"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!lines.length">
-                        <td :colspan="readonly ? 6 : 7" class="px-2 py-6 text-center text-gray-400">{{ emptyText }}</td>
-                    </tr>
-                    <tr
-                        v-for="(l, i) in lines"
-                        :key="keyOf(l)"
-                        class="border-t align-top"
-                        :class="dragIndex === i ? 'opacity-40' : ''"
-                        :draggable="!readonly"
-                        @dragstart="dragIndex = i"
-                        @dragover.prevent
-                        @drop="dropLine(i)"
-                        @dragend="dragIndex = null"
-                    >
-                        <!-- 행은 align-top( 오류 문구가 아래로 늘어나므로 )이라, 핸들·순서 칸만 세로 중앙 -->
-                        <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="readonly ? '' : 'cursor-grab'">⋮⋮</td>
-                        <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
-                        <td class="px-1.5 py-1">
-                            <!-- 11-25 : 찾기 · 큰 창이 되는 공정 고르기 ( 품목 · 거래처와 같은 모양 ) · 미사용 공정이면 ( 미사용 ) -->
-                            <ProcessPicker :model-value="l.process_idx" :processes="processes" :current="{ process_name: l.process_name ?? `#${l.process_idx}` }" placeholder="공정 선택" :disabled="readonly" @update:model-value="v => onProcessChange(l, v)" />
-                            <span v-if="l.bom_ref_count" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-amber-50 text-amber-700" :title="'이 줄을 투입 지점으로 쓰는 BOM 라인이 ' + l.bom_ref_count + '건 있습니다. 줄을 지우면 그 투입 지점이 비워집니다.'">
-                                BOM {{ l.bom_ref_count }}건 참조
+        <LineTable :columns="columns" :empty="!lines.length" :empty-text="emptyText" min-width="min-w-[960px]" size="sm">
+            <tr
+                v-for="(l, i) in lines"
+                :key="keyOf(l)"
+                :class="dragIndex === i ? 'opacity-40' : ''"
+                :draggable="!readonly"
+                @dragstart="dragIndex = i"
+                @dragover.prevent
+                @drop="dropLine(i)"
+                @dragend="dragIndex = null"
+            >
+                <!-- 행은 align-top( 오류 문구가 아래로 늘어나므로 )이라, 핸들·순서 칸만 세로 중앙 -->
+                <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="readonly ? '' : 'cursor-grab'">⋮⋮</td>
+                <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
+                <td class="px-1.5 py-1">
+                    <!-- 11-25 : 찾기 · 큰 창이 되는 공정 고르기 ( 품목 · 거래처와 같은 모양 ) · 미사용 공정이면 ( 미사용 ) -->
+                    <ProcessPicker :model-value="l.process_idx" :processes="processes" :current="{ process_name: l.process_name ?? `#${l.process_idx}` }" placeholder="공정 선택" :disabled="readonly" @update:model-value="v => onProcessChange(l, v)" />
+                    <span v-if="l.bom_ref_count" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-amber-50 text-amber-700" :title="'이 줄을 투입 지점으로 쓰는 BOM 라인이 ' + l.bom_ref_count + '건 있습니다. 줄을 지우면 그 투입 지점이 비워집니다.'">
+                        BOM {{ l.bom_ref_count }}건 참조
+                    </span>
+                    <FieldError :error="rowError(i, 'process_idx')" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <!-- 분으로 넣고 초로 저장 ( 11-25 ) — 입력 중 글자( '1.' 등 )는 _cycle_min 에 두고 cycle_time_sec 만 계산해 넣는다 -->
+                    <BaseInput :model-value="cycleMinOf(l)" type="number" min="0" step="0.01" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly || isSystemProcess(l)" @update:model-value="v => setCycleMin(l, v)" />
+                    <FieldError :error="rowError(i, 'cycle_time_sec')" />
+                </td>
+                <!-- 설비 ( 우선순위 ) · 11-30 -->
+                <td class="px-1.5 py-1">
+                    <div class="flex items-start gap-1.5 min-h-[30px]">
+                        <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1 py-1">
+                            <!-- 기본 설비( 1순위 ) 하나만 · 나머지 순서는 마우스를 올리면 ( 12-03 · 개수는 [설비 지정] 배지 ) -->
+                            <span v-if="(l.equipment_idxs ?? []).length" class="inline-flex items-center gap-1 h-[22px] px-1.5 rounded text-xs bg-blue-50 text-blue-800 border border-blue-200 max-w-full"
+                                :title="equipList(l).map((e, k) => `${k + 1}순위 ${e.equipment_name}`).join('\n')">
+                                <b class="text-[11px] text-blue-700 shrink-0">기본</b><span class="truncate">{{ equipList(l)[0]?.equipment_name }}</span>
                             </span>
-                            <FieldError :error="rowError(i, 'process_idx')" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <!-- 분으로 넣고 초로 저장 ( 11-25 ) — 입력 중 글자( '1.' 등 )는 _cycle_min 에 두고 cycle_time_sec 만 계산해 넣는다 -->
-                            <BaseInput :model-value="cycleMinOf(l)" type="number" min="0" step="0.01" :empty-value="0" size="md" class="w-full text-right" :disabled="readonly || isSystemProcess(l)" @update:model-value="v => setCycleMin(l, v)" />
-                            <FieldError :error="rowError(i, 'cycle_time_sec')" />
-                        </td>
-                        <!-- 설비 ( 우선순위 ) · 11-30 -->
-                        <td class="px-1.5 py-1">
-                            <div class="flex items-start gap-1.5 min-h-[30px]">
-                                <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1 py-1">
-                                    <!-- 기본 설비( 1순위 ) 하나만 · 나머지 순서는 마우스를 올리면 ( 12-03 · 개수는 [설비 지정] 배지 ) -->
-                                    <span v-if="(l.equipment_idxs ?? []).length" class="inline-flex items-center gap-1 h-[22px] px-1.5 rounded text-xs bg-blue-50 text-blue-800 border border-blue-200 max-w-full"
-                                        :title="equipList(l).map((e, k) => `${k + 1}순위 ${e.equipment_name}`).join('\n')">
-                                        <b class="text-[11px] text-blue-700 shrink-0">기본</b><span class="truncate">{{ equipList(l)[0]?.equipment_name }}</span>
-                                    </span>
-                                    <span v-else-if="defaultEquipName(l)" class="text-xs text-gray-400">( 공정 기본 : {{ defaultEquipName(l) }} )</span>
-                                    <span v-else-if="!(processOf(l)?.equipments ?? []).length" class="text-xs text-gray-300">설비 없음</span>
-                                    <span v-else class="text-xs text-gray-400">( 미지정 )</span>
-                                </div>
-                                <button v-if="!readonly && (processOf(l)?.equipments ?? []).length" type="button"
-                                    class="shrink-0 inline-flex items-center gap-1 h-[30px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
-                                    :title="(l.equipment_idxs ?? []).length ? `지정한 설비 ${(l.equipment_idxs ?? []).length}대 — 눌러서 순서 · 추가 · 빼기` : '설비 지정'"
-                                    @click="openEquip(l)">설비 지정<span v-if="(l.equipment_idxs ?? []).length" class="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-blue-600 text-white text-[11px] font-semibold leading-none">{{ (l.equipment_idxs ?? []).length }}</span></button>
-                            </div>
-                            <FieldError :error="rowError(i, 'equipment_idxs')" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <template v-if="iflOk(l)">
-                                <!-- 높이 = 옆 입력칸( h-[30px] ) — 행이 align-top 이라 이 칸만 세로 중앙 ( 11-19 ) -->
-                                <div class="flex items-center gap-5 h-[30px] text-sm">
-                                    <label v-for="k in INSP_KEYS" :key="k.key" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                        <input type="checkbox" class="base-checkbox w-4 h-4" :checked="l[k.key] === 'Y'" :disabled="readonly" @change="e => setInsp(l, k.key, e.target.checked)" />
-                                        {{ k.label }}
-                                    </label>
-                                </div>
-                                <FieldError :error="rowError(i, 'insp')" />
+                            <span v-else-if="defaultEquipName(l)" class="text-xs text-gray-400">( 공정 기본 : {{ defaultEquipName(l) }} )</span>
+                            <span v-else-if="!(processOf(l)?.equipments ?? []).length" class="text-xs text-gray-300">설비 없음</span>
+                            <span v-else class="text-xs text-gray-400">( 미지정 )</span>
+                        </div>
+                        <button v-if="!readonly && (processOf(l)?.equipments ?? []).length" type="button"
+                            class="shrink-0 inline-flex items-center gap-1 h-[30px] px-2 rounded border border-gray-300 bg-white text-xs text-gray-600 hover:border-blue-400 hover:text-blue-700"
+                            :title="(l.equipment_idxs ?? []).length ? `지정한 설비 ${(l.equipment_idxs ?? []).length}대 — 눌러서 순서 · 추가 · 빼기` : '설비 지정'"
+                            @click="openEquip(l)">설비 지정<span v-if="(l.equipment_idxs ?? []).length" class="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-blue-600 text-white text-[11px] font-semibold leading-none">{{ (l.equipment_idxs ?? []).length }}</span></button>
+                    </div>
+                    <FieldError :error="rowError(i, 'equipment_idxs')" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <template v-if="iflOk(l)">
+                        <!-- 높이 = 옆 입력칸( h-[30px] ) — 행이 align-top 이라 이 칸만 세로 중앙 ( 11-19 ) -->
+                        <div class="flex items-center gap-5 h-[30px] text-sm">
+                            <label v-for="k in INSP_KEYS" :key="k.key" class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                <input type="checkbox" class="base-checkbox w-4 h-4" :checked="l[k.key] === 'Y'" :disabled="readonly" @change="e => setInsp(l, k.key, e.target.checked)" />
+                                {{ k.label }}
+                            </label>
+                        </div>
+                        <FieldError :error="rowError(i, 'insp')" />
 
-                                <!-- 선행 진행 : 쓰지 않는다 ( 11-18 ) -->
-                                <div v-if="false" class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
-                                    <span class="text-gray-400">선행 진행</span>
-                                    <label class="inline-flex items-center gap-1 cursor-pointer">
-                                        <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'none'" :disabled="readonly" @change="setPreMode(l, 'none')" /> 불가
-                                    </label>
-                                    <label class="inline-flex items-center gap-1 cursor-pointer">
-                                        <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'count'" :disabled="readonly" @change="setPreMode(l, 'count')" /> 승인
-                                    </label>
-                                    <BaseInput
-                                        v-if="preMode(l) === 'count'"
-                                        v-model="l.pre_approve_min" type="number" min="1" :empty-value="1"
-                                        size="md" class="w-14 text-right" :disabled="readonly"
-                                    />
-                                    <span v-if="preMode(l) === 'count'">명</span>
-                                    <label class="inline-flex items-center gap-1 cursor-pointer">
-                                        <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'design'" :disabled="readonly" @change="setPreMode(l, 'design')" /> 설계 승인
-                                    </label>
-                                    <span v-if="l.pre_approved_at" class="text-gray-400">({{ l.pre_approved_at }})</span>
-                                </div>
-                                <FieldError :error="rowError(i, 'pre_approve')" />
-                            </template>
-                            <span v-else class="flex items-center h-[30px] text-xs text-gray-300">—</span>
-                        </td>
-                        <td v-if="!readonly" class="px-1.5 py-1 text-center">
-                            <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removeLine(i)">✕</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        <!-- 선행 진행 : 쓰지 않는다 ( 11-18 ) -->
+                        <div v-if="false" class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                            <span class="text-gray-400">선행 진행</span>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'none'" :disabled="readonly" @change="setPreMode(l, 'none')" /> 불가
+                            </label>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'count'" :disabled="readonly" @change="setPreMode(l, 'count')" /> 승인
+                            </label>
+                            <BaseInput
+                                v-if="preMode(l) === 'count'"
+                                v-model="l.pre_approve_min" type="number" min="1" :empty-value="1"
+                                size="md" class="w-14 text-right" :disabled="readonly"
+                            />
+                            <span v-if="preMode(l) === 'count'">명</span>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input type="radio" class="accent-blue-600" :checked="preMode(l) === 'design'" :disabled="readonly" @change="setPreMode(l, 'design')" /> 설계 승인
+                            </label>
+                            <span v-if="l.pre_approved_at" class="text-gray-400">({{ l.pre_approved_at }})</span>
+                        </div>
+                        <FieldError :error="rowError(i, 'pre_approve')" />
+                    </template>
+                    <span v-else class="flex items-center h-[30px] text-xs text-gray-300">—</span>
+                </td>
+                <td v-if="!readonly" class="px-1.5 py-1 text-center">
+                    <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="removeLine(i)">✕</button>
+                </td>
+            </tr>
+        </LineTable>
     </div>
 </template>
 
@@ -148,6 +120,7 @@ import { secToMin, minToSec } from '@core/Components/Config/routingLines';
 import RoutingLineEquipModal from '@core/Components/Config/RoutingLineEquipModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 // ---- 설비 ( 우선순위 · 11-30 ) ----
 const modalStore = useModalStore();
@@ -183,6 +156,16 @@ const props = defineProps({
     errorPrefix: { type: String,  default: 'lines' },
     emptyText:   { type: String,  default: '공정을 추가하세요.' },
 });
+
+const columns = computed(() => [
+    { key: 'grip',  label: '',                  width: 'w-8' },
+    { key: 'no',    label: '순서',              width: 'w-14' },
+    { key: 'proc',  label: '공정',              required: true },
+    { key: 'cycle', label: '개당 예상시간(분)', width: 'w-32', title: '공정 1개를 만드는 데 걸리는 시간 ( 분 · 소수 가능 — 1.5 = 1분 30초 )' },
+    { key: 'equip', label: '설비 ( 우선순위 )', width: 'w-60', title: '이 공정에서 쓸 설비와 우선순위 ( 1 이 먼저 ) — 비우면 공정의 기본 설비' },
+    { key: 'insp',  label: '초 · 중 · 종 검사', width: 'w-72' },
+    { key: 'del',   label: '',                  width: 'w-10', show: !props.readonly },
+]);
 
 const INSP_KEYS = [
     { key: 'insp_first',  label: '초' },

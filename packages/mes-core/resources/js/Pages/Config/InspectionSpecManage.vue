@@ -101,101 +101,65 @@
                         </div>
                         <FieldError :error="errors.lines" :mark="false" />
 
-                        <div class="border rounded overflow-x-auto">
-                            <!-- 최소 너비 = 고정 칸 합 800px + 항목명 160px -->
-                            <table class="w-full min-w-[880px] table-fixed text-sm">
-                                <colgroup>
-                                    <col class="w-8">
-                                    <col class="w-14">
-                                    <col>
-                                    <col class="w-24">
-                                    <col class="w-28">
-                                    <col class="w-24">
-                                    <col class="w-20">
-                                    <col class="w-20">
-                                    <col class="w-24">
-                                    <col class="w-16">
-                                    <col v-if="canWrite" class="w-10">
-                                </colgroup>
-                                <thead class="bg-gray-50 text-gray-500">
-                                    <tr>
-                                        <th class="px-2 py-1.5"></th>
-                                        <th class="px-2 py-1.5 font-medium">순서</th>
-                                        <th class="px-2 py-1.5 font-medium">항목명 <span class="text-red-400">*</span></th>
-                                        <th class="px-2 py-1.5 font-medium">성격</th>
-                                        <th class="px-2 py-1.5 font-medium">검사 방법</th>
-                                        <th class="px-2 py-1.5 font-medium">규격</th>
-                                        <th class="px-2 py-1.5 font-medium">하한</th>
-                                        <th class="px-2 py-1.5 font-medium">상한</th>
-                                        <th class="px-2 py-1.5 font-medium">단위</th>
-                                        <th class="px-2 py-1.5 font-medium" title="성적서에서 이 항목을 몇 번 재는지 ( 측정값 칸 수 · 1 ~ 10 )">시료 수</th>
-                                        <th v-if="canWrite" class="px-2 py-1.5"></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-if="!form.lines.length">
-                                        <td :colspan="canWrite ? 11 : 10" class="px-2 py-6 text-center text-gray-400">검사 항목을 추가하세요.</td>
-                                    </tr>
-                                    <tr
-                                        v-for="(l, i) in form.lines"
-                                        :key="l._rowKey"
-                                        class="border-t align-top"
-                                        :class="dragIndex === i ? 'opacity-40' : ''"
-                                        :draggable="canWrite"
-                                        @dragstart="onDragStart($event, i)"
-                                        @dragover.prevent
-                                        @drop="dropLine(i)"
-                                        @dragend="dragIndex = null"
-                                    >
-                                        <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="canWrite ? 'cursor-grab' : ''">⋮⋮</td>
-                                        <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
-                                        <td class="px-1.5 py-1">
-                                            <BaseInput v-model="l.inspection_item_name" size="md" class="w-full" :disabled="!canWrite" />
-                                            <span v-if="l.inspection_item_idx" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-blue-50 text-blue-600" title="검사항목 마스터에서 복사한 줄입니다">마스터</span>
-                                            <FieldError :error="rowError(i, 'inspection_item_name')" />
-                                        </td>
-                                        <td class="px-1.5 py-1">
-                                            <!-- 마스터에서 온 줄은 성격을 바꾸지 않는다 ( 바꾸려면 직접 입력 ) -->
-                                            <BaseSelect v-model="l.is_quantitative" :options="NATURE_OPTIONS" size="md" class="w-full" :disabled="!canWrite || !!l.inspection_item_idx" />
-                                        </td>
-                                        <td class="px-1.5 py-1">
-                                            <BaseInput v-model="l.method" size="md" class="w-full" :disabled="!canWrite" />
-                                        </td>
+                        <!-- 최소 너비 = 고정 칸 합 800px + 항목명 160px -->
+                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="검사 항목을 추가하세요." min-width="min-w-[880px]" size="sm">
+                            <tr
+                                v-for="(l, i) in form.lines"
+                                :key="l._rowKey"
+                                :class="dragIndex === i ? 'opacity-40' : ''"
+                                :draggable="canWrite"
+                                @dragstart="onDragStart($event, i)"
+                                @dragover.prevent
+                                @drop="dropLine(i)"
+                                @dragend="dragIndex = null"
+                            >
+                                <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="canWrite ? 'cursor-grab' : ''">⋮⋮</td>
+                                <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
+                                <td class="px-1.5 py-1">
+                                    <BaseInput v-model="l.inspection_item_name" size="md" class="w-full" :disabled="!canWrite" />
+                                    <span v-if="l.inspection_item_idx" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-blue-50 text-blue-600" title="검사항목 마스터에서 복사한 줄입니다">마스터</span>
+                                    <FieldError :error="rowError(i, 'inspection_item_name')" />
+                                </td>
+                                <td class="px-1.5 py-1">
+                                    <!-- 마스터에서 온 줄은 성격을 바꾸지 않는다 ( 바꾸려면 직접 입력 ) -->
+                                    <BaseSelect v-model="l.is_quantitative" :options="NATURE_OPTIONS" size="md" class="w-full" :disabled="!canWrite || !!l.inspection_item_idx" />
+                                </td>
+                                <td class="px-1.5 py-1">
+                                    <BaseInput v-model="l.method" size="md" class="w-full" :disabled="!canWrite" />
+                                </td>
 
-                                        <!-- 정량 : 규격 · 하한 · 상한 · 단위 -->
-                                        <template v-if="l.is_quantitative === 'Y'">
-                                            <td class="px-1.5 py-1">
-                                                <BaseInput v-model="l.standard_value" size="md" class="w-full" maxlength="100" placeholder="예: 100x300" :disabled="!canWrite" />
-                                                <FieldError :error="rowError(i, 'standard_value')" />
-                                            </td>
-                                            <td class="px-1.5 py-1">
-                                                <BaseInput v-model="l.lower_limit" type="number" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                            </td>
-                                            <td class="px-1.5 py-1">
-                                                <BaseInput v-model="l.upper_limit" type="number" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                            </td>
-                                            <td class="px-1.5 py-1">
-                                                <UnitSelect v-model="l.unit_code" size="md" placeholder="단위" :disabled="!canWrite" />
-                                                <FieldError :error="rowError(i, 'unit_code')" />
-                                            </td>
-                                        </template>
-                                        <!-- 정성 : 판정 기준 -->
-                                        <td v-else colspan="4" class="px-1.5 py-1">
-                                            <BaseInput v-model="l.criteria" size="md" class="w-full" placeholder="판정 기준 ( 예: 흠 · 이물 없음 )" :disabled="!canWrite" />
-                                            <FieldError :error="rowError(i, 'criteria')" />
-                                        </td>
-                                        <td class="px-1.5 py-1">
-                                            <BaseInput v-model="l.sample_count" type="number" min="1" max="10" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                            <FieldError :error="rowError(i, 'sample_count')" />
-                                        </td>
+                                <!-- 정량 : 규격 · 하한 · 상한 · 단위 -->
+                                <template v-if="l.is_quantitative === 'Y'">
+                                    <td class="px-1.5 py-1">
+                                        <BaseInput v-model="l.standard_value" size="md" class="w-full" maxlength="100" placeholder="예: 100x300" :disabled="!canWrite" />
+                                        <FieldError :error="rowError(i, 'standard_value')" />
+                                    </td>
+                                    <td class="px-1.5 py-1">
+                                        <BaseInput v-model="l.lower_limit" type="number" size="md" class="w-full text-right" :disabled="!canWrite" />
+                                    </td>
+                                    <td class="px-1.5 py-1">
+                                        <BaseInput v-model="l.upper_limit" type="number" size="md" class="w-full text-right" :disabled="!canWrite" />
+                                    </td>
+                                    <td class="px-1.5 py-1">
+                                        <UnitSelect v-model="l.unit_code" size="md" placeholder="단위" :disabled="!canWrite" />
+                                        <FieldError :error="rowError(i, 'unit_code')" />
+                                    </td>
+                                </template>
+                                <!-- 정성 : 판정 기준 -->
+                                <td v-else colspan="4" class="px-1.5 py-1">
+                                    <BaseInput v-model="l.criteria" size="md" class="w-full" placeholder="판정 기준 ( 예: 흠 · 이물 없음 )" :disabled="!canWrite" />
+                                    <FieldError :error="rowError(i, 'criteria')" />
+                                </td>
+                                <td class="px-1.5 py-1">
+                                    <BaseInput v-model="l.sample_count" type="number" min="1" max="10" size="md" class="w-full text-right" :disabled="!canWrite" />
+                                    <FieldError :error="rowError(i, 'sample_count')" />
+                                </td>
 
-                                        <td v-if="canWrite" class="px-1.5 py-1 text-center">
-                                            <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="form.lines.splice(i, 1)">✕</button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                                <td v-if="canWrite" class="px-1.5 py-1 text-center">
+                                    <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="줄 삭제" @click="form.lines.splice(i, 1)">✕</button>
+                                </td>
+                            </tr>
+                        </LineTable>
                         <!-- 상하한 오류는 두 칸에 걸치므로 표 아래에 모아 보여 준다 -->
                         <ul v-if="limitErrors.length" class="mt-1 text-[11px] text-red-500">
                             <li v-for="e in limitErrors" :key="e.i">{{ e.i + 1 }}번 줄 : {{ e.msg }}</li>
@@ -228,6 +192,22 @@ import UnitSelect from '@core/Components/Common/UnitSelect.vue';
 import DocPreview from '@core/Components/Doc/DocPreview.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
+
+// 검사 항목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'grip',    label: '',          width: 'w-8' },
+    { key: 'no',      label: '순서',      width: 'w-14' },
+    { key: 'name',    label: '항목명',    required: true },
+    { key: 'kind',    label: '성격',      width: 'w-24' },
+    { key: 'method',  label: '검사 방법', width: 'w-28' },
+    { key: 'spec',    label: '규격',      width: 'w-24' },
+    { key: 'lower',   label: '하한',      width: 'w-20' },
+    { key: 'upper',   label: '상한',      width: 'w-20' },
+    { key: 'unit',    label: '단위',      width: 'w-24' },
+    { key: 'samples', label: '시료 수',   width: 'w-16', title: '성적서에서 이 항목을 몇 번 재는지 ( 측정값 칸 수 · 1 ~ 10 )' },
+    { key: 'del',     label: '',          width: 'w-10', show: canWrite.value },
+]);
 
 defineOptions({ layout: AppLayout });
 

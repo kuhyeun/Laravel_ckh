@@ -23,13 +23,13 @@
                 생산 기준( 생산일 · 종료일 ) LOT 규칙이 없습니다. LOT규칙관리에서 등록해야 작업지시를 저장할 수 있습니다.
             </p>
 
-            <!-- 지시서 칸 -->
-            <div class="grid grid-cols-6 gap-x-4 gap-y-3 shrink-0">
-                <div>
+            <!-- 지시서 칸 — 지시서 번호 · 상태는 수정 창에서만 ( 12-16 · 등록할 때는 아직 없는 값 ) -->
+            <div class="grid gap-x-4 gap-y-3 shrink-0" :class="isEdit ? 'grid-cols-6' : 'grid-cols-4'">
+                <div v-if="isEdit">
                     <label class="lbl">지시서 번호</label>
                     <p class="h-[30px] flex items-center text-gray-700">{{ sheet.sheet_no || '저장할 때 매깁니다' }}</p>
                 </div>
-                <div>
+                <div v-if="isEdit">
                     <label class="lbl">상태</label>
                     <div class="h-[30px] flex items-center gap-2">
                         <span class="font-semibold" :style="{ color: woStatusColor(sheet.status) }">{{ woStatusLabel(sheet.status) }}</span>
@@ -58,7 +58,7 @@
                     <label class="lbl">일정</label>
                     <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 지시서를 올려 보고 착수 예정일 · 생산 기한을 정합니다" @click="openCalendar">달력에서 {{ sheetEditable ? '배치' : '보기' }}</BaseButton>
                 </div>
-                <div class="col-span-6">
+                <div class="col-span-full">
                     <label class="lbl">비고</label>
                     <textarea v-model="sheet.remark" rows="1" class="base-input w-full" :class="!sheetEditable ? 'resize-none': 'resize-y'" :disabled="!sheetEditable"></textarea>
                 </div>
@@ -115,7 +115,7 @@
                         <BaseButton size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                         <BaseButton size="sm" variant="secondary" title="확정 수주 품목을 찾아 체크해 한 번에 여러 개" @click="openOrderLines">+ 수주 품목</BaseButton>
                     </div>
-                    <WorkOrderLinePanel v-if="current" class="flex-1" :line="current" :ctx="ctx" :can-write="canWrite" :errors="currentErrors" @issue="goIssue" />
+                    <WorkOrderLinePanel v-if="current" class="flex-1" :line="current" :ctx="ctx" :can-write="canWrite" :is-edit="isEdit" :errors="currentErrors" @issue="goIssue" />
                 </div>
             </div>
         </template>
@@ -639,6 +639,6 @@ const failMsg = (e) => {
 </script>
 
 <style scoped>
-.lbl { display: block; color: theme('colors.gray.500'); font-weight: 500; margin-bottom: 0.25rem; }
+.lbl { display: block; font-size: 13px; font-weight: 500; margin-bottom: 0.25rem; }
 .err { font-size: 11px; color: theme('colors.red.500'); margin-top: 0.125rem; }
 </style>

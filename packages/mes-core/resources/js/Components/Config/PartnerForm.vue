@@ -124,58 +124,33 @@
                     등록된 담당자 구분이 없습니다. 코드관리의 PARTNER_CONTACT_TYPE 그룹에 먼저 추가하세요.
                 </p>
 
-                <div class="overflow-x-auto border rounded">
-                    <table class="w-full min-w-[696px] table-fixed text-sm">
-                        <colgroup>
-                            <col class="w-32">
-                            <col class="w-32">
-                            <col class="w-36">
-                            <col class="w-48">
-                            <col>
-                            <col v-if="canWrite" class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5 font-medium">구분 <span class="text-red-400">*</span></th>
-                                <th class="px-2 py-1.5 font-medium">소속</th>
-                                <th class="px-2 py-1.5 font-medium">이름 <span class="text-red-400">*</span></th>
-                                <th class="px-2 py-1.5 font-medium">연락처</th>
-                                <th class="px-2 py-1.5 font-medium">이메일</th>
-                                <th v-if="canWrite" class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.contacts.length">
-                                <td :colspan="canWrite ? 6 : 5" class="px-2 py-4 text-center text-gray-400">담당자가 없습니다.</td>
-                            </tr>
-                            <tr v-for="(c, i) in form.contacts" :key="c._rowKey" class="border-t align-top">
-                                <td class="px-1.5 py-1">
-                                    <BaseSelect v-model="c.contact_type" :options="contactTypeRowOptions(c)" size="md" class="w-full" placeholder="선택" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('contacts', i, 'contact_type')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseSelect v-model="c.site_key" :options="siteOptions" size="md" class="w-full" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('contacts', i, 'site_key')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="c.contact_name" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('contacts', i, 'contact_name')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="c.phone" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('contacts', i, 'phone')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="c.email" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('contacts', i, 'email')" />
-                                </td>
-                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
-                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="form.contacts.splice(i, 1)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="contactColumns" :empty="!form.contacts.length" empty-text="담당자가 없습니다." min-width="min-w-[696px]" size="sm">
+                    <tr v-for="(c, i) in form.contacts" :key="c._rowKey">
+                        <td class="px-1.5 py-1">
+                            <BaseSelect v-model="c.contact_type" :options="contactTypeRowOptions(c)" size="md" class="w-full" placeholder="선택" :disabled="!canWrite" />
+                            <FieldError :error="rowError('contacts', i, 'contact_type')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseSelect v-model="c.site_key" :options="siteOptions" size="md" class="w-full" :disabled="!canWrite" />
+                            <FieldError :error="rowError('contacts', i, 'site_key')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="c.contact_name" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('contacts', i, 'contact_name')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="c.phone" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('contacts', i, 'phone')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="c.email" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('contacts', i, 'email')" />
+                        </td>
+                        <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="form.contacts.splice(i, 1)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
             </div>
 
             <!-- 탭 3 · 출고지 N -->
@@ -185,51 +160,28 @@
                     <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addSite">+ 출고지</BaseButton>
                 </div>
 
-                <div class="overflow-x-auto border rounded">
-                    <table class="w-full min-w-[584px] table-fixed text-sm">
-                        <colgroup>
-                            <col class="w-40">
-                            <col>
-                            <col class="w-36">
-                            <col class="w-20">
-                            <col v-if="canWrite" class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5 font-medium">출고지명 <span class="text-red-400">*</span></th>
-                                <th class="px-2 py-1.5 font-medium">주소</th>
-                                <th class="px-2 py-1.5 font-medium">연락처</th>
-                                <th class="px-2 py-1.5 font-medium">담당자</th>
-                                <th v-if="canWrite" class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.sites.length">
-                                <td :colspan="canWrite ? 5 : 4" class="px-2 py-4 text-center text-gray-400">출고지가 없습니다.</td>
-                            </tr>
-                            <tr v-for="(s, i) in form.sites" :key="s.key" class="border-t align-top">
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="s.site_name" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('sites', i, 'site_name')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="s.address" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('sites', i, 'address')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="s.tel" size="md" :disabled="!canWrite" />
-                                    <FieldError :error="rowError('sites', i, 'tel')" />
-                                </td>
-                                <td class="px-1.5 text-center text-xs text-gray-500 py-1 leading-[30px]">
-                                    {{ form.contacts.filter(c => c.site_key === s.key).length }} 명
-                                </td>
-                                <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
-                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeSite(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="siteColumns" :empty="!form.sites.length" empty-text="출고지가 없습니다." min-width="min-w-[584px]" size="sm">
+                    <tr v-for="(s, i) in form.sites" :key="s.key">
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="s.site_name" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('sites', i, 'site_name')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="s.address" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('sites', i, 'address')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="s.tel" size="md" :disabled="!canWrite" />
+                            <FieldError :error="rowError('sites', i, 'tel')" />
+                        </td>
+                        <td class="px-1.5 text-center text-xs text-gray-500 py-1 leading-[30px]">
+                            {{ form.contacts.filter(c => c.site_key === s.key).length }} 명
+                        </td>
+                        <td v-if="canWrite" class="px-1.5 text-center py-1 leading-[30px]">
+                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="행 삭제" @click="removeSite(i)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
             </div>
 
             <!-- 탭 4 · 첨부 ( 사업자등록증 · 계약서 · 밀시트 등 — 수정 : 올리기 · 삭제는 바로 저장 / 신규 : 골라 두면 저장할 때 올린다 ) -->
@@ -265,6 +217,7 @@ import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import { showAlert } from '@core/Utils/message';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -279,6 +232,25 @@ const props = defineProps({
     onSaved:  { type: Function, default: null },   // 저장 후 호출 ( 저장된 거래처 전달 )
 });
 const emit = defineEmits(['close']);
+
+// 출고지 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const siteColumns = computed(() => [
+    { key: 'name',    label: '출고지명', width: 'w-40', required: true },
+    { key: 'address', label: '주소' },
+    { key: 'phone',   label: '연락처',   width: 'w-36' },
+    { key: 'manager', label: '담당자',   width: 'w-20' },
+    { key: 'del',     label: '',         width: 'w-10', show: props.canWrite },
+]);
+
+// 담당자 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const contactColumns = computed(() => [
+    { key: 'kind',  label: '구분',   width: 'w-32', required: true },
+    { key: 'dept',  label: '소속',   width: 'w-32' },
+    { key: 'name',  label: '이름',   width: 'w-36', required: true },
+    { key: 'phone', label: '연락처', width: 'w-48' },
+    { key: 'email', label: '이메일' },
+    { key: 'del',   label: '',       width: 'w-10', show: props.canWrite },
+]);
 
 const isEdit = computed(() => !!props.partner?.partner_idx);
 // 거래처코드 자동 생성 예시 ( 서버 CodeGenerator 와 같은 머리글자 )

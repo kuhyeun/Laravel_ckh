@@ -28,7 +28,7 @@
                         <td v-if="multi" class="px-2 py-1.5 text-center" @click.stop>
                             <input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="checked.has(Number(m.item_idx))" :disabled="!canPick(m)" @change="toggle(m)" />
                         </td>
-                        <td class="px-2 py-1.5 text-center"><span class="text-[10px] px-1 rounded" :class="kindClass(m)">{{ kindLabel(m) }}</span></td>
+                        <td class="px-2 py-1.5 text-center"><span class="text-[12px] px-1 rounded" :class="kindClass(m)">{{ kindLabel(m) }}</span></td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_code" :style="{ paddingLeft: `${8 + (m.depth - 1) * 16}px` }">
                             <span v-if="m.depth > 1" class="text-gray-300 mr-1">└</span>{{ m.item_code }}
                         </td>
@@ -57,7 +57,7 @@
         <div class="flex gap-2">
         <div ref="listEl" class="flex-1 min-w-0 border rounded overflow-auto h-[60vh]" @scroll="onScroll">
             <table class="w-full min-w-[680px] table-fixed text-xs">
-                <colgroup><col v-if="multiple" class="w-9"><col v-if="showType" class="w-16"><col class="w-48"><col><col class="w-28"><col class="w-24"><col class="w-14"></colgroup>
+                <colgroup><col v-if="multiple" class="w-9"><col v-if="showType" class="w-16"><col><col><col class="w-40"><col class="w-40"><col class="w-14"></colgroup>
                 <thead class="bg-gray-50 text-gray-500 sticky top-0">
                     <tr>
                         <th v-if="multiple" class="px-2 py-1.5"><input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="allPageChecked" :indeterminate="pageCheckedCount > 0 && !allPageChecked" :disabled="!results.length" title="보이는 줄 모두" @change="togglePage" /></th>
@@ -78,7 +78,7 @@
                             <input type="checkbox" class="accent-blue-600 w-4 h-4 align-middle" :checked="picked.has(Number(m.item_idx))" @change="togglePicked(m)" />
                         </td>
                         <td v-if="showType" class="px-2 py-1.5 text-center">
-                            <span class="text-[10px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
+                            <span class="text-[12px] px-1 rounded" :class="m.item_type === 'PRODUCT' ? 'bg-blue-50 text-blue-700' : (m.item_type === 'TOOL' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500')">{{ TYPE_LABEL[m.item_type] ?? m.item_type }}</span>
                         </td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_code">{{ m.item_code }}</td>
                         <td class="px-2 py-1.5 truncate" :title="m.item_name">{{ m.item_name }}</td>

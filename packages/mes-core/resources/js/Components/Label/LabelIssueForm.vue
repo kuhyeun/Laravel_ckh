@@ -13,43 +13,25 @@
                 <span class="text-xs text-gray-400">1D 바코드 ( Code128 )</span>
             </div>
 
-            <div class="border rounded overflow-x-auto">
-                <table class="w-full min-w-[912px] table-fixed text-xs">
-                    <colgroup>
-                        <col class="w-8"><col><col class="w-32"><col class="w-56"><col class="w-28"><col class="w-16"><col class="w-20"><col class="w-28">
-                    </colgroup>
-                    <thead class="bg-gray-50 text-gray-500">
-                        <tr>
-                            <th class="px-2 py-1.5"><input type="checkbox" class="row-check" :checked="allOn" @change="toggleAll($event.target.checked)" /></th>
-                            <th class="px-2 py-1.5 text-left">품목</th>
-                            <th class="px-2 py-1.5 text-left">규격</th>
-                            <th class="px-2 py-1.5 text-left">바코드 번호</th>
-                            <th class="px-2 py-1.5 text-right">수량</th>
-                            <th class="px-2 py-1.5 text-right">발행됨</th>
-                            <th class="px-2 py-1.5">장수</th>
-                            <th class="px-2 py-1.5">라벨당 수량</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="r in rows" :key="r.id" class="border-t" :class="r.on ? '' : 'text-gray-400'">
-                            <td class="px-2 py-1.5 text-center"><input type="checkbox" class="row-check" v-model="r.on" /></td>
-                            <td class="px-2 py-1.5">
-                                {{ r.item_label }}
-                                <p v-if="r.sub_label" class="text-gray-400">{{ r.sub_label }}</p>
-                            </td>
-                            <td class="px-2 py-1.5 truncate" :title="r.spec">{{ r.spec }}</td>
-                            <td class="px-2 py-1.5">
-                                <span v-if="isLot" class="font-semibold">{{ r.barcode_no }}</span>
-                                <BaseInput v-else v-model="r.barcode_no" size="md" class="w-full" :placeholder="r.default_no" :disabled="!r.on" />
-                            </td>
-                            <td class="px-2 py-1.5 text-right whitespace-nowrap">{{ r.qty === null ? '-' : qtyText(r.qty, r.spec_unit, r.spec_value) }}</td>
-                            <td class="px-2 py-1.5 text-right" :class="r.issued_count ? 'text-blue-700' : 'text-gray-400'">{{ r.issued_count ? `${r.issued_count} 장` : '없음' }}</td>
-                            <td class="px-2 py-1.5"><BaseInput v-model="r.label_count" type="number" min="1" max="999" size="md" class="w-full text-right" :disabled="!r.on" /></td>
-                            <td class="px-2 py-1.5"><BaseInput v-model="r.label_qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!r.on" /></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <LineTable :columns="columns" min-width="min-w-[912px]">
+                <template #head-on><input type="checkbox" class="row-check" :checked="allOn" @change="toggleAll($event.target.checked)" /></template>
+                <tr v-for="r in rows" :key="r.id" class="align-middle" :class="r.on ? '' : 'text-gray-400'">
+                    <td class="px-2 py-1.5 text-center"><input type="checkbox" class="row-check" v-model="r.on" /></td>
+                    <td class="px-2 py-1.5">
+                        {{ r.item_label }}
+                        <p v-if="r.sub_label" class="text-gray-400">{{ r.sub_label }}</p>
+                    </td>
+                    <td class="px-2 py-1.5 truncate" :title="r.spec">{{ r.spec }}</td>
+                    <td class="px-2 py-1.5">
+                        <span v-if="isLot" class="font-semibold">{{ r.barcode_no }}</span>
+                        <BaseInput v-else v-model="r.barcode_no" size="md" class="w-full" :placeholder="r.default_no" :disabled="!r.on" />
+                    </td>
+                    <td class="px-2 py-1.5 text-right whitespace-nowrap">{{ r.qty === null ? '-' : qtyText(r.qty, r.spec_unit, r.spec_value) }}</td>
+                    <td class="px-2 py-1.5 text-right" :class="r.issued_count ? 'text-blue-700' : 'text-gray-400'">{{ r.issued_count ? `${r.issued_count} 장` : '없음' }}</td>
+                    <td class="px-2 py-1.5"><BaseInput v-model="r.label_count" type="number" min="1" max="999" size="md" class="w-full text-right" :disabled="!r.on" /></td>
+                    <td class="px-2 py-1.5"><BaseInput v-model="r.label_qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!r.on" /></td>
+                </tr>
+            </LineTable>
             <p class="text-xs text-gray-400 mt-1">
                 같은 번호를 장수만큼 뽑습니다.{{ isLot ? ' 바코드 번호 = LOT 번호.' : ' 비우면 출하번호-줄번호, 고객사가 정한 번호가 있으면 입력하세요.' }}
                 이미 발행한 대상을 다시 발행하면 같은 번호로 하나 더 발행됩니다.
@@ -74,6 +56,7 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import LabelPreview from '@core/Components/Label/LabelPreview.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { qtyText } from '@core/Components/Stock/stockCodes';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { failMsg } from '@core/Composables/useFlash';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
@@ -83,6 +66,18 @@ const props = defineProps({
     onIssued: { type: Function, default: null },  // 발행 · 인쇄 후 ( 화면 새로고침 )
 });
 const emit = defineEmits(['close']);
+
+// 라벨 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = [
+    { key: 'on',       label: '',            width: 'w-8' },
+    { key: 'item',     label: '품목',        align: 'left' },
+    { key: 'spec',     label: '규격',        width: 'w-32', align: 'left' },
+    { key: 'barcode',  label: '바코드 번호', width: 'w-56', align: 'left' },
+    { key: 'qty',      label: '수량',        width: 'w-28', align: 'right' },
+    { key: 'issued',   label: '발행됨',      width: 'w-16', align: 'right' },
+    { key: 'copies',   label: '장수',        width: 'w-20' },
+    { key: 'perLabel', label: '라벨당 수량', width: 'w-28' },
+];
 
 const modalStore = useModalStore();
 const isLot      = props.target === 'LOT';

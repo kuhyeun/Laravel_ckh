@@ -112,78 +112,52 @@
                     </div>
                     <FieldError :error="errors.format_spec" />
 
-                    <div class="border rounded overflow-x-auto">
-                        <!-- 최소 너비 = 고정 칸 합 416px + 설정 칸 320px ( 라디오 · 안내 문구가 한 줄로 들어가게 ) -->
-                        <table class="w-full min-w-[736px] table-fixed">
-                            <colgroup>
-                                <col class="w-8">
-                                <col class="w-14">
-                                <col class="w-32">
-                                <col>
-                                <col class="w-40">
-                                <col v-if="canWrite" class="w-10">
-                            </colgroup>
-                            <thead class="bg-gray-50 text-gray-500">
-                                <tr>
-                                    <th class="px-2 py-1.5"></th>
-                                    <th class="px-2 py-1.5 font-medium">순서</th>
-                                    <th class="px-2 py-1.5 font-medium text-left">요소</th>
-                                    <th class="px-2 py-1.5 font-medium text-left">설정</th>
-                                    <th class="px-2 py-1.5 font-medium text-left">예시</th>
-                                    <th v-if="canWrite" class="px-2 py-1.5"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-if="!form.format_spec.length">
-                                    <td :colspan="canWrite ? 6 : 5" class="px-2 py-6 text-center text-gray-400">요소를 추가하세요.</td>
-                                </tr>
-                                <tr
-                                    v-for="(el, i) in form.format_spec"
-                                    :key="el._rowKey"
-                                    class="border-t align-top"
-                                    :class="dragIndex === i ? 'opacity-40' : ''"
-                                    :draggable="canWrite"
-                                    @dragstart="onDragStart($event, i)"
-                                    @dragover.prevent
-                                    @drop="dropElement(i)"
-                                    @dragend="dragIndex = null"
-                                >
-                                    <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="canWrite ? 'cursor-grab' : ''">⋮⋮</td>
-                                    <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
-                                    <td class="px-2 py-2 align-middle font-medium text-gray-700">{{ ELEMENT_LABEL[el.type] }}</td>
-                                    <td class="px-1.5 py-1">
-                                        <!-- 요소별 설정 -->
-                                        <BaseInput v-if="el.type === 'TEXT'" v-model="el.value" size="md" class="w-40 uppercase" placeholder="예: L" :disabled="!canWrite" />
-                                        <div v-else-if="el.type === 'DATE'" class="flex items-center gap-3 h-[30px] text-xs">
-                                            <label v-for="u in DATE_UNITS" :key="u.value" class="inline-flex items-center gap-1 cursor-pointer">
-                                                <input type="radio" class="accent-blue-600" :value="u.value" v-model="el.unit" :disabled="!canWrite" />
-                                                {{ u.label }} <span class="text-gray-400">{{ u.value }}</span>
-                                            </label>
-                                        </div>
-                                        <div v-else-if="el.type === 'SEQ'" class="flex items-center gap-1.5 h-[30px] text-xs">
-                                            <BaseInput v-model="el.digits" type="number" min="1" :empty-value="3" size="md" class="w-16 text-right" :disabled="!canWrite" />
-                                            <span>자리</span>
-                                            <span class="text-gray-400">· {{ seqResetText }}</span>
-                                        </div>
-                                        <div v-else-if="el.type === 'PARTNER'" class="flex items-center gap-3 h-[30px] text-xs">
-                                            <label v-for="m in PARTNER_MODES" :key="m.value" class="inline-flex items-center gap-1 cursor-pointer">
-                                                <input type="radio" class="accent-blue-600" :value="m.value" v-model="el.mode" :disabled="!canWrite" />
-                                                {{ m.label }}
-                                            </label>
-                                            <span class="text-gray-400">{{ partnerMeaning }}</span>
-                                        </div>
-                                        <span v-else class="inline-flex items-center h-[30px] text-xs text-gray-400">{{ ELEMENT_HINT[el.type] }}</span>
+                    <!-- 최소 너비 = 고정 칸 합 416px + 설정 칸 320px ( 라디오 · 안내 문구가 한 줄로 들어가게 ) -->
+                    <LineTable :columns="specColumns" :empty="!form.format_spec.length" empty-text="요소를 추가하세요." min-width="min-w-[736px]" size="sm">
+                        <tr
+                            v-for="(el, i) in form.format_spec"
+                            :key="el._rowKey"
+                            :class="dragIndex === i ? 'opacity-40' : ''"
+                            :draggable="canWrite"
+                            @dragstart="onDragStart($event, i)"
+                            @dragover.prevent
+                            @drop="dropElement(i)"
+                            @dragend="dragIndex = null"
+                        >
+                            <td class="px-2 py-2 text-center text-gray-300 align-middle select-none" :class="canWrite ? 'cursor-grab' : ''">⋮⋮</td>
+                            <td class="px-2 py-2 text-center text-gray-500 align-middle">{{ i + 1 }}</td>
+                            <td class="px-2 py-2 align-middle font-medium text-gray-700">{{ ELEMENT_LABEL[el.type] }}</td>
+                            <td class="px-1.5 py-1">
+                                <!-- 요소별 설정 -->
+                                <BaseInput v-if="el.type === 'TEXT'" v-model="el.value" size="md" class="w-40 uppercase" placeholder="예: L" :disabled="!canWrite" />
+                                <div v-else-if="el.type === 'DATE'" class="flex items-center gap-3 h-[30px] text-xs">
+                                    <label v-for="u in DATE_UNITS" :key="u.value" class="inline-flex items-center gap-1 cursor-pointer">
+                                        <input type="radio" class="accent-blue-600" :value="u.value" v-model="el.unit" :disabled="!canWrite" />
+                                        {{ u.label }} <span class="text-gray-400">{{ u.value }}</span>
+                                    </label>
+                                </div>
+                                <div v-else-if="el.type === 'SEQ'" class="flex items-center gap-1.5 h-[30px] text-xs">
+                                    <BaseInput v-model="el.digits" type="number" min="1" :empty-value="3" size="md" class="w-16 text-right" :disabled="!canWrite" />
+                                    <span>자리</span>
+                                    <span class="text-gray-400">· {{ seqResetText }}</span>
+                                </div>
+                                <div v-else-if="el.type === 'PARTNER'" class="flex items-center gap-3 h-[30px] text-xs">
+                                    <label v-for="m in PARTNER_MODES" :key="m.value" class="inline-flex items-center gap-1 cursor-pointer">
+                                        <input type="radio" class="accent-blue-600" :value="m.value" v-model="el.mode" :disabled="!canWrite" />
+                                        {{ m.label }}
+                                    </label>
+                                    <span class="text-gray-400">{{ partnerMeaning }}</span>
+                                </div>
+                                <span v-else class="inline-flex items-center h-[30px] text-xs text-gray-400">{{ ELEMENT_HINT[el.type] }}</span>
 
-                                        <FieldError :error="elementError(i)" />
-                                    </td>
-                                    <td class="px-2 py-2 text-xs text-gray-500 align-middle">{{ renderElement(el, true) || '—' }}</td>
-                                    <td v-if="canWrite" class="px-1.5 py-1 text-center">
-                                        <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="요소 삭제" @click="form.format_spec.splice(i, 1)">✕</button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                <FieldError :error="elementError(i)" />
+                            </td>
+                            <td class="px-2 py-2 text-xs text-gray-500 align-middle">{{ renderElement(el, true) || '—' }}</td>
+                            <td v-if="canWrite" class="px-1.5 py-1 text-center">
+                                <button type="button" class="px-1.5 py-1 text-gray-400 hover:text-red-500" title="요소 삭제" @click="form.format_spec.splice(i, 1)">✕</button>
+                            </td>
+                        </tr>
+                    </LineTable>
 
                     <!-- 저장 전에 보여 주는 경고 ( 서버와 같은 규칙 ) -->
                     <ul v-if="liveWarnings.length" class="mt-2 text-xs text-amber-600 space-y-0.5">
@@ -215,6 +189,17 @@ import FormField from '@core/Components/Common/FormField.vue';
 import { showAlert } from '@core/Utils/message';
 import { useToast } from '@core/Composables/useToast';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
+
+// 요소 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const specColumns = computed(() => [
+    { key: 'grip',    label: '',     width: 'w-8' },
+    { key: 'no',      label: '순서', width: 'w-14' },
+    { key: 'element', label: '요소', width: 'w-32', align: 'left' },
+    { key: 'setting', label: '설정', align: 'left' },
+    { key: 'example', label: '예시', width: 'w-40', align: 'left' },
+    { key: 'del',     label: '',     width: 'w-10', show: canWrite.value },
+]);
 
 defineOptions({ layout: AppLayout });
 

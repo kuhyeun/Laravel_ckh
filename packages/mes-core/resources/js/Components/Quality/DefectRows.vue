@@ -11,39 +11,25 @@
             <BaseButton v-if="!disabled" size="sm" variant="secondary" @click="add">+ 추가</BaseButton>
         </div>
         <FieldError :error="errors.defects" :mark="false" />
-        <div class="border rounded overflow-x-auto">
-            <table class="w-full min-w-[560px] table-fixed text-xs">
-                <colgroup><col class="w-44"><col class="w-28"><col><col v-if="!disabled" class="w-10"></colgroup>
-                <thead class="bg-gray-50 text-gray-500">
-                    <tr>
-                        <th class="px-2 py-1.5 text-left">유형 *</th>
-                        <th class="px-2 py-1.5 text-right">수량 *</th>
-                        <th class="px-2 py-1.5 text-left">상세 ( 기타면 필수 )</th>
-                        <th v-if="!disabled"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!rows.length"><td :colspan="disabled ? 3 : 4" class="px-2 py-3 text-center text-gray-400">{{ disabled ? '불량 없음' : '불량이 없으면 비워 두세요 · 있으면 [+ 줄] 로 유형별 수량을 넣습니다' }}</td></tr>
-                    <tr v-for="(r, i) in rows" :key="i" class="border-t align-top">
-                        <td class="px-1.5 py-1">
-                            <BaseSelect v-model="r.defect_type_code" :options="typeOptions" class="w-full" placeholder="유형 선택" :disabled="disabled" />
-                            <FieldError :error="err(i, 'defect_type_code')" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.qty" type="number" min="0" class="w-full text-right" :disabled="disabled" />
-                            <FieldError :error="err(i, 'qty')" />
-                        </td>
-                        <td class="px-1.5 py-1">
-                            <BaseInput v-model="r.reason" class="w-full" maxlength="200" :placeholder="placeholder" :disabled="disabled" />
-                            <FieldError :error="err(i, 'reason')" />
-                        </td>
-                        <td v-if="!disabled" class="px-1 py-1 leading-[30px] text-center">
-                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="remove(i)">✕</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="columns" :empty="!rows.length" :empty-text="disabled ? '불량 없음' : '불량이 없으면 비워 두세요 · 있으면 [+ 줄] 로 유형별 수량을 넣습니다'" min-width="min-w-[560px]">
+            <tr v-for="(r, i) in rows" :key="i">
+                <td class="px-1.5 py-1">
+                    <BaseSelect v-model="r.defect_type_code" :options="typeOptions" class="w-full" placeholder="유형 선택" :disabled="disabled" />
+                    <FieldError :error="err(i, 'defect_type_code')" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.qty" type="number" min="0" class="w-full text-right" :disabled="disabled" />
+                    <FieldError :error="err(i, 'qty')" />
+                </td>
+                <td class="px-1.5 py-1">
+                    <BaseInput v-model="r.reason" class="w-full" maxlength="200" :placeholder="placeholder" :disabled="disabled" />
+                    <FieldError :error="err(i, 'reason')" />
+                </td>
+                <td v-if="!disabled" class="px-1 py-1 leading-[30px] text-center">
+                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="줄 삭제" @click="remove(i)">✕</button>
+                </td>
+            </tr>
+        </LineTable>
     </div>
 </template>
 
@@ -54,6 +40,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { fmtNum } from '@core/Utils/format';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     modelValue:  { type: Array,   default: () => [] },
@@ -63,6 +50,14 @@ const props = defineProps({
     placeholder: { type: String,  default: '' },
     totalHint:   { type: String,  default: '불합격 수량이 됩니다' },   // 합계 옆 안내 ( 실적 불량 창은 다른 글 · 11-25 )
 });
+
+// 불량 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = computed(() => [
+    { key: 'type',   label: '유형',                 width: 'w-44', align: 'left', required: true },
+    { key: 'qty',    label: '수량',                 width: 'w-28', align: 'right', required: true },
+    { key: 'detail', label: '상세 ( 기타면 필수 )', align: 'left' },
+    { key: 'del',    label: '',                     width: 'w-10', show: !props.disabled },
+]);
 
 // 배열을 그대로 고친다 ( 부모 form.defects — reactive 안의 배열 )
 const rows = computed(() => props.modelValue);

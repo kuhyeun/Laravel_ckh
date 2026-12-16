@@ -147,32 +147,21 @@
 
                     <!-- LOT 지정 -->
                     <div v-if="l._open" class="px-2 py-1">
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[960px] table-fixed text-xs">
-                                <colgroup>
-                                    <col class="w-56"><col><col class="w-24"><col class="w-24"><col class="w-24"><col class="w-20"><col class="w-24"><col class="w-28">
-                                </colgroup>
-                                <thead class="text-gray-400">
-                                    <tr><th class="text-left font-normal px-1">LOT</th><th class="text-left font-normal px-1">창고</th><th class="text-center font-normal px-1">입고일</th><th class="text-right font-normal px-1">잔고</th><th class="text-right font-normal px-1">다른 출하대기</th><th class="text-right font-normal px-1" title="이 출하서의 다른 줄이 지정한 수량">다른 줄</th><th class="text-right font-normal px-1">가용</th><th class="text-right font-normal px-1">지정</th></tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-if="!l.cands.length"><td colspan="8" class="px-1 py-1 text-gray-400">{{ l.candLoading ? '불러오는 중…' : '출하할 수 있는 재고가 없습니다.' }}</td></tr>
-                                    <tr v-for="c in l.cands" :key="c.key" class="border-t border-gray-100 transition-colors" :class="c._hit ? 'bg-yellow-100' : ''" :data-scan-key="`${l._key}:${c.key}`">
-                                        <td class="px-1 py-0.5 truncate" :title="c.own ? `${c.lot_no} — 이 수주의 작업지시로 만든 LOT` : c.lot_no"><span v-if="c.own" class="mr-1 px-1 rounded bg-blue-50 text-blue-700">이 수주</span>{{ c.lot_no || '( LOT 미사용 )' }}</td>
-                                        <td class="px-1 truncate" :title="c.warehouse_name">{{ c.warehouse_name }}</td>
-                                        <td class="px-1 text-center text-gray-500">{{ c.in_at }}</td>
-                                        <td class="px-1 text-right">{{ fmtNum(c.qty) }}</td>
-                                        <td class="px-1 text-right text-gray-500">{{ c.reserved ? fmtNum(c.reserved) : '' }}</td>
-                                        <td class="px-1 text-right text-gray-500">{{ others(l, c) > 1e-9 ? fmtNum(others(l, c)) : '' }}</td>
-                                        <td class="px-1 text-right font-semibold">{{ fmtNum(free(l, c)) }}</td>
-                                        <td class="px-1 py-0.5">
-                                            <BaseInput v-model="c.fill" type="number" min="0" size="md" class="w-full text-right"
-                                                :class="num(c.fill) > free(l, c) + 1e-9 ? '!border-red-400 !text-red-600' : ''" :disabled="!editable" />
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <LineTable :columns="lotColumns" :empty="!l.cands.length" :empty-text="l.candLoading ? '불러오는 중…' : '출하할 수 있는 재고가 없습니다.'" min-width="min-w-[960px]">
+                            <tr v-for="c in l.cands" :key="c.key" class="align-middle transition-colors" :class="c._hit ? 'bg-yellow-100' : ''" :data-scan-key="`${l._key}:${c.key}`">
+                                <td class="px-2 py-0.5 truncate" :title="c.own ? `${c.lot_no} — 이 수주의 작업지시로 만든 LOT` : c.lot_no"><span v-if="c.own" class="mr-1 px-1 rounded bg-blue-50 text-blue-700">이 수주</span>{{ c.lot_no || '( LOT 미사용 )' }}</td>
+                                <td class="px-2 truncate" :title="c.warehouse_name">{{ c.warehouse_name }}</td>
+                                <td class="px-2 text-center text-gray-500">{{ c.in_at }}</td>
+                                <td class="px-2 text-right">{{ fmtNum(c.qty) }}</td>
+                                <td class="px-2 text-right text-gray-500">{{ c.reserved ? fmtNum(c.reserved) : '' }}</td>
+                                <td class="px-2 text-right text-gray-500">{{ others(l, c) > 1e-9 ? fmtNum(others(l, c)) : '' }}</td>
+                                <td class="px-2 text-right font-semibold">{{ fmtNum(free(l, c)) }}</td>
+                                <td class="px-1 py-0.5">
+                                    <BaseInput v-model="c.fill" type="number" min="0" size="md" class="w-full text-right"
+                                        :class="num(c.fill) > free(l, c) + 1e-9 ? '!border-red-400 !text-red-600' : ''" :disabled="!editable" />
+                                </td>
+                            </tr>
+                        </LineTable>
                         <p class="text-right text-xs mt-1" :class="Math.abs(picked(l) - num(l.qty)) > 1e-9 ? 'text-red-500' : 'text-gray-500'">
                             지정 합 <b>{{ fmtNum(picked(l)) }}</b> / 출하 {{ fmtNum(num(l.qty)) }}
                             <button v-if="editable" type="button" class="ml-2 text-blue-700 hover:underline" @click="fillFifo(l)">선입선출로 다시 채우기</button>
@@ -247,6 +236,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     shipmentIdx: { type: Number, default: null },
@@ -261,6 +251,18 @@ const props = defineProps({
     }) },
 });
 const emit = defineEmits(['close']);
+
+// LOT 지정 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lotColumns = [
+    { key: 'lot',       label: 'LOT',           width: 'w-56', align: 'left' },
+    { key: 'warehouse', label: '창고',          align: 'left' },
+    { key: 'inAt',      label: '입고일',        width: 'w-24' },
+    { key: 'qty',       label: '잔고',          width: 'w-24', align: 'right' },
+    { key: 'reserved',  label: '다른 출하대기', width: 'w-24', align: 'right' },
+    { key: 'others',    label: '다른 줄',       width: 'w-20', align: 'right', title: '이 출하서의 다른 줄이 지정한 수량' },
+    { key: 'free',      label: '가용',          width: 'w-24', align: 'right' },
+    { key: 'fill',      label: '지정',          width: 'w-28', align: 'right' },
+];
 
 const loading  = ref(true);
 const busy     = ref(false);

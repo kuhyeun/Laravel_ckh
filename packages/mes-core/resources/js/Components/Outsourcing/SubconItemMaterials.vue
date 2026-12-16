@@ -16,41 +16,23 @@
             <span v-if="busy" class="text-xs text-gray-400">불러오는 중…</span>
             <span v-if="scanMsg" class="text-xs" :class="scanMsg.error ? 'text-red-500' : 'text-green-700'">{{ scanMsg.text }}</span>
         </div>
-        <div class="border rounded overflow-x-auto max-h-[38vh] overflow-y-auto">
-            <table class="w-full table-fixed text-xs min-w-[760px]">
-                <colgroup><col><col class="w-48"><col class="w-28"><col class="w-24"><col class="w-36"><col class="w-8"></colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0">
-                    <tr>
-                        <th class="px-2 py-1.5 text-left">자재</th>
-                        <th class="px-2 py-1.5 text-left">LOT</th>
-                        <th class="px-2 py-1.5 text-left">창고</th>
-                        <th class="px-2 py-1.5 text-right">재고</th>
-                        <th class="px-2 py-1.5 text-right">보낼 수량</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!modelValue.length">
-                        <td colspan="6" class="px-2 py-4 text-center text-gray-400">자재 품목을 고르거나 바코드를 찍으세요. ( 자재 없이 출고해도 됩니다 )</td>
-                    </tr>
-                    <tr v-for="(m, i) in modelValue" :key="m.stock_balance_idx" class="border-t" :class="num(m.qty) > 0 ? '' : 'text-gray-500'">
-                        <td class="px-2 py-1 truncate" :title="`${m.item_code} ${m.item_name}`">{{ m.item_code }} <span class="text-gray-500">{{ m.item_name }}</span></td>
-                        <td class="px-2 py-1 truncate" :title="m.lot_no">{{ m.lot_no || 'LOT 없음' }}</td>
-                        <td class="px-2 py-1 truncate">{{ m.warehouse_name }}</td>
-                        <td class="px-2 py-1 text-right">{{ fmtQty(m.stock, m.spec_unit) }}</td>
-                        <td class="px-1.5 py-1">
-                            <div class="flex items-center gap-1">
-                                <BaseInput v-model="m.qty" type="number" min="0" size="sm" class="w-full text-right" :class="num(m.qty) > m.stock + 0.000001 ? 'border-red-400' : ''" />
-                                <button type="button" class="shrink-0 text-[11px] text-blue-600 hover:underline" title="재고 전량" @click="m.qty = String(m.stock)">전량</button>
-                            </div>
-                        </td>
-                        <td class="text-center">
-                            <button type="button" class="text-gray-400 hover:text-red-500" title="빼기" @click="remove(i)">✕</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="columns" :empty="!modelValue.length" empty-text="자재 품목을 고르거나 바코드를 찍으세요. ( 자재 없이 출고해도 됩니다 )" min-width="min-w-[760px]" class="max-h-[38vh]">
+            <tr v-for="(m, i) in modelValue" :key="m.stock_balance_idx" class="align-middle" :class="num(m.qty) > 0 ? '' : 'text-gray-500'">
+                <td class="px-2 py-1 truncate" :title="`${m.item_code} ${m.item_name}`">{{ m.item_code }} <span class="text-gray-500">{{ m.item_name }}</span></td>
+                <td class="px-2 py-1 truncate" :title="m.lot_no">{{ m.lot_no || 'LOT 없음' }}</td>
+                <td class="px-2 py-1 truncate">{{ m.warehouse_name }}</td>
+                <td class="px-2 py-1 text-right">{{ fmtQty(m.stock, m.spec_unit) }}</td>
+                <td class="px-1.5 py-1">
+                    <div class="flex items-center gap-1">
+                        <BaseInput v-model="m.qty" type="number" min="0" size="sm" class="w-full text-right" :class="num(m.qty) > m.stock + 0.000001 ? 'border-red-400' : ''" />
+                        <button type="button" class="shrink-0 text-[11px] text-blue-600 hover:underline" title="재고 전량" @click="m.qty = String(m.stock)">전량</button>
+                    </div>
+                </td>
+                <td class="text-center">
+                    <button type="button" class="text-gray-400 hover:text-red-500" title="빼기" @click="remove(i)">✕</button>
+                </td>
+            </tr>
+        </LineTable>
         <FieldError :error="error" :mark="false" />
         <p v-if="sendCount" class="mt-1 text-[11px] text-gray-500">보낼 자재 {{ sendCount }}개 — 수량을 넣지 않은 자재는 출고하지 않습니다.</p>
     </div>
@@ -62,6 +44,7 @@ import FieldError from '@core/Components/Common/FieldError.vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { vScanInput } from '@core/Composables/scanInput';
 import { useScanFocusGuard } from '@core/Composables/useScanFocusGuard';
 import { failMsg } from '@core/Composables/useToast';
@@ -72,6 +55,16 @@ const props = defineProps({
     error:      { type: String, default: '' },
 });
 const emit = defineEmits(['update:modelValue']);
+
+// 보낼 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = [
+    { key: 'item',      label: '자재',      align: 'left' },
+    { key: 'lot',       label: 'LOT',       width: 'w-48', align: 'left' },
+    { key: 'warehouse', label: '창고',      width: 'w-28', align: 'left' },
+    { key: 'stock',     label: '재고',      width: 'w-24', align: 'right' },
+    { key: 'qty',       label: '보낼 수량', width: 'w-36', align: 'right' },
+    { key: 'del',       label: '',          width: 'w-8' },
+];
 
 const scanEl   = ref(null);
 const rootEl   = ref(null);

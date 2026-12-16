@@ -20,45 +20,31 @@
             </div>
 
 
-            <div class="mt-4 border border-gray-200 rounded overflow-hidden">
-                <div class="max-h-[50vh] overflow-y-auto">
-                    <table class="w-full text-sm">
-                        <thead class="bg-gray-50 text-gray-600 sticky top-0 z-[1]">
-                            <tr>
-                                <th class="px-3 py-2 text-left font-semibold">LOT</th>
-                                <th class="px-3 py-2 text-left font-semibold w-36">지금 창고</th>
-                                <th class="px-3 py-2 text-right font-semibold w-32">현재고</th>
-                                <th class="px-3 py-2 text-left font-semibold w-56">이동 수량</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(l, i) in lines" :key="l.stock_balance_idx" class="border-t border-gray-100" :class="skipWhy(l) ? 'bg-gray-50/60 text-gray-400' : ''">
-                                <td class="px-3 py-1.5">
-                                    <div class="font-medium" :class="skipWhy(l) ? '' : 'text-gray-800'">{{ l.lot_no || '( LOT 없음 )' }}</div>
-                                    <div v-if="multiItem || l.external_lot_no" class="text-[11px] text-gray-400">
-                                        <span v-if="multiItem">{{ l.item_code }} {{ l.item_name }}</span>
-                                        <span v-if="l.external_lot_no"> · 공급처 LOT {{ l.external_lot_no }}</span>
-                                    </div>
-                                </td>
-                                <td class="px-3 py-1.5">{{ l.warehouse_name }}</td>
-                                <td class="px-3 py-1.5 text-right tabular-nums">{{ qtyText(l.qty, l.spec_unit, l.spec_value) }}</td>
-                                <td class="px-3 py-1.5">
-                                    <div v-if="sameWh(l)" class="text-xs">받는 창고와 같음 ( 제외 )</div>
-                                    <template v-else>
-                                        <div class="flex items-center gap-1.5">
-                                            <BaseInput v-model="l.move_qty" type="number" min="0" size="sm" class="w-28 text-right" />
-                                            <button type="button" class="text-[11px] text-blue-700 hover:underline shrink-0" @click="l.move_qty = String(l.qty)">전량</button>
-                                        </div>
-                                        <FieldError :error="lineError(i)" />
-                                        <p v-if="over(l)" class="text-[11px] text-red-500 mt-0.5">현재고보다 많습니다.</p>
-                                        <p v-else-if="skipWhy(l)" class="text-[11px] mt-0.5">{{ skipWhy(l) }}</p>
-                                    </template>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <LineTable :columns="lineColumns" size="sm" class="mt-4 max-h-[50vh]">
+                <tr v-for="(l, i) in lines" :key="l.stock_balance_idx" class="align-middle" :class="skipWhy(l) ? 'bg-gray-50/60 text-gray-400' : ''">
+                    <td class="px-3 py-1.5">
+                        <div class="font-medium" :class="skipWhy(l) ? '' : 'text-gray-800'">{{ l.lot_no || '( LOT 없음 )' }}</div>
+                        <div v-if="multiItem || l.external_lot_no" class="text-[11px] text-gray-400">
+                            <span v-if="multiItem">{{ l.item_code }} {{ l.item_name }}</span>
+                            <span v-if="l.external_lot_no"> · 공급처 LOT {{ l.external_lot_no }}</span>
+                        </div>
+                    </td>
+                    <td class="px-3 py-1.5">{{ l.warehouse_name }}</td>
+                    <td class="px-3 py-1.5 text-right tabular-nums">{{ qtyText(l.qty, l.spec_unit, l.spec_value) }}</td>
+                    <td class="px-3 py-1.5">
+                        <div v-if="sameWh(l)" class="text-xs">받는 창고와 같음 ( 제외 )</div>
+                        <template v-else>
+                            <div class="flex items-center gap-1.5">
+                                <BaseInput v-model="l.move_qty" type="number" min="0" size="sm" class="w-28 text-right" />
+                                <button type="button" class="text-[11px] text-blue-700 hover:underline shrink-0" @click="l.move_qty = String(l.qty)">전량</button>
+                            </div>
+                            <FieldError :error="lineError(i)" />
+                            <p v-if="over(l)" class="text-[11px] text-red-500 mt-0.5">현재고보다 많습니다.</p>
+                            <p v-else-if="skipWhy(l)" class="text-[11px] mt-0.5">{{ skipWhy(l) }}</p>
+                        </template>
+                    </td>
+                </tr>
+            </LineTable>
             <p class="mt-2 text-xs text-gray-400">LOT 번호는 그대로 옮깁니다. 일부만 옮기면 같은 LOT 이 두 창고에 나뉘고, 출고 화면에는 창고별로 따로 보입니다.</p>
         </template>
         <p v-else class="py-8 text-center text-red-500">{{ errorMsg || '옮길 LOT 재고가 없습니다.' }}</p>
@@ -84,12 +70,21 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { qtyText } from '@core/Components/Stock/stockCodes';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     balanceIdxs: { type: Array,    required: true },   // 체크한 잔고 행 ( 품목 × LOT × 창고 )
     onDone:      { type: Function, default: null },    // ( 건수, 이동번호들, 경고 )
 });
 const emit = defineEmits(['close']);
+
+// 이동 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = [
+    { key: 'lot',       label: 'LOT',       align: 'left' },
+    { key: 'warehouse', label: '지금 창고', width: 'w-36', align: 'left' },
+    { key: 'stock',     label: '현재고',    width: 'w-32', align: 'right' },
+    { key: 'qty',       label: '이동 수량', width: 'w-56', align: 'left' },
+];
 
 const EPS = 1e-9;
 const loading = ref(true);

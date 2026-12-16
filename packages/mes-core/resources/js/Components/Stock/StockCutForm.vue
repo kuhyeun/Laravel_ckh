@@ -56,38 +56,29 @@
                     <BaseButton v-if="canCreateItem" size="sm" variant="secondary" title="품목관리에 없는 자재를 여기서 바로 등록 — 만든 자재가 결과 줄로 들어갑니다" @click="createItem">+ 새 자재 등록</BaseButton>
                     <BaseButton size="sm" variant="secondary" @click="addOutput">+ 결과 추가</BaseButton>
                 </div>
-                <div class="border rounded overflow-x-auto">
-                    <table class="w-full table-fixed min-w-[860px] text-xs">
-                        <colgroup><col class="w-10"><col><col class="w-28"><col class="w-52"><col class="w-48"><col class="w-10"></colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr><th class="px-2 py-1.5">#</th><th class="px-2 py-1.5 text-left">품목 *</th><th class="px-2 py-1.5 text-right">수량 *</th>
-                                <th class="px-2 py-1.5 text-left" title="표기용 — 계산에는 쓰지 않습니다">절단 치수 <SymbolCopy /></th><th class="px-2 py-1.5 text-left">메모</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.outputs.length"><td colspan="6" class="px-2 py-4 text-center text-gray-400">[+ 결과 추가] 로 잘라서 나온 품목을 넣으세요.</td></tr>
-                            <tr v-for="(o, i) in form.outputs" :key="o._key" class="border-t align-top">
-                                <td class="px-2 py-2.5 text-center text-gray-400">{{ i + 1 }}</td>
-                                <td class="px-1.5 py-1">
-                                    <ItemPicker v-model="o.item_idx" :remote="MATERIAL_ONLY" :can-create="canCreateItem" placeholder="절단해서 나온 품목" @select="row => onPicked(o, row)" />
-                                    <FieldError :error="lineErr(i, 'item_idx')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <div class="flex items-center gap-1">
-                                        <BaseInput v-model="o.qty" type="number" min="0" class="w-full text-right" />
-                                        <span class="shrink-0 text-gray-400">{{ o.spec_unit }}</span>
-                                    </div>
-                                    <FieldError :error="lineErr(i, 'qty')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="o.cut_spec" class="w-full" maxlength="100" />
-                                    <FieldError :error="lineErr(i, 'cut_spec')" />
-                                </td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="o.remark" class="w-full" maxlength="200" /></td>
-                                <td class="px-1 py-2 text-center"><button type="button" class="px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="빼기" @click="form.outputs.splice(i, 1)">✕</button></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="outputColumns" :empty="!form.outputs.length" empty-text="[+ 결과 추가] 로 잘라서 나온 품목을 넣으세요." min-width="min-w-[860px]">
+                    <template #head-size>절단 치수 <SymbolCopy /></template>
+                    <tr v-for="(o, i) in form.outputs" :key="o._key">
+                        <td class="px-2 py-2.5 text-center text-gray-400">{{ i + 1 }}</td>
+                        <td class="px-1.5 py-1">
+                            <ItemPicker v-model="o.item_idx" :remote="MATERIAL_ONLY" :can-create="canCreateItem" placeholder="절단해서 나온 품목" @select="row => onPicked(o, row)" />
+                            <FieldError :error="lineErr(i, 'item_idx')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <div class="flex items-center gap-1">
+                                <BaseInput v-model="o.qty" type="number" min="0" class="w-full text-right" />
+                                <span class="shrink-0 text-gray-400">{{ o.spec_unit }}</span>
+                            </div>
+                            <FieldError :error="lineErr(i, 'qty')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="o.cut_spec" class="w-full" maxlength="100" />
+                            <FieldError :error="lineErr(i, 'cut_spec')" />
+                        </td>
+                        <td class="px-1.5 py-1"><BaseInput v-model="o.remark" class="w-full" maxlength="200" /></td>
+                        <td class="px-1 py-2 text-center"><button type="button" class="px-1.5 py-0.5 text-gray-400 hover:text-red-500" title="빼기" @click="form.outputs.splice(i, 1)">✕</button></td>
+                    </tr>
+                </LineTable>
                 <p class="mt-1 text-xs text-gray-400">절단 치수는 기록 · 표시용입니다 ( 재고 계산에는 쓰지 않습니다 ). {{ canCreateItem ? '품목관리에 없는 품목은 [+ 새 자재 등록] 으로 바로 만드세요. 남은 토막도 결과 줄로 넣습니다.' : '남은 토막도 결과 줄로 넣습니다. 품목관리에 없는 품목은 품목관리 쓰기 권한이 있어야 등록할 수 있습니다.' }}</p>
             </section>
 
@@ -129,6 +120,7 @@ import QuickMaterialForm from '@core/Components/Config/QuickMaterialForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const modalStore = useModalStore();
 
@@ -138,6 +130,16 @@ const props = defineProps({
     onSaved: { type: Function, default: null },   // ( { txn_no, stock_txn_idx, lot_idxs }, 경고 )
 });
 const emit = defineEmits(['close']);
+
+// 절단 결과 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const outputColumns = [
+    { key: 'no',   label: '#',         width: 'w-10' },
+    { key: 'item', label: '품목',      align: 'left', required: true },
+    { key: 'qty',  label: '수량',      width: 'w-28', align: 'right', required: true },
+    { key: 'size', label: '절단 치수', width: 'w-52', align: 'left', title: '표기용 — 계산에는 쓰지 않습니다' },
+    { key: 'memo', label: '메모',      width: 'w-48', align: 'left' },
+    { key: 'del',  label: '',          width: 'w-10' },
+];
 
 const loading  = ref(true);
 const saving   = ref(false);

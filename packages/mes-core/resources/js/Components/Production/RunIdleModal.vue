@@ -16,54 +16,37 @@
             <div class="flex-1"></div>
             <BaseButton v-if="canWrite && !editing" size="sm" variant="primary" @click="startAdd">+ 추가</BaseButton>
         </div>
-        <div class="border rounded overflow-auto max-h-[45vh]">
-            <table class="w-full table-fixed text-xs">
-                <colgroup><col class="w-60" /><col class="w-60" /><col class="w-20" /><col class="w-32" /><col /><col class="w-32" /><col class="w-32" /></colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0 z-[1]">
-                    <tr>
-                        <th class="px-2 py-1.5 text-left">유휴 시작 *</th>
-                        <th class="px-2 py-1.5 text-left">유휴 끝 *</th>
-                        <th class="px-2 py-1.5 text-right">시간</th>
-                        <th class="px-2 py-1.5 text-left">사유 *</th>
-                        <th class="px-2 py-1.5 text-left">비고</th>
-                        <th class="px-2 py-1.5">입력자</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!listRows.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">{{ loading ? '불러오는 중…' : '유휴가 없습니다.' }}</td></tr>
-                    <tr v-for="i in listRows" :key="i.idle_idx ?? 'new'" class="border-t" :class="isEditRow(i) ? 'bg-blue-50/40 align-top' : ''">
-                        <!-- 입력 줄 ( [+ 추가] = 맨 위 새 줄 · [수정] = 그 줄 자리 ) -->
-                        <template v-if="isEditRow(i)">
-                            <td class="px-1.5 py-1"><BaseDatePicker v-model="row.idle_from" mode="datetime" class="w-full" /></td>
-                            <td class="px-1.5 py-1"><BaseDatePicker v-model="row.idle_to" mode="datetime" class="w-full" /></td>
-                            <td class="px-2 py-1 text-right tabular-nums text-gray-500 leading-[30px]">{{ rowMin > 0 ? minText(rowMin) : '' }}</td>
-                            <td class="px-1.5 py-1"><BaseSelect v-model="row.reason_code" :options="reasonOptions" class="w-full" /></td>
-                            <td class="px-1.5 py-1"><BaseInput v-model="row.remark" class="w-full" maxlength="200" @keyup.enter="save" /></td>
-                            <td class="px-1.5 py-1"><UserSelect v-model="row.entered_by" :users="users" placeholder="입력자" class="w-full" /></td>
-                            <td class="px-1.5 py-1 text-right whitespace-nowrap">
-                                <BaseButton size="sm" variant="primary" :disabled="saving" @click="save">저장</BaseButton>
-                                <BaseButton size="sm" variant="secondary" class="ml-1" :disabled="saving" @click="cancelEdit">취소</BaseButton>
-                            </td>
+        <LineTable :columns="columns" :empty="!listRows.length" :empty-text="loading ? '불러오는 중…' : '유휴가 없습니다.'" class="max-h-[45vh]">
+            <tr v-for="i in listRows" :key="i.idle_idx ?? 'new'" :class="isEditRow(i) ? 'bg-blue-50/40' : 'align-middle'">
+                <!-- 입력 줄 ( [+ 추가] = 맨 위 새 줄 · [수정] = 그 줄 자리 ) -->
+                <template v-if="isEditRow(i)">
+                    <td class="px-1.5 py-1"><BaseDatePicker v-model="row.idle_from" mode="datetime" class="w-full" /></td>
+                    <td class="px-1.5 py-1"><BaseDatePicker v-model="row.idle_to" mode="datetime" class="w-full" /></td>
+                    <td class="px-2 py-1 text-right tabular-nums text-gray-500 leading-[30px]">{{ rowMin > 0 ? minText(rowMin) : '' }}</td>
+                    <td class="px-1.5 py-1"><BaseSelect v-model="row.reason_code" :options="reasonOptions" class="w-full" /></td>
+                    <td class="px-1.5 py-1"><BaseInput v-model="row.remark" class="w-full" maxlength="200" @keyup.enter="save" /></td>
+                    <td class="px-1.5 py-1"><UserSelect v-model="row.entered_by" :users="users" placeholder="입력자" class="w-full" /></td>
+                    <td class="px-1.5 py-1 text-right whitespace-nowrap">
+                        <BaseButton size="sm" variant="primary" :disabled="saving" @click="save">저장</BaseButton>
+                        <BaseButton size="sm" variant="secondary" class="ml-1" :disabled="saving" @click="cancelEdit">취소</BaseButton>
+                    </td>
+                </template>
+                <template v-else>
+                    <td class="px-2 py-1.5 tabular-nums">{{ i.idle_from }}</td>
+                    <td class="px-2 py-1.5 tabular-nums">{{ i.idle_to }}</td>
+                    <td class="px-2 py-1.5 text-right tabular-nums text-amber-700">{{ minText(i.minutes) }}</td>
+                    <td class="px-2 py-1.5">{{ i.reason }}</td>
+                    <td class="px-2 py-1.5 truncate text-gray-600" :title="i.remark">{{ i.remark }}</td>
+                    <td class="px-2 py-1.5 text-center text-gray-400 truncate">{{ i.created_by }}</td>
+                    <td class="px-1 text-right whitespace-nowrap">
+                        <template v-if="canWrite && !editing">
+                            <button type="button" class="px-1.5 text-gray-500 hover:text-blue-600" title="이 유휴 고치기" @click="startEdit(i)">수정</button>
+                            <button type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="이 유휴 지우기" @click="remove(i)">✕</button>
                         </template>
-                        <template v-else>
-                            <td class="px-2 py-1.5 tabular-nums">{{ i.idle_from }}</td>
-                            <td class="px-2 py-1.5 tabular-nums">{{ i.idle_to }}</td>
-                            <td class="px-2 py-1.5 text-right tabular-nums text-amber-700">{{ minText(i.minutes) }}</td>
-                            <td class="px-2 py-1.5">{{ i.reason }}</td>
-                            <td class="px-2 py-1.5 truncate text-gray-600" :title="i.remark">{{ i.remark }}</td>
-                            <td class="px-2 py-1.5 text-center text-gray-400 truncate">{{ i.created_by }}</td>
-                            <td class="px-1 text-right whitespace-nowrap">
-                                <template v-if="canWrite && !editing">
-                                    <button type="button" class="px-1.5 text-gray-500 hover:text-blue-600" title="이 유휴 고치기" @click="startEdit(i)">수정</button>
-                                    <button type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="이 유휴 지우기" @click="remove(i)">✕</button>
-                                </template>
-                            </td>
-                        </template>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                    </td>
+                </template>
+            </tr>
+        </LineTable>
 
         <ModalFooter>
             <BaseButton variant="secondary" size="sm" @click="$emit('close')">닫기</BaseButton>
@@ -80,6 +63,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import UserSelect from '@core/Components/Common/UserSelect.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { showAlert } from '@core/Utils/message';
 import { toastErrors } from '@core/Composables/useFormErrors';
 
@@ -91,6 +75,17 @@ const props = defineProps({
     me:       { type: [Number, String], default: null },   // 로그인 계정 idx — 입력자 기본값
     onChange: { type: Function, default: null },
 });
+
+// 유휴 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const columns = [
+    { key: 'from',    label: '유휴 시작', width: 'w-60', align: 'left', required: true },
+    { key: 'to',      label: '유휴 끝',   width: 'w-60', align: 'left', required: true },
+    { key: 'minutes', label: '시간',      width: 'w-20', align: 'right' },
+    { key: 'reason',  label: '사유',      width: 'w-32', align: 'left', required: true },
+    { key: 'remark',  label: '비고',      align: 'left' },
+    { key: 'by',      label: '입력자',    width: 'w-32' },
+    { key: 'act',     label: '',          width: 'w-32' },
+];
 defineEmits(['close']);
 
 const parse = (s) => s ? new Date(String(s).replace(' ', 'T')) : null;

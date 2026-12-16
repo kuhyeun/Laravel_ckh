@@ -27,6 +27,8 @@
         <!-- 기본 -->
         <div v-show="tab === 'basic'" class="pt-4 space-y-4">
             <div class="grid grid-cols-4 gap-x-4 gap-y-3">
+                <!-- 품목 순번 · 사용처 · LOT · 상태는 수정 창에서만 ( 12-16 ) — 등록할 때 사용처는 기본값 「수동」( blankLine ) · 수주 연결이 있으면 저장할 때 「수주」 -->
+                <template v-if="isEdit">
                 <div>
                     <label class="lbl">품목 순번</label>
                     <p class="h-[30px] flex items-center text-gray-700">{{ line.wo_no || '저장할 때 매깁니다' }}</p>
@@ -48,6 +50,7 @@
                     <label class="lbl">상태</label>
                     <p class="h-[30px] flex items-center font-semibold" :style="{ color: woStatusColor(line.status) }">{{ woStatusLabel(line.status) }}</p>
                 </div>
+                </template>
 
                 <div class="col-span-2">
                     <label class="lbl">품목 <span class="text-red-500">*</span></label>
@@ -105,32 +108,21 @@
                     <div class="flex-1"></div>
                     <BaseButton v-if="structEditable && !line.rework" size="sm" variant="secondary" :disabled="!line.item_idx" @click="openOrderLines">+ 수주 품목</BaseButton>
                 </div>
-                <div class="border rounded overflow-x-auto">
-                    <table class="w-full min-w-[832px] table-fixed text-xs">
-                        <colgroup>
-                            <col class="w-36"><col><col class="w-28"><col class="w-20"><col class="w-28"><col class="w-60"><col class="w-8">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr><th class="px-2 py-1.5 text-left">수주</th><th class="px-2 py-1.5 text-left">고객사</th><th class="px-2 py-1.5">납품일</th><th class="px-2 py-1.5 text-right">남은 지시</th><th class="px-2 py-1.5 text-right">담을 수량</th><th class="px-2 py-1.5 text-left">추가</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!line.sources.length"><td colspan="7" class="px-2 py-3 text-center text-gray-400">수주 연결 없음 ( 재고 · 수동 지시 )</td></tr>
-                            <tr v-for="(s, i) in line.sources" :key="s.sales_order_line_idx" class="border-t">
-                                <td class="px-2 py-1">{{ s.order_no }} #{{ s.line_no }}</td>
-                                <td class="px-2 py-1 truncate" :title="s.partner_name">{{ s.partner_name }}</td>
-                                <td class="px-2 py-1 text-center">{{ s.due_date }}</td>
-                                <td class="px-2 py-1 text-right">{{ line.rework ? '재생산' : fmt(s.remaining) }}</td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!structEditable" />
-                                    <p v-if="errors[`sources.${i}.qty`]" class="err">{{ errors[`sources.${i}.qty`][0] }}</p>
-                                    <p v-else-if="!line.rework && num(s.qty) > num(s.remaining)" class="text-[11px] text-amber-600">남은 지시 수량 초과</p>
-                                </td>
-                                <td class="px-2 py-1 text-gray-500 truncate" :title="s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : ''">{{ s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : '저장 전' }}</td>
-                                <td class="px-1 text-center"><button v-if="structEditable && !line.rework" type="button" class="text-gray-400 hover:text-red-500" @click="line.sources.splice(i, 1)">✕</button></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="sourceColumns" :empty="!line.sources.length" empty-text="수주 연결 없음 ( 재고 · 수동 지시 )" min-width="min-w-[832px]">
+                    <tr v-for="(s, i) in line.sources" :key="s.sales_order_line_idx" class="align-middle">
+                        <td class="px-2 py-1">{{ s.order_no }} #{{ s.line_no }}</td>
+                        <td class="px-2 py-1 truncate" :title="s.partner_name">{{ s.partner_name }}</td>
+                        <td class="px-2 py-1 text-center">{{ s.due_date }}</td>
+                        <td class="px-2 py-1 text-right">{{ line.rework ? '재생산' : fmt(s.remaining) }}</td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!structEditable" />
+                            <p v-if="errors[`sources.${i}.qty`]" class="err">{{ errors[`sources.${i}.qty`][0] }}</p>
+                            <p v-else-if="!line.rework && num(s.qty) > num(s.remaining)" class="text-[11px] text-amber-600">남은 지시 수량 초과</p>
+                        </td>
+                        <td class="px-2 py-1 text-gray-500 truncate" :title="s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : ''">{{ s.added_at ? `${s.added_by ?? ''} · ${s.added_at}` : '저장 전' }}</td>
+                        <td class="px-1 text-center"><button v-if="structEditable && !line.rework" type="button" class="text-gray-400 hover:text-red-500" @click="line.sources.splice(i, 1)">✕</button></td>
+                    </tr>
+                </LineTable>
                 <p v-if="line.sources.length && Math.abs(sourceSum - num(line.target_qty)) > 0.000001" class="text-xs text-amber-600 mt-1">수주 연결 합( {{ fmt(sourceSum) }} )이 지시 수량과 다릅니다.</p>
             </section>
         </div>
@@ -138,68 +130,51 @@
         <!-- 공정 -->
         <div v-show="tab === 'ops'" class="pt-4">
             <p v-if="errors.ops" class="err mb-1">{{ errors.ops[0] }}</p>
-            <div class="border rounded overflow-x-auto">
-                <table class="w-full min-w-[872px] table-fixed text-xs">
-                    <colgroup>
-                        <col class="w-6"><col class="w-12"><col><col class="w-14">
-                        <col class="w-[20rem]"><col class="w-60">
-                        <col class="w-28"><col class="w-8">
-                    </colgroup>
-                    <thead class="bg-gray-50 text-gray-500">
-                        <tr>
-                            <th></th><th class="px-2 py-1.5">OP</th><th class="px-2 py-1.5 text-left">공정</th><th class="px-2 py-1.5">구분</th>
-                            <th class="px-2 py-1.5 text-left">설비 · 작업자 <span class="font-normal text-gray-400">( 설비마다 그 설비의 작업자 )</span></th><th class="px-2 py-1.5">기간 <span class="font-normal text-gray-400">( 시작 ~ 기한 )</span></th>
-                            <th class="px-2 py-1.5">초 · 중 · 종</th><th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-if="!line.ops.length"><td colspan="9" class="px-2 py-4 text-center text-gray-400">품목을 고르면 라우팅의 공정이 채워집니다. [+ 공정]으로 더할 수 있습니다.</td></tr>
-                        <tr v-for="(o, i) in line.ops" :key="o._key" class="border-t"
-                            :class="dragIndex === i ? 'opacity-40' : ''"
-                            :draggable="opEditable(o)" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
-                            <td class="px-1 text-center text-gray-300" :class="opEditable(o) ? 'cursor-move' : ''">
-                                <LockClosedIcon v-if="isLocked(o)" class="w-3.5 h-3.5 mx-auto text-gray-400" title="시작된 공정 — 빼거나 순서를 바꿀 수 없습니다" />
-                                <template v-else>≡</template>
-                            </td>
-                            <td class="px-2 py-1 text-center text-gray-500">{{ seqLabels[i] }}</td>
-                            <td class="px-2 py-1">{{ procOf(o)?.process_name }} <span class="text-gray-400 whitespace-nowrap">{{ procOf(o)?.process_code }}</span>
-                                <span v-if="!o.routing_line_idx" class="ml-1 text-[10px] text-blue-600">추가</span>
-                                <p v-if="errors[`ops.${i}.process_idx`]" class="err">{{ errors[`ops.${i}.process_idx`][0] }}</p>
-                            </td>
-                            <td class="px-2 py-1 text-center text-gray-500">{{ processKindLabel(procOf(o)) }}</td>
-                            <!-- 「설비 - 작업자」 묶음 ( 11-25 · MES_1125 #5 ) — 설비마다 한 줄 · 그 설비의 작업자 여러 명 · 첫 줄 = 대표( 실적 등록 기본 설비 )
-                                 설비 후보가 없는 공정은 작업자만 한 줄 · 생산계획표에는 설비 칸마다 그 설비의 작업자만 -->
-                            <td class="px-1.5 py-1">
-                                <div v-for="(c, ci) in o.crews" :key="c._k" class="flex items-center gap-1" :class="ci ? 'mt-1' : ''">
-                                    <template v-if="procOf(o)?.equipments?.length">
-                                        <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-28 shrink-0" :disabled="!opEditable(o)" />
-                                        <span class="text-gray-300 shrink-0">-</span>
-                                    </template>
-                                    <MultiSelect v-model="c.worker_idxs" :options="workerOptions" :first-tag="ci === 0 ? '대표' : ''" placeholder="작업자" empty-text="고를 수 있는 작업자가 없습니다." class="flex-1 min-w-0" :disabled="!runEditable" />
-                                    <span v-if="ci === 0 && o.crews.length > 1" class="shrink-0 text-[10px] px-1 rounded bg-blue-50 text-blue-700" title="실적 등록의 기본 설비 · 작업자">대표</span>
-                                    <button v-if="opEditable(o) && o.crews.length > 1" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 설비 빼기" @click="o.crews.splice(ci, 1)">✕</button>
-                                </div>
-                                <button v-if="opEditable(o) && procOf(o)?.equipments?.length > o.crews.length" type="button" class="mt-1 text-[11px] text-blue-600 hover:underline" @click="o.crews.push(blankCrew())">+ 설비 추가</button>
-                                <p v-if="errors[`ops.${i}.equipment_idx`]" class="err">{{ errors[`ops.${i}.equipment_idx`][0] }}</p>
-                                <p v-for="k in crewErrorKeys(i)" :key="k" class="err">{{ errors[k][0] }}</p>
-                            </td>
-                            <!-- 공정 기간 ( 11-27 ) : 달력에서 시작 · 끝을 한 번에 ( 하루면 같은 날 두 번 또는 한 번 ) -->
-                            <td class="px-1.5 py-1">
-                                <BaseDatePicker :model-value="[o.start_date, o.due_date]" range clearable size="md" class="w-full" :disabled="!runEditable"
-                                    @update:model-value="([a, b]) => { o.start_date = a; o.due_date = b; }" />
-                                <p v-if="errors[`ops.${i}.due_date`]" class="err">{{ errors[`ops.${i}.due_date`][0] }}</p>
-                            </td>
-                            <td class="px-2 py-1 text-center">
-                                <template v-if="isIfl(procOf(o))">
-                                    <input v-for="k in IFL_KEYS" :key="k.key" type="checkbox" class="accent-blue-600 w-4 h-4 mx-1.5 align-middle cursor-pointer" true-value="Y" false-value="N" v-model="o[k.key]" :disabled="!opEditable(o)" :title="`${k.label} 검사 — 판정은 품질관리 > 공정검사에서`" />
-                                    <p v-if="errors[`ops.${i}.insp_first`]" class="err">{{ errors[`ops.${i}.insp_first`][0] }}</p>
-                                </template>
-                            </td>
-                            <td class="px-1 text-center"><button v-if="opEditable(o)" type="button" class="text-gray-400 hover:text-red-500" @click="line.ops.splice(i, 1)">✕</button></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <LineTable :columns="opColumns" :empty="!line.ops.length" empty-text="품목을 고르면 라우팅의 공정이 채워집니다. [+ 공정]으로 더할 수 있습니다." min-width="min-w-[872px]">
+                <tr v-for="(o, i) in line.ops" :key="o._key" class="align-middle"
+                    :class="dragIndex === i ? 'opacity-40' : ''"
+                    :draggable="opEditable(o)" @dragstart="dragIndex = i" @dragover.prevent @drop="dropOn(i)" @dragend="dragIndex = null">
+                    <td class="px-1 text-center text-gray-300" :class="opEditable(o) ? 'cursor-move' : ''">
+                        <LockClosedIcon v-if="isLocked(o)" class="w-3.5 h-3.5 mx-auto text-gray-400" title="시작된 공정 — 빼거나 순서를 바꿀 수 없습니다" />
+                        <template v-else>≡</template>
+                    </td>
+                    <td class="px-2 py-1 text-center text-gray-500">{{ seqLabels[i] }}</td>
+                    <td class="px-2 py-1">{{ procOf(o)?.process_name }} <span class="text-gray-400 whitespace-nowrap">{{ procOf(o)?.process_code }}</span>
+                        <span v-if="!o.routing_line_idx" class="ml-1 text-[10px] text-blue-600">추가</span>
+                        <p v-if="errors[`ops.${i}.process_idx`]" class="err">{{ errors[`ops.${i}.process_idx`][0] }}</p>
+                    </td>
+                    <td class="px-2 py-1 text-center text-gray-500">{{ processKindLabel(procOf(o)) }}</td>
+                    <!-- 「설비 - 작업자」 묶음 ( 11-25 · MES_1125 #5 ) — 설비마다 한 줄 · 그 설비의 작업자 여러 명 · 첫 줄 = 대표( 실적 등록 기본 설비 )
+                         설비 후보가 없는 공정은 작업자만 한 줄 · 생산계획표에는 설비 칸마다 그 설비의 작업자만 -->
+                    <td class="px-1.5 py-1">
+                        <div v-for="(c, ci) in o.crews" :key="c._k" class="flex items-center gap-1" :class="ci ? 'mt-1' : ''">
+                            <template v-if="procOf(o)?.equipments?.length">
+                                <BaseSelect v-model="c.equipment_idx" :options="crewEquipOptions(o, c)" size="md" class="w-28 shrink-0" :disabled="!opEditable(o)" />
+                                <span class="text-gray-300 shrink-0">-</span>
+                            </template>
+                            <MultiSelect v-model="c.worker_idxs" :options="workerOptions" :first-tag="ci === 0 ? '대표' : ''" placeholder="작업자" empty-text="고를 수 있는 작업자가 없습니다." class="flex-1 min-w-0" :disabled="!runEditable" />
+                            <span v-if="ci === 0 && o.crews.length > 1" class="shrink-0 text-[10px] px-1 rounded bg-blue-50 text-blue-700" title="실적 등록의 기본 설비 · 작업자">대표</span>
+                            <button v-if="opEditable(o) && o.crews.length > 1" type="button" class="shrink-0 px-1 text-gray-400 hover:text-red-500" title="이 설비 빼기" @click="o.crews.splice(ci, 1)">✕</button>
+                        </div>
+                        <button v-if="opEditable(o) && procOf(o)?.equipments?.length > o.crews.length" type="button" class="mt-1 text-[11px] text-blue-600 hover:underline" @click="o.crews.push(blankCrew())">+ 설비 추가</button>
+                        <p v-if="errors[`ops.${i}.equipment_idx`]" class="err">{{ errors[`ops.${i}.equipment_idx`][0] }}</p>
+                        <p v-for="k in crewErrorKeys(i)" :key="k" class="err">{{ errors[k][0] }}</p>
+                    </td>
+                    <!-- 공정 기간 ( 11-27 ) : 달력에서 시작 · 끝을 한 번에 ( 하루면 같은 날 두 번 또는 한 번 ) -->
+                    <td class="px-1.5 py-1">
+                        <BaseDatePicker :model-value="[o.start_date, o.due_date]" range clearable size="md" class="w-full" :disabled="!runEditable"
+                            @update:model-value="([a, b]) => { o.start_date = a; o.due_date = b; }" />
+                        <p v-if="errors[`ops.${i}.due_date`]" class="err">{{ errors[`ops.${i}.due_date`][0] }}</p>
+                    </td>
+                    <td class="px-2 py-1 text-center">
+                        <template v-if="isIfl(procOf(o))">
+                            <input v-for="k in IFL_KEYS" :key="k.key" type="checkbox" class="accent-blue-600 w-4 h-4 mx-1.5 align-middle cursor-pointer" true-value="Y" false-value="N" v-model="o[k.key]" :disabled="!opEditable(o)" :title="`${k.label} 검사 — 판정은 품질관리 > 공정검사에서`" />
+                            <p v-if="errors[`ops.${i}.insp_first`]" class="err">{{ errors[`ops.${i}.insp_first`][0] }}</p>
+                        </template>
+                    </td>
+                    <td class="px-1 text-center"><button v-if="opEditable(o)" type="button" class="text-gray-400 hover:text-red-500" @click="line.ops.splice(i, 1)">✕</button></td>
+                </tr>
+            </LineTable>
             <div v-if="opsEditable" class="flex items-center gap-2 mt-2">
                 <!-- 11-25 : 찾기 · 큰 창이 되는 공정 고르기 -->
                 <ProcessPicker v-model="addProcessIdx" :processes="ctx.processes" class="w-64" placeholder="더할 공정" />
@@ -287,6 +262,7 @@ const IFL_KEYS = [{ key: 'insp_first', label: '초물' }, { key: 'insp_middle', 
 import { blankOp, blankCrew, toOps, applyItemDefaults, applyOrderRouting } from '@core/Components/Production/workOrderLine';
 import ItemPicker from '@core/Components/Common/ItemPicker.vue';
 import ProcessPicker from '@core/Components/Common/ProcessPicker.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { withSpec, fmtNum } from '@core/Utils/format';
 import { needOf } from '@core/Utils/materialNeed';
 
@@ -294,8 +270,32 @@ const props = defineProps({
     line:     { type: Object,  required: true },   // 부모의 줄 객체 ( workOrderLine.blankLine )
     ctx:      { type: Object,  required: true },   // 선택지 { items, routings, processes, workers, lot, issueUrl }
     canWrite: { type: Boolean, default: false },
+    isEdit:   { type: Boolean, default: false },   // 저장된 지시서를 연 창 ( 등록 창이면 false )
     errors:   { type: Object,  default: () => ({}) },   // 이 줄의 오류 ( lines.{n}. 을 뗀 키 )
 });
+
+// 공정 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const opColumns = [
+    { key: 'grip',   label: '',              width: 'w-6' },
+    { key: 'op',     label: 'OP',            width: 'w-12' },
+    { key: 'proc',   label: '공정',          align: 'left' },
+    { key: 'kind',   label: '구분',          width: 'w-14' },
+    { key: 'crew',   label: '설비 · 작업자', width: 'w-[20rem]', align: 'left', note: '( 설비마다 그 설비의 작업자 )' },
+    { key: 'period', label: '기간',          width: 'w-64', note: '( 시작 ~ 기한 )' },
+    { key: 'insp',   label: '초 · 중 · 종',  width: 'w-28' },
+    { key: 'del',    label: '',              width: 'w-8' },
+];
+
+// 수주 연결 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const sourceColumns = [
+    { key: 'order',   label: '수주',      width: 'w-36', align: 'left' },
+    { key: 'partner', label: '고객사',    align: 'left' },
+    { key: 'due',     label: '납품일',    width: 'w-28' },
+    { key: 'remain',  label: '남은 지시', width: 'w-20', align: 'right' },
+    { key: 'qty',     label: '담을 수량', width: 'w-28', align: 'right' },
+    { key: 'added',   label: '추가',      width: 'w-60', align: 'left' },
+    { key: 'del',     label: '',          width: 'w-8' },
+];
 defineEmits(['issue']);
 
 // 회당 상승 수량 : 스캔 · 라우트시트를 만들 때까지 숨김 ( 값은 품목 포장 수량 기본값으로 저장 )
@@ -458,6 +458,6 @@ const tabHasError = (key) => Object.keys(props.errors).some(k => TAB_OF(k) === k
 </script>
 
 <style scoped>
-.lbl { display: block; color: theme('colors.gray.500'); font-weight: 500; margin-bottom: 0.25rem; }
+.lbl { display: block; font-size: 13px; font-weight: 500; margin-bottom: 0.25rem; }
 .err { font-size: 11px; color: theme('colors.red.500'); margin-top: 0.125rem; }
 </style>

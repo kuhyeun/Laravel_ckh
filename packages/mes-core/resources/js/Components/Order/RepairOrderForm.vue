@@ -69,73 +69,49 @@
                 </div>
                 <FieldError :error="errors.lines" :mark="false" />
 
-                <div class="border rounded overflow-x-auto">
-                    <table class="w-full min-w-[1300px] table-fixed text-xs">
-                        <colgroup>
-                            <col class="w-10"><col><col class="w-52"><col class="w-24"><col class="w-36"><col class="w-40"><col class="w-24">
-                            <col v-if="isEdit" class="w-32"><col v-if="!readonly" class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th class="px-2 py-1.5">#</th>
-                                <th class="px-2 py-1.5 text-left">품목</th>
-                                <th class="px-2 py-1.5 text-right" title="이 줄에 연결된 현물 수량 / 수정 수량 — [연결]( 저장된 줄 ) 또는 현물 입고 탭 [연결]로 붙인다">현물 연결</th>
-                                <th class="px-2 py-1.5 text-right">수정 수량 *</th>
-                                <!-- <th class="px-2 py-1.5 text-right">단가</th>
-                                <th class="px-2 py-1.5 text-right">금액</th> -->
-                                <th class="px-2 py-1.5">납품일 *</th>
-                                <th class="px-2 py-1.5 text-left">사유</th>
-                                <th class="px-2 py-1.5">공정 *</th>
-                                <th v-if="isEdit" class="px-2 py-1.5">작업지시</th>
-                                <th v-if="!readonly"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.lines.length"><td :colspan="9 + (isEdit ? 1 : 0) + (readonly ? 0 : 1)" class="px-2 py-4 text-center text-gray-400">[+ 품목] 으로 다시 만들 품목을 넣으세요.</td></tr>
-                            <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                                <td class="px-2 py-1 leading-[30px] text-center text-gray-400">{{ i + 1 }}</td>
-                                <td class="px-2 py-1 leading-[30px] truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</td>
-                                <td class="px-2 py-1 leading-[30px] text-right truncate" :title="linkTip(l)">
-                                    <span :style="{ color: linkColor(l) }" class="font-semibold">{{ linkLabel(l) }}</span>
-                                    <span class="ml-1 text-gray-500">{{ fmtNum(l.linked_qty) }} / {{ fmtNum(l.qty) }}</span>
-                                    <button v-if="l.sales_order_line_idx" type="button" class="ml-1.5 text-blue-700 hover:underline" title="이 줄에 현물 입고를 연결 · 해제" @click="openLink(l, i)">{{ canLink(l) ? '연결' : '보기' }}</button>
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'qty')" />
-                                </td>
-                                <!-- <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'unit_price')" />
-                                </td>
-                                <td class="px-2 py-1 leading-[30px] text-right text-gray-700">{{ fmtNum(amountOf(l)) }}</td> -->
-                                <td class="px-1.5 py-1">
-                                    <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'due_date')" />
-                                </td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
-                                    <FieldError :error="lineError(i, 'remark')" />
-                                </td>
-                                <td class="px-1.5 py-1 leading-[30px] text-center">
-                                    <button type="button" class="text-blue-700 hover:underline" @click="openRouting(l, i)">공정 {{ l.routing_lines.length }}</button>
-                                    <span v-if="l.directed_qty > 0" class="ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500" title="작업지시가 생성되어 공정을 바꿀 수 없습니다">잠김</span>
-                                    <FieldError :error="routingError(i)" />
-                                </td>
-                                <td v-if="isEdit" class="px-1.5 py-1 leading-[30px] text-center">
-                                    <button v-for="w in l.work_orders" :key="w.work_order_idx" type="button" class="block w-full truncate text-blue-700 hover:underline"
-                                        :title="`${w.wo_no} · ${woStatusLabel(w.status)} · 담은 수량 ${fmtNum(w.qty)} — 눌러서 열기`" @click="openDirected(w)">{{ w.wo_no }}</button>
-                                    <button v-if="canDirect(l)" type="button" class="text-blue-700 hover:underline whitespace-nowrap" @click="openWorkOrder(l, i)">{{ l.work_orders.length ? '+ 지시' : '작업지시' }}</button>
-                                    <span v-else-if="!l.work_orders.length" class="text-gray-300">—</span>
-                                </td>
-                                <td v-if="!readonly" class="px-1 py-1 leading-[30px] text-center">
-                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400"
-                                        :disabled="l.locked || num(l.linked_qty) > 0" :title="l.locked ? '작업지시 · 출하 기록이 있어 지울 수 없습니다' : num(l.linked_qty) > 0 ? '현물이 연결되어 있어 지울 수 없습니다 ( [연결]에서 해제 )' : '품목 삭제'" @click="removeLine(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="[+ 품목] 으로 다시 만들 품목을 넣으세요." min-width="min-w-[1300px]">
+                    <tr v-for="(l, i) in form.lines" :key="l._key">
+                        <td class="px-2 py-1 leading-[30px] text-center text-gray-400">{{ i + 1 }}</td>
+                        <td class="px-2 py-1 leading-[30px] truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</td>
+                        <td class="px-2 py-1 leading-[30px] text-right truncate" :title="linkTip(l)">
+                            <span :style="{ color: linkColor(l) }" class="font-semibold">{{ linkLabel(l) }}</span>
+                            <span class="ml-1 text-gray-500">{{ fmtNum(l.linked_qty) }} / {{ fmtNum(l.qty) }}</span>
+                            <button v-if="l.sales_order_line_idx" type="button" class="ml-1.5 text-blue-700 hover:underline" title="이 줄에 현물 입고를 연결 · 해제" @click="openLink(l, i)">{{ canLink(l) ? '연결' : '보기' }}</button>
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'qty')" />
+                        </td>
+                        <!-- <td class="px-1.5 py-1">
+                            <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'unit_price')" />
+                        </td>
+                        <td class="px-2 py-1 leading-[30px] text-right text-gray-700">{{ fmtNum(amountOf(l)) }}</td> -->
+                        <td class="px-1.5 py-1">
+                            <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'due_date')" />
+                        </td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="l.remark" size="md" class="w-full" maxlength="200" :disabled="readonly" />
+                            <FieldError :error="lineError(i, 'remark')" />
+                        </td>
+                        <td class="px-1.5 py-1 leading-[30px] text-center">
+                            <button type="button" class="text-blue-700 hover:underline" @click="openRouting(l, i)">공정 {{ l.routing_lines.length }}</button>
+                            <span v-if="l.directed_qty > 0" class="ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500" title="작업지시가 생성되어 공정을 바꿀 수 없습니다">잠김</span>
+                            <FieldError :error="routingError(i)" />
+                        </td>
+                        <td v-if="isEdit" class="px-1.5 py-1 leading-[30px] text-center">
+                            <button v-for="w in l.work_orders" :key="w.work_order_idx" type="button" class="block w-full truncate text-blue-700 hover:underline"
+                                :title="`${w.wo_no} · ${woStatusLabel(w.status)} · 담은 수량 ${fmtNum(w.qty)} — 눌러서 열기`" @click="openDirected(w)">{{ w.wo_no }}</button>
+                            <button v-if="canDirect(l)" type="button" class="text-blue-700 hover:underline whitespace-nowrap" @click="openWorkOrder(l, i)">{{ l.work_orders.length ? '+ 지시' : '작업지시' }}</button>
+                            <span v-else-if="!l.work_orders.length" class="text-gray-300">—</span>
+                        </td>
+                        <td v-if="!readonly" class="px-1 py-1 leading-[30px] text-center">
+                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400"
+                                :disabled="l.locked || num(l.linked_qty) > 0" :title="l.locked ? '작업지시 · 출하 기록이 있어 지울 수 없습니다' : num(l.linked_qty) > 0 ? '현물이 연결되어 있어 지울 수 없습니다 ( [연결]에서 해제 )' : '품목 삭제'" @click="removeLine(i)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
                 <p class="text-xs text-gray-400 mt-1">자재는 현물품( 품번-RP ) 1:1 로 자동으로 잡힙니다. 현물이 들어오면 줄의 [연결]( 저장된 줄 ) 또는 [현물 입고] 탭에서 연결하세요 — 연결된 현물로만 생산합니다. 다른 자재는 출고관리 「BOM 외 자재」로.</p>
             </section>
         </div>
@@ -179,6 +155,7 @@ import { fmtNum, itemLabel, withSpec } from '@core/Utils/format';
 import { COLORS } from '@core/Utils/colors';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     orderIdx: { type: Number,   default: null },   // 있으면 수정
@@ -186,6 +163,19 @@ const props = defineProps({
     onSaved:  { type: Function, default: null },   // ( 저장된 현물수정, 경고 ) · 작업지시 변경도
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'no',     label: '#',         width: 'w-10' },
+    { key: 'item',   label: '품목',      align: 'left' },
+    { key: 'link',   label: '현물 연결', width: 'w-52', align: 'right', title: '이 줄에 연결된 현물 수량 / 수정 수량 — [연결]( 저장된 줄 ) 또는 현물 입고 탭 [연결]로 붙인다' },
+    { key: 'qty',    label: '수정 수량', width: 'w-24', align: 'right', required: true },
+    { key: 'due',    label: '납품일',    width: 'w-40', required: true },
+    { key: 'reason', label: '사유',      width: 'w-40', align: 'left' },
+    { key: 'ops',    label: '공정',      width: 'w-24', required: true },
+    { key: 'wo',     label: '작업지시',  width: 'w-32', show: isEdit.value },
+    { key: 'del',    label: '',          width: 'w-10', show: !readonly.value },
+]);
 const modalStore = useModalStore();
 
 const isEdit   = computed(() => !!props.orderIdx);

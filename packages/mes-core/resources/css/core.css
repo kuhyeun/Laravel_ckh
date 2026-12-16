@@ -132,6 +132,17 @@ html, body, button, input, select, textarea, .swal2-popup {
     cursor: not-allowed;
   }
 
+  /* 입력 줄 표 ( 12-16 · Common/LineTable 이 쓴다 ) — 줄 사이 선 + 열 구분 세로줄( 목록 그리드처럼 ) · 세로줄은 .line-table-cols — 표마다 LineTable 의 :col-lines="false" 로 뺀다 · 전부 빼려면 아래 border-left 규칙을 지운다 */
+  :where(.line-table > :is(tbody, tfoot) > tr) {   /* :where = 줄에 쓴 align-middle · border-t-0 이 이긴다 */
+    vertical-align: top;
+  }
+  :where(.line-table > :is(tbody, tfoot) > tr + tr) {   /* 첫 줄은 뺀다 — 머리글 아래 · 합계 위 선은 LineTable 의 고정용 그림자가 그린다 ( 겹치면 두 줄 ) */
+    border-top: 1px solid theme('colors.gray.200');
+  }
+  .line-table-cols > :is(thead, tbody, tfoot) > tr > * + * {
+    border-left: 1px solid theme('colors.gray.200');
+  }
+
   /* 공용 인풋 : base-select 와 동일한 톤( 보더·포커스링·색 ). size 로 높이/여백 조절 */
   .base-input {
     width: 100%;

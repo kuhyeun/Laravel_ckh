@@ -21,49 +21,32 @@
             <BaseButton size="sm" variant="secondary" @click="addLine">+ 공구</BaseButton>
         </div>
         <FieldError :error="errors.lines" :mark="false" />
-        <div class="border rounded overflow-auto max-h-[50vh]">
-            <table class="w-full table-fixed text-xs">
-                <colgroup><col class="w-8" /><col /><col class="w-28" /><col class="w-24" /><col class="w-32" /><col class="w-48" /><col class="w-10" /></colgroup>
-                <thead class="bg-gray-50 text-gray-500 sticky top-0 z-[1]">
-                    <tr>
-                        <th class="px-2 py-1.5">#</th>
-                        <th class="px-2 py-1.5 text-left">공구 *</th>
-                        <th class="px-2 py-1.5 text-right">현재고</th>
-                        <th class="px-2 py-1.5 text-right">적정 재고</th>
-                        <th class="px-2 py-1.5 text-right">요청 수량 *</th>
-                        <th class="px-2 py-1.5 text-left">비고</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-if="!form.lines.length"><td colspan="7" class="px-2 py-4 text-center text-gray-400">[+ 공구]로 넣으세요.</td></tr>
-                    <tr v-for="(l, i) in form.lines" :key="l._key" class="border-t align-top">
-                        <td class="px-2 text-center text-gray-400 leading-[30px] py-1">{{ i + 1 }}</td>
-                        <td class="px-1.5 py-1">
-                            <ItemPicker v-model="l.item_idx" :remote="TOOL_REMOTE" placeholder="공구 선택" :exclude="form.lines.filter(x => x !== l && x.item_idx).map(x => x.item_idx)"
-                                :current="l.item_code ? { item_code: l.item_code, item_name: l.item_name, spec: l.spec } : null" @select="row => onPick(l, row)" />
-                            <FieldError :error="lineError(i, 'item_idx')" />
-                            <p v-if="l.pending_qty || l.incoming_qty" class="text-[11px] text-amber-700">
-                                {{ [l.pending_qty ? `요청 중 ${fmtNum(l.pending_qty)}` : '', l.incoming_qty ? `입고 예정 ${fmtNum(l.incoming_qty)}` : ''].filter(Boolean).join(' · ') }}
-                            </p>
-                        </td>
-                        <td class="px-2 text-right leading-[30px] py-1" :class="l.short ? 'text-red-600 font-semibold' : 'text-gray-600'">{{ l.item_idx ? `${fmtNum(l.stock_qty ?? 0)} ${l.spec_unit ?? ''}` : '' }}</td>
-                        <td class="px-2 text-right text-gray-500 leading-[30px] py-1">{{ l.safety_stock ? fmtNum(l.safety_stock) : '' }}</td>
-                        <td class="px-1.5 py-1">
-                            <div class="flex items-center gap-1">
-                                <BaseInput v-model="l.qty" type="number" min="0" class="w-full text-right" />
-                                <span class="shrink-0 text-gray-500">{{ l.spec_unit }}</span>
-                            </div>
-                            <FieldError :error="lineError(i, 'qty')" />
-                        </td>
-                        <td class="px-1.5 py-1"><BaseInput v-model="l.remark" class="w-full" maxlength="200" /></td>
-                        <td class="px-1 text-center leading-[30px] py-1">
-                            <button type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="공구 빼기" @click="form.lines.splice(i, 1); errors = {}">✕</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="[+ 공구]로 넣으세요." class="max-h-[50vh]">
+            <tr v-for="(l, i) in form.lines" :key="l._key">
+                <td class="px-2 text-center text-gray-400 leading-[30px] py-1">{{ i + 1 }}</td>
+                <td class="px-1.5 py-1">
+                    <ItemPicker v-model="l.item_idx" :remote="TOOL_REMOTE" placeholder="공구 선택" :exclude="form.lines.filter(x => x !== l && x.item_idx).map(x => x.item_idx)"
+                        :current="l.item_code ? { item_code: l.item_code, item_name: l.item_name, spec: l.spec } : null" @select="row => onPick(l, row)" />
+                    <FieldError :error="lineError(i, 'item_idx')" />
+                    <p v-if="l.pending_qty || l.incoming_qty" class="text-[11px] text-amber-700">
+                        {{ [l.pending_qty ? `요청 중 ${fmtNum(l.pending_qty)}` : '', l.incoming_qty ? `입고 예정 ${fmtNum(l.incoming_qty)}` : ''].filter(Boolean).join(' · ') }}
+                    </p>
+                </td>
+                <td class="px-2 text-right leading-[30px] py-1" :class="l.short ? 'text-red-600 font-semibold' : 'text-gray-600'">{{ l.item_idx ? `${fmtNum(l.stock_qty ?? 0)} ${l.spec_unit ?? ''}` : '' }}</td>
+                <td class="px-2 text-right text-gray-500 leading-[30px] py-1">{{ l.safety_stock ? fmtNum(l.safety_stock) : '' }}</td>
+                <td class="px-1.5 py-1">
+                    <div class="flex items-center gap-1">
+                        <BaseInput v-model="l.qty" type="number" min="0" class="w-full text-right" />
+                        <span class="shrink-0 text-gray-500">{{ l.spec_unit }}</span>
+                    </div>
+                    <FieldError :error="lineError(i, 'qty')" />
+                </td>
+                <td class="px-1.5 py-1"><BaseInput v-model="l.remark" class="w-full" maxlength="200" /></td>
+                <td class="px-1 text-center leading-[30px] py-1">
+                    <button type="button" class="px-1.5 text-gray-400 hover:text-red-500" title="공구 빼기" @click="form.lines.splice(i, 1); errors = {}">✕</button>
+                </td>
+            </tr>
+        </LineTable>
         <p class="mt-1 text-xs text-gray-400">요청하면 구매관리의 「공구 요청」에 올라가고 구매 담당에게 알림이 갑니다. 발주 전에는 「구매요청 내역」에서 취소할 수 있습니다.</p>
 
         <ModalFooter>
@@ -86,6 +69,7 @@ import { fmtNum } from '@core/Utils/format';
 import { qtyErrors } from '@core/Utils/lineQty';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     tools:   { type: Array,    default: () => [] },   // 목록에서 체크한 공구 ( 목록 행 — 재고 · 적정 재고 · 요청 중 · 입고 예정 )
@@ -93,6 +77,17 @@ const props = defineProps({
     onSaved: { type: Function, default: null },
 });
 const emit = defineEmits(['close']);
+
+// 공구 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = [
+    { key: 'no',     label: '#',         width: 'w-8' },
+    { key: 'item',   label: '공구',      align: 'left', required: true },
+    { key: 'stock',  label: '현재고',    width: 'w-28', align: 'right' },
+    { key: 'safety', label: '적정 재고', width: 'w-24', align: 'right' },
+    { key: 'qty',    label: '요청 수량', width: 'w-32', align: 'right', required: true },
+    { key: 'remark', label: '비고',      width: 'w-48', align: 'left' },
+    { key: 'del',    label: '',          width: 'w-10' },
+];
 
 const TOOL_REMOTE = { types: ['TOOL'] };
 let keySeq = 0;

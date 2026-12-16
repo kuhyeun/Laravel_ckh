@@ -93,111 +93,78 @@
                     <FieldError :error="errors.lines" :mark="false" />
 
                     <!-- 11-24 : 품목이 많으면 표 안에서만 스크롤( 높이 = 화면 − 위아래 영역 · 최소 약 5 줄 · 머리 · 합계 고정 ) — 창 제목 · 탭 · [취소] [등록] 이 밀려나지 않게 -->
-                    <div class="border rounded overflow-auto max-h-[max(14rem,calc(100vh-640px))]">
-                        <!-- 최소 폭 = 고정 칸 872 + 품목 300 ( 수정은 입고 칸 96 더 ) — 넓으면 가로 스크롤 ( 11-12 ) -->
-                        <table class="w-full table-fixed text-xs" :class="isEdit ? 'min-w-[1268px]' : 'min-w-[1172px]'">
-                            <colgroup>
-                                <col class="w-10">
-                                <col>
-                                <col class="w-32">
-                                <col class="w-14">
-                                <col class="w-32">
-                                <col class="w-32">
-                                <col class="w-40">
-                                <col v-if="isEdit" class="w-24">
-                                <col class="w-48">
-                                <col v-if="!readonly" class="w-10">
-                            </colgroup>
-                            <thead class="bg-gray-50 text-gray-500 sticky top-0 z-[1] shadow-[0_1px_0_0_theme('colors.gray.200')]">
-                                <tr>
-                                    <th class="px-2 py-1.5">#</th>
-                                    <th class="px-2 py-1.5 text-left">품목 *</th>
-                                    <th class="px-2 py-1.5 text-right">수량 *</th>
-                                    <th class="px-2 py-1.5">단위</th>
-                                    <th class="px-2 py-1.5 text-right">단가</th>
-                                    <th class="px-2 py-1.5 text-right">금액</th>
-                                    <th class="px-2 py-1.5">입고 예정일 *</th>
-                                    <th v-if="isEdit" class="px-2 py-1.5 text-right">입고</th>
-                                    <th class="px-2 py-1.5 text-left">비고</th>
-                                    <th v-if="!readonly" class="px-2 py-1.5"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-if="!form.lines.length">
-                                    <td :colspan="colCount" class="px-2 py-4 text-center text-gray-400">품목을 추가하세요.</td>
-                                </tr>
-                                <tr v-for="(l, i) in form.lines" :key="l._key" class="align-top">
-                                    <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
-                                    <td class="px-1.5 py-1">
-                                        <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0 || l.requests.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
-                                        <FieldError :error="lineError(i, 'item_idx')" />
-                                        <!-- 출처 수주 줄 ( 수주 자재에서 담은 줄 ) — 하나면 그대로 · 여럿이면 「수주 n건 ▸」 펼침 ( 11-24 ) -->
-                                        <p v-if="l.sources.length === 1" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-blue-700">
-                                            <span class="shrink-0 whitespace-nowrap px-1 rounded bg-blue-50">수주</span>
-                                            <!-- 11-25 : 누르면 그 수주 ( 위에 겹쳐 열림 ) -->
-                                            <button v-if="l.sources[0].sales_order_idx" type="button" class="min-w-0 line-clamp-2 break-words text-left hover:underline" :title="`${l.sources[0].label} — 눌러서 수주 열기`" @click="openSourceOrder(l.sources[0])">{{ l.sources[0].label }}</button>
-                                            <span v-else class="min-w-0 line-clamp-2 break-words" :title="l.sources[0].label">{{ l.sources[0].label }}</span>
-                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="수주 연결 끊기 ( 일반 품목으로 )" @click="unlinkSource(l, 0)">✕</button>
-                                        </p>
-                                        <div v-else-if="l.sources.length > 1" class="mt-0.5 text-[11px] leading-4 text-blue-700">
-                                            <button type="button" class="inline-flex items-center gap-1 hover:underline" @click="l._open = !l._open">
-                                                <span class="px-1 rounded bg-blue-50">수주 {{ l.sources.length }}건</span>
-                                                <span class="text-gray-500">몫 합 {{ fmt(l.sources.reduce((s, x) => s + num(x.qty), 0)) }}</span>
-                                                <span>{{ l._open ? '▾' : '▸' }}</span>
-                                            </button>
-                                            <ul v-if="l._open" class="mt-0.5 space-y-0.5">
-                                                <li v-for="(s, k) in l.sources" :key="s.sales_order_line_idx" class="flex items-start gap-1">
-                                                    <button v-if="s.sales_order_idx" type="button" class="min-w-0 flex-1 truncate text-left hover:underline" :title="`${s.label} — 눌러서 수주 열기`" @click="openSourceOrder(s)">· {{ s.label }}</button>
-                                                    <span v-else class="min-w-0 flex-1 truncate" :title="s.label">· {{ s.label }}</span>
-                                                    <span class="shrink-0 text-gray-500">몫 {{ fmt(s.qty) }}</span>
-                                                    <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="이 수주 연결만 끊기" @click="unlinkSource(l, k)">✕</button>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                        <!-- 출처 구매요청 ( 11-30 ) -->
-                                        <p v-for="(q, k) in l.requests" :key="q.purchase_request_line_idx" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-amber-700">
-                                            <span class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50">요청</span>
-                                            <span class="min-w-0 truncate" :title="q.label">{{ q.label }}</span>
-                                            <span v-if="l.requests.length > 1" class="shrink-0 text-gray-500">몫 {{ fmt(q.qty) }}</span>
-                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="구매요청 연결 끊기 ( 일반 품목으로 )" @click="l.requests.splice(k, 1)">✕</button>
-                                        </p>
-                                        <p v-if="!readonly && mismatch(l)" class="mt-0.5 text-[11px] leading-4 text-red-600 font-semibold">
-                                            구매처가 다릅니다 ( 등록 구매처 : {{ suppliers[l.item_idx].map(p => p.partner_name).join(', ') }} )
-                                        </p>
-                                    </td>
-                                    <td class="px-1.5 py-1">
-                                        <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                        <FieldError :error="lineError(i, 'qty')" />
-                                        <p v-if="l.locked" class="text-[11px] text-gray-400">최소 {{ fmt(l.min_qty) }}</p>
-                                    </td>
-                                    <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
-                                    <td class="px-1.5 py-1">
-                                        <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                        <FieldError :error="lineError(i, 'unit_price')" />
-                                    </td>
-                                    <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
-                                    <td class="px-1.5 py-1">
-                                        <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
-                                        <FieldError :error="lineError(i, 'due_date')" />
-                                    </td>
-                                    <td v-if="isEdit" class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmt(l.received_qty) }}<span v-if="l.failed_qty" class="block text-[11px] text-red-500" title="수입검사 불합격 — 다시 받지 않습니다 ( 받음 + 불합격 = 완료 )">불합격 {{ fmt(l.failed_qty) }}</span></td>
-                                    <td class="px-1.5 py-1">
-                                        <BaseInput v-model="l.remark" size="md" class="w-full" :disabled="readonly" />
-                                    </td>
-                                    <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
-                                        <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 품목은 지울 수 없습니다' : '품목 삭제'" @click="removeLine(i)">✕</button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                            <tfoot v-if="form.lines.length" class="border-t bg-gray-50 sticky bottom-0 z-[1] shadow-[0_-1px_0_0_theme('colors.gray.200')]">
-                                <tr>
-                                    <td colspan="5" class="px-2 py-1.5 text-right text-gray-500">합계</td>
-                                    <td class="px-2 py-1.5 text-right font-semibold text-gray-800">{{ fmt(totalAmount) }}</td>
-                                    <td :colspan="colCount - 6"></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
+                    <!-- 최소 폭 = 고정 칸 872 + 품목 300 ( 수정은 입고 칸 96 더 ) — 넓으면 가로 스크롤 ( 11-12 ) -->
+                    <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="품목을 추가하세요." :min-width="isEdit ? 'min-w-[1268px]' : 'min-w-[1172px]'" class="max-h-[max(14rem,calc(100vh-640px))]">
+                        <tr v-for="(l, i) in form.lines" :key="l._key">
+                            <td class="px-2 text-center text-gray-400 py-1 leading-[30px]">{{ i + 1 }}</td>
+                            <td class="px-1.5 py-1">
+                                <ItemPicker v-model="l.item_idx" :remote="ITEM_REMOTE" show-type :disabled="readonly || l.locked || l.sources.length > 0 || l.requests.length > 0" :current="{ item_code: l.item_code, item_name: l.item_name, spec: l.item_spec }" @select="row => onItemPicked(l, row)" />
+                                <FieldError :error="lineError(i, 'item_idx')" />
+                                <!-- 출처 수주 줄 ( 수주 자재에서 담은 줄 ) — 하나면 그대로 · 여럿이면 「수주 n건 ▸」 펼침 ( 11-24 ) -->
+                                <p v-if="l.sources.length === 1" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-blue-700">
+                                    <span class="shrink-0 whitespace-nowrap px-1 rounded bg-blue-50">수주</span>
+                                    <!-- 11-25 : 누르면 그 수주 ( 위에 겹쳐 열림 ) -->
+                                    <button v-if="l.sources[0].sales_order_idx" type="button" class="min-w-0 line-clamp-2 break-words text-left hover:underline" :title="`${l.sources[0].label} — 눌러서 수주 열기`" @click="openSourceOrder(l.sources[0])">{{ l.sources[0].label }}</button>
+                                    <span v-else class="min-w-0 line-clamp-2 break-words" :title="l.sources[0].label">{{ l.sources[0].label }}</span>
+                                    <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="수주 연결 끊기 ( 일반 품목으로 )" @click="unlinkSource(l, 0)">✕</button>
+                                </p>
+                                <div v-else-if="l.sources.length > 1" class="mt-0.5 text-[11px] leading-4 text-blue-700">
+                                    <button type="button" class="inline-flex items-center gap-1 hover:underline" @click="l._open = !l._open">
+                                        <span class="px-1 rounded bg-blue-50">수주 {{ l.sources.length }}건</span>
+                                        <span class="text-gray-500">몫 합 {{ fmt(l.sources.reduce((s, x) => s + num(x.qty), 0)) }}</span>
+                                        <span>{{ l._open ? '▾' : '▸' }}</span>
+                                    </button>
+                                    <ul v-if="l._open" class="mt-0.5 space-y-0.5">
+                                        <li v-for="(s, k) in l.sources" :key="s.sales_order_line_idx" class="flex items-start gap-1">
+                                            <button v-if="s.sales_order_idx" type="button" class="min-w-0 flex-1 truncate text-left hover:underline" :title="`${s.label} — 눌러서 수주 열기`" @click="openSourceOrder(s)">· {{ s.label }}</button>
+                                            <span v-else class="min-w-0 flex-1 truncate" :title="s.label">· {{ s.label }}</span>
+                                            <span class="shrink-0 text-gray-500">몫 {{ fmt(s.qty) }}</span>
+                                            <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="이 수주 연결만 끊기" @click="unlinkSource(l, k)">✕</button>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- 출처 구매요청 ( 11-30 ) -->
+                                <p v-for="(q, k) in l.requests" :key="q.purchase_request_line_idx" class="mt-0.5 flex items-start gap-1 text-[11px] leading-4 text-amber-700">
+                                    <span class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50">요청</span>
+                                    <span class="min-w-0 truncate" :title="q.label">{{ q.label }}</span>
+                                    <span v-if="l.requests.length > 1" class="shrink-0 text-gray-500">몫 {{ fmt(q.qty) }}</span>
+                                    <button v-if="!readonly" type="button" class="shrink-0 text-gray-400 hover:text-red-500" title="구매요청 연결 끊기 ( 일반 품목으로 )" @click="l.requests.splice(k, 1)">✕</button>
+                                </p>
+                                <p v-if="!readonly && mismatch(l)" class="mt-0.5 text-[11px] leading-4 text-red-600 font-semibold">
+                                    구매처가 다릅니다 ( 등록 구매처 : {{ suppliers[l.item_idx].map(p => p.partner_name).join(', ') }} )
+                                </p>
+                            </td>
+                            <td class="px-1.5 py-1">
+                                <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                                <FieldError :error="lineError(i, 'qty')" />
+                                <p v-if="l.locked" class="text-[11px] text-gray-400">최소 {{ fmt(l.min_qty) }}</p>
+                            </td>
+                            <td class="px-2 text-center text-gray-500 py-1 leading-[30px]">{{ l.spec_unit }}</td>
+                            <td class="px-1.5 py-1">
+                                <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                                <FieldError :error="lineError(i, 'unit_price')" />
+                            </td>
+                            <td class="px-2 text-right text-gray-700 py-1 leading-[30px]">{{ fmt(lineAmount(l)) }}</td>
+                            <td class="px-1.5 py-1">
+                                <BaseDatePicker v-model="l.due_date" size="md" class="w-full" :disabled="readonly && !dateEditing" />
+                                <FieldError :error="lineError(i, 'due_date')" />
+                            </td>
+                            <td v-if="isEdit" class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmt(l.received_qty) }}<span v-if="l.failed_qty" class="block text-[11px] text-red-500" title="수입검사 불합격 — 다시 받지 않습니다 ( 받음 + 불합격 = 완료 )">불합격 {{ fmt(l.failed_qty) }}</span></td>
+                            <td class="px-1.5 py-1">
+                                <BaseInput v-model="l.remark" size="md" class="w-full" :disabled="readonly" />
+                            </td>
+                            <td v-if="!readonly" class="px-1 text-center py-1 leading-[30px]">
+                                <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-gray-400" :disabled="l.locked" :title="l.locked ? '입고가 시작된 품목은 지울 수 없습니다' : '품목 삭제'" @click="removeLine(i)">✕</button>
+                            </td>
+                        </tr>
+                        <template #foot="{ span }">
+                            <tr>
+                                <td colspan="5" class="px-2 py-1.5 text-right text-gray-500">합계</td>
+                                <td class="px-2 py-1.5 text-right font-semibold text-gray-800">{{ fmt(totalAmount) }}</td>
+                                <td :colspan="span - 6"></td>
+                            </tr>
+                        </template>
+                    </LineTable>
                     <p class="text-xs text-gray-400 mt-1">금액은 수량 × 단가( 원 단위 반올림 )로 저장할 때 다시 계산합니다. 같은 품목을 입고 예정일을 나눠 두 번 넣어도 됩니다.</p>
                 </section>
             </div>
@@ -261,6 +228,7 @@ import { useModalStore } from '@core/Stores/modalStore';
 import { withSpec, fmtNum } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -276,6 +244,20 @@ const props = defineProps({
     onSaved:  { type: Function, default: null },   // 저장 후 ( 저장된 발주, 경고 )
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'no',       label: '#',           width: 'w-10' },
+    { key: 'item',     label: '품목',        align: 'left', required: true },
+    { key: 'qty',      label: '수량',        width: 'w-32', align: 'right', required: true },
+    { key: 'unit',     label: '단위',        width: 'w-14' },
+    { key: 'price',    label: '단가',        width: 'w-32', align: 'right' },
+    { key: 'amount',   label: '금액',        width: 'w-32', align: 'right' },
+    { key: 'due',      label: '입고 예정일', width: 'w-40', required: true },
+    { key: 'received', label: '입고',        width: 'w-24', align: 'right', show: isEdit.value },
+    { key: 'remark',   label: '비고',        width: 'w-48', align: 'left' },
+    { key: 'del',      label: '',            width: 'w-10', show: !readonly.value },
+]);
 
 const isEdit = computed(() => !!props.order?.purchase_order_idx);
 
@@ -347,7 +329,6 @@ const editableStatus = computed(() => EDITABLE_STATUSES.includes(form.status));
 const readonly       = computed(() => !props.canWrite || !editableStatus.value);
 const orderLocked    = computed(() => form.locked);   // 입고된 줄이 있으면 구매처 고정
 // # · 품목 · 수량 · 단위 · 단가 · 금액 · 입고 예정일 · 비고 = 8 ( + 입고 · 삭제 )
-const colCount       = computed(() => 8 + (isEdit.value ? 1 : 0) + (readonly.value ? 0 : 1));
 
 // ---- 선택지 ----
 const partners = ref([]);

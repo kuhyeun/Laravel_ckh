@@ -68,57 +68,38 @@
                     <BaseButton v-if="canWrite" size="sm" variant="secondary" @click="addDirectLine">+ 품목</BaseButton>
                     <BaseButton v-if="canWrite" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 품목 여러 개</BaseButton>
                 </div>
-                <div class="overflow-auto border border-gray-200 rounded">
-                    <table class="w-full min-w-[960px] table-fixed text-sm">
-                        <colgroup><col><col class="w-32"><col class="w-40"><col class="w-72"><col v-if="canWrite" class="w-10"></colgroup>
-                        <thead class="bg-gray-50 text-gray-500"><tr>
-                            <th class="px-2 py-1.5 text-left font-normal">품목 *</th><th class="px-2 py-1.5 text-right font-normal">클레임 수량 *</th>
-                            <th class="px-2 py-1.5 text-left font-normal">유형</th><th class="px-2 py-1.5 text-left font-normal">내용</th><th v-if="canWrite"></th>
-                        </tr></thead>
-                        <tbody>
-                            <tr v-if="!lines.length"><td :colspan="canWrite ? 5 : 4" class="px-2 py-5 text-center text-gray-400">[+ 품목] 으로 클레임 품목을 넣으세요.</td></tr>
-                            <tr v-for="(l, i) in lines" :key="l._key" class="border-t align-top">
-                                <td class="px-1 py-1">
-                                    <ItemPicker v-model="l.item_idx" :remote="{}" show-type placeholder="품목 선택" :disabled="!canWrite"
-                                        :current="l.item_code ? { item_code: l.item_code, item_name: l.item_name, spec: l.item_spec } : null" @select="it => onDirectItem(l, it)" />
-                                    <p v-if="errors[`lines.${i}.item_idx`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${i}.item_idx`][0] }}</p>
-                                </td>
-                                <td class="px-1 py-1">
-                                    <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                    <p v-if="errors[`lines.${i}.qty`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${i}.qty`][0] }}</p>
-                                </td>
-                                <td class="px-1 py-1"><BaseSelect v-model="l.claim_type_code" :options="typeOptions" size="md" class="w-full" :disabled="!canWrite" /></td>
-                                <td class="px-1 py-1"><BaseInput v-model="l.content" size="md" class="w-full" maxlength="500" :disabled="!canWrite" /></td>
-                                <td v-if="canWrite" class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="directColumns" :empty="!lines.length" empty-text="[+ 품목] 으로 클레임 품목을 넣으세요." min-width="min-w-[960px]" size="sm">
+                    <tr v-for="(l, i) in lines" :key="l._key">
+                        <td class="px-1 py-1">
+                            <ItemPicker v-model="l.item_idx" :remote="{}" show-type placeholder="품목 선택" :disabled="!canWrite"
+                                :current="l.item_code ? { item_code: l.item_code, item_name: l.item_name, spec: l.item_spec } : null" @select="it => onDirectItem(l, it)" />
+                            <p v-if="errors[`lines.${i}.item_idx`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${i}.item_idx`][0] }}</p>
+                        </td>
+                        <td class="px-1 py-1">
+                            <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
+                            <p v-if="errors[`lines.${i}.qty`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${i}.qty`][0] }}</p>
+                        </td>
+                        <td class="px-1 py-1"><BaseSelect v-model="l.claim_type_code" :options="typeOptions" size="md" class="w-full" :disabled="!canWrite" /></td>
+                        <td class="px-1 py-1"><BaseInput v-model="l.content" size="md" class="w-full" maxlength="500" :disabled="!canWrite" /></td>
+                        <td v-if="canWrite" class="px-1 py-1 leading-[30px] text-center"><button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="품목 삭제" @click="lines.splice(i, 1)">✕</button></td>
+                    </tr>
+                </LineTable>
             </template>
             <template v-else>
             <div class="mt-4 mb-1.5 text-xs font-semibold text-gray-500">품목 <span class="font-normal text-gray-400">( 클레임 수량을 넣은 품목만 저장 )</span></div>
-            <div class="overflow-auto border border-gray-200 rounded">
-                <table class="w-full min-w-[1060px] table-fixed text-sm">
-                    <colgroup><col><col class="w-28"><col class="w-28"><col class="w-32"><col class="w-40"><col class="w-72"></colgroup>
-                    <thead class="bg-gray-50 text-gray-500"><tr>
-                        <th class="px-2 py-1.5 text-left font-normal">품목</th><th class="px-2 py-1.5 text-right font-normal">출하</th><th class="px-2 py-1.5 text-right font-normal">다른 클레임</th>
-                        <th class="px-2 py-1.5 text-right font-normal">클레임 수량</th><th class="px-2 py-1.5 text-left font-normal">유형</th><th class="px-2 py-1.5 text-left font-normal">내용</th>
-                    </tr></thead>
-                    <tbody>
-                        <tr v-for="(l, i) in lines" :key="l.shipment_line_idx" class="border-t align-top">
-                            <td class="px-2 py-1 leading-[30px]"><p class="truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</p></td>
-                            <td class="px-2 text-right py-1 leading-[30px]">{{ fmtQty(l.shipped_qty, l.spec_unit) }}</td>
-                            <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ l.other_claimed ? fmtNum(l.other_claimed) : '' }}</td>
-                            <td class="px-1 py-1">
-                                <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
-                                <p v-if="errors[`lines.${idxOf(l)}.qty`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${idxOf(l)}.qty`][0] }}</p>
-                            </td>
-                            <td class="px-1 py-1"><BaseSelect v-model="l.claim_type_code" :options="typeOptions" size="md" class="w-full" :disabled="!canWrite" /></td>
-                            <td class="px-1 py-1"><BaseInput v-model="l.content" size="md" class="w-full" maxlength="500" :disabled="!canWrite" /></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <LineTable :columns="shipColumns" min-width="min-w-[1060px]" size="sm">
+                <tr v-for="(l, i) in lines" :key="l.shipment_line_idx">
+                    <td class="px-2 py-1 leading-[30px]"><p class="truncate" :title="itemLabel(l)">{{ itemLabel(l) }}</p></td>
+                    <td class="px-2 text-right py-1 leading-[30px]">{{ fmtQty(l.shipped_qty, l.spec_unit) }}</td>
+                    <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ l.other_claimed ? fmtNum(l.other_claimed) : '' }}</td>
+                    <td class="px-1 py-1">
+                        <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!canWrite" />
+                        <p v-if="errors[`lines.${idxOf(l)}.qty`]" class="text-[11px] text-red-500 mt-0.5">{{ errors[`lines.${idxOf(l)}.qty`][0] }}</p>
+                    </td>
+                    <td class="px-1 py-1"><BaseSelect v-model="l.claim_type_code" :options="typeOptions" size="md" class="w-full" :disabled="!canWrite" /></td>
+                    <td class="px-1 py-1"><BaseInput v-model="l.content" size="md" class="w-full" maxlength="500" :disabled="!canWrite" /></td>
+                </tr>
+            </LineTable>
             </template>
 
             <!-- 첨부 : 저장된 줄마다 -->
@@ -158,6 +139,7 @@ import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { showAlert } from '@core/Utils/message';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
@@ -178,6 +160,25 @@ const props = defineProps({
     canDelete: { type: Boolean,  default: false },
     onSaved:   { type: Function, default: null },   // 저장 · 삭제 후 ( 목록 새로고침 )
 });
+
+// 품목 표 ( 출하에서 )의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const shipColumns = [
+    { key: 'item',    label: '품목',        align: 'left' },
+    { key: 'shipped', label: '출하',        width: 'w-28', align: 'right' },
+    { key: 'other',   label: '다른 클레임', width: 'w-28', align: 'right' },
+    { key: 'qty',     label: '클레임 수량', width: 'w-32', align: 'right' },
+    { key: 'type',    label: '유형',        width: 'w-40', align: 'left' },
+    { key: 'content', label: '내용',        width: 'w-72', align: 'left' },
+];
+
+// 품목 표 ( 출하 없이 직접 )의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const directColumns = computed(() => [
+    { key: 'item',    label: '품목',        align: 'left', required: true },
+    { key: 'qty',     label: '클레임 수량', width: 'w-32', align: 'right', required: true },
+    { key: 'type',    label: '유형',        width: 'w-40', align: 'left' },
+    { key: 'content', label: '내용',        width: 'w-72', align: 'left' },
+    { key: 'del',     label: '',            width: 'w-10', show: props.canWrite },
+]);
 defineEmits(['close']);
 
 const { options } = useCommonCode(['DEFECT_TYPE']);

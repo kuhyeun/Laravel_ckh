@@ -102,20 +102,18 @@
                 <p class="col-span-4 -mb-1 text-xs font-semibold text-blue-700">{{ activeRounds.length + 1 }}회차 검사</p>
                 <!-- 실적별 LOT : 앞 공정 실적 LOT 마다 검사 · 불합격 -->
                 <div v-if="round.run_lot" class="col-span-4">
-                    <table class="w-full table-fixed text-xs border rounded">
-                        <colgroup><col><col class="w-24"><col class="w-28"><col class="w-28"><col class="w-20"></colgroup>
-                        <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-left">앞 공정 실적 LOT</th><th class="px-2 py-1.5 text-right">남은</th><th class="px-2 py-1.5 text-right">이번 검사</th><th class="px-2 py-1.5 text-right">불합격</th><th class="px-2 py-1.5 text-right">합격</th></tr></thead>
-                        <tbody>
-                            <tr v-for="(l, i) in lotForm" :key="l.lot_idx" class="border-t">
-                                <td class="px-2 py-1 truncate" :title="l.lot_no">{{ l.lot_no }} <span class="text-gray-400">{{ l.worked_at }}</span></td>
-                                <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.left) }} <button type="button" class="ml-1 text-blue-700 hover:underline" @click="l.qty = String(l.left)">전부</button></td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" min="0" size="sm" class="w-full text-right" /><p v-if="errors[`lots.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.qty`][0] }}</p></td>
-                                <td class="px-1.5 py-1"><BaseInput v-model="l.fail_qty" type="number" min="0" size="sm" class="w-full text-right" :title="l._failTouched ? '직접 넣은 값 ( 불량 내역이 바뀌어도 그대로 )' : '불량 내역 합계가 위 LOT 부터 채워집니다 · 고칠 수 있습니다'" @input="l._failTouched = true" /><p v-if="errors[`lots.${i}.fail_qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.fail_qty`][0] }}</p></td>
-                                <td class="px-2 py-1 text-right font-semibold">{{ fmtNum(Math.max(0, num(l.qty) - num(l.fail_qty))) }}</td>
-                            </tr>
-                            <tr class="border-t bg-gray-50/70 font-semibold"><td class="px-2 py-1">합계</td><td></td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundFail) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty - roundFail) }}</td></tr>
-                        </tbody>
-                    </table>
+                    <LineTable :columns="lotColumns">
+                        <tr v-for="(l, i) in lotForm" :key="l.lot_idx" class="align-middle">
+                            <td class="px-2 py-1 truncate" :title="l.lot_no">{{ l.lot_no }} <span class="text-gray-400">{{ l.worked_at }}</span></td>
+                            <td class="px-2 py-1 text-right text-gray-500">{{ fmtNum(l.left) }} <button type="button" class="ml-1 text-blue-700 hover:underline" @click="l.qty = String(l.left)">전부</button></td>
+                            <td class="px-1.5 py-1"><BaseInput v-model="l.qty" type="number" min="0" size="sm" class="w-full text-right" /><p v-if="errors[`lots.${i}.qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.qty`][0] }}</p></td>
+                            <td class="px-1.5 py-1"><BaseInput v-model="l.fail_qty" type="number" min="0" size="sm" class="w-full text-right" :title="l._failTouched ? '직접 넣은 값 ( 불량 내역이 바뀌어도 그대로 )' : '불량 내역 합계가 위 LOT 부터 채워집니다 · 고칠 수 있습니다'" @input="l._failTouched = true" /><p v-if="errors[`lots.${i}.fail_qty`]" class="text-[11px] text-red-500">{{ errors[`lots.${i}.fail_qty`][0] }}</p></td>
+                            <td class="px-2 py-1 text-right font-semibold">{{ fmtNum(Math.max(0, num(l.qty) - num(l.fail_qty))) }}</td>
+                        </tr>
+                        <template #foot>
+                            <tr class="font-semibold"><td class="px-2 py-1">합계</td><td></td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundFail) }}</td><td class="px-2 py-1 text-right">{{ fmtNum(roundQty - roundFail) }}</td></tr>
+                        </template>
+                    </LineTable>
                     <FieldError :error="errors.lots" :mark="false" />
                 </div>
                 <template v-else>
@@ -274,12 +272,22 @@ import { useModalStore } from '@core/Stores/modalStore';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     opIdx:  { type: Number,   required: true },
     onDone: { type: Function, default: null },   // ( 알림 문구, 경고 ) — 목록 · 공정실적 새로고침
 });
 const emit = defineEmits(['close']);
+
+// 실적별 LOT 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lotColumns = [
+    { key: 'lot',  label: '앞 공정 실적 LOT', align: 'left' },
+    { key: 'left', label: '남은',             width: 'w-24', align: 'right' },
+    { key: 'qty',  label: '이번 검사',        width: 'w-28', align: 'right' },
+    { key: 'fail', label: '불합격',           width: 'w-28', align: 'right' },
+    { key: 'pass', label: '합격',             width: 'w-20', align: 'right' },
+];
 
 const RESULTS = [
     { value: 'PASS', label: '합격',   on: 'border-green-500 bg-green-50 text-green-700' },

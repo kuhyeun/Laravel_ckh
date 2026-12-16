@@ -60,43 +60,25 @@
                     </span>
                 </div>
 
-                <div class="border rounded overflow-x-auto">
-                    <table class="w-full min-w-[848px] table-fixed text-xs">
-                        <colgroup>
-                            <!-- 품목은 늘 · 남는 폭 / 고객은 좁게 ( 12-03 ) · 계획 번호 칸은 여러 건일 때만 -->
-                            <col v-if="multi" class="w-12"> <col class="w-36"> <col> <col class="w-32"> <col class="w-24"> <col class="w-24"> <col class="w-28"> <col class="w-20"> <col v-if="!readonly && canChangeLines" class="w-10">
-                        </colgroup>
-                        <thead class="bg-gray-50 text-gray-500">
-                            <tr>
-                                <th v-if="multi" class="px-2 py-1.5" title="같은 품목끼리는 하나의 계획이 됩니다 ( 공정 · 자재가 다르면 따로 )">계획</th>
-                                <th class="px-2 py-1.5 text-left">수주</th><th class="px-2 py-1.5 text-left">품목</th><th class="px-2 py-1.5 text-left">고객</th>
-                                <th class="px-2 py-1.5">납기</th><th class="px-2 py-1.5 text-right">수주 수량</th>
-                                <th class="px-2 py-1.5 text-right">담을 수량 *</th><th class="px-2 py-1.5 text-right">지시됨</th>
-                                <th v-if="!readonly && canChangeLines" class="px-2 py-1.5"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-if="!form.sources.length"><td :colspan="(!readonly && canChangeLines ? 8 : 7) + (multi ? 1 : 0)" class="px-2 py-4 text-center text-gray-400">[+ 품목] 또는 [+ 수주 품목]으로 담으세요.</td></tr>
-                            <!-- 글자 칸은 입력 칸( sm 30px )과 같은 줄 높이 · 세로 가운데 — 오류 문구가 붙어도 글자는 입력 칸 높이에 맞춰 위쪽 -->
-                            <tr v-for="(s, i) in form.sources" :key="isItemRow(s) ? `i${s.item_idx}` : s.sales_order_line_idx" class="border-t align-top">
-                                <td v-if="multi" class="px-2 text-center py-1 leading-[30px]"><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-semibold" :class="GROUP_CLASS[(groupNo(s) - 1) % GROUP_CLASS.length]">{{ groupNo(s) }}</span></td>
-                                <td class="px-2 whitespace-nowrap py-1 leading-[30px]"><span v-if="isItemRow(s)" class="text-gray-400">수주 없음</span><template v-else>{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></template></td>
-                                <td class="px-2 truncate py-1 leading-[30px]" :title="`${s.item_code} ${s.item_name}${s.item_spec ? ' · ' + s.item_spec : ''}`">{{ s.item_name }} <span class="text-gray-400">[{{ s.item_code }}]</span></td>
-                                <td class="px-2 truncate py-1 leading-[30px]" :title="s.partner_name">{{ s.partner_name }}</td>
-                                <td class="px-2 text-center py-1 leading-[30px]">{{ s.due_date }}</td>
-                                <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ isItemRow(s) ? '' : fmtNum(s.order_qty) }}</td>
-                                <td class="px-1.5 py-1">
-                                    <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
-                                    <FieldError :error="srcErr(i)" />
-                                </td>
-                                <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmtNum(s.directed_qty) }}</td>
-                                <td v-if="!readonly && canChangeLines" class="px-1 text-center py-1 leading-[30px]">
-                                    <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="빼기" @click="removeSource(i)">✕</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <LineTable :columns="lineColumns" :empty="!form.sources.length" empty-text="[+ 품목] 또는 [+ 수주 품목]으로 담으세요." min-width="min-w-[848px]">
+                    <!-- 글자 칸은 입력 칸( sm 30px )과 같은 줄 높이 · 세로 가운데 — 오류 문구가 붙어도 글자는 입력 칸 높이에 맞춰 위쪽 -->
+                    <tr v-for="(s, i) in form.sources" :key="isItemRow(s) ? `i${s.item_idx}` : s.sales_order_line_idx">
+                        <td v-if="multi" class="px-2 text-center py-1 leading-[30px]"><span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-semibold" :class="GROUP_CLASS[(groupNo(s) - 1) % GROUP_CLASS.length]">{{ groupNo(s) }}</span></td>
+                        <td class="px-2 whitespace-nowrap py-1 leading-[30px]"><span v-if="isItemRow(s)" class="text-gray-400">수주 없음</span><template v-else>{{ s.order_no }} <span class="text-gray-400">#{{ s.line_no }}</span></template></td>
+                        <td class="px-2 truncate py-1 leading-[30px]" :title="`${s.item_code} ${s.item_name}${s.item_spec ? ' · ' + s.item_spec : ''}`">{{ s.item_name }} <span class="text-gray-400">[{{ s.item_code }}]</span></td>
+                        <td class="px-2 truncate py-1 leading-[30px]" :title="s.partner_name">{{ s.partner_name }}</td>
+                        <td class="px-2 text-center py-1 leading-[30px]">{{ s.due_date }}</td>
+                        <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ isItemRow(s) ? '' : fmtNum(s.order_qty) }}</td>
+                        <td class="px-1.5 py-1">
+                            <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="readonly" />
+                            <FieldError :error="srcErr(i)" />
+                        </td>
+                        <td class="px-2 text-right text-gray-500 py-1 leading-[30px]">{{ fmtNum(s.directed_qty) }}</td>
+                        <td v-if="!readonly && canChangeLines" class="px-1 text-center py-1 leading-[30px]">
+                            <button type="button" class="inline-flex items-center h-[30px] align-top px-1.5 text-gray-400 hover:text-red-500" title="빼기" @click="removeSource(i)">✕</button>
+                        </td>
+                    </tr>
+                </LineTable>
 
             </section>
 
@@ -150,6 +132,7 @@ import { todayYmd } from '@core/Utils/calendar';
 import { withSpec, fmtNum } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import LineTable from '@core/Components/Common/LineTable.vue';
 
 const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
@@ -161,6 +144,19 @@ const props = defineProps({
     onSaved:    { type: Function, default: null },    // ( 계획, 경고 ) — 지우면 ( null )
 });
 const emit = defineEmits(['close']);
+
+// 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
+const lineColumns = computed(() => [
+    { key: 'group',    label: '계획',      width: 'w-12', title: '같은 품목끼리는 하나의 계획이 됩니다 ( 공정 · 자재가 다르면 따로 )', show: multi.value },
+    { key: 'order',    label: '수주',      width: 'w-36', align: 'left' },
+    { key: 'item',     label: '품목',      align: 'left' },
+    { key: 'partner',  label: '고객',      width: 'w-32', align: 'left' },
+    { key: 'due',      label: '납기',      width: 'w-24' },
+    { key: 'orderQty', label: '수주 수량', width: 'w-24', align: 'right' },
+    { key: 'qty',      label: '담을 수량', width: 'w-28', align: 'right', required: true },
+    { key: 'directed', label: '지시됨',    width: 'w-20', align: 'right' },
+    { key: 'del',      label: '',          width: 'w-10', show: !readonly.value && canChangeLines.value },
+]);
 
 const modalStore = useModalStore();
 const { showFlash } = useToast();
