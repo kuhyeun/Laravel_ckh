@@ -70,8 +70,9 @@
                                     </template>
                                     <template v-else>
                                         <span class="font-medium">{{ x.item }}</span>   <!-- 줄 번호 대신 품목 ( 11-30 ) -->
-                                        <template v-if="x.kind === 'add'"> <span class="text-blue-700">추가</span> <span class="text-gray-500">( {{ qty(x.qty, x.unit) }}<template v-if="x.unit_price"> · 단가 {{ won(x.unit_price) }}</template><template v-if="x.due_date"> · 납품 {{ x.due_date }}</template> )</span></template>
-                                        <template v-else-if="x.kind === 'remove'"> <span class="text-red-600">삭제</span> <span class="text-gray-500">( {{ qty(x.qty, x.unit) }} )</span></template>
+                                        <!-- 추가 · 삭제 표시는 줄 맨 끝 ( 12-17 ) -->
+                                        <template v-if="x.kind === 'add'"> <span class="text-gray-500">( {{ qty(x.qty, x.unit) }}<template v-if="x.unit_price"> · 단가 {{ won(x.unit_price) }}</template><template v-if="x.due_date"> · 납품 {{ x.due_date }}</template> )</span><span class="ml-2 text-blue-700">추가됨</span></template>
+                                        <template v-else-if="x.kind === 'remove'"> <span class="text-gray-500">( {{ qty(x.qty, x.unit) }} )</span><span class="ml-2 text-red-600">삭제</span></template>
                                         <template v-else>
                                             <span v-for="(f, j) in x.fields" :key="j" class="ml-1"><span class="text-gray-500">{{ f.field }}</span> <span class="text-gray-400 line-through">{{ fieldText(f.field, f.before, x.unit) }}</span> → <b>{{ fieldText(f.field, f.after, x.unit) }}</b><template v-if="j < x.fields.length - 1"> ·</template></span>
                                         </template>
