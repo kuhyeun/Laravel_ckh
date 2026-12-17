@@ -604,6 +604,7 @@ class BomService {
             'child_item_code'     => $l->childItem?->item_code,
             'child_item_name'     => $l->childItem?->item_name,
             'child_procure_type'  => $l->childItem?->procure_type,   // 사급 자재 표시 ( 11-13 )
+            'child_item_material' => $l->childItem?->material,   // 12-17
             'child_item_spec'     => $l->childItem?->spec,
             'child_item_unit'     => $l->childItem?->spec_unit,
             'child_item_kind'     => $l->childItem?->item_kind,
@@ -717,6 +718,7 @@ class BomService {
             'child_item_idx'          => $s->child_item_idx,
             'child_item_code'         => $s->childItem?->item_code,
             'child_item_name'         => $s->childItem?->item_name,
+            'child_item_material'     => $s->childItem?->material,
             'child_item_spec'         => $s->childItem?->spec,
             'child_item_unit'         => $s->childItem?->spec_unit,
             'child_item_kind'         => $s->childItem?->item_kind,

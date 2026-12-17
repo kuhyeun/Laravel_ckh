@@ -135,7 +135,7 @@
                 <div class="col-span-4">
                     <DefectRows v-model="form.defects" :type-options="options('DEFECT_TYPE')" :errors="errors" placeholder="예: 버 발생 3개" @total="onDefects" />
                     <div v-if="roundFail > 0" class="mt-2 flex items-center gap-2 text-sm">
-                        <span class="shrink-0 text-gray-500 font-medium">불량이 난 설비</span>
+                        <span class="shrink-0 text-[13px] text-black font-medium">불량이 난 설비</span>
                         <BaseSelect v-model="form.equipment_idx" :options="equipmentOptions" class="w-72" />
                         <span class="text-[11px] text-gray-400">앞 공정 실적으로 미리 골라 둡니다 · 설비별 불량분석에 쓰입니다</span>
                     </div>

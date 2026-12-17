@@ -35,7 +35,7 @@
                 <BaseDatePicker v-model="form.purchase_date" class="w-full" :disabled="!canWrite" />
             </FormField>
             <div>
-                <label class="block text-gray-500 font-medium mb-1">구매비용 <span class="text-xs text-gray-400">( 원 )</span></label>
+                <label class="block text-[13px] text-black font-medium mb-1">구매비용 <span class="text-xs text-gray-400">( 원 )</span></label>
                 <BaseInput v-model="form.purchase_cost" type="number" min="0" class="w-full text-right" placeholder="0" :disabled="!canWrite" />
                 <FieldError :error="errors.purchase_cost" />
                 <p v-if="Number(form.purchase_cost) > 0" class="text-[11px] text-gray-400 mt-0.5 text-right">₩ {{ Number(form.purchase_cost).toLocaleString() }}</p>

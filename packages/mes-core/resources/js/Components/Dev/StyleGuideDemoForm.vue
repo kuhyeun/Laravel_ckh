@@ -15,25 +15,25 @@
         <div class="flex-1 min-h-0 overflow-y-auto pr-1">
             <div v-show="tab === 'basic'" class="pt-4 grid grid-cols-4 gap-x-4 gap-y-3">
                 <div>
-                    <label class="block text-gray-500 font-medium mb-1">품번 <span class="text-red-500">*</span></label>
+                    <label class="block text-[13px] text-black font-medium mb-1">품번 <span class="text-red-500">*</span></label>
                     <BaseInput v-model="form.code" class="w-full" />
                     <FieldError :error="errors.code" />
                 </div>
                 <div class="col-span-2">
-                    <label class="block text-gray-500 font-medium mb-1">품명 <span class="text-red-500">*</span></label>
+                    <label class="block text-[13px] text-black font-medium mb-1">품명 <span class="text-red-500">*</span></label>
                     <BaseInput v-model="form.name" class="w-full" />
                     <FieldError :error="errors.name" />
                 </div>
                 <div>
-                    <label class="block text-gray-500 font-medium mb-1">구분</label>
+                    <label class="block text-[13px] text-black font-medium mb-1">구분</label>
                     <BaseSelect v-model="form.kind" :options="KINDS" class="w-full" />
                 </div>
                 <div>
-                    <label class="block text-gray-500 font-medium mb-1">수량</label>
+                    <label class="block text-[13px] text-black font-medium mb-1">수량</label>
                     <BaseInput v-model="form.qty" type="number" class="w-full text-right" />
                 </div>
                 <div class="col-span-3">
-                    <label class="block text-gray-500 font-medium mb-1">비고</label>
+                    <label class="block text-[13px] text-black font-medium mb-1">비고</label>
                     <BaseInput v-model="form.remark" class="w-full" maxlength="200" />
                 </div>
             </div>

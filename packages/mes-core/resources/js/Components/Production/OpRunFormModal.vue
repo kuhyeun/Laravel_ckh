@@ -313,7 +313,7 @@ async function save() {
 </script>
 
 <style scoped>
-.lbl  { display: block; color: theme('colors.gray.500'); font-weight: 500; font-size: 13px; margin-bottom: 0.25rem; }
+.lbl  { display: block; color: #000; font-weight: 500; font-size: 13px; margin-bottom: 0.25rem; }
 .hint { margin-top: 2px; font-size: 11px; color: theme('colors.gray.400'); }
 /* 수량 요약 칸 ( 11-27 ) */
 .qbox { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-width: 1px; border-radius: 6px; }   /* 테두리 · 바탕 색은 클래스로 ( 남은 칸이 상태에 따라 바뀐다 ) */

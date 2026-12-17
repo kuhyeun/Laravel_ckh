@@ -22,17 +22,17 @@
         </FormField>
 
         <!-- 5구간 -->
-        <label class="block text-gray-500 font-medium mb-1">
+        <label class="block text-[13px] text-black font-medium mb-1">
             소요 일수
             <span class="ml-1 text-xs text-gray-400">{{ isDefault ? '( 비우면 0일 )' : '( 비우면 해당 없음 = 0일. 기본값을 칸별로 따르지 않습니다 )' }}</span>
         </label>
         <div class="grid grid-cols-6 gap-2 items-end">
             <div v-for="s in STAGES" :key="s.key">
-                <span class="block text-xs text-gray-500 mb-0.5">{{ s.label }}</span>
+                <span class="block text-xs text-black font-medium mb-0.5">{{ s.label }}</span>
                 <BaseInput v-model="form[s.key]" type="number" min="0" class="w-full text-right" :disabled="!canWrite" />
             </div>
             <div>
-                <span class="block text-xs text-gray-500 mb-0.5">계</span>
+                <span class="block text-xs text-black font-medium mb-0.5">계</span>
                 <p class="h-[30px] flex items-center justify-end pr-1 font-semibold text-gray-700">{{ total }} 일</p>
             </div>
         </div>

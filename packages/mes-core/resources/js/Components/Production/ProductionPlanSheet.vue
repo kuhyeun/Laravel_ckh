@@ -10,7 +10,7 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 pb-2 shrink-0 flex-wrap">
-            <label class="text-xs text-gray-500">시작일</label>
+            <label class="text-xs text-black font-medium">시작일</label>
             <BaseDatePicker v-model="from" size="sm" class="w-36" />
             <span class="text-xs text-gray-500">~ {{ to }} ( 2주 )</span>
             <label class="ml-3 text-xs text-gray-500">팀</label>

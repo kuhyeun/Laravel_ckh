@@ -18,7 +18,7 @@
         </div>
 
         <div v-if="!version" class="mt-4">
-            <p class="mb-1.5 text-[13px] font-medium text-gray-500">도면 파일 <span class="text-xs font-normal text-gray-400">여러 개 · 등록할 때 같이 올라갑니다</span></p>
+            <p class="mb-1.5 text-[13px] font-medium text-black">도면 파일 <span class="text-xs font-normal text-gray-400">여러 개 · 등록할 때 같이 올라갑니다</span></p>
             <AttachFiles ref="attachRef" deferred ref-type="drawing_version" :ref-id="null" category="DRAWING" />
         </div>
 

@@ -8,13 +8,13 @@
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
         <div class="flex items-center gap-2 mb-3">
-            <span class="text-gray-500 font-medium w-16 shrink-0">템플릿</span>
+            <span class="text-[13px] text-black font-medium w-16 shrink-0">템플릿</span>
             <span v-if="lockTemplate" class="font-semibold text-gray-800">{{ templateName }}</span>
             <BaseSelect v-else v-model="templateSel" :options="templateOptions" class="flex-1" size="md" />
         </div>
 
         <div class="flex items-center gap-2 mb-1.5">
-            <span class="text-gray-500 font-medium w-16 shrink-0">사용자</span>
+            <span class="text-[13px] text-black font-medium w-16 shrink-0">사용자</span>
             <template v-if="!lockUsers">
                 <KeywordField v-model="q" v-model:field="qField" :fields="USER_FIELDS" class="flex-1" input-class="flex-1 min-w-0" />
             </template>

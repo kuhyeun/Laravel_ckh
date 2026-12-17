@@ -70,7 +70,7 @@
                     <div></div>
 
                     <div class="col-span-3">
-                        <label class="block text-gray-500 font-medium mb-1">비고 <span class="text-xs text-gray-400 font-normal">( 발주서에 찍힙니다 )</span></label>
+                        <label class="block text-[13px] text-black font-medium mb-1">비고 <span class="text-xs text-gray-400 font-normal">( 발주서에 찍힙니다 )</span></label>
                         <textarea v-model="form.remark" rows="2" class="base-input w-full" :class="readonly ? 'resize-none': 'resize-y'" :disabled="readonly"></textarea>
                     </div>
                 </div>

@@ -65,12 +65,12 @@
                     <div class="grid grid-cols-2 gap-x-4 gap-y-3 max-w-2xl text-sm">
                         <div>
                             <!-- 새 창고는 비우면 자동( WH-01 … · 12-03 ) · 수정은 필수 -->
-                            <label class="block text-gray-500 font-medium mb-1">창고코드 <span v-if="form.warehouse_idx" class="text-red-400">*</span><span v-else class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">창고코드 <span v-if="form.warehouse_idx" class="text-red-400">*</span><span v-else class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
                             <BaseInput v-model="form.warehouse_code" class="w-full" :placeholder="form.warehouse_idx ? '예: WH-A-01' : '비우면 자동 ( 예: WH-02 )'" :disabled="!canWrite" />
                             <FieldError :error="errors.warehouse_code" />
                         </div>
                         <div>
-                            <label class="block text-gray-500 font-medium mb-1">창고명 <span class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">창고명 <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.warehouse_name" class="w-full" placeholder="예: 1구역" :disabled="!canWrite" />
                             <FieldError :error="errors.warehouse_name" />
                         </div>
@@ -78,7 +78,7 @@
                             <BaseSelect v-model="form.parent_idx" :options="parentOptions" class="w-full" :disabled="!canWrite" />
                         </FormField>
                         <div>
-                            <label class="block text-gray-500 font-medium mb-1">정렬 <span class="text-xs text-gray-400">( 같은 상위 안에서의 순서 )</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">정렬 <span class="text-xs text-gray-400">( 같은 상위 안에서의 순서 )</span></label>
                             <BaseInput v-model="form.sort_order" type="number" min="0" :empty-value="0" class="w-full text-right" :disabled="!canWrite" />
                             <FieldError :error="errors.sort_order" />
                         </div>

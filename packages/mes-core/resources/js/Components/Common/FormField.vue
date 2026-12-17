@@ -12,12 +12,12 @@
     <div ref="root" data-form-field :class="{ 'field-has-error': showError }" @input="dismissed = true" @change="dismissed = true">
         <!-- label-extra 는 <label> 바깥에 ( 12-02 — 안에 두면 label 이 그 단추를 제 컨트롤로 삼아 라벨 글자 hover · 클릭이 단추로 갔다 ) -->
         <div v-if="label && $slots['label-extra']" class="flex items-center gap-1.5 mb-1">
-            <label class="text-gray-500 font-medium">
+            <label class="text-[13px] text-black font-medium">
                 {{ label }}<span v-if="required" class="text-red-500"> *</span><span v-if="hint" class="ml-1 text-xs font-normal text-gray-400">{{ hint }}</span>
             </label>
             <slot name="label-extra" />
         </div>
-        <label v-else-if="label" class="block text-gray-500 font-medium mb-1">
+        <label v-else-if="label" class="block text-[13px] text-black font-medium mb-1">
             {{ label }}<span v-if="required" class="text-red-500"> *</span><span v-if="hint" class="ml-1 text-xs font-normal text-gray-400">{{ hint }}</span>
         </label>
         <slot />

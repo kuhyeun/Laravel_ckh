@@ -8,7 +8,7 @@
 
         <template v-else>
             <div class="flex items-center gap-3 mb-2">
-                <label class="text-xs text-gray-500">양식</label>
+                <label class="text-xs text-black font-medium">양식</label>
                 <BaseSelect v-model="templateIdx" :options="templateOptions" size="md" class="w-64" />
                 <span class="text-xs text-gray-400">1D 바코드 ( Code128 )</span>
             </div>

@@ -72,13 +72,13 @@
                         <!-- 버전 머리 -->
                         <div class="grid grid-cols-3 gap-x-4 gap-y-3 text-sm mb-4">
                             <div>
-                                <label class="block text-gray-500 font-medium mb-1">버전 <span class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
+                                <label class="block text-[13px] text-black font-medium mb-1">버전 <span class="ml-1 text-xs font-normal text-gray-400">비우면 자동</span></label>
                                 <!-- 비우고 저장하면 서버가 다음 번호( V1 · V2 … · Bom::nextVersion · 12-03 ) -->
                                 <BaseInput v-model="form.version" class="w-full" :placeholder="form.bom_idx ? '' : `비우면 ${nextVersion()}`" :disabled="!canWrite" />
                                 <FieldError :error="errors.version" />
                             </div>
                             <div>
-                                <label class="block text-gray-500 font-medium mb-1">
+                                <label class="block text-[13px] text-black font-medium mb-1">
                                     변경일 <span class="text-xs text-gray-400">( 설계변경 발효일 )</span>
                                 </label>
                                 <BaseDatePicker v-model="form.changed_at" class="w-full" :disabled="!canWrite" />

@@ -28,7 +28,7 @@
             <!-- 작업지시 출고 -->
             <div v-if="mode === 'wo'" class="mt-3 flex flex-col min-h-0">
                 <div class="flex items-center gap-2 shrink-0">
-                    <label class="text-gray-500 font-medium">작업지시</label>
+                    <label class="text-[13px] text-black font-medium">작업지시</label>
                     <BaseSelect v-model="woIdx" :options="openOrders" class="w-[28rem]" :placeholder="openOrders.length ? '작업지시 선택' : '이 품목을 쓰는 대기 · 진행 지시가 없습니다'" :disabled="!openOrders.length" />
                     <span v-if="flash.text" class="text-xs" :class="flash.error ? 'text-red-500' : 'text-green-600'">{{ flash.text }}</span>
                 </div>
@@ -68,7 +68,7 @@
                         <BaseDatePicker v-model="misc.occurred_at" mode="datetime" class="w-full" />
                     </FormField>
                     <div>
-                        <label class="block text-gray-500 font-medium mb-1">관련 작업지시 <span class="text-xs text-gray-400">( 참고 )</span></label>
+                        <label class="block text-[13px] text-black font-medium mb-1">관련 작업지시 <span class="text-xs text-gray-400">( 참고 )</span></label>
                         <BaseSelect v-model="misc.work_order_idx" :options="[{ value: '', label: '없음' }, ...allOrders]" class="w-full" />
                     </div>
                     <FormField label="사유" required :error="errors.remark" class="col-span-3">

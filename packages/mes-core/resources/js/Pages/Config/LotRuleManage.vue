@@ -65,7 +65,7 @@
                     <!-- 머리 -->
                     <div class="grid grid-cols-3 gap-x-4 gap-y-3 mb-4">
                         <div class="col-span-2">
-                            <label class="block text-gray-500 font-medium mb-1">규칙명 <span class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">규칙명 <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.lot_rule_name" class="w-full" placeholder="예: 생산일 기준" :disabled="!canWrite" />
                             <FieldError :error="errors.lot_rule_name" />
                         </div>
@@ -75,7 +75,7 @@
                             </BaseCheckbox>
                         </div>
                         <div class="col-span-3">
-                            <label class="block text-gray-500 font-medium mb-1">기준 <span class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">기준 <span class="text-red-400">*</span></label>
                             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 min-h-[30px]">
                                 <label v-for="t in typeOptions" :key="t.value" class="inline-flex items-center gap-1.5" :class="!canWrite ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'">
                                     <input type="radio" class="accent-blue-600" :value="t.value" v-model="form.rule_type" :disabled="!canWrite" />

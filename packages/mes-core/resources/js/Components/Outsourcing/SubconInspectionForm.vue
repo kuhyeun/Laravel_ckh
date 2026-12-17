@@ -139,5 +139,5 @@ async function save() {
 </script>
 
 <style scoped>
-.lbl { display: block; margin-bottom: 0.25rem; font-weight: 500; color: theme('colors.gray.500'); }
+.lbl { display: block; margin-bottom: 0.25rem; font-size: 13px; font-weight: 500; color: #000; }
 </style>

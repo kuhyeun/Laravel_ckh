@@ -68,7 +68,7 @@
                         <!-- 머리 -->
                         <div class="grid grid-cols-3 gap-x-4 gap-y-3 text-sm mb-2">
                             <div class="col-span-2">
-                                <label class="block text-gray-500 font-medium mb-1">기준서명 <span class="text-red-400">*</span></label>
+                                <label class="block text-[13px] text-black font-medium mb-1">기준서명 <span class="text-red-400">*</span></label>
                                 <BaseInput v-model="form.inspection_spec_name" class="w-full" placeholder="예: 공정검사 · 외관 검사 · 치수 검사" :disabled="!canWrite" />
                                 <FieldError :error="errors.inspection_spec_name" />
                             </div>
@@ -78,7 +78,7 @@
                                 </BaseCheckbox>
                             </div>
                             <div class="col-span-3 flex items-center gap-4">
-                                <span class="text-gray-500 font-medium">기본으로 쓸 검사</span>
+                                <span class="text-[13px] text-black font-medium">기본으로 쓸 검사</span>
                                 <BaseCheckbox v-for="d in DEFAULTS" :key="d.key" v-model="form[d.key]" true-value="Y" false-value="N" variant="checkbox" :disabled="!canWrite"
                                     :title="`${d.label} 검사 창에서 먼저 골라지는 기준서 ( 종류마다 하나 — 켜면 다른 기준서에서 넘어옵니다 )`">{{ d.label }}</BaseCheckbox>
                             </div>
@@ -166,7 +166,7 @@
                         </ul>
 
                         <div class="mt-4 max-w-2xl">
-                            <label class="block text-gray-500 font-medium mb-1 text-sm">비고</label>
+                            <label class="block text-[13px] text-black font-medium mb-1">비고</label>
                             <textarea v-model="form.remark" rows="2" class="base-input w-full" :class="!canWrite ? 'resize-none': 'resize-y'" :disabled="!canWrite"></textarea>
                         </div>
                     </template>

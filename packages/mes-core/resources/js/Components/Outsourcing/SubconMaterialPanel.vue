@@ -107,7 +107,7 @@
 
                 <div v-if="canWrite" class="shrink-0 flex items-center justify-end gap-2 px-3 py-2 border-t border-gray-200 bg-gray-50/70">
                     <span class="mr-auto text-xs text-gray-500">{{ fillLines.length ? `이번 출고 ${fillLines.length}개` : '출고할 수량을 넣으세요' }}</span>
-                    <label class="text-xs text-gray-500">출고일시</label>
+                    <label class="text-xs text-black font-medium">출고일시</label>
                     <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
                     <BaseInput v-model="form.remark" size="md" class="w-40" placeholder="비고" maxlength="200" />
                     <BaseButton variant="primary" :disabled="saving || planLoading || !fillLines.length" @click="save">출고</BaseButton>

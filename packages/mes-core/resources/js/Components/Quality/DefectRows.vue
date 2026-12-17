@@ -5,7 +5,7 @@
 <template>
     <div>
         <div class="flex items-center gap-2 mb-1">
-            <span class="text-gray-500 font-medium">불량 내역</span>
+            <span class="text-[13px] text-black font-medium">불량 내역</span>
             <span class="text-xs text-gray-400">합계 <b class="font-semibold" :class="total > 0 ? 'text-red-600' : 'text-gray-500'">{{ fmtNum(total) }}</b> — {{ totalHint }}</span>
             <div class="flex-1"></div>
             <BaseButton v-if="!disabled" size="sm" variant="secondary" @click="add">+ 추가</BaseButton>

@@ -42,7 +42,7 @@ class ActivityLogger {
         'move' => ['ACTION', '이동'], 'status' => ['ACTION', '상태 변경'], 'scrap' => ['ACTION', '폐기'], 'printed' => ['ACTION', '인쇄'],
         'upload' => ['SAVE', '첨부 올리기'], 'commit' => ['SAVE', '엑셀 일괄 등록'], 'validate' => ['ACTION', '엑셀 검사'],
         'apply' => ['SAVE', '적용'], 'reset' => ['ACTION', '초기화'], 'draft' => ['SAVE', '임시 저장'],
-        'quickMaterial' => ['SAVE', '자재 빠른 등록'], 'quickSpec' => ['SAVE', '규격 빠른 등록'],
+        'quickMaterial' => ['SAVE', '자재 빠른 등록'], 'quickSpec' => ['SAVE', '규격 빠른 등록'], 'quickItemMaterial' => ['SAVE', '자재 재질 수정'],
         'editDate' => ['SAVE', '날짜 수정'],
     ];
 

@@ -106,7 +106,7 @@
                 {{ fillTotal ? `이번 반납 ${fillCount} 건` : '위 [수량] 칸에 반납할 수량을 넣거나 [남은 수량 계산] 을 누르세요' }}
                 <span v-if="lots.some(over)" class="ml-1 text-xs font-normal text-red-500">· 반납 가능보다 많은 칸이 있습니다</span>
             </span>
-            <label class="text-xs text-gray-600">반납일시</label>
+            <label class="text-xs text-black font-medium">반납일시</label>
             <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
             <BaseInput v-model="form.remark" size="md" class="w-48" placeholder="반납 사유( 메모 )" maxlength="200" />
             <BaseButton variant="primary" class="min-w-[6rem]" :disabled="saving || loading || !fillTotal" @click="save">{{ fillTotal ? `반납 ( ${fillCount} )` : '반납' }}</BaseButton>

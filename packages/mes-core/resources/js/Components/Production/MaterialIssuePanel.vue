@@ -203,7 +203,7 @@
                     {{ fillTotal ? `이번 출고 ${fillCount} 자재` : (inputMode === 'scan' ? '자재 라벨을 찍으면 출고할 수 있습니다' : '위 자재의 [출고] 칸에 수량을 채우면 출고할 수 있습니다') }}
                     <span v-if="fillTotal && shortCount" class="ml-1 text-xs font-normal text-red-500">· 부족 {{ shortCount }} 자재</span>
                 </span>
-                <label class="text-xs text-gray-600">출고일시</label>
+                <label class="text-xs text-black font-medium">출고일시</label>
                 <BaseDatePicker v-model="form.occurred_at" mode="datetime" size="md" class="w-44" />
                 <BaseInput v-model="form.remark" size="md" class="w-40" placeholder="비고" maxlength="200" />
                 <BaseButton variant="primary" class="min-w-[6rem]" :disabled="saving || planLoading || !fillTotal" @click="save">{{ fillTotal ? `출고 ( ${fillCount} )` : '출고' }}</BaseButton>

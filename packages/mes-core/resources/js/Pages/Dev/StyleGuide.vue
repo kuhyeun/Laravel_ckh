@@ -252,8 +252,8 @@
                 <div class="grid gap-4 md:grid-cols-2">
                     <ShowcaseCard title="날짜 · 일시" :code="code.picker">
                         <div class="w-full grid grid-cols-2 gap-3 text-sm">
-                            <div><label class="block text-gray-500 font-medium mb-1">날짜</label><BaseDatePicker v-model="pick.d" /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">일시</label><BaseDatePicker v-model="pick.dt" mode="datetime" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">날짜</label><BaseDatePicker v-model="pick.d" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">일시</label><BaseDatePicker v-model="pick.dt" mode="datetime" /></div>
                             <p class="col-span-2 text-xs text-gray-400">값 : {{ pick.d || '( 빈 값 )' }} · {{ pick.dt || '( 빈 값 )' }}</p>
                         </div>
                     </ShowcaseCard>
@@ -302,24 +302,24 @@
                 <div class="grid gap-4 md:grid-cols-2">
                     <ShowcaseCard title="PartnerSelect · WarehouseSelect · UnitSelect" :code="code.choose">
                         <div class="w-full grid grid-cols-3 gap-3 text-sm">
-                            <div><label class="block text-gray-500 font-medium mb-1">거래처 ( [🔍] 큰 찾기 )</label><PartnerSelect v-model="ch.partner" :options="DEMO_PARTNERS" placeholder="거래처 선택" class="w-full" /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">창고</label><WarehouseSelect v-model="ch.wh" :options="DEMO_WAREHOUSES" placeholder="창고 선택" /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">단위 ( 코드관리 UNIT )</label><UnitSelect v-model="ch.unit" /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">조회 조건 ( 전체 )</label><PartnerSelect v-model="ch.partnerAll" :options="DEMO_PARTNERS" all-label="고객사 전체" class="w-full" /></div>
-                            <div class="col-span-2"><label class="block text-gray-500 font-medium mb-1">선택지에 없는 지금 값 ( 미사용 )</label><PartnerSelect v-model="ch.partnerOld" :options="DEMO_PARTNERS" :current="{ partner_name: '옛 거래처' }" class="w-full" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">거래처 ( [🔍] 큰 찾기 )</label><PartnerSelect v-model="ch.partner" :options="DEMO_PARTNERS" placeholder="거래처 선택" class="w-full" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">창고</label><WarehouseSelect v-model="ch.wh" :options="DEMO_WAREHOUSES" placeholder="창고 선택" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">단위 ( 코드관리 UNIT )</label><UnitSelect v-model="ch.unit" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">조회 조건 ( 전체 )</label><PartnerSelect v-model="ch.partnerAll" :options="DEMO_PARTNERS" all-label="고객사 전체" class="w-full" /></div>
+                            <div class="col-span-2"><label class="block text-[13px] text-black font-medium mb-1">선택지에 없는 지금 값 ( 미사용 )</label><PartnerSelect v-model="ch.partnerOld" :options="DEMO_PARTNERS" :current="{ partner_name: '옛 거래처' }" class="w-full" /></div>
                         </div>
                     </ShowcaseCard>
                     <ShowcaseCard title="ItemPicker · ProcessPicker — 칸을 누르면 찾기 · [🔍] 큰 찾기 창" :code="code.itemPicker">
                         <div class="w-full grid grid-cols-2 gap-3 text-sm">
-                            <div><label class="block text-gray-500 font-medium mb-1">품목 ( 목록 모드 · 대분류 배지 )</label><ItemPicker v-model="ch.item" :options="DEMO_ITEMS" show-type /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">공정</label><ProcessPicker v-model="ch.process" :processes="DEMO_PROCESSES" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">품목 ( 목록 모드 · 대분류 배지 )</label><ItemPicker v-model="ch.item" :options="DEMO_ITEMS" show-type /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">공정</label><ProcessPicker v-model="ch.process" :processes="DEMO_PROCESSES" /></div>
                             <p class="col-span-2 text-xs text-gray-400">찾기 : 띄어 쓴 낱말이 모두 품번 · 품명 · 재질 · 규격 어딘가에 ( 규격은 공백 · 대소문자 · x / × 무시 ) · 실제 화면은 서버 모드 <code>:remote="{ types: ['PRODUCT'] }"</code></p>
                         </div>
                     </ShowcaseCard>
                     <ShowcaseCard title="MultiSelect ( 여러 개 · 첫 값 = 대표 ) · ListSelect ( 펼친 목록 높이 )" :code="code.multi">
                         <div class="w-full grid grid-cols-2 gap-3 text-sm">
-                            <div><label class="block text-gray-500 font-medium mb-1">작업자 ( 여러 명 )</label><MultiSelect v-model="ch.workers" :options="DEMO_WORKERS" first-tag="대표" placeholder="작업자" /></div>
-                            <div><label class="block text-gray-500 font-medium mb-1">날 ( 15줄씩 )</label><ListSelect v-model="ch.day" :options="DEMO_DAYS" :visible="8" placeholder="날 선택" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">작업자 ( 여러 명 )</label><MultiSelect v-model="ch.workers" :options="DEMO_WORKERS" first-tag="대표" placeholder="작업자" /></div>
+                            <div><label class="block text-[13px] text-black font-medium mb-1">날 ( 15줄씩 )</label><ListSelect v-model="ch.day" :options="DEMO_DAYS" :visible="8" placeholder="날 선택" /></div>
                             <p class="col-span-2 text-xs text-gray-400">고른 값 : {{ ch.workers.join(', ') || '( 없음 )' }} · {{ ch.day || '( 없음 )' }}</p>
                         </div>
                     </ShowcaseCard>

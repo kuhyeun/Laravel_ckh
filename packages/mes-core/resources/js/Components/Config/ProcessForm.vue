@@ -35,7 +35,7 @@
                         :current="form.default_partner_name ? { partner_name: form.default_partner_name } : null" current-note="외주처 아님 · 미사용" class="w-full" :disabled="readonly" />
                 </FormField>
                 <div>
-                    <label class="block text-gray-500 font-medium mb-1">
+                    <label class="block text-[13px] text-black font-medium mb-1">
                         구분 코드 <span class="text-xs text-gray-400">( 라우트시트 인쇄 · 영문 대문자 1~3자 )</span>
                     </label>
                     <BaseInput
@@ -48,7 +48,7 @@
                 <!-- 초 · 중 · 종 검사 기본값 ( 11-18 ) : 생산 · 설비생산 공정의 옵션 — 라우팅 · 작업지시에 이 공정을 넣을 때 받아 간다 ( 줄마다 고칠 수 있다 )
                      검사 공정은 일반 검사 하나뿐이라 검사 종류 칸은 없앴다 -->
                 <div>
-                    <label class="block text-gray-500 font-medium mb-1">초 · 중 · 종 검사 <span class="text-xs text-gray-400">( 생산 공정만 · 기본값 )</span></label>
+                    <label class="block text-[13px] text-black font-medium mb-1">초 · 중 · 종 검사 <span class="text-xs text-gray-400">( 생산 공정만 · 기본값 )</span></label>
                     <div class="flex items-center gap-4 h-[30px]" :class="iflOk ? '' : 'opacity-40'">
                         <label v-for="k in IFL_KEYS" :key="k.key" class="inline-flex items-center gap-1.5 cursor-pointer">
                             <input type="checkbox" class="base-checkbox w-4 h-4" :checked="form[k.key] === 'Y'" :disabled="readonly || !iflOk" @change="e => form[k.key] = e.target.checked ? 'Y' : 'N'" />

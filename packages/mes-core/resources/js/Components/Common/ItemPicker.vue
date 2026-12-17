@@ -274,7 +274,7 @@ function openCreate() {
     const [first, ...rest] = text.split(/\s+/);
     const same = first ? pool.value.find(m => String(m.item_code).toUpperCase() === first.toUpperCase()) : null;
     const initial = same
-        ? { item_code: same.item_code, item_name: same.item_name, spec: rest.join(' ') }
+        ? { item_code: same.item_code, item_name: same.item_name, material: same.material ?? '', spec: rest.join(' ') }
         : { item_code: '', item_name: text, spec: '' };
     close();
     modalStore.open(QuickMaterialForm, {

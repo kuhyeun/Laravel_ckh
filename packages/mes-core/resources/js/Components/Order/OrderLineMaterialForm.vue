@@ -8,6 +8,7 @@
      - 자재 · 대체 자재는 자재만 고른다 ( 품목 BOM 에서 온 반제품 등은 그대로 — 서버도 막는다 )
      - 규격 칸 : 고르기 목록은 그 품번으로 등록된 자재의 규격만 ( 코드관리 규격 전체가 아니라 )
        품번이 같고 규격이 다른 자재로 바꾼다 — 있는 규격이면 바로, 없는 규격이면 [적용] 할 때 새 자재로 등록( _new_spec ) ( 같은 품번 · 규격 자재를 찾고, 없으면 새 자재로 등록 — 품목관리 쓰기 권한 )
+     - 재질 칸 ( 12-17 ) : 재질은 품목에 하나라 고치면 [적용] 할 때 확인받고 품목관리의 재질을 바꾼다 ( 품목관리 쓰기 권한 ) · 새 규격 자재는 이 재질로 등록
      - [적용] 은 수주 창에만 담는다 → 수주 [등록 / 수정] 때 저장 · 변경 이력 / 그 줄로 작업지시가 생기면 잠김 -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
@@ -21,7 +22,7 @@
         <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-gray-600">자재 <span class="text-xs font-normal text-gray-400">( {{ lines.length }} )</span></span>
             <div class="flex items-center gap-2">
-                <BaseButton v-if="!ro && itemIdx" size="sm" variant="secondary" :disabled="busy" @click="reload">품목 BOM 에서 다시 불러오기</BaseButton>
+                <BaseButton v-if="!ro && itemIdx" size="sm" variant="secondary" :disabled="busy" @click="reload">기존 BOM 정보 불러오기</BaseButton>
                 <BaseButton v-if="!ro" size="sm" variant="secondary" @click="addLine">+ 자재</BaseButton>
                 <BaseButton v-if="!ro" size="sm" variant="secondary" title="품목 목록에서 체크해 한 번에 여러 개" @click="openItemsMulti">+ 자재 여러 개</BaseButton>
             </div>
@@ -34,7 +35,7 @@
                 <tr>
                     <td class="px-1.5 py-1">
                         <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx]" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
-                            :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l._item_spec }" @select="it => applyItem(l, it)" />
+                            :current="{ item_code: l.child_item_code, item_name: l.child_item_name, material: l.child_item_material, spec: l._item_spec }" @select="it => applyItem(l, it)" />
                         <span v-if="l.child_procure_type === 'SUPPLIED'" class="inline-block mt-0.5 text-[11px] px-1 rounded bg-purple-50 text-purple-700" title="고객이 주는 자재입니다 ( 품목관리의 조달 구분 ) — 발주 대상에서 빠집니다">사급</span>
                         <FieldError :error="err(i, 'child_item_idx')" />
                         <p v-if="!SHOW_SUBS && subHasError(i)" class="mt-0.5 text-[11px] text-red-500">대체 자재에 오류가 있습니다. BOM관리에서 품목 BOM 을 확인하세요.</p>
@@ -51,6 +52,8 @@
                             </div>
                         </template>
                     </td>
+                    <!-- 재질 : 고른 자재의 값 · 고치면 [적용] 할 때 품목관리의 재질이 바뀐다 ( 12-17 ) -->
+                    <td class="px-1.5 py-1"><SpecPicker v-model="l.child_item_material" size="md" :options="materialOptions(l)" label="재질" :new-hint="NEW_MATERIAL_HINT" :disabled="!canEditMaterial(l)" placeholder="재질" /></td>
                     <td class="px-1.5 py-1">
                         <SpecPicker data-symbol-input v-model="l.child_item_spec" size="md" :options="specOptions(l)" :new-hint="newSpecHint" :disabled="ro || !l.child_item_idx" placeholder="규격"
                             @open="loadSpecs(l.child_item_code)" @commit="v => onSpecCommit(l, v)" />
@@ -70,12 +73,13 @@
                     </td>
                 </tr>
                 <tr v-if="SHOW_SUBS && open.has(keyOf(l))" class="border-t-0 bg-gray-50/70">
-                    <td :colspan="(ro ? 4 : 5) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
+                    <td :colspan="(ro ? 5 : 6) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="pl-6 pr-1.5 py-1.5">
                         <!-- 바깥 표가 min-w 를 가지므로 안쪽 표는 셀 너비를 그대로 채운다 -->
                         <table class="w-full table-fixed text-xs">
                             <colgroup>
                                 <col class="w-6">
                                 <col>
+                                <col class="w-40">
                                 <col class="w-40">
                                 <col class="w-52">
                                 <col v-if="SHOW_OP" class="w-44">
@@ -84,15 +88,16 @@
                                 <col v-if="!ro" class="w-10">
                             </colgroup>
                             <tbody>
-                                <tr v-if="!l.substitutes.length"><td :colspan="(ro ? 5 : 6) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다.</td></tr>
+                                <tr v-if="!l.substitutes.length"><td :colspan="(ro ? 6 : 7) + (SHOW_CALC ? 2 : 0) - (SHOW_OP ? 0 : 1)" class="py-1 text-gray-400">대체 자재가 없습니다.</td></tr>
                                 <tr v-for="(sub, j) in l.substitutes" :key="keyOf(sub)" class="align-top">
                                     <td class="text-gray-300 py-1 leading-[30px]">└</td>
                                     <td class="pr-1.5 py-1">
                                         <ItemPicker v-model="sub.child_item_idx" :remote="MATERIAL_ONLY" :exclude="[itemIdx, l.child_item_idx]" placeholder="대체 자재 선택" :can-create="canCreate" :disabled="ro" :note-of="keptNote"
-                                            :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, spec: sub._item_spec }" @select="it => applyItem(sub, it)" />
+                                            :current="{ item_code: sub.child_item_code, item_name: sub.child_item_name, material: sub.child_item_material, spec: sub._item_spec }" @select="it => applyItem(sub, it)" />
                                         <FieldError :error="subErr(i, j, 'child_item_idx')" />
                                         <p v-if="!ro && itemBomLoaded && sub.child_item_idx && !itemBomIds.has(Number(sub.child_item_idx))" class="text-[11px] text-blue-600">품목 BOM 에도 대체 자재로 추가됩니다.</p>
                                     </td>
+                                    <td class="pr-1.5 py-1"><SpecPicker v-model="sub.child_item_material" size="md" :options="materialOptions(sub)" label="재질" :new-hint="NEW_MATERIAL_HINT" :disabled="!canEditMaterial(sub)" placeholder="재질" /></td>
                                     <td class="pr-1.5 py-1">
                                         <SpecPicker data-symbol-input v-model="sub.child_item_spec" size="md" :options="specOptions(sub)" :new-hint="newSpecHint" :disabled="ro || !sub.child_item_idx" placeholder="규격"
                             @open="loadSpecs(sub.child_item_code)" @commit="v => onSpecCommit(sub, v)" />
@@ -140,7 +145,8 @@ import { showAlert } from '@core/Utils/message';
 import { quickMaterial } from '@core/Components/Config/quickMaterial';
 import { rkOf, linkRouting } from '@core/Components/Order/orderMaterial';
 import QtyModeInput from '@core/Components/Config/QtyModeInput.vue';
-import { itemKindLabel, itemTypeLabel } from '@core/Components/Config/itemCodes';
+import { useCommonCode, clearCommonCodeCache } from '@core/Composables/useCommonCode';
+import { ITEM_KINDS, itemKindLabel, itemTypeLabel } from '@core/Components/Config/itemCodes';
 
 const props = defineProps({
     initial:     { type: Array,    default: () => [] },   // 지금 줄 자재 ( 복사해서 고친다 — [취소] 하면 그대로 )
@@ -159,6 +165,7 @@ const emit = defineEmits(['close']);
 // 자재 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다
 const lineColumns = computed(() => [
     { key: 'item', label: '자재',             align: 'left', required: true },
+    { key: 'material', label: '재질',             width: 'w-40', title: '자재의 재질 — 고치면 품목관리의 재질이 바뀝니다', align: 'left' },
     { key: 'spec', label: '규격',             width: 'w-40', align: 'left' },
     { key: 'qty',  label: '소요 기준', width: 'w-52', required: true, title: '[제품당] 제품 1개에 드는 자재 양 · [자재당] 자재 1개로 만드는 제품 수 ( 필요량 = 수량 ÷ 이 값을 올림 ) — 자재마다 왼쪽 단추로 바꿉니다' },
     { key: 'op',   label: '투입 공정',        width: 'w-44', show: SHOW_OP },
@@ -169,7 +176,8 @@ const lineColumns = computed(() => [
 
 const ro = computed(() => props.readonly || props.locked);
 // _item_spec : 지금 고른 품목의 규격 ( 규격 칸을 바꾸면 이것과 견줘 품목을 바꾼다 )
-const withItemSpec = (r) => ({ ...r, _item_spec: r._item_spec ?? r.child_item_spec ?? '' });
+//   _item_material : 지금 고른 품목의 재질 ( 재질 칸이 이것과 다르면 [적용] 할 때 품목의 재질을 바꾼다 )
+const withItemSpec = (r) => ({ ...r, _item_spec: r._item_spec ?? r.child_item_spec ?? '', child_item_material: r.child_item_material ?? '', _item_material: r._item_material ?? r.child_item_material ?? '' });
 const clone = (rows) => rows.map(l => ({ ...withItemSpec(l), substitutes: (l.substitutes ?? []).map(withItemSpec) }));
 // 계산식 · 절단(CUT) 칸 : 지금은 숨김 ( 값은 그대로 오가므로 저장해도 지워지지 않는다 — 출고 계산은 비어 있으면 품목 → 정책 → 개당 × 지시 )
 //   다시 쓰려면 true ( 계산식은 자유 입력 대신 등록된 식에서 고르기로 바꿀 것 )
@@ -269,6 +277,35 @@ function specOptions(row) {
     const cur  = row._item_spec;
     return cur && !list.some(x => specKey(x) === specKey(cur)) ? [cur, ...list] : list;
 }
+// 재질 칸 ( 12-17 ) : 목록 = 코드관리 재질 + 지금 자재의 재질 · 자재( 대분류 )만 · 품목관리 쓰기 권한이 있을 때만 고친다
+const NEW_MATERIAL_HINT = '재질 목록에 없는 새 재질입니다. [적용]하면 재질 목록에 추가합니다.';
+const { codes } = useCommonCode(['MATERIAL']);
+const materialKinds = new Set(ITEM_KINDS.MATERIAL.map(k => k.value));
+const canEditMaterial = (row) => !ro.value && props.canCreate && !!row.child_item_idx && materialKinds.has(row.child_item_kind);
+function materialOptions(row) {
+    const list = (codes.MATERIAL ?? []).map(c => c.name);
+    const cur  = row._item_material;
+    return cur && !list.some(x => specKey(x) === specKey(cur)) ? [cur, ...list] : list;
+}
+const allRows = () => lines.flatMap(l => [l, ...l.substitutes]);
+const materialOf = (row) => String(row.child_item_material ?? '').trim();
+const materialChanged = (row) => !!row.child_item_idx && canEditMaterial(row) && materialOf(row) !== (row._item_material ?? '');
+// 창을 열 때 자재의 지금 재질을 다시 읽는다 ( 수주 창을 연 뒤 품목관리 · 다른 줄에서 재질을 고쳤을 수 있다 )
+onMounted(async () => {
+    const ids = [...new Set(allRows().map(r => Number(r.child_item_idx)).filter(Boolean))];
+    try {
+        for (let i = 0; i < ids.length; i += 50) {
+            const { data } = await window.axios.get(route('common.items.search'), { params: { ids: ids.slice(i, i + 50) } });
+            const byIdx = new Map((data.rows ?? []).map(x => [Number(x.item_idx), x.material ?? '']));
+            allRows().forEach(r => {
+                const m = byIdx.get(Number(r.child_item_idx));
+                if (m === undefined || materialChanged(r)) return;   // 그새 고친 칸은 그대로
+                r.child_item_material = r._item_material = m;
+            });
+        }
+    } catch (e) { /* 못 읽으면 받은 값 그대로 */ }
+});
+
 function rememberSpec(it) {
     if (it?.spec && specsByCode[it.item_code] && !specsByCode[it.item_code].some(x => specKey(x) === specKey(it.spec))) {
         specsByCode[it.item_code] = [...specsByCode[it.item_code], it.spec];
@@ -280,7 +317,7 @@ function applyItem(row, it) {
     if (!it) return;
     Object.assign(row, {
         child_item_idx: it.item_idx, child_item_code: it.item_code, child_item_name: it.item_name,
-        child_item_spec: it.spec ?? '', _item_spec: it.spec ?? '', _new_spec: null, child_item_kind: it.item_kind, child_item_unit: it.spec_unit,
+        child_item_material: it.material ?? '', _item_material: it.material ?? '', child_item_spec: it.spec ?? '', _item_spec: it.spec ?? '', _new_spec: null, child_item_kind: it.item_kind, child_item_unit: it.spec_unit,
         child_procure_type: it.procure_type ?? null,
     });
 }
@@ -313,7 +350,7 @@ async function onSpecCommit(row, spec) {
 }
 
 function addLine() {
-    lines.push({ bom_line_idx: null, source_bom_line_idx: null, child_item_idx: '', child_item_spec: '', _item_spec: '', qty: 1, _routing_rk: '', calc_code: '', ext_n01: '', remark: '', substitutes: [] });
+    lines.push({ bom_line_idx: null, source_bom_line_idx: null, child_item_idx: '', child_item_material: '', _item_material: '', child_item_spec: '', _item_spec: '', qty: 1, _routing_rk: '', calc_code: '', ext_n01: '', remark: '', substitutes: [] });
 }
 // 자재 여러 개 ( 11-27 ) — 자재 칸과 같은 조건( 자재만 · 이 품목 · 이미 있는 자재 제외 ) · 빈 줄부터 채우고 모자라면 줄 추가 · 소요 1
 const modalStore = useModalStore();
@@ -330,18 +367,55 @@ function openItemsMulti() {
     }, { size: 'xl' });
 }
 function addSub(l) {
-    l.substitutes.push({ child_item_idx: '', child_item_spec: '', _item_spec: '', qty: l.qty || 1, calc_code: '', ext_n01: '', remark: '' });
+    l.substitutes.push({ child_item_idx: '', child_item_material: '', _item_material: '', child_item_spec: '', _item_spec: '', qty: l.qty || 1, calc_code: '', ext_n01: '', remark: '' });
     open.add(keyOf(l));
 }
 
+// 재질을 고친 자재 → 품목의 재질 바꾸기 ( true = 계속 · 새 규격 줄은 새 자재로 등록될 때 그 재질로 들어가므로 뺀다 )
+async function saveMaterials() {
+    const changed = new Map();   // 품목 IDX → 줄 ( 같은 자재가 여러 줄이면 하나로 )
+    for (const row of allRows().filter(r => materialChanged(r) && (r._new_spec === null || r._new_spec === undefined))) {
+        const same = changed.get(Number(row.child_item_idx));
+        if (same && materialOf(same) !== materialOf(row)) {
+            errorMsg.value = '';
+            errorMsg.value = `${row.child_item_code} 자재가 두 줄에 있는데 재질이 서로 다릅니다. 같게 맞춰 주세요.`;
+            return false;
+        }
+        changed.set(Number(row.child_item_idx), row);
+    }
+    if (!changed.size) return true;
+
+    const text = [...changed.values()].map(r => `${withSpec(itemLabel({ item_code: r.child_item_code, item_name: r.child_item_name }), r.child_item_spec)} : ${r._item_material || '( 없음 )'} → ${materialOf(r) || '( 없음 )'}`).join('\n');
+    const ok = await showAlert('자재 재질 변경', `품목관리의 재질이 바뀌어 이 자재를 쓰는 모든 곳에 적용됩니다.\n\n${text}\n\n바꿀까요?`, 'warning', 'confirm');
+    if (!ok.isConfirmed) return false;
+
+    busy.value = true;
+    errorMsg.value = '';
+    try {
+        const { data } = await window.axios.post(route('config.item.quickItemMaterial'), { items: [...changed.entries()].map(([item_idx, r]) => ({ item_idx, material: materialOf(r) || null })) });
+        const byIdx = new Map((data.items ?? []).map(x => [Number(x.item_idx), x.material ?? '']));
+        allRows().forEach(r => { if (byIdx.has(Number(r.child_item_idx)) && (r._new_spec === null || r._new_spec === undefined)) r.child_item_material = r._item_material = byIdx.get(Number(r.child_item_idx)); });
+        clearCommonCodeCache(['MATERIAL']);   // 새 재질이 코드에 더해졌을 수 있다
+        return true;
+    } catch (e) {
+        const s = e.response?.status;
+        errorMsg.value = s === 422 ? Object.values(e.response.data.errors ?? {}).flat().join(' / ')
+            : s === 403 ? '자재의 재질을 바꿀 권한이 없습니다. ( 품목관리 쓰기 )' : '자재의 재질을 바꾸지 못했습니다.';
+        return false;
+    } finally {
+        busy.value = false;
+    }
+}
+
 async function reload() {
-    const r = await showAlert('품목 BOM 에서 다시 불러오기', '지금 자재를 지우고 품목의 활성 BOM 을 다시 불러옵니다. 계속할까요?', 'warning', 'confirm');
+    const r = await showAlert('기존 BOM 정보 불러오기', '지금 자재를 지우고 품목의 활성 BOM 을 다시 불러옵니다. 계속할까요?', 'warning', 'confirm');
     if (!r.isConfirmed) return;
     busy.value = true;
     errorMsg.value = '';
     try {
         const { data } = await window.axios.get(route('order.sales.itemBom', props.itemIdx));
-        lines.splice(0, lines.length, ...linkRouting(data.lines ?? [], props.routingRows));
+        // clone : 원래 규격( _item_spec )도 같이 — 없으면 규격 칸이 모두 「새 규격」 으로 나온다 ( 12-17 )
+        lines.splice(0, lines.length, ...clone(linkRouting(data.lines ?? [], props.routingRows)));
         loadItemBom();
     } catch (e) {
         errorMsg.value = '품목 BOM 을 불러오지 못했습니다.';
@@ -350,8 +424,9 @@ async function reload() {
     }
 }
 
-// [적용] : 새 규격 줄( _new_spec )을 먼저 새 자재로 등록하고 담는다 — 하나라도 못 하면 창을 닫지 않는다
+// [적용] : 재질을 고친 자재는 확인받고 품목의 재질을 바꾸고, 새 규격 줄( _new_spec )은 새 자재로 등록하고 담는다 — 하나라도 못 하면 창을 닫지 않는다
 async function apply() {
+    if (!(await saveMaterials())) return;
     const pending = lines.flatMap(l => [l, ...l.substitutes]).filter(r => r._new_spec !== null && r._new_spec !== undefined);
     if (pending.length) {
         busy.value = true;
@@ -360,7 +435,7 @@ async function apply() {
             for (const row of pending) {
                 // 같은 품번 · 규격의 미사용 자재가 있으면 다시 사용으로 바꿔 쓸지 묻는다 ( 취소하면 멈춤 )
                 const data = await quickMaterial({
-                    item_code: row.child_item_code, item_name: row.child_item_name, spec: row._new_spec || null,
+                    item_code: row.child_item_code, item_name: row.child_item_name, spec: row._new_spec || null, material: materialOf(row) || null,
                     item_kind: row.child_item_kind || 'RAW', spec_unit: row.child_item_unit || 'EA',
                 });
                 if (data.cancelled) {
@@ -368,6 +443,7 @@ async function apply() {
                 }
                 applyItem(row, data.item);
                 rememberSpec(data.item);
+                clearCommonCodeCache(['MATERIAL']);
             }
         } catch (e) {
             const s = e.response?.status;

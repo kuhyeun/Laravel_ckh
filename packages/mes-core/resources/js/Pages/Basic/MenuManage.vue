@@ -114,42 +114,42 @@
                     <!-- 메뉴 기본 정보 -->
                     <div class="grid md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">메뉴명 <span class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">메뉴명 <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.menu_name" class="w-full" placeholder="메뉴 이름" />
                             <FieldError :error="errors.menu_name" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">메뉴 코드 <span v-if="!form.parent_menu_code" class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">메뉴 코드 <span v-if="!form.parent_menu_code" class="text-red-400">*</span></label>
                             <BaseInput v-model="form.menu_code" class="w-full" :placeholder="codePlaceholder" />
                             <FieldError :error="errors.menu_code" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">상위 메뉴</label>
+                            <label class="block text-[13px] text-black font-medium mb-1">상위 메뉴</label>
                             <BaseSelect v-model="form.parent_menu_code" :options="parentOptions" class="w-full" />
                             <FieldError :error="errors.parent_menu_code" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">모듈 코드 ( 추후 모듈화 시 필요한 그룹 코드 ) <span class="text-red-400">*</span></label>
+                            <label class="block text-[13px] text-black font-medium mb-1">모듈 코드 ( 추후 모듈화 시 필요한 그룹 코드 ) <span class="text-red-400">*</span></label>
                             <BaseInput v-model="form.module_code" class="w-full" placeholder="예: Basic, Order ..." />
                             <FieldError :error="errors.module_code" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">페이지 컴포넌트 ( 실제 Vue 파일 위치 )</label>
+                            <label class="block text-[13px] text-black font-medium mb-1">페이지 컴포넌트 ( 실제 Vue 파일 위치 )</label>
                             <BaseInput v-model="form.page_component" class="w-full" placeholder="예: Basic/MenuManage" />
                             <FieldError :error="errors.page_component" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mb-1">URL 경로</label>
+                            <label class="block text-[13px] text-black font-medium mb-1">URL 경로</label>
                             <BaseInput v-model="form.url_path" class="w-full" placeholder="예: /basic/menu (페이지 없으면 비움)" />
                             <FieldError :error="errors.url_path" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">화면 옵션 <span class="text-xs font-normal text-gray-400">( JSON — 같은 화면을 메뉴마다 다르게 · 예: {"warehouse_filter": false} )</span></label>
+                            <label class="block text-[13px] text-black font-medium mt-2 mb-1">화면 옵션 <span class="text-xs font-normal text-gray-400">( JSON — 같은 화면을 메뉴마다 다르게 · 예: {"warehouse_filter": false} )</span></label>
                             <BaseInput v-model="form.page_options" class="w-full" placeholder="비우면 기본" />
                             <FieldError :error="errors.page_options" />
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600 mt-2 mb-1">아이콘</label>
+                            <label class="block text-[13px] text-black font-medium mt-2 mb-1">아이콘</label>
                             <BaseInput v-model="form.menu_icon" class="w-full" placeholder="아이콘 클래스/이름" />
                         </div>
                         <!-- 라우트명( menu_route_name ) 칸은 뺌 ( 12-01 · 쓰는 곳 없음 — 화면은 URL 경로 → 화면 컴포넌트로 열린다 ) -->
@@ -162,7 +162,7 @@
                             조회 전용 메뉴는 권한 설정과 상관없이 쓰기 · 삭제가 꺼집니다. 다른 메뉴와 같은 화면( 컴포넌트 )을 이력 메뉴로 쓸 때 켭니다 ( 예: 입고이력 = Purchase/ReceiptManage ).
                         </p>
                         <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-600 mb-1">비고</label>
+                            <label class="block text-[13px] text-black font-medium mb-1">비고</label>
                             <textarea
                                 v-model="form.remark"
                                 rows="2"

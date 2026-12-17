@@ -34,7 +34,7 @@
                 <!-- 맨 위 : 구분 · 사용 여부를 왼쪽에 나란히 — 11-19 -->
                 <div class="col-span-2 flex items-start gap-10">
                     <div class="min-w-0">
-                        <label class="block text-gray-500 font-medium mb-1">구분 <span class="text-red-400">*</span> <span class="text-xs text-gray-400">( 여러 개 선택 가능 )</span></label>
+                        <label class="block text-[13px] text-black font-medium mb-1">구분 <span class="text-red-400">*</span> <span class="text-xs text-gray-400">( 여러 개 선택 가능 )</span></label>
                         <div class="flex items-center gap-5 h-[30px]">
                             <BaseCheckbox v-for="r in ROLES" :key="r.key" v-model="form[r.key]" true-value="Y" false-value="N" :disabled="!canWrite">
                                 {{ r.label }}
@@ -74,7 +74,7 @@
                 </div>
                 <!-- 입고검사 사용 = N 이면 칸이 없다 ( depends_on ) → 이유 안내 ( 11-23 ) -->
                 <div v-else-if="hasIncoming && policiesLoaded" class="col-span-2 px-3 py-2.5 rounded border border-gray-200 bg-gray-50/60">
-                    <div class="mb-1 text-gray-500 font-medium">입고검사</div>
+                    <div class="mb-1 text-[13px] text-black font-medium">입고검사</div>
                     <p class="text-xs text-gray-500 leading-5">시스템 설정 '입고검사 사용'이 꺼져 있어 모든 입고가 검사 없이 재고에 잡힙니다.<br>거래처별로 정하려면 시스템 설정에서 먼저 켜 주세요.</p>
                 </div>
                 <!-- 새 거래처는 비우면 자동 ( 고객사 CU · 구매처 SU · 외주처 SC + 일련번호 · 11-12 ) -->
@@ -90,7 +90,7 @@
                 </FormField>
                 <!-- 대표자 ( 11-25 — 예전 라벨이 「담당자」였다 · 담당자는 담당자 탭 ) · 문서( 거래명세서 · 발주서 … )의 거래처 대표자 -->
                 <!--   순서 ( 11-25 ) : 사업자번호 · 대표자 / 거래처 전화 · 대표자 전화 / FAX · 이메일 — 두 칸씩 같은 폭 -->
-                <FormField label="대표자" hint="담당자는 [ 담당자 ] 탭" :error="errors.ceo_name">
+                <FormField label="대표자" :error="errors.ceo_name">
                     <BaseInput v-model="form.ceo_name" class="w-full" maxlength="50" :disabled="!canWrite" />
                 </FormField>
                 <FormField label="거래처 전화번호" :error="errors.tel">

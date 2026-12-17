@@ -134,10 +134,10 @@
                         <!-- 출하검사 창 ( 6003 — 판정 · 취소는 출하검사 쓰기 권한, 저장된 줄만 ) -->
                         <button v-if="l.shipment_line_idx && !dirty && (l.inspect_required || l.inspect_status !== 'NONE')" type="button"
                             class="text-xs text-blue-700 hover:underline" @click="openInspection(l)">검사</button>
-                        <label class="text-xs text-gray-500">출하</label>
+                        <label class="text-xs text-black font-medium">출하</label>
                         <BaseInput v-model="l.qty" type="number" min="0" size="md" class="w-24 text-right" :disabled="!editable" @update:modelValue="fillFifo(l)" />
                         <span class="text-xs text-gray-500 w-8">{{ l.spec_unit }}</span>
-                        <label class="text-xs text-gray-500" title="거래명세서 단가 — 기본 = 수주 단가 · 품목 기준가">단가</label>
+                        <label class="text-xs text-black font-medium" title="거래명세서 단가 — 기본 = 수주 단가 · 품목 기준가">단가</label>
                         <BaseInput v-model="l.unit_price" type="number" min="0" size="md" class="w-24 text-right" :disabled="!editable" />
                         <button v-if="editable" type="button" class="text-gray-400 hover:text-red-500" title="품목 빼기" @click="lines.splice(i, 1)">✕</button>
                     </div>
@@ -186,7 +186,7 @@
                     <BaseButton variant="primary" :disabled="busy" @click="act('approve', '승인했습니다.')">승인</BaseButton>
                 </template>
                 <template v-if="canWrite && form.stage === 'READY'">
-                    <label class="text-xs text-gray-500">출하일시</label>
+                    <label class="text-xs text-black font-medium">출하일시</label>
                     <BaseDatePicker v-model="shippedAt" mode="datetime" size="md" class="w-44" />
                     <BaseButton variant="primary" :disabled="busy" @click="process">출하처리</BaseButton>
                 </template>
@@ -201,7 +201,7 @@
             </template>
             <BaseButton v-else-if="canWrite && form.status === 'DONE'" variant="primary" :disabled="busy" @click="startDateEdit">수정</BaseButton>
             <template v-if="directMode">
-                <label class="text-xs text-gray-500">출하일시</label>
+                <label class="text-xs text-black font-medium">출하일시</label>
                 <BaseDatePicker v-model="shippedAt" mode="datetime" size="md" class="w-44" />
                 <BaseButton variant="primary" :disabled="busy || loading" title="저장과 출하처리를 한 번에 합니다 ( 시스템 설정 : 출하대기 없이 바로 출하 )" @click="saveAndProcess">{{ busy ? '처리 중…' : '출하처리' }}</BaseButton>
             </template>

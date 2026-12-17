@@ -30,7 +30,7 @@
 
             <!-- 정성 : 판정 기준 -->
             <div v-else class="col-span-2">
-                <label class="block text-gray-500 font-medium mb-1">
+                <label class="block text-[13px] text-black font-medium mb-1">
                     판정 기준 <span class="text-red-400">*</span>
                     <span class="ml-1 text-xs text-gray-400">( 검사기준서에 그대로 복사됩니다 )</span>
                 </label>

@@ -313,6 +313,10 @@ class ItemController extends Controller {
      *   검증은 품목 저장과 같은 ItemRules ( 같은 품번의 제품이 있으면 막힘 )
      */
     public function quickMaterial(Request $request) {
+        // 품번을 비우면 자동( MT + 일련번호 · 품목 등록과 같게 · 12-17 )
+        if (trim((string) $request->input('item_code')) === '') {
+            $request->merge(['item_code' => \MesCore\Config\Services\CodeGenerator::item('MATERIAL', $request->input('item_kind'))]);
+        }
         $v = $request->validate([
             'item_code' => 'required|string|max:40',
             'item_name' => 'required|string|max:100',
@@ -332,8 +336,8 @@ class ItemController extends Controller {
         }
 
         $item = new Item();
-        // 받는 것 = 품번 · 품명 · 규격 · 소분류 · 조달 구분( 12-02 · 창 기본 = 생산 ) · 단위 — 나머지는 품목 등록 기본값 ( 조달 구분을 안 보내면 자재 기본 = 구매 )
-        $input = array_merge(['serial_use' => 'N', 'is_use' => 'Y'], $request->only(['item_code', 'item_name', 'spec', 'item_kind', 'procure_type', 'spec_unit']), ['item_type' => 'MATERIAL']);
+        // 받는 것 = 품번 · 품명 · 규격 · 재질( 12-17 · 수주 [자재] 창의 새 규격 ) · 소분류 · 조달 구분( 12-02 · 창 기본 = 생산 ) · 단위 — 나머지는 품목 등록 기본값 ( 조달 구분을 안 보내면 자재 기본 = 구매 )
+        $input = array_merge(['serial_use' => 'N', 'is_use' => 'Y'], $request->only(['item_code', 'item_name', 'spec', 'material', 'item_kind', 'procure_type', 'spec_unit']), ['item_type' => 'MATERIAL']);
         $data  = ItemRules::normalize(Validator::make($input, ItemRules::rules($item, 'MATERIAL', $v['spec'] ?? null),
             ItemRules::MESSAGES, ItemRules::ATTRIBUTES)->validate());
         ItemRules::assertBusiness($item, $data);
@@ -342,10 +346,29 @@ class ItemController extends Controller {
         DB::transaction(function () use ($item, $data) {
             $item->fill($data)->save();
             $this->specs->ensure($item->spec);
+            $this->specs->ensureMaterial($item->material);
             $this->routings->syncItemRouting($item, null, []);   // 자재 — 라우팅 없음 ( 표준시간 0 )
         });
 
         return response()->json(['found' => false, 'item' => $item->fresh()->pickerRow()]);
+    }
+
+    // 자재의 재질만 고치기 ( 수주 [자재] 창 · 12-17 ) — 재질은 품목에 하나라 그 자재를 쓰는 모든 곳에 바뀐다 · 품목관리 쓰기 권한
+    public function quickItemMaterial(Request $request) {
+        $v = $request->validate([
+            'items'            => 'required|array|min:1|max:200',
+            'items.*.item_idx' => 'required|integer',
+            'items.*.material' => 'nullable|string|max:100',
+        ], [], ['items.*.material' => '재질']);
+
+        $rows = DB::transaction(fn () => collect($v['items'])->map(function ($r) {
+            $item = Item::where('item_type', 'MATERIAL')->findOrFail($r['item_idx']);
+            $item->update(['material' => trim((string) ($r['material'] ?? '')) ?: null]);
+            $this->specs->ensureMaterial($item->material);   // 없는 재질은 재질 코드에 더한다
+            return $item->pickerRow();
+        }));
+
+        return response()->json(['items' => $rows->values()]);
     }
 
     // 규격 고르기의 [+ 새 규격 추가] — 규격 코드에 더하고( 같은 규격이 있으면 그것 ) 돌려준다 · 품목관리 쓰기 권한

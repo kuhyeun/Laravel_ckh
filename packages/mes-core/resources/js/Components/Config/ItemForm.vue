@@ -33,8 +33,8 @@
 
         <!-- 탭 1 · 기본 -->
         <!-- 4칸 격자 ( 11-25 ) — 창이 넓어( xl ) 2칸이면 입력칸이 600px × 30px 로 길쭉했다 → 짧은 칸 1칸 · 품명 · 규격 · 주 자재는 2칸
-               품번( 2 ) | 품명( 2 ) / 대분류 | 소분류 | 규격 | 재질 / 단위 | 조달 구분 | 판매 여부 | 사용 여부 / 시리얼 / 주 자재( 2 ) | 소요 / 비고( 4 )
-               ( 11-26 : 재질 다시 엶 — 규격 옆 · 단위는 조달 구분 왼쪽 ) -->
+               품번( 2 ) | 품명( 2 ) / 대분류 | 소분류 | 재질 | 규격 / 단위 | 조달 구분 | 판매 여부 | 사용 여부 / 시리얼 / 주 자재( 2 ) | 소요 / 비고( 4 )
+               ( 11-26 : 재질 다시 엶 · 12-17 : 재질 다음 규격 · 단위는 조달 구분 왼쪽 ) -->
         <div v-show="tab === 'basic'" class="grid grid-cols-4 gap-x-4 gap-y-3 pt-4">
             <!-- 새 품목은 비우면 자동 ( 자재 MT · 반제품 SM · 제품 PD + 일련번호 · 11-12 ) -->
             <FormField label="품번" :required="isEdit" :hint="isEdit ? '' : '비우면 자동'" :error="errors.item_code" class="col-span-2">
@@ -49,20 +49,20 @@
             <FormField v-if="!isSet" label="소분류" required :error="errors.item_kind">
                 <BaseSelect v-model="form.item_kind" :options="kindOptions" class="w-full" :disabled="!canWrite || isRepair" />
             </FormField>
-            <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) · 라벨 옆 Φ 복사 ( SpecField ) -->
-            <SpecField v-model="form.spec" :error="errors.spec" :can-create="canWrite" :disabled="!canWrite" />
             <!-- 재질 ( 11-26 다시 엶 ) — 라벨 「규격 / 재질」 · 공정흐름표 · BOM 카드에 나온다
                  11-27 : 규격과 같이 코드관리 재질( MATERIAL )에서 찾기 · 새 재질도 그대로 ( 저장하면 재질 코드에 추가 ) -->
             <FormField label="재질" :error="errors.material">
                 <SpecPicker v-model="form.material" group="MATERIAL" label="재질" placeholder="예: SUS304" :can-create="canWrite" :disabled="!canWrite" />
             </FormField>
+            <!-- 코드관리 규격에서 찾기 · 새 규격도 그대로 ( 저장하면 규격 코드에 추가 ) · 라벨 옆 Φ 복사 ( SpecField ) -->
+            <SpecField v-model="form.spec" :error="errors.spec" :can-create="canWrite" :disabled="!canWrite" />
             <FormField label="단위" required :error="errors.spec_unit">
                 <UnitSelect v-model="form.spec_unit" :disabled="!canWrite" empty-hint />
             </FormField>
 
             <!-- 조달 구분 · 판매 여부 ( 11-13 ) — 발주서에는 구매만 · 수주 / 출하에는 판매만 나온다 -->
             <div v-if="!isSet">
-                <label class="block text-gray-500 font-medium mb-1">조달 구분</label>
+                <label class="block text-[13px] text-black font-medium mb-1">조달 구분</label>
                 <BaseSelect v-model="form.procure_type" :options="procureOptions" class="w-full" :disabled="!canWrite" />
                 <p class="text-xs text-gray-400 mt-0.5">{{ procureHint }}</p>
                 <FieldError :error="errors.procure_type" />
@@ -94,7 +94,7 @@
             <!-- 주 자재 : 가공품은 제품 1 : 원자재 1 이 대부분 → 저장하면 BOM V1 이 만들어진다 -->
             <div v-if="isProduct" class="col-span-4 border-t pt-3">
                 <div class="flex items-baseline gap-2 mb-1">
-                    <span class="text-gray-500 font-medium">주 자재</span>
+                    <span class="text-[13px] text-black font-medium">주 자재</span>
                     <span v-if="bomLocked" class="text-xs text-amber-600">BOM 자재가 {{ bomLineCount }}건이라 여기서는 수정할 수 없습니다. BOM관리에서 다루세요.</span>
                     <span v-else class="text-xs text-gray-400">저장하면 BOM {{ mainMaterial.bom_line_idx ? '자재가 수정' : 'V1 이 자동 생성' }}됩니다. 비우면 자재가 삭제됩니다.</span>
                 </div>
@@ -128,7 +128,7 @@
             <!-- 비고 : 처음엔 한 줄( 다른 칸과 같은 높이 ) · 길면 모서리를 끌어 늘린다 / ! : 공통 textarea.base-input 이 최소 2줄 높이를 정해 두어서 -->
             <!-- 포함된 세트 ( 11-27 · 세트가 아닌 품목 ) -->
             <div v-if="!isSet && includedSets.length" class="col-span-4 flex items-center flex-wrap gap-1.5 text-xs">
-                <span class="text-gray-500 font-medium mr-1">포함된 세트</span>
+                <span class="text-[13px] text-black font-medium mr-1">포함된 세트</span>
                 <span v-for="s in includedSets" :key="s.item_idx" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700" :class="s.is_use !== 'Y' ? 'opacity-50 line-through' : ''" :title="s.item_name">{{ itemLabel(s) }}</span>
             </div>
             <FormField label="비고" class="col-span-4">
@@ -193,7 +193,7 @@
         <div v-show="tab === 'stock'" class="pt-4">
             <div class="grid grid-cols-2 gap-x-4 gap-y-3">
                 <div v-for="f in STOCK_FIELDS" :key="f.key">
-                    <label class="block text-gray-500 font-medium mb-1">
+                    <label class="block text-[13px] text-black font-medium mb-1">
                         {{ f.label }} <span v-if="f.suffix" class="text-xs text-gray-400">( {{ f.suffix }} )</span>
                     </label>
                     <BaseInput
@@ -309,7 +309,7 @@
                     </PolicyOverrideField>
                     <!-- 입고검사 사용 = N 이면 칸이 없다 ( depends_on ) → 빈 자리 대신 이유 안내 ( 11-23 ) -->
                     <div v-else-if="(policyKeysByType[form.item_type] ?? []).includes('quality.incoming_inspection')">
-                        <div class="mb-1 text-gray-500 font-medium">입고검사</div>
+                        <div class="mb-1 text-[13px] text-black font-medium">입고검사</div>
                         <p class="text-xs text-gray-500 leading-5">현재는 해당 설정이 꺼져 있어 모든 입고가 검사 없이 재고에 잡힙니다.</p>
                     </div>
                     <PolicyOverrideField
@@ -356,11 +356,11 @@
                 </div>
                 <div v-if="leadTime.mode === 'ITEM'" class="mt-2 grid grid-cols-6 gap-2 items-end">
                     <div v-for="st in LEAD_STAGES" :key="st.key">
-                        <span class="block text-xs text-gray-500 mb-0.5">{{ st.label }}</span>
+                        <span class="block text-xs text-black font-medium mb-0.5">{{ st.label }}</span>
                         <BaseInput v-model="leadTime[st.key]" type="number" min="0" class="w-full text-right" :disabled="!canWrite" />
                     </div>
                     <div>
-                        <span class="block text-xs text-gray-500 mb-0.5">계</span>
+                        <span class="block text-xs text-black font-medium mb-0.5">계</span>
                         <p class="h-[30px] flex items-center justify-end pr-1 font-semibold text-gray-700">{{ leadTotal }} 일</p>
                     </div>
                 </div>
