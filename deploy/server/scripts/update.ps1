@@ -1,6 +1,7 @@
 ﻿# 업데이트 ( 12-07 · docs/운영배포-가이드.md 16절 )
-#   새 버전 파일 셋( mes-kit_<버전>.zip · mes-app_<버전>.tar · .sha256 )을 D:\mes\images 에 두고
-#   powershell -ExecutionPolicy Bypass -File D:\mes\scripts\update.ps1 -Version v2026.12.10-01 [-From E:\v2026.12.10-01]
+#   새 버전 폴더( release\<버전> — mes-kit_<버전>.zip · mes-app_<버전>.tar · .sha256 )를 통째로 D:\mes\images 에 두고
+#   powershell -ExecutionPolicy Bypass -File D:\mes\scripts\update.ps1 -Version v2026.12.10-01 [-From E:\]
+#   파일은 <From>\<버전>\ 에서 먼저 찾고 · 없으면 <From> 바로 아래 ( From 기본 = D:\mes\images · 12-17 )
 #   이미지 불러오기 → 점검 모드 → DB 백업 → 교체 → DB 맞추기 → 점검 해제 · 중간에 실패하면 전 버전( DB 포함 )으로 되돌린다
 #   -Root 는 스크립트가 스스로 쓴다 ( 새 키트를 kits\<버전> 에 풀고 그 안의 update.ps1 로 이어 간다 — 새 버전의 순서를 따르게 )
 param(
@@ -21,7 +22,7 @@ try {
         Assert-Server
         if ($Version -cnotmatch '^v\d{4}\.\d{2}\.\d{2}-\d{2}$') { throw "버전 이름이 맞지 않습니다 : $Version  ( 예 v2026.12.10-01 )" }
         if (-not (Read-State)) { throw '설치 기록( state.json )이 없습니다. 처음 설치는 install.ps1 을 쓰세요.' }
-        $zip = Join-Path $From "mes-kit_$Version.zip"
+        $zip = Find-ReleaseFile $From $Version "mes-kit_$Version.zip"
         if (-not (Test-Path $zip)) { throw "키트가 없습니다 : $zip" }
         $kitDir = Join-Path $Root "kits\$Version"
         Expand-Archive $zip $kitDir -Force
@@ -40,7 +41,7 @@ try {
     Write-Host "   $old → $Version"
 
     Write-Step '2/6 이미지 불러오기 ( MES 는 그대로 쓸 수 있습니다 )'
-    Import-Image "mes-app:$Version" (Join-Path $From "mes-app_$Version.tar")
+    Import-Image "mes-app:$Version" (Find-ReleaseFile $From $Version "mes-app_$Version.tar")
 
     Write-Step '3/6 점검 모드 · DB 백업 ( 여기부터 MES 를 쓸 수 없습니다 )'
     $started = Get-Date
@@ -106,6 +107,7 @@ try {
     Write-Host ('   쓸 수 없던 시간 {0:N0}초 · DB 구조 변경 {1}' -f ((Get-Date) - $started).TotalSeconds, $(if ($after -ne $before) { '있음' } else { '없음' }))
     Clear-OldImage
     Clear-OldBackup
+    Clear-OldRelease
 } catch {
     Write-Host "   [주의] $($_.Exception.Message)" -ForegroundColor Yellow
     $code = 2

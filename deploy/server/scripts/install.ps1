@@ -1,5 +1,5 @@
 ﻿# 처음 설치 ( 12-07 · docs/운영배포-가이드.md 14절 ) — 업체마다 한 번
-#   1) 키트 zip 을 D:\mes 에 풀고  2) 이미지 파일( tar · sha256 )을 D:\mes\images 에 두고
+#   1) 키트 zip 을 D:\mes 에 풀고  2) 버전 폴더( release\<버전> )를 통째로 D:\mes\images 에 두고
 #   3) powershell -ExecutionPolicy Bypass -File D:\mes\scripts\install.ps1   ( 처음 실행하면 .env 를 만들어 주고 멈춘다 — 채운 뒤 다시 )
 #   중간에 실패해도 고친 뒤 다시 실행하면 이어서 된다
 param([string]$Project = '')
@@ -26,8 +26,8 @@ try {
     Write-Step '2/5 이미지 불러오기'
     $images = Join-Path $Root 'images'
     $mysql = (Select-String -Path (Join-Path $Root 'docker-compose.yml') -Pattern '^\s*image:\s*(mysql:\S+)' | Select-Object -First 1).Matches[0].Groups[1].Value
-    Import-Image "mes-app:$version" (Join-Path $images "mes-app_$version.tar")
-    Import-Image $mysql (Join-Path $images ($mysql.Replace(':', '_') + '.tar'))
+    Import-Image "mes-app:$version" (Find-ReleaseFile $images $version "mes-app_$version.tar")
+    Import-Image $mysql (Find-ReleaseFile $images $version ($mysql.Replace(':', '_') + '.tar'))
     New-Item -ItemType Directory -Force (Join-Path $Root "kits\$version") | Out-Null
     Copy-Kit $Root (Join-Path $Root "kits\$version")
 

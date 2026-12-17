@@ -98,6 +98,14 @@ function Import-Image([string]$image, [string]$tar) {
     if (-not (docker images -q $image)) { throw "$tar 안에 $image 가 없습니다." }
 }
 
+# 반입한 파일 찾기 ( 12-17 ) — 버전 폴더( images\<버전>\ )를 먼저 · 없으면 그 폴더 바로 아래( 12-17 전 방식 )
+function Find-ReleaseFile([string]$from, [string]$version, [string]$name) {
+    $inFolder = Join-Path (Join-Path $from $version) $name
+    $flat     = Join-Path $from $name
+    if ((Test-Path $inFolder) -or -not (Test-Path $flat)) { return $inFolder }
+    return $flat
+}
+
 # 앱이 응답할 때까지 기다린다 ( /up 은 점검 모드에서도 200 )
 function Wait-App([int]$seconds = 120) {
     $port = Get-EnvValue 'MES_PORT'
@@ -189,6 +197,17 @@ function Clear-OldImage {
     }
     $tags = @(docker images mes-app --format '{{.Tag}}' | Where-Object { $_ -cmatch '^v\d{4}\.' } | Sort-Object -Descending)
     $tags | Select-Object -Skip 3 | Where-Object { $keep -notcontains $_ } | ForEach-Object { docker rmi "mes-app:$_" | Out-Null }
+}
+
+# 옛 버전 폴더( images\<버전>\ )를 지운다 — 지금 버전 · 직전 버전은 남긴다 ( 12-17 · 되돌리기는 docker 이미지와 kits 를 쓴다 )
+#   버전 이름 폴더만 · 지금보다 새 버전 폴더( 미리 넣어 둔 것 )와 images 바로 아래 파일은 건드리지 않는다
+function Clear-OldRelease {
+    $state = Read-State
+    $images = Join-Path $Root 'images'
+    if (-not $state -or -not $state.version -or -not (Test-Path $images)) { return }
+    Get-ChildItem $images -Directory | Where-Object {
+        $_.Name -cmatch '^v\d{4}\.\d{2}\.\d{2}-\d{2}$' -and $_.Name -cne $state.previous -and [string]::CompareOrdinal($_.Name, $state.version) -lt 0
+    } | ForEach-Object { Remove-Item $_.FullName -Recurse -Force; Write-Host "   지움 : images\$($_.Name)" }
 }
 
 # 30일 지난 DB 백업을 지운다 ( 최근 10개와 되돌리기에 쓸 백업은 남긴다 )
