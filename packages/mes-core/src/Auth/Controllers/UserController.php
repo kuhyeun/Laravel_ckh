@@ -51,7 +51,7 @@ class UserController extends Controller {
         }
 
         return back()->withErrors([
-            'user_id' => '로그인 정보를 찾을 수 없습니다.',
+            'user_id' => '아이디 또는 비밀번호가 맞지 않습니다.',
         ])->onlyInput( 'user_id' );
     }
 

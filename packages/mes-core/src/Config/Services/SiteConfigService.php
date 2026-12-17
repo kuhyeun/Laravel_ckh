@@ -68,6 +68,22 @@ class SiteConfigService {
         return "data:{$mime};base64," . base64_encode($this->disk()->get($path));
     }
 
+    // 로그인 화면 로고 · 상호 ( 12-17 ) — 로고 주소( common.companyLogo )는 로그인해야 열리니 그림을 바로 넣는다 · 못 읽어도 로그인은 되게
+    public function loginBrand(): array {
+        $name = '';
+        $logo = null;
+        try {
+            $name = trim((string) $this->policy->get('company.name'));
+            $logo = $this->imageDataUri('logo');
+        } catch (\Throwable) {
+            // 못 읽으면 기본 표시
+        }
+        $name = $name !== '' ? $name : 'MES';
+        // 첫 글자 : 왼쪽 메뉴( LeftMenu companyMark )와 같은 규칙
+        $mark = mb_substr((string) preg_replace('/\(주\)|㈜|주식회사|\s/u', '', $name), 0, 1);
+        return ['name' => $name, 'logo' => $logo, 'mark' => $mark !== '' ? $mark : 'M'];
+    }
+
     // 파비콘 주소 ( 12-15 · 로그인 전 화면도 쓰니 로그인 없이 · 올린 게 없으면 기본 favicon.svg ) — app · login 화면 <link rel="icon">
     public function faviconHref(): array {
         try {

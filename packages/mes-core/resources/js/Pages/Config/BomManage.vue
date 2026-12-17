@@ -105,18 +105,25 @@
                             </div>
                         </div>
 
-                        <!-- 최소 너비 = 고정 칸 합 + 자재 칸 160px ( 계산식 · 절단 칸 표시 여부에 따라 ) -->
-                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="자재를 추가하세요." :min-width="SHOW_CALC ? 'min-w-[728px]' : 'min-w-[504px]'" size="sm">
+                        <!-- 최소 너비 = 고정 칸 합 + 자재 칸 236px( 고르기 160 + 대체 단추 ) ( 계산식 · 절단 칸 표시 여부에 따라 ) -->
+                        <LineTable :columns="lineColumns" :empty="!form.lines.length" empty-text="자재를 추가하세요." :min-width="SHOW_CALC ? 'min-w-[804px]' : 'min-w-[580px]'" size="sm">
                             <template v-for="(l, i) in form.lines" :key="l._rowKey">
                             <tr>
                                 <td class="px-1.5 py-1">
-                                    <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
-                                        :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" @select="it => l.child_item_unit = it?.spec_unit ?? ''" />
-                                    <FieldError :error="rowError(i, 'child_item_idx')" />
-                                    <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) -->
-                                    <button type="button" class="mt-0.5 text-[11px] hover:underline" :class="subHasError(i) ? 'text-red-500' : (l.substitutes.length ? 'text-blue-700' : 'text-gray-400')" @click="l._open = !l._open">
-                                        대체 자재 {{ l.substitutes.length }} {{ l._open ? '▴' : '▾' }}
-                                    </button>
+                                    <div class="flex items-start gap-1.5">
+                                        <div class="flex-1 min-w-0">
+                                            <ItemPicker placeholder="자재 선택" v-model="l.child_item_idx" :remote="{}" :exclude="[selectedItem?.item_idx]" :can-create="canCreateItem" :disabled="!canWrite"
+                                                :current="{ item_code: l.child_item_code, item_name: l.child_item_name, spec: l.child_item_spec }" @select="it => l.child_item_unit = it?.spec_unit ?? ''" />
+                                            <FieldError :error="rowError(i, 'child_item_idx')" />
+                                        </div>
+                                        <!-- 대체 자재 : 이 줄 대신 쓸 수 있는 자재 ( 펼쳐서 편집 ) — 자재 칸 오른쪽( 12-17 · 아래에 두면 줄이 높아졌다 ) -->
+                                        <button type="button" class="shrink-0 inline-flex items-center justify-center gap-1 h-[30px] min-w-[68px] px-2 rounded border text-xs whitespace-nowrap hover:bg-gray-50"
+                                            :class="subHasError(i) ? 'border-red-400 text-red-500' : (l.substitutes.length ? 'border-blue-200 text-blue-700' : 'border-gray-200 text-gray-500')"
+                                            :title="`대체 자재 ${l.substitutes.length}개 — ${l._open ? '접기' : '펼치기'}`" :aria-expanded="!!l._open" @click="l._open = !l._open">
+                                            대체자재 {{ l.substitutes.length }}
+                                            <component :is="l._open ? ChevronUpIcon : ChevronDownIcon" class="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
                                 </td>
                                 <td class="px-1.5 py-1">
                                     <!-- 소요량 / 생산 가능 수량 ( 11-12 ) -->
@@ -236,6 +243,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
+import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
