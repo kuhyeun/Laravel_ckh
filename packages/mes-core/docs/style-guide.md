@@ -471,6 +471,7 @@ import { COLORS, STATUS_COLOR, CHART } from '@core/Utils/colors';
 |---|---|---|
 | 거래명세서 `InvoiceSheet.vue` | 파랑 `#1d1df0` · 빨강 `#e11d1d` · 글자 `#111` | 공급자용 / 공급받는자용 인쇄 양식 색 |
 | 차트 ( 불량이력 ) | `CHART` — `#2a78d6` · `#eb6834` · `#1baf7a` · 흐림 `#c9d9ee` · 글자 `#0b0b0b` | 차트 계열색 ( 화면 상태색과 섞이지 않게 따로 — 값은 `colors.js` 에만 ) |
+| 계획 · 작업지시 막대 | `PLAN_TONE` — 계획 `plan`( 노랑 ) · `canceled` / 작업지시 `run`( 대기 포함 ) · `done` · `late` ( `fill` 바탕 · `line` 점선 · `text` 글자 ) | 생산계획관리 달력 · 테이블 · 배치 창 공통 ( 값은 `colors.js` 에만 ) |
 
 #### 정리 이력 ( 2026-10-30 — 팔레트에서 살짝 벗어난 값을 바꿈 )
 

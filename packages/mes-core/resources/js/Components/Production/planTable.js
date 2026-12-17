@@ -3,19 +3,21 @@
 import { planStatusLabel } from '@core/Components/Production/planCodes';
 import { fmtNum, itemLabel, withSpec } from '@core/Utils/format';
 import { addDays, parseYmd, todayYmd } from '@core/Utils/calendar';
-import { COLORS } from '@core/Utils/colors';
+import { COLORS, PLAN_TONE } from '@core/Utils/colors';
 
 export const KINDS = {
-    PLAN: { label: '계획', color: COLORS.blue200, text: COLORS.blue800 },
-    WO:   { label: '지시', color: COLORS.blue600, text: COLORS.white },
+    PLAN: { label: '계획', color: PLAN_TONE.plan.fill, text: PLAN_TONE.plan.text },
+    WO:   { label: '지시', color: PLAN_TONE.run.fill, text: COLORS.white },
 };
-const DONE_COLOR = COLORS.green600;
+const DONE_COLOR = PLAN_TONE.done.fill;
+const LATE_COLOR = PLAN_TONE.late.fill;   // 기한이 지났는데 안 끝난 작업지시 ( 달력의 지연과 같음 )
 export const LEGEND = [
     { label: '계획', color: KINDS.PLAN.color },
-    { label: '작업지시', color: KINDS.WO.color },
+    { label: '작업지시 ( 진행 중 )', color: KINDS.WO.color },
     { label: '작업지시 완료', color: DONE_COLOR },
+    { label: '작업지시 ( 지연 )', color: LATE_COLOR },
 ];
-export const barColor = (r) => r.kind === 'WO' && r.finished ? DONE_COLOR : KINDS[r.kind].color;
+export const barColor = (r) => r.kind !== 'WO' ? KINDS.PLAN.color : r.finished ? DONE_COLOR : isOver(r) ? LATE_COLOR : KINDS.WO.color;
 
 const WO_STATUS = { WAIT: '대기', RUN: '진행', DONE: '완료' };
 export const statusLabel = (r) => r.kind === 'PLAN' ? planStatusLabel(r.status) : (WO_STATUS[r.status] ?? r.status);

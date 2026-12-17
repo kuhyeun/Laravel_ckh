@@ -41,7 +41,7 @@
 
         <div class="flex items-center gap-3 pt-1.5 text-[11px] text-gray-500 shrink-0 flex-wrap">
             <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="{ background: DRAFT.background }"></span>{{ T.self }} ( 작성 중 )</span>
-            <span v-for="s in PLAN_STATUSES.filter(x => x.value !== 'CANCELED')" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="planSwatchStyle(s)"></span>계획 · {{ s.label }}</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="planSwatchStyle(PLAN_LEGEND[0])"></span>계획</span>
             <span v-if="planIdxs.length" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm border-2 border-gray-800"></span>이 지시서의 출처 계획</span>
             <template v-if="sheets">
                 <span class="w-px h-3 bg-gray-300"></span>
@@ -59,7 +59,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseDatePicker from '@core/Components/Base/BaseDatePicker.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import MonthCalendar from '@core/Components/Common/MonthCalendar.vue';
-import { PLAN_STATUSES, planStatusLabel, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
+import { PLAN_LEGEND, planStatusLabel, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
 import { COLORS } from '@core/Utils/colors';
 import { fmtNum, withSpec, itemLabel, itemMain } from '@core/Utils/format';
 import { monthRange, monthLabel, shiftMonth, thisMonth, addDays, diffDays, todayYmd } from '@core/Utils/calendar';

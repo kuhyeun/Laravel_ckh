@@ -99,7 +99,7 @@
 
         <!-- 범례 -->
         <div class="flex items-center gap-3 pt-1.5 text-[11px] text-gray-500 shrink-0">
-            <span v-for="s in PLAN_STATUSES" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="planSwatchStyle(s)"></span>{{ sheets ? '계획 · ' : '' }}{{ s.label }}</span>
+            <span v-for="s in PLAN_LEGEND" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="planSwatchStyle(s)"></span>{{ sheets && s.value !== 'PLAN' ? '계획 · ' : '' }}{{ s.label }}</span>
             <template v-if="sheets">
                 <span class="w-px h-3 bg-gray-300"></span>
                 <span v-for="s in SHEET_STATES" :key="s.value" class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-sm" :style="sheetSwatchStyle(s)"></span>작업지시 · {{ s.label }}</span>
@@ -123,7 +123,7 @@ import MonthCalendar from '@core/Components/Common/MonthCalendar.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import WorkOrderForm from '@core/Components/Production/WorkOrderForm.vue';
-import { PLAN_STATUSES, PLAN_STATUS_FILTER, planStatusLabel, planStatusColor, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
+import { PLAN_LEGEND, PLAN_STATUS_FILTER, planStatusLabel, planStatusColor, planBarStyle, planSwatchStyle, SHEET_STATES, sheetBarStyle, sheetSwatchStyle, sheetBarText, sheetBarTitle } from '@core/Components/Production/planCodes';
 import { openOrderCount } from '@core/Components/Production/orderLineBoard';
 import ItemName from '@core/Components/Common/ItemName.vue';
 import { useModalStore } from '@core/Stores/modalStore';

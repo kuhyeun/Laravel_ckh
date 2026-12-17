@@ -43,6 +43,7 @@ export const COLORS = {
     green200: '#bbf7d0',
     green600: '#16a34a',
     green700: '#15803d',
+    green800: '#166534',   // 옅은 초록 바탕 위 글자 ( 계획 달력 · 테이블 막대 — 12-17 )
     green950: '#052e16',   // 초록 바탕 위 글자 ( 달력 막대 — 11-12 )
 
     sky100:   '#e0f2fe',   // 그리드 고른 행( row-selected ) — 이 하나만 다른 계열
@@ -56,6 +57,18 @@ export const STATUS_COLOR = {
     attention: COLORS.amber300,   // 손이 필요함 : 검사대기 · 결재 · 미달
     bad:       COLORS.red600,     // 불합격 · 반려 · 지연
     off:       COLORS.gray400,    // 취소 · 미사용
+};
+
+// 계획 · 작업지시 막대 ( 생산계획관리 달력 · 테이블 · 배치 창 공통 — 12-17 ) — 색은 여기만 고치면 모두 바뀐다
+//   fill : 막대 바탕 · line : 달력 점선 테두리 ( 계획만 ) · text : 막대 위 글자
+export const PLAN_TONE = {
+    // 계획 — 상태( 지시 일부 · 지시 완료 )와 상관없이 한 색 · 노랑 ( 아직 지시를 내려야 할 일 )
+    plan:     { fill: COLORS.amber200, line: COLORS.amber400, text: COLORS.amber900 },
+    canceled: { fill: COLORS.gray50, line: COLORS.gray400, text: COLORS.gray700 },   // 취소된 계획 ( 달력만 )
+    // 작업지시 ( 진하게 )
+    run:      { fill: '#3B82F6', text: COLORS.white },        // 진행 ( 대기 포함 )
+    done:     { fill: '#1fbd59', text: COLORS.white },       // 완료
+    late:     { fill: '#c25550', text: COLORS.white },          // 지연 ( 기한이 지났는데 안 끝남 )
 };
 
 // 차트 계열색 — 화면 상태색과 섞이지 않게 따로 ( 일부러 팔레트 밖 · §7-1 )

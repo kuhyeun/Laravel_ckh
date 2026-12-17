@@ -34,7 +34,7 @@
         <div class="flex items-center gap-3 pt-1.5 text-[11px] text-gray-500 shrink-0 flex-wrap">
             <span class="inline-flex items-center gap-1"><span class="w-5 h-3" :style="{ background: COLORS.gray800 }"></span>{{ T.self }} ( 작성 중 )</span>
             <span v-for="l in LEGEND" :key="l.label" class="inline-flex items-center gap-1"><span class="w-5 h-3" :style="{ background: l.color }"></span>{{ l.label }}</span>
-            <span v-if="planIdxs.length" class="inline-flex items-center gap-1"><span class="w-5 h-3 border border-gray-300 bg-amber-50"></span>이 지시서의 출처 계획</span>
+            <span v-if="planIdxs.length" class="inline-flex items-center gap-1"><span class="w-5 h-3 border border-gray-300 bg-sky-100"></span>이 지시서의 출처 계획</span>
             <span v-if="editable" class="ml-2 text-gray-400">맨 위 막대를 끌어 옮기거나 양쪽 끝으로 기간을 바꿉니다 · 날짜 칸을 누르면 그 날이 {{ T.day }} · [이 날짜로 적용] 뒤 등록 창에서 저장</span>
         </div>
     </div>

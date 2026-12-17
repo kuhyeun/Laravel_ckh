@@ -250,7 +250,7 @@ defineExpose({ scrollToStart: () => { if (scroller.value) scroller.value.scrollL
 .plan-table th.pt-fix { z-index: 30; background: theme('colors.gray.100'); }
 .plan-table .pt-days { padding: 0; border-right: 0; }
 .plan-table .pt-row:hover .pt-cell { background: theme('colors.blue.50'); }
-.plan-table .is-marked .pt-cell { background: theme('colors.amber.50'); }
+.plan-table .is-marked .pt-cell { background: theme('colors.sky.100'); }
 /* 작성 중 줄 ( 머리 41px 아래 고정 ) */
 .plan-table .pt-draft th { top: 41px; height: 34px; border-bottom: 2px solid theme('colors.gray.400'); background: theme('colors.white'); }
 .plan-table .pt-draft .pt-days > div { height: 32px; }
@@ -261,7 +261,6 @@ defineExpose({ scrollToStart: () => { if (scroller.value) scroller.value.scrollL
 .plan-table.is-dragging,
 .plan-table.is-dragging * { cursor: grabbing !important; }
 .plan-table .pt-end { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
-.plan-table .pt-bar:hover .pt-end { background: rgb(0 0 0 / 0.18); }
 /* 너비 손잡이 ( 머리 칸 오른쪽 경계 ) */
 .plan-table .pt-grip { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
 .plan-table .pt-grip:hover,
