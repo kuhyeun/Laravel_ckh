@@ -52,7 +52,7 @@
                 <!-- 달력에서 배치 ( 11-12 ) : 생산계획 달력 위에 이 지시서를 올려 보고 날짜를 정한다 → 착수 예정일 · 생산 기한 칸에 -->
                 <div class="w-32">
                     <label class="lbl">일정</label>
-                    <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 지시서를 올려 보고 착수 예정일 · 생산 기한을 정합니다" @click="openCalendar">달력에서 {{ sheetEditable ? '배치' : '보기' }}</BaseButton>
+                    <BaseButton variant="secondary" class="w-full" :title="`생산계획 ${placeIn === 'table' ? '테이블' : '달력'} 위에 이 지시서를 올려 보고 착수 예정일 · 생산 기한을 정합니다`" @click="openCalendar">{{ placeIn === 'table' ? '테이블' : '달력' }}에서 {{ sheetEditable ? '배치' : '보기' }}</BaseButton>
                 </div>
                 <div class="w-32">
                     <label class="lbl">담당자</label>
@@ -151,6 +151,7 @@ import WorkOrderLinePanel from '@core/Components/Production/WorkOrderLinePanel.v
 import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
+import PlanTablePlacer from '@core/Components/Production/PlanTablePlacer.vue';
 import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
@@ -163,6 +164,7 @@ import { toastErrors } from '@core/Composables/useFormErrors';
 const props = defineProps({
     order:     { type: Object,   default: null },   // { sheet_idx, work_order_idx? } — 있으면 수정 ( work_order_idx 는 처음 고를 줄 )
     prefill:   { type: Object,   default: null },   // 수주에서 { item_idx, target_qty, sources: [...] } → 줄 하나 / 생산계획에서 { lines: [ { …, production_plan_idx, plan_no, start_date, end_date } ], start_date, due_date } → 계획마다 줄
+    placeIn:   { type: String,   default: 'calendar' },   // 일정 배치 창 : calendar 달력 · table 테이블 ( 생산계획관리 ( 테이블 ) 에서 열 때 · 12-17 )
     canWrite:  { type: Boolean,  default: false },
     canDelete: { type: Boolean,  default: false },
     onSaved:   { type: Function, default: null },   // ( 저장된 지시서, 경고 )
@@ -193,7 +195,7 @@ const lineLabel = (l) => `${String(lines.value.indexOf(l) + 1).padStart(2, '0')}
 const modalStore = useModalStore();
 function openCalendar() {
     const named = lines.value.filter(l => l.item_idx);
-    modalStore.open(WorkOrderCalendar, {
+    modalStore.open(props.placeIn === 'table' ? PlanTablePlacer : WorkOrderCalendar, {
         modalTitle: `작업지시 일정 배치${sheet.sheet_no ? ` [ ${sheet.sheet_no} ]` : ''}`,
         startDate: sheet.start_date || '', dueDate: sheet.due_date || '', sheetNo: sheet.sheet_no || '', sheetIdx: sheet.sheet_idx ?? null,
         title: named.length ? named.map(l => `${lineItemText(l)} ${fmt(l.target_qty)}`).join(' · ') : '품목 없음',

@@ -8,6 +8,7 @@ use MesCore\Quality\Controllers\DefectHistoryController;
 use MesCore\Quality\Controllers\InspectionDefectController;
 use MesCore\Quality\Controllers\EquipmentDefectController;
 use MesCore\Quality\Controllers\InspectionReportController;
+use MesCore\Quality\Controllers\InspectionTimeController;
 use MesCore\Quality\Controllers\NonconformController;
 use MesCore\Auth\Middleware\MenuAuth;
 use MesCore\Auth\Middleware\UserAuth;
@@ -51,6 +52,9 @@ Route::prefix('quality')->name('quality.')->middleware([UserAuth::class])->group
         Route::get('/specSheets', [ProcessInspectionController::class, 'specSheets'])->name('specSheets');   // 공정검사 · 공정실적 어느 쪽 권한으로도 ( 11-19 )
     });
 
+    // 검사 시작 · 종료일시 수정 ( 12-17 · 모든 검사 공통 ) — 권한은 컨트롤러가 검사 종류의 화면으로
+    Route::post('/time/editDate/{inspectionIdx}', [InspectionTimeController::class, 'editDate'])->whereNumber('inspectionIdx')->name('time.editDate');
+
     // 검사성적서 보기 · 인쇄 ( 11-23 — 권한은 컨트롤러가 검사 종류의 화면으로 )
     Route::prefix('report')->name('report.')->group(function() {
         Route::get('/show/{inspectionIdx}', [InspectionReportController::class, 'show'])->whereNumber('inspectionIdx')->name('show');
@@ -72,6 +76,7 @@ Route::prefix('quality')->name('quality.')->middleware([UserAuth::class])->group
         Route::get('/formData', [InspectionDefectController::class, 'formData'])->name('formData');
         Route::get('/list', [InspectionDefectController::class, 'list'])->name('list');
         Route::get('/summary', [InspectionDefectController::class, 'summary'])->name('summary');
+        Route::get('/inspectors', [InspectionDefectController::class, 'inspectors'])->name('inspectors');   // 검사자별 합계 ( 12-17 )
     });
 
     // 부적합품 처리 ( Quality/NonconformManage · 6012 · 12-09 ) — 재생산은 작업지시 · 생산계획 저장이 맡는다

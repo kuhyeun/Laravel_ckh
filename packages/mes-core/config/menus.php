@@ -457,6 +457,15 @@ return [
                 'menu_level' => 99,
             ],
             [
+                'menu_code' => '4007',
+                'menu_name' => '생산계획관리 ( 테이블 )',
+                'menu_icon' => null,
+                'module_code' => 'Production',
+                'url_path' => '/production/plan-table',
+                'page_component' => 'Production/ProductionPlanTable',
+                'menu_level' => 99,
+            ],
+            [
                 'menu_code' => '4006',
                 'menu_name' => '작업지시관리',
                 'menu_icon' => null,

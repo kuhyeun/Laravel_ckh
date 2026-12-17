@@ -40,7 +40,7 @@ class DocTemplateController extends Controller {
             'writer', 'print_date', 'page_no'],
         // 검사성적서 ( 11-23 ) — 저장된 검사 기록 + 측정값
         'INSPECTION_REPORT' => ['insp_type_name', 'doc_no', 'item_code', 'item_name', 'item_spec', 'name_spec', 'lot_no', 'partner_name',
-            'insp_qty', 'pass_qty', 'fail_qty', 'result_name', 'inspected_at', 'inspector_name', 'spec_name', 'remark',
+            'insp_qty', 'pass_qty', 'fail_qty', 'result_name', 'inspected_at', 'started_at', 'ended_at', 'inspector_name', 'spec_name', 'remark',
             'our_name', 'our_biz_no', 'our_ceo', 'our_address', 'our_tel', 'our_fax',
             'writer', 'print_date', 'page_no'],
         // 공정흐름표 ( 11-26 ) — 작업지시 · 품목

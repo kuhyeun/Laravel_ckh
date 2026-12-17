@@ -8,6 +8,7 @@ use MesCore\Http\Concerns\RespondsWithList;
 use MesCore\Auth\Models\User;
 use MesCore\Config\Models\InspectionSpec;
 use MesCore\Quality\Services\InspectionReportService;
+use MesCore\Quality\Services\InspectionTime;
 use MesCore\Config\Models\Partner;
 use MesCore\Menu\Services\MenuPermissionService;
 use MesCore\Purchase\Services\ReceiptService;
@@ -142,6 +143,7 @@ class IncomingInspectionController extends Controller {
                 'pass_qty'       => (float) $inspection->pass_qty,
                 'fail_qty'       => (float) $inspection->fail_qty,
                 'inspected_at'   => $inspection->inspected_at?->format('Y-m-d H:i'),
+                ...InspectionTime::out($inspection),
                 'inspector_name' => $inspection->inspector?->user_name ?: $inspection->inspector?->user_id,
                 ...app(\MesCore\Quality\Services\DefectService::class)->summary($inspection->defects),   // defect_type · reason ( 불량 여러 줄 요약 )
                 'remark'         => $inspection->remark,
@@ -168,9 +170,10 @@ class IncomingInspectionController extends Controller {
             'defects.*.reason'           => 'nullable|string|max:200',
             'inspector_idx' => ['required', 'integer', User::pickableRule()],
             'inspected_at'  => 'required|date_format:Y-m-d\TH:i',
+            ...InspectionTime::rules(),   // 검사 시작 · 종료 ( 12-17 )
             'remark'        => 'nullable|string|max:2000',
             ...InspectionReportService::rules(),   // 성적서 측정값 ( 11-23 )
-        ], [], [
+        ], InspectionTime::messages(), InspectionTime::LABELS + [
             'pass_qty' => '합격', 'fail_qty' => '불합격', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시',
         ]);
 

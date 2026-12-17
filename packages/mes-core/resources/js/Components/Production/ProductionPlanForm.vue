@@ -24,7 +24,7 @@
                     <BaseDatePicker v-model="form.end_date" class="w-full" :disabled="readonly" />
                 </FormField>
                 <FormField label="일정" class="w-32">
-                    <BaseButton variant="secondary" class="w-full" title="생산계획 달력 위에 이 계획을 올려 보고 생산 시작일 · 완료 예정일을 정합니다" @click="openCalendar">달력에서 {{ readonly ? '보기' : '배치' }}</BaseButton>
+                    <BaseButton variant="secondary" class="w-full" :title="`생산계획 ${placeIn === 'table' ? '테이블' : '달력'} 위에 이 계획을 올려 보고 생산 시작일 · 완료 예정일을 정합니다`" @click="openCalendar">{{ placeIn === 'table' ? '테이블' : '달력' }}에서 {{ readonly ? '보기' : '배치' }}</BaseButton>
                 </FormField>
                 <FormField label="비고" class="w-full">
                     <BaseInput v-model="form.remark" class="w-full" maxlength="200" :disabled="readonly" />
@@ -118,6 +118,7 @@ import FormField from '@core/Components/Common/FormField.vue';
 import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import OrderLinePick from '@core/Components/Production/OrderLinePick.vue';
 import WorkOrderCalendar from '@core/Components/Production/WorkOrderCalendar.vue';
+import PlanTablePlacer from '@core/Components/Production/PlanTablePlacer.vue';
 import OrderLineRoutingForm from '@core/Components/Order/OrderLineRoutingForm.vue';
 import OrderLineMaterialForm from '@core/Components/Order/OrderLineMaterialForm.vue';
 import { linkRouting, toMaterialPayload } from '@core/Components/Order/orderMaterial';
@@ -136,6 +137,7 @@ const props = defineProps({
     plan:       { type: Object,   default: null },    // 목록 · 달력의 계획 ( 다시 조회 )
     rework:     { type: Object,   default: null },    // 부적합품 처리에서 ( 12-09 ) : { defect_idx, row } — 그 불량의 재생산 계획 · 담긴 품목은 바꿀 수 없다
     preset:     { type: Object,   default: null },    // 수주 목록에서 ( 12-16 ) : { start_date, end_date, lines } — 고른 수주 품목을 담은 채로 ( orderLineBoard planPreset )
+    placeIn:    { type: String,   default: 'calendar' },   // 일정 배치 창 : calendar 달력 · table 테이블 ( 생산계획관리 ( 테이블 ) 에서 열 때 · 12-17 )
     presetDate: { type: String,   default: '' },      // 달력 빈 칸을 눌러 열면 그 날짜
     canWrite:   { type: Boolean,  default: false },
     canDelete:  { type: Boolean,  default: false },
@@ -253,7 +255,7 @@ function syncFirst() {
 
 // ---- 달력에서 배치 ( 12-07 · 작업지시 등록과 같은 창 ) — 날짜만 채우고 저장은 이 창의 [저장] ----
 function openCalendar() {
-    modalStore.open(WorkOrderCalendar, {
+    modalStore.open(props.placeIn === 'table' ? PlanTablePlacer : WorkOrderCalendar, {
         modalTitle: `생산계획 일정 배치${form.plan_no ? ` [ ${form.plan_no} ]` : ''}`,
         kind: 'plan',
         startDate: form.start_date || '', dueDate: form.end_date || '',

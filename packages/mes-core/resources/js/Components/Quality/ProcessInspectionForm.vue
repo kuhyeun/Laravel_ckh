@@ -71,6 +71,7 @@
                     <FormField label="검사일시" required>
                         <BaseDatePicker v-model="stageForm.inspected_at" mode="datetime" class="w-full" />
                     </FormField>
+                    <InspectionTimeFields :form="stageForm" :errors="errors" />
                     <template v-if="stageForm.result === 'FAIL'">
                         <FormField label="불량 수량">
                             <BaseInput v-model="stageForm.fail_qty" type="number" min="0" class="w-full text-right" placeholder="0" />
@@ -131,6 +132,7 @@
                 <FormField label="검사일시" required :error="errors.inspected_at">
                     <BaseDatePicker v-model="form.inspected_at" mode="datetime" class="w-full" />
                 </FormField>
+                <InspectionTimeFields :form="form" :errors="errors" />
                 <!-- 불량 내역 ( 11-12 — 처음엔 줄 없이 · [+ 줄] 의 수량 합 = 불합격 ) -->
                 <div class="col-span-4">
                     <DefectRows v-model="form.defects" :type-options="options('DEFECT_TYPE')" :errors="errors" placeholder="예: 버 발생 3개" @total="onDefects" />
@@ -172,15 +174,16 @@
             <div v-if="op.is_inspection && rounds.length" class="mt-4">
                 <div class="mb-1.5 text-xs font-semibold text-gray-500">검사 회차 ( 취소 포함 )</div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[824px] table-fixed text-xs border rounded">
-                        <colgroup><col class="w-12"><col class="w-48"><col class="w-16"><col class="w-16"><col class="w-16"><col><col class="w-20"><col class="w-24"></colgroup>
+                    <table class="w-full min-w-[872px] table-fixed text-xs border rounded">
+                        <colgroup><col class="w-12"><col class="w-60"><col class="w-16"><col class="w-16"><col class="w-16"><col><col class="w-20"><col class="w-24"></colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr><th class="px-2 py-1">회차</th><th class="px-2 py-1">일시</th><th class="px-2 py-1 text-right">검사</th><th class="px-2 py-1 text-right">합격</th><th class="px-2 py-1 text-right">불합격</th><th class="px-2 py-1 text-left">LOT · 불량</th><th class="px-2 py-1">검사자</th><th></th></tr>
                         </thead>
                         <tbody>
                             <tr v-for="r in rounds" :key="r.inspection_idx" class="border-t align-top" :class="r.is_canceled ? 'text-gray-400 line-through' : ''">
                                 <td class="px-2 py-1 text-center">{{ r.no }}</td>
-                                <td class="px-2 py-1 text-center whitespace-nowrap"><InlineDateEdit :value="r.inspected_at" mode="datetime" field="inspected_at" :label="`${r.no}회차 검사일시`" :url="route('quality.process.editDate', r.inspection_idx)" :warning="dateWarning(r)" :can-edit="canWrite && !r.is_canceled" @saved="load()" /></td>
+                                <td class="px-2 py-1 text-center whitespace-nowrap"><InlineDateEdit :value="r.inspected_at" mode="datetime" field="inspected_at" :label="`${r.no}회차 검사일시`" :url="route('quality.process.editDate', r.inspection_idx)" :warning="dateWarning(r)" :can-edit="canWrite && !r.is_canceled" @saved="load()" />
+                                    <p class="text-gray-500"><InspectionTimeText :insp="r" :base="r.inspected_at" :can-edit="canWrite && !r.is_canceled" @saved="load()" /></p></td>
                                 <td class="px-2 py-1 text-right">{{ fmtNum(r.qty) }}</td>
                                 <td class="px-2 py-1 text-right font-semibold" :class="r.is_canceled ? '' : 'text-green-700'">{{ fmtNum(r.pass_qty) }}</td>
                                 <td class="px-2 py-1 text-right" :class="r.fail_qty > 0 && !r.is_canceled ? 'text-red-600 font-semibold' : ''">{{ r.fail_qty ? fmtNum(r.fail_qty) : '' }}</td>
@@ -203,9 +206,9 @@
             <div v-if="op.is_ifl && history.length" class="mt-4">
                 <div class="mb-1.5 text-xs font-semibold text-gray-500">검사 이력 ( 취소 포함 )</div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[770px] table-fixed text-xs border rounded">
+                    <table class="w-full min-w-[818px] table-fixed text-xs border rounded">
                         <colgroup>
-                            <col class="w-20"><col class="w-16"><col class="w-20"><col class="w-20"><col><col class="w-20"><col class="w-48"><col class="w-24">
+                            <col class="w-20"><col class="w-16"><col class="w-20"><col class="w-20"><col><col class="w-20"><col class="w-60"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr><th class="px-2 py-1 text-left">구분</th><th class="px-2 py-1">판정</th><th class="px-2 py-1 text-right">합격</th><th class="px-2 py-1 text-right">불량</th><th class="px-2 py-1 text-left">유형 · 상세</th><th class="px-2 py-1">검사자</th><th class="px-2 py-1">일시</th><th></th></tr>
@@ -218,7 +221,8 @@
                                 <td class="px-2 py-1 text-right">{{ h.fail_qty ? fmtNum(h.fail_qty) : '' }}</td>
                                 <td class="px-2 py-1">{{ [h.defect_type, h.reason || (h.stage ? h.remark : '')].filter(Boolean).join(' — ') }}</td>
                                 <td class="px-2 py-1 text-center truncate" :title="h.inspector_name">{{ h.inspector_name }}</td>
-                                <td class="px-2 py-1 text-center whitespace-nowrap"><InlineDateEdit :value="h.inspected_at" mode="datetime" field="inspected_at" :label="`${h.stage_name} 검사일시`" :url="route('quality.process.editDate', h.inspection_idx)" :warning="dateWarning(h)" :can-edit="canWrite && !h.is_canceled" @saved="load()" /></td>
+                                <td class="px-2 py-1 text-center whitespace-nowrap"><InlineDateEdit :value="h.inspected_at" mode="datetime" field="inspected_at" :label="`${h.stage_name} 검사일시`" :url="route('quality.process.editDate', h.inspection_idx)" :warning="dateWarning(h)" :can-edit="canWrite && !h.is_canceled" @saved="load()" />
+                                    <p class="text-gray-500"><InspectionTimeText :insp="h" :base="h.inspected_at" :can-edit="canWrite && !h.is_canceled" @saved="load()" /></p></td>
                                 <td class="px-2 py-1 text-right whitespace-nowrap">
                                     <button v-if="h.has_report" type="button" class="mr-2 text-blue-700 hover:underline" @click="openReport(h)">성적서</button>
                                     <button v-if="canWrite && stageOpen && h.stage && !h.is_canceled" type="button" class="text-red-600 hover:underline" @click="cancelStage(h)">취소</button>
@@ -271,6 +275,8 @@ import { measurePayload, blankValues } from '@core/Components/Quality/reportCode
 import { useModalStore } from '@core/Stores/modalStore';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
+import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
 
@@ -300,7 +306,7 @@ const resultColor  = (r) => ({ PASS: STATUS_COLOR.done, FAIL: STATUS_COLOR.bad, 
 const loading    = ref(true);
 const saving     = ref(false);
 // 저장 실패 : 칸 아래에 보이는 칸( 합격 · 검사일시 · 창고 · 불량 내역 · LOT 줄 )의 오류는 칸에서, 나머지는 위에 모아서
-const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['pass_qty', 'inspected_at', 'warehouse_idx', 'defect_type_code', 'reason', 'defects', 'lots']);
+const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['pass_qty', 'inspected_at', 'started_at', 'ended_at', 'warehouse_idx', 'defect_type_code', 'reason', 'defects', 'lots']);
 const op         = ref(null);
 // 성적서 ( 11-23 ) — report : 설정이 켜졌나 · specs : 고를 기준서( 공정 기본 먼저 ) · rep : 넣는 값 ( 다음 저장에 같이 )
 const report = ref(false);
@@ -340,8 +346,8 @@ const canCancel  = ref(false);
 const inspectors = ref([]);
 const warehouses = ref([]);
 
-const form      = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', remark: '', warehouse_idx: '', equipment_idx: '' });
-const stageForm = reactive({ stage: '', result: '', fail_qty: '', defect_type_code: '', reason: '', inspector_idx: '', inspected_at: '', remark: '', equipment_idx: '' });
+const form      = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', started_at: '', ended_at: '', remark: '', warehouse_idx: '', equipment_idx: '' });
+const stageForm = reactive({ stage: '', result: '', fail_qty: '', defect_type_code: '', reason: '', inspector_idx: '', inspected_at: '', started_at: '', ended_at: '', remark: '', equipment_idx: '' });
 // 불량이 난 설비 ( 12-01 · 설비별 불량분석 ) — 서버 DefectEquipment::candidates ( 이 작업지시 생산 공정의 설비 · 기본값 = 실적으로 추정 )
 const defectEquipment  = ref({ options: [], default: null });
 const equipmentOptions = computed(() => [{ value: '', label: '( 미지정 — 실적으로 추정 )' }, ...defectEquipment.value.options]);
@@ -402,7 +408,7 @@ async function load() {
         me = data.me; now = data.now;
         Object.assign(form, {
             pass_qty: String(data.round?.available ?? data.op.base_qty), fail_qty: '0', defects: [], remark: '', equipment_idx: defectEquipment.value.default ?? '',
-            inspector_idx: me ?? '', inspected_at: now, warehouse_idx: form.warehouse_idx || (warehouses.value[0]?.warehouse_idx ?? ''),
+            inspector_idx: me ?? '', inspected_at: now, started_at: now, ended_at: '', warehouse_idx: form.warehouse_idx || (warehouses.value[0]?.warehouse_idx ?? ''),
         });
         stageForm.stage = '';
     } catch (e) {
@@ -414,7 +420,7 @@ async function load() {
 }
 
 function openStage(stage) {
-    Object.assign(stageForm, { stage, result: '', fail_qty: '', defect_type_code: '', reason: '', remark: '', inspector_idx: me ?? '', inspected_at: now, equipment_idx: defectEquipment.value.default ?? '' });
+    Object.assign(stageForm, { stage, result: '', fail_qty: '', defect_type_code: '', reason: '', remark: '', inspector_idx: me ?? '', inspected_at: now, started_at: now, ended_at: '', equipment_idx: defectEquipment.value.default ?? '' });
 }
 
 async function run(fn, fallback) {
@@ -439,6 +445,8 @@ async function complete() {
         equipment_idx: roundFail.value > 0 && form.equipment_idx !== '' && form.equipment_idx !== null ? Number(form.equipment_idx) : null,
         inspector_idx:    Number(form.inspector_idx),
         inspected_at:     form.inspected_at,
+        started_at:       form.started_at,
+        ended_at:         form.ended_at,
         remark:           form.remark || null,
         warehouse_idx:    op.value.needs_warehouse && form.warehouse_idx ? Number(form.warehouse_idx) : null,
         measure:          report.value ? measurePayload(rep) : null,
@@ -482,6 +490,8 @@ async function saveStage() {
         reason:           stageForm.result === 'FAIL' ? (stageForm.reason || null) : null,
         inspector_idx:    Number(stageForm.inspector_idx),
         inspected_at:     stageForm.inspected_at,
+        started_at:       stageForm.started_at,
+        ended_at:         stageForm.ended_at,
         remark:           stageForm.remark || null,
         measure:          report.value ? measurePayload(rep) : null,
     }), '판정을 기록하지 못했습니다.');

@@ -14,6 +14,7 @@ use MesCore\Order\Models\SalesOrderLine;
 use MesCore\Order\Services\SalesOrderService;
 use MesCore\Production\Models\ProductionPlan;
 use MesCore\Production\Models\ProductionPlanSource;
+use MesCore\Production\Models\WorkOrder;
 use MesCore\Production\Models\WorkOrderSheet;
 use MesCore\Production\Services\OpResultService;
 use MesCore\Production\Services\ProductionPlanService;
@@ -47,13 +48,7 @@ class ProductionPlanController extends Controller {
             ->where('start_date', '<=', $v['to'])->where('end_date', '>=', $v['from'])
             ->when(($v['status'] ?? '') === 'CANCELED', fn ($q) => $q->where('status', 'CANCELED'), fn ($q) => $q->where('status', '!=', 'CANCELED'));
         // 검색 조건 ( 화면 SEARCH_FIELDS 와 같은 키 — 통합검색은 전부 OR )
-        $this->applyKeyword($query, $v['keyword'] ?? null, [
-            'plan_no'   => fn ($q, $kw) => $q->where('plan_no', 'like', $kw),
-            'order_no'  => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order', fn ($s) => $s->where('order_no', 'like', $kw)),
-            'partner'   => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order.partner', fn ($p) => $p->where('partner_name', 'like', $kw)),
-            'item_code' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
-            'item_name' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
-        ]);
+        $this->applyKeyword($query, $v['keyword'] ?? null, $this->planKeywords());
         $rows = $query->orderBy('start_date')->orderBy('plan_no')->limit(self::LIMIT)->get();
 
         $out = $this->rows($rows);
@@ -70,6 +65,135 @@ class ProductionPlanController extends Controller {
             // [작업지시] 를 열 수 있는지 ( 작업지시 쓰기 권한 — 저장은 그 화면 권한으로 검사 )
             'can_direct' => $permissions->canPageForMe('Production/WorkOrderManage', 'can_write'),
         ]);
+    }
+
+    // 생산계획관리 ( 테이블 ) ( Production/ProductionPlanTable · 12-17 ) — 계획 · 작업지시 품목을 한 줄씩 · 날짜는 화면이 오른쪽으로 나열
+    //   계획이 기준 · 지시로 넘어간 계획은 빼고 그 지시를 보인다 — 일부만 지시한 계획은 남은 수량으로 남는다( 나머지도 지시할 수 있게 )
+    public function table(Request $request, MenuPermissionService $permissions) {
+        $v = $request->validate([
+            'from'    => 'required|date_format:Y-m-d',
+            'to'      => 'required|date_format:Y-m-d',
+            'keyword' => 'nullable|string|max:100',
+            'kind'    => 'nullable|in:PLAN,WO',
+        ]);
+        if ($v['to'] < $v['from']) {
+            throw ValidationException::withMessages(['to' => ['종료일이 시작일보다 앞입니다.']]);
+        }
+        $kind = $v['kind'] ?? '';
+        $rows = collect();
+        $more = false;
+
+        if ($kind !== 'WO') {
+            $query = ProductionPlan::with(self::WITH)->where('status', '!=', 'CANCELED')->where('start_date', '<=', $v['to'])
+                ->where('end_date', '>=', $v['from'])
+                ->whereRaw("qty > (SELECT COALESCE(SUM(w.target_qty), 0) FROM work_order w WHERE w.production_plan_idx = production_plan.production_plan_idx AND w.status <> 'CANCELED')");
+            $this->applyKeyword($query, $v['keyword'] ?? null, $this->planKeywords() + [
+                'wo_no' => fn ($q, $kw) => $q->whereHas('workOrders', fn ($o) => $o->where('status', '!=', 'CANCELED')->where('wo_no', 'like', $kw)),
+            ]);
+            $plans = $query->orderBy('start_date')->orderBy('plan_no')->limit(self::LIMIT + 1)->get();
+            $more  = $plans->count() > self::LIMIT;
+            $rows  = $rows->concat($this->rows($plans->take(self::LIMIT))->map(fn ($p) => [
+                'key'        => 'P' . $p['production_plan_idx'],
+                'kind'       => 'PLAN',
+                'no'         => $p['plan_no'],
+                'production_plan_idx' => $p['production_plan_idx'],
+                'status'     => $p['display_status'],
+                'finished'   => false,
+                'start_date' => $p['start_date'],
+                'end_date'   => $p['end_date'],
+                'due_date'   => $p['sources']->pluck('due_date')->filter()->min(),
+                'partner'    => $p['partner_summary'],
+                'order_no'   => $p['order_summary'],
+                'item_code'  => $p['item_code'],
+                'item_name'  => $p['item_name'],
+                'item_spec'  => $p['item_spec'],
+                'spec_unit'  => $p['spec_unit'],
+                'qty'        => $p['remain_qty'],
+                'plan'       => $p,   // [작업지시 등록] 에 넘길 계획 ( 달력 · 목록과 같은 모양 )
+                'equipment'  => '',
+                'op_done'    => null,
+                'op_total'   => null,
+            ]));
+        }
+
+        if ($kind !== 'PLAN') {
+            $query = WorkOrder::with([
+                    'item:item_idx,item_code,item_name,spec,spec_unit', 'sheet:sheet_idx,sheet_no', 'plan:production_plan_idx,plan_no',
+                    'sources.salesOrderLine.order.partner:partner_idx,partner_name', 'ops', 'ops.equipment:equipment_idx,equipment_name',
+                ])
+                ->where('status', '!=', 'CANCELED')->whereRaw('COALESCE(start_date, due_date) <= ?', [$v['to']])
+                ->whereRaw('COALESCE(due_date, start_date) >= ?', [$v['from']]);
+            $this->applyKeyword($query, $v['keyword'] ?? null, [
+                'plan_no'   => fn ($q, $kw) => $q->whereHas('plan', fn ($p) => $p->where('plan_no', 'like', $kw)),
+                'wo_no'     => fn ($q, $kw) => $q->where('wo_no', 'like', $kw),
+                'order_no'  => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order', fn ($o) => $o->where('order_no', 'like', $kw)),
+                'partner'   => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order.partner', fn ($p) => $p->where('partner_name', 'like', $kw)),
+                'item_code' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
+                'item_name' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
+            ]);
+            $wos  = $query->orderByRaw('COALESCE(start_date, due_date)')->orderBy('wo_no')->limit(self::LIMIT + 1)->get();
+            $more = $more || $wos->count() > self::LIMIT;
+            $rows = $rows->concat($wos->take(self::LIMIT)->map(function (WorkOrder $w) {
+                $lines = $w->sources->pluck('salesOrderLine')->filter();
+                $start = ($w->start_date ?? $w->due_date)->toDateString();
+                $end   = ($w->due_date ?? $w->start_date)->toDateString();
+                return [
+                    'key'        => 'W' . $w->work_order_idx,
+                    'kind'       => 'WO',
+                    'no'         => $w->wo_no,
+                    'plan_no'    => $w->plan?->plan_no,
+                    'sheet_idx'  => $w->sheet_idx,
+                    'sheet_no'   => $w->sheet?->sheet_no,
+                    'work_order_idx' => $w->work_order_idx,
+                    'status'     => $w->status,
+                    'finished'   => $w->status === 'DONE',
+                    'start_date' => $start,
+                    'end_date'   => max($start, $end),
+                    'due_date'   => $lines->map(fn ($l) => $l->due_date?->toDateString())->filter()->min(),
+                    'partner'    => $this->summary($lines->map(fn ($l) => $l->order?->partner?->partner_name)),
+                    'order_no'   => $this->summary($lines->map(fn ($l) => $l->order?->order_no)),
+                    'item_code'  => $w->item?->item_code,
+                    'item_name'  => $w->item?->item_name,
+                    'item_spec'  => $w->item?->spec,
+                    'spec_unit'  => $w->item?->spec_unit,
+                    'qty'        => (float) $w->target_qty,
+                    'equipment'  => $w->ops->map(fn ($o) => $o->equipment?->equipment_name)->filter()->unique()->implode(', '),
+                    'op_done'    => $w->ops->where('status', 'DONE')->count(),
+                    'op_total'   => $w->ops->count(),
+                ];
+            }));
+        }
+
+        $order = fn ($r) => [$r['start_date'], $r['end_date'], $r['no']];
+        $rows  = $rows->sort(fn ($a, $b) => $order($a) <=> $order($b))->values();
+
+        // 줄을 누르면 여는 창은 그 화면( 생산계획 · 작업지시 ) 권한대로
+        $can = fn (string $page) => [
+            'read'   => $permissions->canPageForMe($page, 'can_read'),
+            'write'  => $permissions->canPageForMe($page, 'can_write'),
+            'delete' => $permissions->canPageForMe($page, 'can_delete'),
+        ];
+        return response()->json([
+            'rows' => $rows,
+            'more' => $more,   // 너무 많아 일부만
+            'can'  => ['PLAN' => $can('Production/ProductionPlan'), 'WO' => $can('Production/WorkOrderManage')],
+        ]);
+    }
+
+    private function summary($names): string {
+        $n = $names->filter()->unique()->values();
+        return $n->isEmpty() ? '' : $n->first() . ($n->count() > 1 ? ' 외 ' . ($n->count() - 1) : '');
+    }
+
+    // 계획 검색 조건 ( 달력 · 목록 · 테이블 )
+    private function planKeywords(): array {
+        return [
+            'plan_no'   => fn ($q, $kw) => $q->where('plan_no', 'like', $kw),
+            'order_no'  => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order', fn ($s) => $s->where('order_no', 'like', $kw)),
+            'partner'   => fn ($q, $kw) => $q->whereHas('sources.salesOrderLine.order.partner', fn ($p) => $p->where('partner_name', 'like', $kw)),
+            'item_code' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_code', 'like', $kw)),
+            'item_name' => fn ($q, $kw) => $q->whereHas('item', fn ($i) => $i->where('item_name', 'like', $kw)),
+        ];
     }
 
     public function show(int $planIdx) {

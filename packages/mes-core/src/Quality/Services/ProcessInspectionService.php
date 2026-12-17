@@ -124,6 +124,7 @@ class ProcessInspectionService {
                 'result'    => $fail <= self::EPS ? 'PASS' : ($pass <= self::EPS ? 'FAIL' : 'PARTIAL'),
                 'pass_qty'  => (string) $pass, 'fail_qty' => (string) $fail,
                 'inspected_at' => $at, 'inspector_idx' => $data['inspector_idx'], 'remark' => $data['remark'] ?? null,
+                ...InspectionTime::values($data),   // 검사 시작 · 종료 ( 12-17 )
                 'inspection_spec_idx' => $data['inspection_spec_idx'] ?? null,   // 보고 검사한 기준서 ( 11-18 )
             ]);
             app(InspectionReportService::class)->record($inspection, $data['measure'] ?? null);   // 성적서 ( 11-23 — 설정이 켜졌을 때만 · 측정값 필수 )
@@ -177,6 +178,7 @@ class ProcessInspectionService {
                 'insp_type' => self::STAGE_TYPES[$stage], 'ref_type' => self::REF_TYPE, 'ref_idx' => $op->work_order_op_idx, 'mode' => 'SIMPLE',
                 'result'    => $data['result'], 'pass_qty' => '0', 'fail_qty' => (string) $fail,
                 'inspected_at' => $at, 'inspector_idx' => $data['inspector_idx'],
+                ...InspectionTime::values($data),   // 검사 시작 · 종료 ( 12-17 )
                 'inspection_spec_idx' => $data['inspection_spec_idx'] ?? null,   // 보고 검사한 기준서 ( 11-18 )
                 'remark'    => trim(($data['result'] === 'FAIL' && filled($data['reason'] ?? null) ? $data['reason'] . ' ' : '') . ($data['remark'] ?? '')) ?: null,
             ]);

@@ -374,8 +374,9 @@ class SubconController extends Controller {
             'defects.*.reason'           => 'nullable|string|max:200',
             'inspector_idx'    => ['required', 'integer', User::pickableRule()],
             'inspected_at'     => 'required|date_format:Y-m-d\TH:i',
+            ...\MesCore\Quality\Services\InspectionTime::rules(),   // 검사 시작 · 종료 ( 12-17 )
             'remark'           => 'nullable|string|max:2000',
-        ], [], ['pass_qty' => '합격', 'fail_qty' => '불합격', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시']);
+        ], \MesCore\Quality\Services\InspectionTime::messages(), \MesCore\Quality\Services\InspectionTime::LABELS + ['pass_qty' => '합격', 'fail_qty' => '불합격', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시']);
         $this->subcon->inspect($receiptIdx, $d);
         return response()->json(['message' => 'Success']);
     }
@@ -391,10 +392,12 @@ class SubconController extends Controller {
         $rc = DB::table('subcon_receipt')->where('subcon_receipt_idx', $receiptIdx)->first();
         $insp = $rc?->inspection_idx ? \MesCore\Quality\Models\Inspection::with(['defects', 'inspector'])->find($rc->inspection_idx) : null;
         return response()->json(['inspection' => $insp ? [
+            'inspection_idx' => $insp->inspection_idx,
             'result'         => $insp->result,
             'pass_qty'       => (float) $insp->pass_qty,
             'fail_qty'       => (float) $insp->fail_qty,
             'inspected_at'   => $insp->inspected_at?->format('Y-m-d H:i'),
+            ...\MesCore\Quality\Services\InspectionTime::out($insp),
             'inspector_name' => $insp->inspector?->user_name ?: $insp->inspector?->user_id,
             ...$defects->summary($insp->defects),   // defect_type · reason ( 불량 여러 줄 요약 )
             'remark'         => $insp->remark,

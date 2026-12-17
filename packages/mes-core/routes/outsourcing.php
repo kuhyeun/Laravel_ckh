@@ -48,6 +48,7 @@ Route::prefix('outsourcing')->name('outsourcing.')->middleware([UserAuth::class]
         });
         Route::post('/save/{receiptIdx}', [SubconController::class, 'inspect'])->whereNumber('receiptIdx')->middleware($auth('SubconInspection', 'can_write'))->name('save');
         Route::post('/editDate/{receiptIdx}', [SubconController::class, 'editInspectionDate'])->whereNumber('receiptIdx')->middleware($auth('SubconInspection', 'can_write'))->name('editDate');   // 검사일시만 수정 ( 11-25 )
+        Route::post('/time/editDate/{inspectionIdx}', [\MesCore\Quality\Controllers\InspectionTimeController::class, 'editDate'])->whereNumber('inspectionIdx')->middleware($auth('SubconInspection', 'can_write'))->name('time.editDate');   // 검사 시작 · 종료일시 수정 ( 12-17 )
     });
 
     // 외주 발주 ( 14001 · 11-23 · docs/외주발주-설계.md ) — 발주서에서 [출고] 는 외주 출고 권한으로 ( 저장 주소 outsourcing.issue.save )

@@ -322,7 +322,7 @@ class OpResultController extends Controller {
             ->where('i.ref_type', \MesCore\Quality\Services\ProcessInspectionService::REF_TYPE)->where('i.insp_type', 'PROCESS')
             ->whereIn('i.ref_idx', $opIds)
             ->orderBy('i.inspected_at')->orderBy('i.inspection_idx')
-            ->get(['i.inspection_idx', 'i.ref_idx', 'i.result', 'i.pass_qty', 'i.fail_qty', 'i.inspected_at', 'i.remark', 'i.is_canceled',
+            ->get(['i.inspection_idx', 'i.ref_idx', 'i.result', 'i.pass_qty', 'i.fail_qty', 'i.inspected_at', 'i.started_at', 'i.ended_at', 'i.remark', 'i.is_canceled',
                 'a.user_name', 'a.user_id', 's.inspection_spec_name']);
         if ($rows->isEmpty()) return [];
         $defects = DB::table('defect as d')
@@ -334,6 +334,8 @@ class OpResultController extends Controller {
         return $rows->groupBy('ref_idx')->map(fn ($g) => $g->map(fn ($r) => [
             'inspection_idx' => $r->inspection_idx,
             'inspected_at'   => $r->inspected_at ? substr((string) $r->inspected_at, 0, 16) : null,
+            'started_at'     => $r->started_at ? substr((string) $r->started_at, 0, 16) : null,
+            'ended_at'       => $r->ended_at ? substr((string) $r->ended_at, 0, 16) : null,
             'inspector'      => $r->user_name ?: $r->user_id,
             'result'         => $r->result,
             'pass_qty'       => (float) $r->pass_qty,

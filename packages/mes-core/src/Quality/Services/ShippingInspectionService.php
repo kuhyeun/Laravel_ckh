@@ -69,6 +69,7 @@ class ShippingInspectionService {
                 'pass_qty'      => (string) ($qty - $fail),
                 'fail_qty'      => (string) $fail,
                 'inspected_at'  => $at,
+                ...InspectionTime::values($data),   // 검사 시작 · 종료 ( 12-17 )
                 'inspector_idx' => $data['inspector_idx'],
                 'remark'        => $data['remark'] ?? null,
             ]);

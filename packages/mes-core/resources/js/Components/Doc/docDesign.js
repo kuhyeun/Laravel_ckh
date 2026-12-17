@@ -85,7 +85,7 @@ export const FIELDS = {
         { key: 'item_code', label: '품번' }, { key: 'item_name', label: '품명' }, { key: 'item_spec', label: '규격' }, { key: 'name_spec', label: '품명 / 규격' },
         { key: 'lot_no', label: 'LOT' }, { key: 'partner_name', label: '거래처' },
         { key: 'insp_qty', label: '검사 수량' }, { key: 'pass_qty', label: '합격 수량' }, { key: 'fail_qty', label: '불합격 수량' }, { key: 'result_name', label: '종합 판정' },
-        { key: 'inspected_at', label: '검사 일시' }, { key: 'inspector_name', label: '검사자' }, { key: 'remark', label: '비고' },
+        { key: 'inspected_at', label: '검사 일시' }, { key: 'started_at', label: '검사 시작일시' }, { key: 'ended_at', label: '검사 종료일시' }, { key: 'inspector_name', label: '검사자' }, { key: 'remark', label: '비고' },
         ...OURS, ...PRINT,
     ],
 };
@@ -155,7 +155,7 @@ export function fieldValues(type, doc, ctx = {}) {
             item_code: doc.item_code, item_name: doc.item_name, item_spec: doc.item_spec, name_spec: withSpec(doc.item_name, doc.item_spec),
             lot_no: doc.lot_no, partner_name: doc.partner_name,
             insp_qty: `${fmtNum(doc.insp_qty)}${unit}`, pass_qty: `${fmtNum(doc.pass_qty)}${unit}`, fail_qty: `${fmtNum(doc.fail_qty)}${unit}`,
-            result_name: doc.result_name, inspected_at: doc.inspected_at, inspector_name: doc.inspector_name };
+            result_name: doc.result_name, inspected_at: doc.inspected_at, started_at: doc.started_at, ended_at: doc.ended_at, inspector_name: doc.inspector_name };
     }
     if (type === 'WO_FLOW') {
         const unit = doc.unit ? ` ${doc.unit}` : '';
@@ -460,7 +460,7 @@ export const SAMPLE = {
     },
     INSPECTION_REPORT: {
         insp_type_name: '공정검사', doc_no: 'WO-261120-001-01 · 030 검사', spec_name: '공정검사', item_code: 'PD-01', item_name: '완제품 예시', item_spec: '100 × 50 × 10', spec_unit: 'EA',
-        lot_no: 'PD-01_2611_002', partner_name: '', insp_qty: 100, pass_qty: 98, fail_qty: 2, result_name: '부분 합격', inspected_at: '2026-11-23 14:30', inspector_name: '김검사',
+        lot_no: 'PD-01_2611_002', partner_name: '', insp_qty: 100, pass_qty: 98, fail_qty: 2, result_name: '부분 합격', inspected_at: '2026-11-23 14:30', started_at: '2026-11-23 13:50', ended_at: '2026-11-23 14:30', inspector_name: '김검사',
         remark: '외경 1개 상한 초과', supplier: OUR, receiver: {},
         lines: [
             { no: 1, inspection_item_name: '외경', nature: '정량', method: '버니어 캘리퍼스', standard_value: '20.00', lower_limit: '19.95', upper_limit: '20.05', unit: 'mm', criteria: null, measured: ['20.01', '19.98', '20.07'], judge: 'NG' },

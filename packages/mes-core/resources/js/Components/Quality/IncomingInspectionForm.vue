@@ -4,6 +4,7 @@
      - 검사자 기본값 = 로그인 사용자, 바꿀 수 있다 ( 입력한 사람과 다르면 대신 입력 )
      - 첨부( 성적서 등 )는 입고 품목에 붙는다 — 검사 전에도 올릴 수 있다
      - [성적서] 탭 ( 11-23 · 설정 '입고검사 성적서 관리' 가 켜졌을 때 ) : 기준서 항목마다 측정값( 필수 ) → 검사완료와 같이 저장 · 완료 뒤 보기 · [인쇄]
+     - 검사 시작 · 종료일시 ( 12-17 ) : 필수 · 검사자별 검사 시간 합계( 검사불량이력 )에 쓴다 — 재고에는 영향 없음
      - 검사완료 뒤 [수정] ( 11-25 ) : 검사일시만 고친다 ( 판정 · 수량 · 검사자는 그대로 ) — 합격분이 있으면 재고 원장 일시도 같이 바뀌어 확인 창
      - 권한은 서버가 본다 ( 두 메뉴 중 어느 쪽 쓰기 권한이든 ). canWrite 는 버튼만 숨긴다 -->
 <template>
@@ -46,6 +47,7 @@
                 <FormField label="검사일시" required :error="errors.inspected_at">
                     <BaseDatePicker v-model="form.inspected_at" mode="datetime" class="w-full" :disabled="!canWrite" />
                 </FormField>
+                <InspectionTimeFields :form="form" :errors="errors" :disabled="!canWrite" />
                 <!-- 불량 내역 ( 11-12 — 처음엔 줄 없이 · [+ 줄] 의 수량 합 = 불합격 ) -->
                 <div class="col-span-4">
                     <DefectRows v-model="form.defects" :type-options="options('DEFECT_TYPE')" :errors="errors" :disabled="!canWrite" placeholder="예: 표면 흠집 2곳" @total="onDefects" />
@@ -60,6 +62,7 @@
             <div v-else-if="inspection" class="mt-3 px-3 py-2.5 rounded border" :class="inspection.fail_qty > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
                 <p class="font-medium">{{ INSP_RESULTS[inspection.result] }} — 합격 {{ fmt(inspection.pass_qty) }} · 불합격 {{ fmt(inspection.fail_qty) }}</p>
                 <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('quality.incoming.editDate', lineIdx)" :warning="dateWarning" :can-edit="canWrite && line.line_status === 'DONE'" class="ml-0.5" @saved="load()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
+                <p class="text-xs text-gray-600 mt-0.5">검사 시간 <InspectionTimeText :insp="inspection" :base="inspection.inspected_at" :can-edit="canWrite && line.line_status === 'DONE'" @saved="load()" /></p>
                 <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
             </div>
             <p v-else class="mt-3 text-gray-500">{{ line.line_status === 'CANCELED' ? '취소된 입고 품목입니다.' : '검사 기록이 없습니다.' }}</p>
@@ -113,6 +116,8 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { INSP_RESULTS, inspModeLabel, qtyText } from '@core/Components/Stock/stockCodes';
 import { fmtNum, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
+import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
 
 const props = defineProps({
     lineIdx:  { type: Number,   required: true },
@@ -124,7 +129,7 @@ const emit = defineEmits(['close']);
 const loading    = ref(true);
 const saving     = ref(false);
 // 저장 실패 : 칸 아래에 보이는 칸( 합격 · 검사일시 · 불량 내역 )의 오류는 칸에서, 나머지는 위에 모아서
-const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['pass_qty', 'inspected_at', 'defect_type_code', 'reason', 'defects']);
+const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['pass_qty', 'inspected_at', 'started_at', 'ended_at', 'defect_type_code', 'reason', 'defects']);
 const line       = ref(null);
 const inspection = ref(null);
 // 성적서 ( 11-23 ) — report : 설정이 켜졌나 · specs : 고를 기준서( 입고 기본 먼저 ) · rep : 넣는 값
@@ -134,7 +139,7 @@ const rep    = reactive({ spec_idx: '', values: {} });
 const hasReport = computed(() => (report.value && line.value?.line_status === 'WAIT') || (inspection.value?.measures?.length ?? 0) > 0);
 const inspectors = ref([]);
 
-const form = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', remark: '' });
+const form = reactive({ pass_qty: '', fail_qty: '0', defects: [], inspector_idx: '', inspected_at: '', started_at: '', ended_at: '', remark: '' });
 
 // 탭 : 검사( 수량 · 불량 내역 ) · 첨부 — 첨부 개수 · 오류 점
 const tab       = ref('insp');
@@ -173,7 +178,7 @@ async function load() {
         inspectors.value = data.inspectors ?? [];
         Object.assign(form, {
             pass_qty: String(data.line.qty), fail_qty: '0', defects: [], remark: '',
-            inspector_idx: data.me ?? '', inspected_at: data.now,
+            inspector_idx: data.me ?? '', inspected_at: data.now, started_at: data.now, ended_at: '',
         });
     } catch (e) {
         line.value     = null;
@@ -193,6 +198,8 @@ async function complete() {
             defects: num(form.fail_qty) > 0 ? form.defects.map(r => ({ defect_type_code: r.defect_type_code || null, qty: r.qty === '' ? null : r.qty, reason: r.reason || null })) : [],
             inspector_idx: Number(form.inspector_idx),
             inspected_at:  form.inspected_at,
+            started_at:    form.started_at,
+            ended_at:      form.ended_at,
             remark:        form.remark || null,
             measure:       report.value ? measurePayload(rep) : null,
         });

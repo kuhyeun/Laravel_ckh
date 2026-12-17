@@ -547,7 +547,7 @@ class DemoFlows {
             $this->api(\MesCore\Quality\Controllers\IncomingInspectionController::class, 'complete', [
                 'pass_qty' => $qty - $bad, 'fail_qty' => $bad,
                 'defects' => $bad > 0 ? [['defect_type_code' => 'MATERIAL', 'qty' => $bad, 'reason' => '소재 표면 찍힘']] : [],
-                'inspector_idx' => self::INSPECTOR, 'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'),
+                'inspector_idx' => self::INSPECTOR, 'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'), ...self::inspTime(25),
             ], ['lineIdx' => $li]);
             $this->bump('수입검사');
         }
@@ -642,7 +642,7 @@ class DemoFlows {
                 $this->api(\MesCore\Quality\Controllers\ProcessInspectionController::class, 'complete', [
                     'pass_qty' => $sum - $fail, 'fail_qty' => $fail, 'lots' => $rows, 'inspector_idx' => self::INSPECTOR,
                     'defects' => $fail > 0 ? [['defect_type_code' => 'DIMENSION', 'qty' => $fail, 'reason' => '내경 공차 벗어남']] : [],
-                    'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'), 'warehouse_idx' => $this->m['warehouses']['WH-02'],
+                    'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'), ...self::inspTime(35), 'warehouse_idx' => $this->m['warehouses']['WH-02'],
                 ], ['opIdx' => $op->work_order_op_idx]);
                 $good = $sum - $fail;
                 $this->bump('공정검사');
@@ -728,9 +728,14 @@ class DemoFlows {
         ]);
     }
 
+    // 검사 시작 · 종료 ( 12-17 ) — 지금 끝난 것으로 · 걸린 분
+    private static function inspTime(int $minutes): array {
+        return ['started_at' => Carbon::now()->subMinutes($minutes)->format('Y-m-d\TH:i'), 'ended_at' => Carbon::now()->format('Y-m-d\TH:i')];
+    }
+
     private function stage(object $op, string $stage): void {
         $this->api(\MesCore\Quality\Controllers\ProcessInspectionController::class, 'stage', [
-            'stage' => $stage, 'result' => 'PASS', 'inspector_idx' => self::INSPECTOR, 'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'),
+            'stage' => $stage, 'result' => 'PASS', 'inspector_idx' => self::INSPECTOR, 'inspected_at' => Carbon::now()->format('Y-m-d\TH:i'), ...self::inspTime(10),
         ], ['opIdx' => $op->work_order_op_idx]);
         $this->bump('초중종');
     }

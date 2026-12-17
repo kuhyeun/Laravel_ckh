@@ -51,6 +51,7 @@
                 <FormField label="검사일시" required :error="errors.inspected_at">
                     <BaseDatePicker v-model="form.inspected_at" mode="datetime" class="w-full" :disabled="!canWrite" />
                 </FormField>
+                <InspectionTimeFields :form="form" :errors="errors" :disabled="!canWrite" />
                 <FormField v-if="form.result === 'FAIL'" label="불량 수량" required :error="errors.fail_qty">
                     <BaseInput :model-value="form.fail_qty" class="w-full text-right" disabled title="아래 불량 내역 합계" />
                     <template #help><p v-if="!errors.fail_qty" class="text-[11px] text-gray-400 mt-0.5">출하 {{ fmtNum(line.qty) }} 중 · 아래 불량 내역 합계</p></template>
@@ -82,6 +83,7 @@
                     <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('quality.shipping.editDate', lineIdx)" :can-edit="canWrite" @saved="load()" />
                     <template v-if="inspection.defect_type || inspection.reason"><span>·</span><span>불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</span></template>
                 </p>
+                <p class="text-xs text-gray-600 mt-0.5">검사 시간 <InspectionTimeText :insp="inspection" :base="inspection.inspected_at" :can-edit="canWrite" @saved="load()" /></p>
                 <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
             </div>
 
@@ -134,6 +136,8 @@ import { showAlert } from '@core/Utils/message';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
+import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
 
 const props = defineProps({
     lineIdx: { type: Number,   required: true },
@@ -150,7 +154,7 @@ const RESULTS = [
 const loading    = ref(true);
 const saving     = ref(false);
 // 저장 실패 : 칸 아래에 보이는 칸( 불량 수량 · 검사일시 · 불량 내역 )의 오류는 칸에서, 나머지는 위에 모아서
-const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['fail_qty', 'inspected_at', 'defect_type_code', 'reason', 'defects']);
+const { errors, errorMsg, clear: clearErrors, handle } = useFormErrors(['fail_qty', 'inspected_at', 'started_at', 'ended_at', 'defect_type_code', 'reason', 'defects']);
 const line       = ref(null);
 const inspection = ref(null);
 // 성적서 ( 11-23 ) — report : 설정이 켜졌나 · specs : 고를 기준서( 출하 기본 먼저 ) · rep : 넣는 값
@@ -162,7 +166,7 @@ const canWrite   = ref(false);
 const inspectors = ref([]);
 
 const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
-const form = reactive({ result: '', fail_qty: '', defects: [], inspector_idx: '', inspected_at: '', remark: '' });
+const form = reactive({ result: '', fail_qty: '', defects: [], inspector_idx: '', inspected_at: '', started_at: '', ended_at: '', remark: '' });
 const { options } = useCommonCode(['DEFECT_TYPE']);
 
 const waiting = computed(() => line.value?.inspect_status === 'WAIT' && line.value?.shipment_status === 'WAIT');
@@ -193,7 +197,7 @@ async function load() {
         inspectors.value = data.inspectors ?? [];
         Object.assign(form, {
             result: '', fail_qty: '0', defects: [], remark: '',
-            inspector_idx: data.me ?? '', inspected_at: data.now,
+            inspector_idx: data.me ?? '', inspected_at: data.now, started_at: data.now, ended_at: '',
         });
     } catch (e) {
         line.value     = null;
@@ -213,6 +217,8 @@ async function complete() {
             defects: form.result === 'FAIL' ? form.defects.map(r => ({ defect_type_code: r.defect_type_code || null, qty: r.qty === '' ? null : r.qty, reason: r.reason || null })) : [],
             inspector_idx:    Number(form.inspector_idx),
             inspected_at:     form.inspected_at,
+            started_at:       form.started_at,
+            ended_at:         form.ended_at,
             remark:           form.remark || null,
             measure:          report.value ? measurePayload(rep) : null,
         });

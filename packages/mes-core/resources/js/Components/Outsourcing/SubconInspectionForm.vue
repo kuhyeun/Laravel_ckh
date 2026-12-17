@@ -34,6 +34,7 @@
                 <BaseDatePicker v-model="form.inspected_at" mode="datetime" class="w-full" :disabled="!canWrite" />
                 <FieldError :error="errors.inspected_at" />
             </div>
+            <InspectionTimeFields :form="form" :errors="errors" :disabled="!canWrite" />
             <!-- 불량 내역 ( 11-12 — 처음엔 줄 없이 · [+ 줄] 의 수량 합 = 불합격 ) -->
             <div class="col-span-4">
                 <DefectRows v-model="form.defects" :type-options="options('DEFECT_TYPE')" :errors="errors" :disabled="!canWrite" placeholder="예: 도금 얼룩 2개" @total="onDefects" />
@@ -48,6 +49,7 @@
         <div v-else-if="inspection" class="mt-4 px-3 py-2.5 rounded border" :class="inspection.fail_qty > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
             <p class="font-medium">합격 {{ fmtNum(inspection.pass_qty) }} · 불합격 {{ fmtNum(inspection.fail_qty) }}</p>
             <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('outsourcing.inspection.editDate', receipt.subcon_receipt_idx)" :warning="dateWarning" :can-edit="canWrite && receipt.status === 'DONE' && !inspection.is_canceled" class="ml-0.5" @saved="loadInspection()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
+            <p class="text-xs text-gray-600 mt-0.5">검사 시간 <InspectionTimeText :insp="inspection" :base="inspection.inspected_at" route-name="outsourcing.inspection.time.editDate" :can-edit="canWrite" @saved="loadInspection()" /></p>
             <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
         </div>
         <p v-else class="mt-4 text-gray-500">{{ receipt.status === 'CANCELED' ? '취소된 입고입니다.' : '검사 없이 입고 완료된 건입니다.' }}</p>
@@ -72,6 +74,8 @@ import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
 import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
+import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
+import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
 import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
@@ -86,7 +90,7 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const { options } = useCommonCode(['DEFECT_TYPE']);
 
-const form = reactive({ pass_qty: String(props.receipt.receipt_qty), fail_qty: '0', defects: [], inspector_idx: props.me ?? '', inspected_at: props.now, remark: '' });
+const form = reactive({ pass_qty: String(props.receipt.receipt_qty), fail_qty: '0', defects: [], inspector_idx: props.me ?? '', inspected_at: props.now, started_at: props.now, ended_at: '', remark: '' });
 const num   = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? 0 : Number(v);
 const sum   = computed(() => num(form.pass_qty) + num(form.fail_qty));
 const sumOk = computed(() => Math.abs(sum.value - num(props.receipt.receipt_qty)) < 0.000001);
@@ -99,7 +103,7 @@ function onDefects(t) {
 
 const inspection = ref(null);
 const saving   = ref(false);
-const { errors, errorMsg, clear, handle } = useFormErrors(['pass_qty', 'inspected_at', 'defect_type_code', 'reason', 'defects']);
+const { errors, errorMsg, clear, handle } = useFormErrors(['pass_qty', 'inspected_at', 'started_at', 'ended_at', 'defect_type_code', 'reason', 'defects']);
 
 async function loadInspection() {
     try {
@@ -126,6 +130,8 @@ async function save() {
             defects: num(form.fail_qty) > 0 ? form.defects.map(r => ({ defect_type_code: r.defect_type_code || null, qty: r.qty === '' ? null : r.qty, reason: r.reason || null })) : [],
             inspector_idx: form.inspector_idx === '' ? null : Number(form.inspector_idx),
             inspected_at: form.inspected_at,
+            started_at: form.started_at,
+            ended_at: form.ended_at,
             remark: form.remark || null,
         });
         props.onDone?.(`${props.receipt.receipt_no} 검사완료 — 합격 ${fmtNum(form.pass_qty)} 입고했습니다.`);

@@ -32,7 +32,7 @@ class DefectQuery {
             ->leftJoin('equipment as eq', 'eq.equipment_idx', '=', 'd.equipment_idx')   // 불량 설비 ( 12-01 )
             ->select([
                 'd.defect_idx', 'd.occurred_at', 'd.insp_type', 'd.qty', 'd.defect_type_code', 'd.reason', 'd.is_canceled', 'd.equipment_idx', 'd.equipment_src', 'eq.equipment_name',
-                'i.insp_type as inspection_kind',
+                'i.insp_type as inspection_kind', 'i.started_at as insp_started_at', 'i.ended_at as insp_ended_at',   // 검사 시작 · 종료 ( 12-17 )
                 'it.item_code', 'it.item_name', 'it.spec as item_spec', 'it.material as item_material', 'it.spec_unit', DB::raw(Lot::showSql('l') . ' as lot_no'), 'p.partner_name',
                 'u.user_name as inspector_name', 'u.user_id as inspector_id', 'c.system_code_name as defect_type',
                 'w.wo_no', 'o.seq as op_seq', 'pr.process_name', 'pr.system_key as process_system_key', 's.shipment_no', 'sl.line_no as shipment_line_no', 't.txn_no',
@@ -71,6 +71,8 @@ class DefectQuery {
             'defect_type'      => $r->defect_type ?? $r->defect_type_code ?? '( 없음 )',
             'reason'           => $r->reason,
             'inspector'        => $r->inspector_name ?: $r->inspector_id,
+            'insp_started_at'  => $r->insp_started_at ? substr((string) $r->insp_started_at, 0, 16) : null,
+            'insp_ended_at'    => $r->insp_ended_at ? substr((string) $r->insp_ended_at, 0, 16) : null,
             'ref_no'           => match ($r->insp_type) {
                 'PROCESS', 'SUBCON' => $r->wo_no,   // 외주 검사 불량도 지시 공정에 붙는다
                 'SHIPPING' => $r->shipment_no ? "{$r->shipment_no} - {$r->shipment_line_no}" : null,

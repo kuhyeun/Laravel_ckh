@@ -16,6 +16,7 @@ use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Production\Services\OpResultService;
 use MesCore\Quality\Models\Inspection;
 use MesCore\Quality\Services\InspectionReportService;
+use MesCore\Quality\Services\InspectionTime;
 use MesCore\Quality\Services\ProcessInspectionService;
 use MesCore\Shipment\Models\ShipmentLine;
 use MesCore\Stock\Models\StockTxnLine;
@@ -84,6 +85,7 @@ class InspectionReportController extends Controller {
             'pass_qty'       => (float) $i->pass_qty,
             'fail_qty'       => (float) $i->fail_qty,
             'inspected_at'   => $i->inspected_at?->format('Y-m-d H:i'),
+            ...InspectionTime::out($i),
             'inspector_name' => $i->inspector?->user_name ?: $i->inspector?->user_id,
             'remark'         => $i->remark,
             'ng_count'       => collect($rows)->where('judge', 'NG')->count(),

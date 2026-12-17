@@ -146,7 +146,7 @@
                                             <tr v-if="!inspRows.length"><td colspan="10" class="py-4 text-center text-gray-400">검사 기록이 없습니다. [검사] 로 넣으세요.</td></tr>
                                             <tr v-for="(h, n) in inspRows" :key="h.inspection_idx" class="border-t" :class="h.is_canceled ? 'text-gray-400 line-through' : ''">
                                                 <td class="px-2 py-1.5 text-center text-gray-400">{{ n + 1 }}</td>
-                                                <td class="px-2 py-1.5 text-center tabular-nums">{{ h.inspected_at }}</td>
+                                                <td class="px-2 py-1.5 text-center tabular-nums">{{ h.inspected_at }}<p v-if="h.started_at" class="text-gray-400" title="검사 시작 ~ 종료">{{ h.started_at.slice(h.started_at.slice(0, 10) === h.inspected_at?.slice(0, 10) ? 11 : 5) }} ~ {{ h.ended_at?.slice(11) }}</p></td>
                                                 <td class="px-2 py-1.5 truncate">{{ h.inspector || '—' }}</td>
                                                 <td class="px-2 py-1.5 text-center"><span class="inline-block px-1.5 py-0.5 rounded no-underline" :class="h.is_canceled ? 'bg-red-50 text-red-600' : INSP_RESULT[h.result]?.cls">{{ h.is_canceled ? '취소' : (INSP_RESULT[h.result]?.label ?? h.result) }}</span></td>
                                                 <td class="px-2 py-1.5 text-right">{{ fmtNum(h.pass_qty + h.fail_qty) }}</td>

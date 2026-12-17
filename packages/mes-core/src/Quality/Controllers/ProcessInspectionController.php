@@ -8,6 +8,7 @@ use MesCore\Http\Concerns\RespondsWithList;
 use MesCore\Auth\Models\User;
 use MesCore\Config\Models\InspectionSpec;
 use MesCore\Quality\Services\InspectionReportService;
+use MesCore\Quality\Services\InspectionTime;
 use MesCore\Config\Models\Warehouse;
 use MesCore\Menu\Services\MenuPermissionService;
 use MesCore\Production\Models\WorkOrder;
@@ -226,6 +227,7 @@ class ProcessInspectionController extends Controller {
                 ...$this->defects->summary($i->defects),
                 'remark'         => $i->remark,
                 'inspected_at'   => $i->inspected_at?->format('Y-m-d H:i'),
+                ...InspectionTime::out($i),
                 'inspector_name' => $userName($i->inspector),
                 'is_canceled'    => $i->is_canceled === 'Y',
                 'has_report'     => $i->mode === 'SHEET',
@@ -247,6 +249,7 @@ class ProcessInspectionController extends Controller {
                 ...$this->defects->summary($i->defects),   // defect_type · reason ( 불량 여러 줄 요약 )
                 'remark'         => $i->remark,
                 'inspected_at'   => $i->inspected_at?->format('Y-m-d H:i'),
+                ...InspectionTime::out($i),
                 'inspector_name' => $userName($i->inspector),
                 'is_canceled'    => $i->is_canceled === 'Y',
                 'has_report'     => $i->mode === 'SHEET',   // 성적서 ( 11-23 — [성적서] 로 보기 · 인쇄 )
@@ -288,6 +291,7 @@ class ProcessInspectionController extends Controller {
             'defects.*.reason'           => 'nullable|string|max:200',
             'inspector_idx'    => ['required', 'integer', User::pickableRule()],
             'inspected_at'     => 'required|date_format:Y-m-d\TH:i',
+            ...InspectionTime::rules(),   // 검사 시작 · 종료 ( 12-17 )
             'remark'           => 'nullable|string|max:2000',
             'warehouse_idx'    => 'nullable|integer',
             'inspection_spec_idx' => 'nullable|integer|exists:inspection_spec,inspection_spec_idx',
@@ -298,7 +302,7 @@ class ProcessInspectionController extends Controller {
             'lots.*.lot_idx'   => 'required|integer',
             'lots.*.qty'       => 'nullable|numeric|min:0|max:999999999999',
             'lots.*.fail_qty'  => 'nullable|numeric|min:0|max:999999999999',
-        ], [], $this->labels());
+        ], InspectionTime::messages(), $this->labels());
         $op = $this->findOp($opIdx);
         if (!$op->isInspectionOp()) {
             throw ValidationException::withMessages(['op' => ['검사 공정이 아닙니다. 초 · 중 · 종은 단계마다 판정만 기록합니다.']]);
@@ -317,11 +321,12 @@ class ProcessInspectionController extends Controller {
             'reason'           => 'nullable|string|max:200',
             'inspector_idx'    => ['required', 'integer', User::pickableRule()],
             'inspected_at'     => 'required|date_format:Y-m-d\TH:i',
+            ...InspectionTime::rules(),   // 검사 시작 · 종료 ( 12-17 )
             'remark'           => 'nullable|string|max:2000',
             'inspection_spec_idx' => 'nullable|integer|exists:inspection_spec,inspection_spec_idx',
             'equipment_idx'    => 'nullable|integer|exists:equipment,equipment_idx',   // 불량이 난 설비 ( 12-01 · 설비별 불량분석 )
             ...InspectionReportService::rules(),   // 성적서 측정값 ( 11-23 )
-        ], [], $this->labels());
+        ], InspectionTime::messages(), $this->labels());
         $this->inspections->recordStage($this->findOp($opIdx), $data['stage'], $data);
         return response()->json(['message' => 'Success']);
     }
@@ -383,7 +388,7 @@ class ProcessInspectionController extends Controller {
     }
 
     private function labels(): array {
-        return ['equipment_idx' => '설비', 'pass_qty' => '합격', 'fail_qty' => '불량 수량', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시'];
+        return InspectionTime::LABELS + ['equipment_idx' => '설비', 'pass_qty' => '합격', 'fail_qty' => '불량 수량', 'defect_type_code' => '불량 유형', 'reason' => '불량 상세', 'inspector_idx' => '검사자', 'inspected_at' => '검사일시'];
     }
 
     private function findOp(int $opIdx): WorkOrderOp {

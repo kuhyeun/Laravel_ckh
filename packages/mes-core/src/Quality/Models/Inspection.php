@@ -26,13 +26,15 @@ class Inspection extends Model {
 
     protected $fillable = [
         'insp_type', 'ref_type', 'ref_idx', 'mode', 'result', 'pass_qty', 'fail_qty',
-        'inspected_at', 'inspector_idx', 'inspection_spec_idx', 'is_canceled', 'remark',
+        'started_at', 'ended_at', 'inspected_at', 'inspector_idx', 'inspection_spec_idx', 'is_canceled', 'remark',
     ];
 
     protected function casts(): array {
         return [
             'pass_qty'     => 'decimal:6',
             'fail_qty'     => 'decimal:6',
+            'started_at'   => 'datetime',   // 검사 시작 · 종료 ( 12-17 · InspectionTime )
+            'ended_at'     => 'datetime',
             'inspected_at' => 'datetime',
         ];
     }

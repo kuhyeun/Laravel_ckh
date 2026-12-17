@@ -282,6 +282,7 @@ class SubconService {
                 'pass_qty'      => $this->str($pass),
                 'fail_qty'      => $this->str($fail),
                 'inspected_at'  => $at,
+                ...\MesCore\Quality\Services\InspectionTime::values($d),   // 검사 시작 · 종료 ( 12-17 )
                 'inspector_idx' => $d['inspector_idx'],
                 'remark'        => $d['remark'] ?? null,
             ]);

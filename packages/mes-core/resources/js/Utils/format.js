@@ -44,6 +44,15 @@ export const runTimeText = (start, end) => {
     return `${start} ~ ${start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end}`;
 };
 
+// 걸린 시간 ( 12-17 ) — 두 일시( 'YYYY-MM-DD HH:mm' · 'T' 도 ) 사이 분 · 하나라도 비면 null / 90 → '1시간 30분'
+export const minutesBetween = (start, end) => {
+    if (!start || !end) return null;
+    const t = (v) => new Date(String(v).replace(' ', 'T')).getTime();
+    const m = Math.round((t(end) - t(start)) / 60000);
+    return Number.isFinite(m) ? m : null;
+};
+export const minText = (m) => m >= 60 ? `${fmtNum(Math.floor(m / 60))}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m ?? 0}분`;
+
 // 금액 → 한글 읽기 ( 11-25 · 문서 양식 「합계금액 ( 한글 )」 ) — 11970000 → '천백구십칠만' · 123456789 → '일억이천삼백사십오만육천칠백팔십구'
 //   천 · 백 · 십 앞의 「일」은 뺀다 ( 천백 · 십만 ) · 맨 앞 1만은 '만' · 억 · 조는 '일억' 그대로 · 0 은 '영' · 소수는 버린다
 export function koreanAmount(v) {

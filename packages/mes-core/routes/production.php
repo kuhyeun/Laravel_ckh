@@ -40,6 +40,10 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
     Route::middleware(MenuAuth::class . ':Production/ProductionSchedule,can_read')
         ->get('/schedule/list', [ProductionScheduleController::class, 'list'])->name('schedule.list');
 
+    // 생산계획관리 ( 테이블 ) ( Production/ProductionPlanTable · 12-17 ) — 계획 · 작업지시를 줄로 · 날짜를 오른쪽으로
+    Route::middleware(MenuAuth::class . ':Production/ProductionPlanTable,can_read')
+        ->get('/plan-table/list', [ProductionPlanController::class, 'table'])->name('planTable.list');
+
     // 생산계획 ( Production/ProductionPlan ) — 월 달력 · 목록 · 끌어 옮기기 · [공정] · [자재]( 수주 줄 것을 같이 고침 ) — docs/생산계획-설계.md
     Route::prefix('plan')->name('plan.')->group(function() {
         $read   = MenuAuth::class . ':Production/ProductionPlan,can_read';

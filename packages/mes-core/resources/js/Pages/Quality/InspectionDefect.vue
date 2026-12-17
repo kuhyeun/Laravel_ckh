@@ -1,7 +1,8 @@
 <!-- 검사불량이력 ( 12-01 · 품질관리 6005 · 6006 · 6007 · 6008 — 한 화면을 메뉴 넷이 같이 쓴다 · 조회만 ) — 서버 Quality/InspectionDefectController
      - 메뉴 page_options.insp_type : ALL = 탭 [ 전체 · 수입검사 · 공정검사 · 출하검사 ] / INCOMING · PROCESS · SHIPPING = 그 검사로 고정( 탭 없음 )
      - 공정검사 = 공정검사 + 외주 품질검사( 구분 칸에 「외주」 )
-     - 목록 : 서버 페이징 · 정렬 · 엑셀 / 위 요약 : 건수 · 불량 수량 합( 단위별 ) · 많은 유형 상위 3
+     - 보기 ( 12-17 ) : [불량 목록] · [검사자별 합계] — 누가 · 몇 건 · 얼마나 · 얼마 동안 검사했나( 불량이 없는 검사까지 · 취소 제외 ) · 검사 시간 = 시작 ~ 종료( 겹친 시간은 한 번 )
+     - 목록 : 서버 페이징 · 정렬 · 엑셀 / 위 요약 : 건수 · 불량 수량 합( 단위별 ) · 많은 유형 상위 3 · 검사 합계( 시간 · 건수 )
      - 칸 : 공통( 발생일시 · 품목 · LOT · 불량 수량 · 유형 · 사유 · 검사자 ) + 탭별( 수입 = 입고번호 · 구매처 / 공정 = 작업지시 · 공정 · 초 · 중 · 종물 / 출하 = 출하번호 · 고객사 / 전체 = 구분 · 근거 번호 ) -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
@@ -9,14 +10,14 @@
         <PageTabs v-if="fixedType === 'ALL'" :tabs="visibleTabs" :model-value="tab" @update:model-value="switchTab" />
 
         <SearchBar :model-value="search" :date-bases="[{ value: 'occurred_at', label: '발생일' }]" :fields="SEARCH_FIELDS" :loading="loading" :blank="blankFilters" @search="loadFirst">
-            <BaseSelect v-model="search.defect_type" :options="typeFilter" class="w-36" />
-            <label class="inline-flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer select-none whitespace-nowrap">
-                <input type="checkbox" class="accent-blue-600" v-model="search.with_canceled" true-value="1" false-value="" /> 취소 포함
+            <BaseSelect v-model="search.defect_type" :options="typeFilter" class="w-36" :disabled="byPerson" :title="byPerson ? PERSON_HINT : null" />
+            <label class="inline-flex items-center gap-1.5 text-sm select-none whitespace-nowrap" :class="byPerson ? 'text-gray-400' : 'text-gray-600 cursor-pointer'" :title="byPerson ? PERSON_HINT : null">
+                <input type="checkbox" class="accent-blue-600" :disabled="byPerson" v-model="search.with_canceled" true-value="1" false-value="" /> 취소 포함
             </label>
         </SearchBar>
 
         <!-- 요약 — 높이 고정 ( 12-01 · 유형 상위 줄 수에 따라 칸이 늘면 아래 목록이 밀려 깜빡였다 ) -->
-        <div class="grid grid-cols-3 gap-3 mb-3 shrink-0">
+        <div class="grid grid-cols-4 gap-3 mb-3 shrink-0">
             <div class="h-[92px] overflow-hidden px-4 py-3 rounded border border-gray-200 bg-white">
                 <p class="text-xs text-gray-500">불량 건수</p>
                 <p class="mt-1 text-xl font-semibold tabular-nums">{{ summary.count.toLocaleString() }}<span class="ml-1 text-sm font-normal text-gray-500">건</span></p>
@@ -40,19 +41,34 @@
                     </li>
                 </ol>
             </div>
+            <!-- 검사 합계 ( 12-17 ) — 불량이 없는 검사까지 · 검사자마다 잰 시간의 합 -->
+            <div class="h-[92px] overflow-hidden px-4 py-3 rounded border border-gray-200 bg-white">
+                <p class="text-xs text-gray-500">검사 시간</p>
+                <p class="mt-1 text-xl font-semibold tabular-nums">{{ minText(people.total.minutes) }}</p>
+                <p class="text-xs text-gray-500 truncate">검사자 {{ people.total.people }}명 · 검사 {{ people.total.count.toLocaleString() }}건<template v-if="people.total.no_time"> · 시간 미입력 {{ people.total.no_time.toLocaleString() }}건</template></p>
+            </div>
         </div>
 
         <div class="flex-1 min-w-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">{{ listTitle }} · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건</span></span>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="inline-flex shrink-0 rounded border border-gray-300 overflow-hidden">
+                        <button v-for="m in VIEWS" :key="m.key" type="button" class="h-[26px] px-3 text-[13px] border-l border-gray-300 first:border-l-0"
+                            :class="view === m.key ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'" @click="view = m.key">{{ m.label }}</button>
+                    </div>
+                    <span class="text-xs text-gray-400 truncate" :title="byPerson ? PERSON_NOTE : null">{{ byPerson ? `${people.rows.length.toLocaleString()} 명 · ${PERSON_NOTE}` : `${paging.total.toLocaleString()} 건` }}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
                     <GridSettingButton :grid="grid" />
-                    <ExcelExportButton :grid="grid" :layout="`inspection_defect.${tab}`" :rows="exportRows" :columns="columns" :filename="listTitle" />
+                    <ExcelExportButton v-if="byPerson" :grid="grid" layout="inspection_defect.person" :rows="personExport" :columns="personColumns" :filename="`${listTitle} - 검사자별 합계`" />
+                    <ExcelExportButton v-else :grid="grid" :layout="`inspection_defect.${tab}`" :rows="exportRows" :columns="columns" :filename="listTitle" />
                 </div>
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <!-- 탭마다 칸이 달라 key 로 다시 그린다 ( 열 설정도 탭별 ) -->
-                <DataGrid :key="tab" ref="grid" :loading="loading" :setting-key="`list_${tab}`" class="flex-1" :data="rows" :columns="columns" :options="{}"
+                <DataGrid v-if="byPerson" :key="`person_${tab}`" ref="grid" :loading="loading" setting-key="person" class="flex-1" :data="personRows" :columns="personColumns" :options="{}"
+                    empty-text="조건에 맞는 검사가 없습니다." />
+                <DataGrid v-else :key="tab" ref="grid" :loading="loading" :setting-key="`list_${tab}`" class="flex-1" :data="rows" :columns="columns" :options="{}"
                     :pagination="paging" empty-text="조건에 맞는 불량이 없습니다." @page="onPage" @sort="onSort" />
             </div>
         </div>
@@ -73,7 +89,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import { useToast } from '@core/Composables/useToast';
 import { COLORS, cancelBadgeHtml } from '@core/Utils/colors';
 import { escapeHtml } from '@core/Utils/gridTree';
-import { itemLabel, fmtNum } from '@core/Utils/format';
+import { itemLabel, fmtNum, minText, minutesBetween, runTimeText } from '@core/Utils/format';
 
 defineOptions({ layout: AppLayout });
 const { showFlash } = useToast();
@@ -119,8 +135,10 @@ const COL = {
     type:        { header: '불량 유형', name: 'defect_type', width: 110, align: 'center', sortable: true, formatter: ({ row }) => struck(row, esc(row.defect_type)) },
     reason:      { header: '사유', name: 'reason', minWidth: 160, formatter: ({ row }) => struck(row, esc(row.reason)) },
     inspector:   { header: '검사자', name: 'inspector', width: 90, align: 'center', formatter: ({ row }) => struck(row, esc(row.inspector)) },
+    time:        { header: '검사 시간', name: 'insp_time', width: 230, align: 'center', formatter: ({ row }) => struck(row, esc(timeText(row))) },   // 시작 ~ 종료 ( 12-17 )
 };
-const TAIL = ['item', 'spec', 'lot', 'qty', 'type', 'reason', 'inspector'];
+const timeText = (r) => r.insp_started_at && r.insp_ended_at ? `${runTimeText(r.insp_started_at, r.insp_ended_at)} ( ${minText(minutesBetween(r.insp_started_at, r.insp_ended_at))} )` : '';
+const TAIL = ['item', 'spec', 'lot', 'qty', 'type', 'reason', 'inspector', 'time'];
 const LAYOUT = {
     ALL:      ['occurred_at', 'insp', 'ref_no', 'partner', ...TAIL],
     INCOMING: ['occurred_at', 'txn_no', 'supplier', ...TAIL],
@@ -128,6 +146,45 @@ const LAYOUT = {
     SHIPPING: ['occurred_at', 'shipment_no', 'customer', ...TAIL],
 };
 const columns = computed(() => LAYOUT[tab.value].map(k => COL[k]));
+
+// ---- 검사자별 합계 ( 12-17 ) ----
+const VIEWS = [{ key: 'LIST', label: '불량 목록' }, { key: 'PERSON', label: '검사자별 합계' }];
+const view  = ref('LIST');
+const byPerson = computed(() => view.value === 'PERSON');
+const PERSON_HINT = '검사자별 합계에는 쓰지 않는 조건입니다 ( 취소하지 않은 검사 전부 )';
+const PERSON_NOTE = '불량이 없는 검사도 포함 · 같은 사람의 겹친 시간은 한 번만 · 초중종은 검사 수량 · 불량률에서 제외';
+const people = reactive({ rows: [], total: { people: 0, count: 0, timed: 0, no_time: 0, minutes: 0 } });
+const KINDS  = [['INCOMING', '수입'], ['PROCESS', '공정'], ['STAGE', '초중종'], ['SUBCON', '외주'], ['SHIPPING', '출하']];
+const average = (m, n) => !n ? '' : (m / n < 1 ? '1분 미만' : minText(Math.round(m / n)));
+const units = (list, fn) => (list ?? []).map(fn).filter(Boolean).join(' · ');
+// 그리드 · 엑셀이 같은 글자를 쓴다
+const personRows = computed(() => people.rows.map(p => ({
+    inspector: p.inspector,
+    kinds:     KINDS.filter(([k]) => p.kinds[k]).map(([k, label]) => `${label} ${p.kinds[k]}`).join(' · '),
+    count:     fmtNum(p.count),
+    qty:       units(p.units, u => u.qty ? `${fmtNum(u.qty)} ${u.unit}`.trim() : ''),
+    fail_qty:  units(p.units, u => u.fail_qty ? `${fmtNum(u.fail_qty)} ${u.unit}`.trim() : '') || '0',
+    rate:      units(p.units, u => u.rate === null ? '' : `${fmtNum(u.rate)}%${p.units.length > 1 ? ` ${u.unit}` : ''}`),
+    minutes:   p.timed ? minText(p.minutes) : '',
+    average:   average(p.minutes, p.timed),
+    no_time:   p.no_time ? `${fmtNum(p.no_time)}건` : '',
+})));
+const plain = (key, style = '') => ({ row }) => `<span style="${style}">${esc(row[key]) || `<span style="color:${COLORS.gray400}">—</span>`}</span>`;
+const personColumns = [
+    { header: '검사자',      name: 'inspector', width: 130, formatter: plain('inspector') },
+    { header: '검사 종류',   name: 'kinds',     minWidth: 220, formatter: plain('kinds') },
+    { header: '검사 건수',   name: 'count',     width: 90,  align: 'right', formatter: plain('count') },
+    { header: '검사 수량',   name: 'qty',       width: 160, align: 'right', formatter: plain('qty') },
+    { header: '불량 수량',   name: 'fail_qty',  width: 130, align: 'right', formatter: ({ row }) => `<span style="color:${row.fail_qty === '0' ? COLORS.gray400 : COLORS.red600}">${esc(row.fail_qty)}</span>` },
+    { header: '불량률',      name: 'rate',      width: 120, align: 'right', formatter: plain('rate') },
+    { header: '검사 시간',   name: 'minutes',   width: 130, align: 'right', formatter: plain('minutes', 'font-weight:600') },
+    { header: '건당 평균',   name: 'average',   width: 110, align: 'right', formatter: plain('average') },
+    { header: '시간 미입력', name: 'no_time',   width: 100, align: 'right', formatter: plain('no_time') },
+];
+const personExport = () => [...personRows.value, {
+    inspector: '합계', kinds: '', count: fmtNum(people.total.count), qty: '', fail_qty: '', rate: '',
+    minutes: minText(people.total.minutes), average: average(people.total.minutes, people.total.timed), no_time: people.total.no_time ? `${fmtNum(people.total.no_time)}건` : '',
+}];
 
 // ---- 조회 ----
 const grid    = ref(null);
@@ -147,15 +204,17 @@ const errText = (e, fallback) => e.response?.status === 422 ? Object.values(e.re
 async function load() {
     loading.value = true;
     try {
-        const [list, sum] = await Promise.all([
+        const [list, sum, who] = await Promise.all([
             window.axios.get(route('quality.inspDefect.list'), { params: params({ page: paging.page, perPage: paging.perPage }) }),
             window.axios.get(route('quality.inspDefect.summary'), { params: params() }),
+            window.axios.get(route('quality.inspDefect.inspectors'), { params: params() }),
         ]);
         rows.value     = list.data.rows ?? [];
         paging.total   = list.data.total ?? 0;
         paging.page    = list.data.page ?? 1;
         paging.perPage = list.data.perPage ?? paging.perPage;
         Object.assign(summary, sum.data);
+        Object.assign(people, who.data);
     } catch (e) {
         showFlash(errText(e, '불량이력을 불러오지 못했습니다.'), true);
     } finally {
@@ -172,7 +231,7 @@ function switchTab(key) {
 }
 async function exportRows() {
     const { data } = await window.axios.get(route('quality.inspDefect.list'), { params: params({ export: 1 }) });
-    return (data.rows ?? []).map(r => ({ ...r, insp_type: (INSP_LABEL[r.insp_type] ?? r.insp_type) + (r.is_canceled ? ' ( 취소 )' : ''), item_code: itemLabel(r), qty: `${r.qty} ${r.spec_unit ?? ''}`.trim() }));
+    return (data.rows ?? []).map(r => ({ ...r, insp_type: (INSP_LABEL[r.insp_type] ?? r.insp_type) + (r.is_canceled ? ' ( 취소 )' : ''), item_code: itemLabel(r), insp_time: timeText(r), qty: `${r.qty} ${r.spec_unit ?? ''}`.trim() }));
 }
 
 onMounted(async () => {
