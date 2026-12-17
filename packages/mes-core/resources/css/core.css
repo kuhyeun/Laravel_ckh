@@ -139,6 +139,7 @@ html, body, button, input, select, textarea, .swal2-popup {
   :where(.line-table > :is(tbody, tfoot) > tr + tr) {   /* 첫 줄은 뺀다 — 머리글 아래 · 합계 위 선은 LineTable 의 고정용 그림자가 그린다 ( 겹치면 두 줄 ) */
     border-top: 1px solid theme('colors.gray.200');
   }
+  /* 열 구분 세로줄 — LineTable 이 붙이고, 직접 그린 보기 표( 이력 · 상세 )도 <table class="line-table-cols …"> 로 같은 선을 쓴다 ( 12-17 ) */
   .line-table-cols > :is(thead, tbody, tfoot) > tr > * + * {
     border-left: 1px solid theme('colors.gray.200');
   }

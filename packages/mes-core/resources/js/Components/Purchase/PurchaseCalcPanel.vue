@@ -56,7 +56,7 @@
                 <BaseButton size="sm" variant="primary" :disabled="!picked.size" @click="addPicked">선택 추가 ( {{ picked.size }} )</BaseButton>
             </div>
             <div class="border rounded overflow-auto max-h-[52vh]">
-                <table class="w-full text-xs">
+                <table class="line-table-cols w-full text-xs">
                     <thead class="bg-gray-50 text-gray-500 sticky top-0">
                         <tr>
                             <th class="px-2 py-1.5 w-8"><input type="checkbox" class="base-checkbox" :checked="allPicked" :disabled="!pickable.length" @change="toggleAll($event.target.checked)" /></th>

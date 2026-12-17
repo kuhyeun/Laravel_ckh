@@ -17,7 +17,7 @@
 
             <div class="mt-3 mb-1 text-xs font-semibold text-gray-500">출고 건 <span class="font-normal text-gray-400">( 입고가 남은 건은 [입고] )</span></div>
             <div class="border rounded overflow-auto max-h-[46vh]">
-                <table class="w-full text-xs table-fixed">
+                <table class="line-table-cols w-full text-xs table-fixed">
                     <colgroup><col class="w-32"><col class="w-32"><col><col class="w-20"><col class="w-20"><col class="w-20"><col class="w-24"><col :class="canInspect || canCancel ? 'w-48' : 'w-20'"></colgroup>
                     <thead class="bg-gray-50 text-gray-500 sticky top-0">
                         <tr><th class="px-2 py-1.5 text-left">출고 번호</th><th class="px-2 py-1.5">출고 일시</th><th class="px-2 py-1.5 text-left">외주처</th>

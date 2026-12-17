@@ -15,7 +15,7 @@
                 <BaseButton v-if="cur && printRoute" size="sm" variant="secondary" title="문서 양식( 기준정보관리 )의 검사기준서 배치로 인쇄합니다" @click="print">인쇄</BaseButton>
             </div>
             <div class="mt-2 overflow-x-auto">
-                <table class="w-full min-w-[640px] table-fixed text-xs border rounded">
+                <table class="line-table-cols w-full min-w-[640px] table-fixed text-xs border rounded">
                     <colgroup><col class="w-8"><col class="w-44"><col class="w-14"><col class="w-36"><col></colgroup>
                     <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5"></th><th class="px-2 py-1.5 text-left">검사 항목</th><th class="px-2 py-1.5">성격</th><th class="px-2 py-1.5 text-left">검사 방법</th><th class="px-2 py-1.5 text-left">기준</th></tr></thead>
                     <tbody>

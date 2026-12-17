@@ -194,7 +194,7 @@
                             <span class="text-sm font-semibold text-gray-600">버전 이력</span>
                             <span class="ml-1 text-xs text-gray-400">변경 한 번이 버전 하나입니다.</span>
                             <div class="mt-2 border rounded overflow-x-auto">
-                                <table class="w-full min-w-[576px] table-fixed text-sm">
+                                <table class="line-table-cols w-full min-w-[576px] table-fixed text-sm">
                                     <colgroup>
                                         <col>
                                         <col class="w-20">

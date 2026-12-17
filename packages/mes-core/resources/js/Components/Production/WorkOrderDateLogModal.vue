@@ -7,7 +7,7 @@
         <p v-else-if="error" class="py-8 text-center text-red-500">{{ error }}</p>
         <p v-else-if="!rows.length" class="py-8 text-center text-gray-400">날짜를 바꾼 기록이 없습니다.</p>
         <div v-else class="border border-gray-200 rounded overflow-hidden">
-            <table class="w-full text-sm">
+            <table class="line-table-cols w-full text-sm">
                 <thead class="bg-gray-50 text-gray-500 text-xs">
                     <tr>
                         <th class="px-3 py-2 text-left font-semibold">바꾼 일시</th>

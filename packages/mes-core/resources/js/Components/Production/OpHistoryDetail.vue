@@ -66,7 +66,7 @@
 
                 <!-- 자재 -->
                 <div v-show="tab === 'materials'">
-                    <table class="w-full text-xs border">
+                    <table class="line-table-cols w-full text-xs border">
                         <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-left">자재</th><th v-if="SHOW_OP" class="px-2 py-1.5 text-left">투입 공정</th><th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">사용</th><th class="px-2 py-1.5 text-right">반납</th><th class="px-2 py-1.5 text-right">보유</th></tr></thead>
                         <tbody>
                             <tr v-if="!line.materials.length"><td :colspan="SHOW_OP ? 6 : 5" class="px-2 py-3 text-center text-gray-400">자재가 없습니다.</td></tr>
@@ -84,7 +84,7 @@
 
                 <!-- 입고 -->
                 <div v-show="tab === 'receipts'">
-                    <table class="w-full text-xs border">
+                    <table class="line-table-cols w-full text-xs border">
                         <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-left">전표</th><th class="px-2 py-1.5 text-left">입고 일시</th><th class="px-2 py-1.5 text-left">창고</th><th class="px-2 py-1.5 text-right">수량</th><th class="px-2 py-1.5 text-center">구분</th></tr></thead>
                         <tbody>
                             <tr v-if="!line.receipts.length"><td colspan="5" class="px-2 py-3 text-center text-gray-400">입고가 없습니다.</td></tr>

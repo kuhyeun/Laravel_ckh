@@ -68,7 +68,7 @@
                         <div class="flex-1"></div>
                         <BaseButton v-if="canCancel" size="sm" variant="danger" :disabled="!leftChecked.length || saving" @click="cancelLeft">잔재 입고 취소{{ leftChecked.length ? ` ( ${leftChecked.length} )` : '' }}</BaseButton>
                     </div>
-                    <table class="w-full min-w-[1072px] table-fixed text-xs">
+                    <table class="line-table-cols w-full min-w-[1072px] table-fixed text-xs">
                         <colgroup><col class="w-8"><col class="w-32"><col class="w-48"><col><col class="w-56"><col class="w-56"><col class="w-28"><col class="w-24"><col class="w-14"><col class="w-24"></colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr>
@@ -124,7 +124,7 @@
                 </BaseButton>
             </div>
             <div v-show="historyOpen" class="overflow-auto">
-                <table class="w-full min-w-[1240px] table-fixed text-xs">
+                <table class="line-table-cols w-full min-w-[1240px] table-fixed text-xs">
                     <colgroup>
                         <col class="w-8"><col class="w-32"><col class="w-48">
                         <col><col class="w-24"><col class="w-32"><col class="w-32"><col class="w-28">

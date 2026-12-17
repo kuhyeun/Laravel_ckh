@@ -135,7 +135,7 @@
                             <section v-if="kind === 'INSP'">
                                 <div class="mb-1 text-xs font-semibold text-gray-500">검사 이력 <span class="font-normal text-gray-400">{{ inspRows.length }}</span></div>
                                 <div class="border rounded overflow-auto">
-                                    <table class="w-full table-fixed text-xs min-w-[760px]">
+                                    <table class="line-table-cols w-full table-fixed text-xs min-w-[760px]">
                                         <colgroup><col class="w-10"><col class="w-32"><col class="w-24"><col class="w-20"><col class="w-16"><col class="w-16"><col class="w-16"><col><col class="w-32"><col class="w-32"></colgroup>
                                         <thead class="text-gray-500 bg-gray-50"><tr>
                                             <th class="px-2 py-1.5">#</th><th class="px-2 py-1.5">검사 일시</th><th class="px-2 py-1.5 text-left">검사자</th><th class="px-2 py-1.5">판정</th>
@@ -218,7 +218,7 @@
                                     <span v-if="op.runs.length" class="ml-auto font-normal text-gray-400">줄을 눌러 고른 뒤 위 [유휴] 로 유휴 시간을 넣습니다.</span>
                                 </div>
                                 <div class="border rounded overflow-auto">
-                                    <table class="run-tbl w-full table-fixed text-xs" :class="runLot ? 'min-w-[1100px]' : 'min-w-[860px]'">
+                                    <table class="line-table-cols run-tbl w-full table-fixed text-xs" :class="runLot ? 'min-w-[1100px]' : 'min-w-[860px]'">
                                         <!-- # · 작업 시간( 한 줄 ) · 소요 · 양품 · 누적 진행 · [실적 LOT = 남는 폭] · 설비 · 작업자( LOT 없으면 남는 폭 ) · 비고 / 취소 -->
                                         <colgroup>
                                             <col class="w-10">
@@ -316,7 +316,7 @@
                                     <span v-if="subcon" class="ml-2 font-normal text-gray-400">줄을 누르면 입고 내역</span></div>
                                 <p v-if="!urls.receipt" class="text-xs text-gray-400">외주 입고 조회 권한이 없어 이력을 볼 수 없습니다.</p>
                                 <div v-else class="border rounded overflow-auto">
-                                    <table class="w-full table-fixed text-xs min-w-[720px]">
+                                    <table class="line-table-cols w-full table-fixed text-xs min-w-[720px]">
                                         <colgroup><col class="w-32"><col class="w-32"><col><col class="w-20"><col class="w-20"><col class="w-24"><col class="w-20"><col class="w-24"><col v-if="urls.cancel" class="w-24"></colgroup>
                                         <thead class="text-gray-500 bg-gray-50"><tr>
                                             <th class="px-2 py-1.5 text-left">출고 번호</th><th class="px-2 py-1.5">출고 일시</th><th class="px-2 py-1.5 text-left">외주처</th>

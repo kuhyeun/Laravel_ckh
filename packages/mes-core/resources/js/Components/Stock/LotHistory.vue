@@ -31,7 +31,7 @@
         <p v-if="loading" class="py-6 text-center text-gray-400">불러오는 중...</p>
         <p v-else-if="error" class="py-6 text-center text-red-500">{{ error }}</p>
         <div v-if="!loading && !error" class="border rounded max-h-[60vh] overflow-y-auto">
-            <table class="w-full text-xs">
+            <table class="line-table-cols w-full text-xs">
                 <thead class="bg-gray-50 text-gray-500 sticky top-0">
                     <tr>
                         <th class="px-2 py-1.5 text-left">발생</th>

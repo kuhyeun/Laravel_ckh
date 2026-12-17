@@ -17,7 +17,7 @@
                 <BaseButton size="sm" variant="secondary" class="shrink-0 whitespace-nowrap" :disabled="casesLoading" @click="loadCases">조회</BaseButton>
             </div>
             <div class="flex-1 min-h-0 overflow-auto">
-                <table class="w-full text-xs">
+                <table class="line-table-cols w-full text-xs">
                     <thead class="bg-gray-50 text-gray-500 sticky top-0">
                         <tr>
                             <th class="px-2 py-1.5 text-left whitespace-nowrap">외주 건 · 외주처</th>
@@ -118,7 +118,7 @@
                         <span class="text-sm font-semibold text-gray-600">이 외주 건의 자재 출고 <span class="text-xs text-gray-400">{{ history.length }}건</span></span>
                     </div>
                     <div class="overflow-auto">
-                        <table class="w-full min-w-[1120px] table-fixed text-xs">
+                        <table class="line-table-cols w-full min-w-[1120px] table-fixed text-xs">
                             <colgroup><col class="w-8"><col class="w-32"><col class="w-32"><col><col class="w-24"><col class="w-32"><col class="w-44"><col class="w-28"><col class="w-32"><col class="w-14"></colgroup>
                             <thead class="bg-gray-50 text-gray-500 sticky top-0">
                                 <tr>

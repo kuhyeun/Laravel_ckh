@@ -35,7 +35,7 @@
             <section class="mt-4">
                 <p class="mb-1.5 text-xs font-semibold text-gray-500">처리 이력</p>
                 <div class="border rounded overflow-x-auto">
-                    <table class="w-full min-w-[640px] table-fixed text-xs">
+                    <table class="line-table-cols w-full min-w-[640px] table-fixed text-xs">
                         <colgroup><col class="w-28"><col class="w-20"><col class="w-44"><col><col class="w-44"><col class="w-20"></colgroup>
                         <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-left">처리</th><th class="px-2 py-1.5 text-right">수량</th><th class="px-2 py-1.5 text-left">작업지시 · 생산계획</th><th class="px-2 py-1.5 text-left">사유</th><th class="px-2 py-1.5 text-left">처리한 사람</th><th></th></tr></thead>
                         <tbody>

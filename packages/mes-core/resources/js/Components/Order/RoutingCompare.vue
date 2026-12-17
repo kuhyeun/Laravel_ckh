@@ -23,7 +23,7 @@
                     <span class="text-xs" :class="c.diffCount ? 'text-amber-700' : 'text-gray-400'">{{ c.diffCount ? `다른 곳 ${c.diffCount}` : '같음' }}</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full table-fixed min-w-[608px] text-xs border rounded">
+                    <table class="line-table-cols w-full table-fixed min-w-[608px] text-xs border rounded">
                         <colgroup>
                             <!-- 좌우 공정명 칸은 남는 너비를 반씩 나눠 쓴다 -->
                             <col class="w-10">
@@ -38,7 +38,7 @@
                         <thead class="bg-gray-50 text-gray-500">
                             <tr>
                                 <th class="px-2 py-1">순서</th><th class="px-2 py-1 text-left truncate" :title="c.left">{{ c.left }}</th><th class="px-2 py-1 text-right">개당(분)</th><th class="px-2 py-1">검사</th>
-                                <th class="px-2 py-1 border-l">순서</th><th class="px-2 py-1 text-left truncate" :title="c.right">{{ c.right }}</th><th class="px-2 py-1 text-right">개당(분)</th><th class="px-2 py-1">검사</th>
+                                <th class="px-2 py-1 border-l !border-l-gray-400">순서</th><th class="px-2 py-1 text-left truncate" :title="c.right">{{ c.right }}</th><th class="px-2 py-1 text-right">개당(분)</th><th class="px-2 py-1">검사</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -52,12 +52,12 @@
                                 </template>
                                 <td v-else colspan="4"></td>
                                 <template v-if="r.right">
-                                    <td class="px-2 py-1 text-center text-gray-400 border-l">{{ r.ri + 1 }}</td>
+                                    <td class="px-2 py-1 text-center text-gray-400 border-l !border-l-gray-400">{{ r.ri + 1 }}</td>
                                     <td class="px-2 py-1 truncate" :class="r.kind === 'added' ? 'text-green-800 font-semibold' : ''" :title="procName(r.right.process_idx)">{{ procName(r.right.process_idx) }}</td>
                                     <td class="px-2 py-1 text-right" :class="r.changed?.includes('cycle_time_sec') ? 'font-semibold text-amber-800' : ''">{{ fmtNum(secToMin(r.right.cycle_time_sec), 2) }}</td>
                                     <td class="px-2 py-1 text-center" :class="r.changed?.some(f => f.startsWith('insp')) ? 'font-semibold text-amber-800' : ''">{{ inspText(r.right) }}</td>
                                 </template>
-                                <td v-else colspan="4" class="border-l"></td>
+                                <td v-else colspan="4" class="border-l !border-l-gray-400"></td>
                             </tr>
                         </tbody>
                     </table>
@@ -69,7 +69,7 @@
             <div class="mb-1 text-xs font-semibold text-gray-500">변경 이력</div>
             <p v-if="!data.logs.length" class="px-3 py-3 text-center text-xs text-gray-400 border rounded">이력이 없습니다.</p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full table-fixed min-w-[512px] text-xs border rounded">
+                <table class="line-table-cols w-full table-fixed min-w-[512px] text-xs border rounded">
                     <colgroup>
                         <col class="w-32">
                         <col class="w-20">

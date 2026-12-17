@@ -30,7 +30,7 @@ export const mondayOf = (date) => addDays(date, -((parseYmd(date).getDay() + 6) 
 const today     = todayYmd();
 const isOver    = (r) => !r.finished && r.end_date < today;         // 기한이 지났는데 안 끝남
 const isAfter   = (r) => !!r.due_date && r.end_date > r.due_date;   // 완료예정이 납기보다 늦음
-const md        = (s) => s ? (s.slice(0, 4) === today.slice(0, 4) ? s.slice(5) : s.slice(2)) : '';   // 다른 해면 27-01-05
+const md        = (s) => s ? s.slice(2) : '';   // 늘 두 자리 연도까지 26-12-25 ( 12-17 — 연말 · 연초에 섞이지 않게 )
 const equipText = (s) => { const a = (s || '').split(', ').filter(Boolean); return a.length > 1 ? `${a[0]} 외 ${a.length - 1}` : (a[0] ?? ''); };
 export const COLS = [
     { name: 'kind',    header: '구분',     width: 54,  align: 'text-center' },

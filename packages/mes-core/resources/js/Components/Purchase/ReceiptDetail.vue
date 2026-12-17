@@ -30,7 +30,7 @@
             <div class="mt-3 border rounded overflow-x-auto">
                 <!-- 최소 폭 = 고정 칸 908 + 품목 160 — xl 모달 안쪽( 약 1080 )에 들어가게
                      12-15 : 수량 → 발주 · 불량 · 입고 세 칸 ( 입고 목록과 같게 — 불량이 보이게 ) · LOT 폭을 줄임 · 발주번호 칸은 머리로 -->
-                <table class="w-full table-fixed min-w-[1068px] text-xs">
+                <table class="line-table-cols w-full table-fixed min-w-[1068px] text-xs">
                     <colgroup>
                         <col v-if="canCheck" class="w-8">
                         <col class="w-7">

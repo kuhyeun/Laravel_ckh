@@ -174,7 +174,7 @@
             <div v-if="op.is_inspection && rounds.length" class="mt-4">
                 <div class="mb-1.5 text-xs font-semibold text-gray-500">검사 회차 ( 취소 포함 )</div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[872px] table-fixed text-xs border rounded">
+                    <table class="line-table-cols w-full min-w-[872px] table-fixed text-xs border rounded">
                         <colgroup><col class="w-12"><col class="w-60"><col class="w-16"><col class="w-16"><col class="w-16"><col><col class="w-20"><col class="w-24"></colgroup>
                         <thead class="bg-gray-50 text-gray-500">
                             <tr><th class="px-2 py-1">회차</th><th class="px-2 py-1">일시</th><th class="px-2 py-1 text-right">검사</th><th class="px-2 py-1 text-right">합격</th><th class="px-2 py-1 text-right">불합격</th><th class="px-2 py-1 text-left">LOT · 불량</th><th class="px-2 py-1">검사자</th><th></th></tr>
@@ -206,7 +206,7 @@
             <div v-if="op.is_ifl && history.length" class="mt-4">
                 <div class="mb-1.5 text-xs font-semibold text-gray-500">검사 이력 ( 취소 포함 )</div>
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-[818px] table-fixed text-xs border rounded">
+                    <table class="line-table-cols w-full min-w-[818px] table-fixed text-xs border rounded">
                         <colgroup>
                             <col class="w-20"><col class="w-16"><col class="w-20"><col class="w-20"><col><col class="w-20"><col class="w-60"><col class="w-24">
                         </colgroup>

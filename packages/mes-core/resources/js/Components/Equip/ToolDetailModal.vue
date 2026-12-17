@@ -31,7 +31,7 @@
                     </div>
                 </div>
                 <div class="border rounded overflow-auto max-h-[40vh] min-w-0">
-                    <table class="w-full table-fixed text-xs">
+                    <table class="line-table-cols w-full table-fixed text-xs">
                         <colgroup><col class="w-32" /><col class="w-28" /><col class="w-24" /><col class="w-28" /><col /><col class="w-20" /></colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0 z-[1]">
                             <tr>

@@ -145,7 +145,7 @@
             </div>
             <FieldError :error="errors.set_items" :mark="false" />
             <div class="border rounded overflow-auto max-h-[50vh]">
-                <table class="w-full table-fixed text-xs">
+                <table class="line-table-cols w-full table-fixed text-xs">
                     <colgroup><col class="w-8"><col class="w-10"><col class="w-16"><col class="w-48"><col><col class="w-40"><col class="w-14"><col class="w-10"></colgroup>
                     <thead class="bg-gray-50 text-gray-500 sticky top-0">
                         <tr><th></th><th class="px-2 py-1.5">순서</th><th class="px-2 py-1.5">구분</th><th class="px-2 py-1.5 text-left">품번</th><th class="px-2 py-1.5 text-left">품명</th><th class="px-2 py-1.5 text-left">규격</th><th class="px-2 py-1.5">단위</th><th></th></tr>

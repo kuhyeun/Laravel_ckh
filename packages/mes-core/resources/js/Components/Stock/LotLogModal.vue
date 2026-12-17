@@ -19,7 +19,7 @@
 
         <div v-if="loading" class="py-10 text-center text-gray-400">불러오는 중…</div>
         <div v-else class="flex-1 min-h-0 overflow-auto max-h-[50vh]">
-            <table v-if="tab === 'prints'" class="w-full text-[13px]">
+            <table v-if="tab === 'prints'" class="line-table-cols w-full text-[13px]">
                 <thead class="sticky top-0 bg-gray-100 text-gray-600">
                     <tr><th class="px-2 py-1.5 w-36">인쇄 일시</th><th class="px-2 py-1.5 w-28">인쇄한 사람</th><th class="px-2 py-1.5 w-16 text-right">장수</th>
                         <th class="px-2 py-1.5 text-left">바코드 번호</th><th class="px-2 py-1.5 text-left w-44">양식</th><th class="px-2 py-1.5 w-16">상태</th></tr>
@@ -36,7 +36,7 @@
                     <tr v-if="!prints.length"><td colspan="6" class="py-10 text-center text-gray-400">인쇄한 기록이 없습니다.</td></tr>
                 </tbody>
             </table>
-            <table v-else class="w-full text-[13px]">
+            <table v-else class="line-table-cols w-full text-[13px]">
                 <thead class="sticky top-0 bg-gray-100 text-gray-600">
                     <tr><th class="px-2 py-1.5 w-36">변경 일시</th><th class="px-2 py-1.5 w-28">변경한 사람</th><th class="px-2 py-1.5 text-left">이전 번호</th><th class="px-2 py-1.5 w-6"></th><th class="px-2 py-1.5 text-left">바뀐 번호</th></tr>
                 </thead>

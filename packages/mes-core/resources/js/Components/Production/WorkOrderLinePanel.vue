@@ -195,7 +195,7 @@
         <!-- 자재 -->
         <div v-show="tab === 'materials'" class="pt-4">
             <div class="border rounded">
-                <table class="w-full text-xs">
+                <table class="line-table-cols w-full text-xs">
                     <thead class="bg-gray-50 text-gray-500">
                         <tr><th class="px-2 py-1.5 text-left">자재</th><th class="px-2 py-1.5 text-left">재질</th><th class="px-2 py-1.5 text-left">규격</th><th class="px-2 py-1.5 text-right">소요 기준</th><th class="px-2 py-1.5 text-right">소요 ( 지시 {{ fmt(line.target_qty) }} )</th><th v-if="SHOW_OP" class="px-2 py-1.5 text-left">투입 공정</th><th class="px-2 py-1.5 text-right">현재고</th><template v-if="showIssued"><th class="px-2 py-1.5 text-right">출고</th><th class="px-2 py-1.5 text-right">사용</th><th class="px-2 py-1.5 text-right">보유</th></template></tr>
                     </thead>

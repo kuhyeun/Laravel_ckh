@@ -53,7 +53,7 @@
                     <span class="text-xs text-gray-400">· 착수 {{ w.start_date || '—' }} · 기한 {{ w.due_date || '—' }}</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full table-fixed min-w-[832px] text-xs border rounded">
+                    <table class="line-table-cols w-full table-fixed min-w-[832px] text-xs border rounded">
                         <colgroup>
                             <!-- 검사 칸이 남는 너비를 쓴다 ( 단계별 결과가 길어질 수 있음 ) -->
                             <col class="w-14">
@@ -97,7 +97,7 @@
                 </div>
 
                 <div v-if="w.materials.length" class="overflow-x-auto mt-1.5">
-                    <table class="w-full table-fixed min-w-[560px] text-xs border rounded">
+                    <table class="line-table-cols w-full table-fixed min-w-[560px] text-xs border rounded">
                         <colgroup>
                             <col>
                             <col class="w-24">
@@ -126,7 +126,7 @@
                 <div class="mb-1.5 text-xs font-semibold text-gray-500">출하</div>
                 <p v-if="!shipments.length" class="px-3 py-3 text-center text-xs text-gray-400 border rounded">출하 내역이 없습니다.</p>
                 <div v-else class="overflow-x-auto">
-                    <table class="w-full table-fixed min-w-[672px] text-xs border rounded">
+                    <table class="line-table-cols w-full table-fixed min-w-[672px] text-xs border rounded">
                         <colgroup>
                             <col>
                             <col class="w-16">
