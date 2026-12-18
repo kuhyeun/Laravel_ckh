@@ -38,7 +38,7 @@
                         <p class="text-xs text-gray-500">{{ [picked.item_spec, KIND_LABEL[picked.item_kind]].filter(Boolean).join(' · ') }}</p>
                     </div>
                     <div class="flex-1 min-h-0 overflow-y-auto p-3">
-                        <AttachFiles :key="picked.item_idx" :ref-type="refType" :ref-id="picked.item_idx" :category="kind" :hint="hint" fixed-category :readonly="!canWrite" @change="onFiles" />
+                        <AttachFiles :key="picked.item_idx" :ref-type="refType" :ref-id="picked.item_idx" :category="kind" fixed-category :readonly="!canWrite" @change="onFiles" />
                     </div>
                 </template>
             </div>

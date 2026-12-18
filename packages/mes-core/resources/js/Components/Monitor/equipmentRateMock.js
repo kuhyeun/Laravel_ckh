@@ -3,7 +3,7 @@
 //   ( 오늘 생산 계획은 생산종합현황과 같은 데이터 — productionMock.plans )
 //   예시는 32대 — 히트맵이 한 화면을 넘을 때( 장 넘김 )를 보려고 설비 이름 · 값을 만들어 쓴다
 const NAMES = [
-    'CNC-01', 'CNC-02', 'CNC-03', 'CNC-04', 'CNC-05', 'CNC-06', 'PRESS-01', 'PRESS-02', 'PRESS-03', 'PRESS-04',
+    'CNC-01', 'CNC-02', 'CNC-03', 'CNC-04', 'CNC-05', 'CNC-06', 'MCT-01', 'MCT-02', 'MCT-03', 'MCT-04',
     'MILL-01', 'MILL-02', 'MILL-03', 'MILL-04', 'LATHE-01', 'LATHE-02', 'LATHE-03', 'LATHE-04', 'LATHE-05', 'WELD-01',
     'WELD-02', 'WELD-03', 'PAINT-01', 'PAINT-02', 'GRIND-01', 'GRIND-02', 'DRILL-01', 'DRILL-02', 'TAP-01', 'ASSY-01',
     'ASSY-02', 'PACK-01',
