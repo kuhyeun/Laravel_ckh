@@ -1,6 +1,6 @@
 # PHP + Apache ( 12-03 · nginx + php-fpm 에서 바꿈 — docs/개발환경-Apache-전환-가이드.md )
 #   버전 고정 : 팀 모두 같은 환경 · 보안 패치가 나오면 이 태그를 올리고 다시 빌드( docker compose up -d --build )
-FROM php:8.2.36-apache
+FROM php:8.4.29-apache
 
 # 시스템 패키지 + PHP 확장 ( 전과 같음 — mbstring · opcache 는 기본 이미지에 들어 있다 )
 RUN apt-get update && apt-get install -y \

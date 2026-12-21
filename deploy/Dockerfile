@@ -4,8 +4,8 @@
 #   base → vendor( composer ) → assets( 화면 빌드 ) → production( mes-app )
 #   새 PC 에서도 그대로 빌드되게 ( 기반 이미지는 Docker Hub 에서 받는다 ) · 버전 고정 — 보안 패치 때 태그를 올린다
 
-# ---------- base : PHP 8.2 + Apache + 확장 ----------
-FROM php:8.2.36-apache AS base
+# ---------- base : PHP 8.4 + Apache + 확장 ----------
+FROM php:8.4.29-apache AS base
 RUN apt-get update && apt-get install -y \
     git unzip zip libpng-dev libjpeg62-turbo-dev libwebp-dev libonig-dev libxml2-dev curl \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
