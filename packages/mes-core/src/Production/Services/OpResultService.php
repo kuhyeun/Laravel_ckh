@@ -999,7 +999,7 @@ class OpResultService {
     }
 
     private function qualityOn(): bool {
-        return in_array('Quality', config('mes.modules', []), true);
+        return app(\MesCore\Menu\Services\ModuleService::class)->isOn('Quality');   // 시스템 설정 > 모듈 ( 12-21 )
     }
 
     // 이 공정을 기준으로 삼는 바로 뒤 공정 ( 수량 공정 또는 검사 공정 — prevQtyOp 의 반대 )

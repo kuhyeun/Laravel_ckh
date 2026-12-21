@@ -170,21 +170,17 @@ class CoreServiceProvider extends ServiceProvider {
             $this->loadRoutesFrom(__DIR__ . '/../routes/config.php');
             $this->loadRoutesFrom(__DIR__ . '/../routes/attachment.php');
 
-            // 업무 모듈 ( 패키지 ) — 업체 config/mes.php 의 modules 로 켜고 끈다 ( 모듈 코드는 MODULE_ROUTES 참고 )
-            foreach (self::MODULE_ROUTES as $module => $files) {
-                if (in_array($module, config('mes.modules', []), true)) {
-                    foreach ($files as $file) {
-                        $this->loadRoutesFrom(__DIR__ . '/../routes/' . $file);
-                    }
+            // 업무 모듈 ( 패키지 ) — 늘 읽는다 ( 12-21 ) : 켜고 끄기는 시스템 설정 > 모듈( DB )이 메뉴 · 권한에서 한다
+            //   운영은 라우트를 캐시( optimize )하므로 모듈에 따라 라우트를 빼면 켜고 끌 때마다 재시작이 필요하다 · 꺼진 모듈의 화면 · API 는 MenuAuth 가 막는다
+            foreach (self::MODULE_ROUTES as $files) {
+                foreach ($files as $file) {
+                    $this->loadRoutesFrom(__DIR__ . '/../routes/' . $file);
                 }
             }
 
             // 업체 모듈 라우트 ( src/app/Modules/{모듈 코드}/routes.php ) — Core 다음이라 같은 주소면 업체가 이긴다
-            foreach (config('mes.modules', []) as $module) {
-                $path = base_path("app/Modules/{$module}/routes.php");
-                if (file_exists($path)) {
-                    $this->loadRoutesFrom($path);
-                }
+            foreach (glob(base_path('app/Modules/*/routes.php')) ?: [] as $path) {
+                $this->loadRoutesFrom($path);
             }
 
             // 제네릭 페이지 라우트 ( 반드시 마지막 - 매칭 안 된 경로를 url_path 로 조회해 렌더 )

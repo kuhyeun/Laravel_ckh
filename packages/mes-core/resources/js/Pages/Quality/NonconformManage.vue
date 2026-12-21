@@ -1,5 +1,5 @@
 <!-- 부적합품 처리 ( 12-09 · 품질관리 6012 ) — 서버 Quality/NonconformController
-     - 공정 · 외주 · 출하검사 불량( 초 · 중 · 종물 제외 )을 폐기 · 새로 생산으로 정한다 · 기본은 처리 대기만
+     - 공정 · 외주 · 출하검사 불량( 초 · 중 · 종물 제외 )을 폐기 · 새로 생산 · 재작업( 공정 불량 · 12-21 )으로 정한다 · 기본은 처리 대기만
      - 행을 누르면 처리 창( NonconformForm ) — 수량을 나눠 여러 번 처리할 수 있다 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
@@ -60,7 +60,7 @@ const search = reactive({ date_basis: 'occurred_at', from: '', to: '', keyword: 
 
 // ---- 칸 ----
 const stateOf = (r) => r.remaining <= 0 ? '처리 완료' : r.remaining < r.qty ? '일부 처리' : '처리 대기';
-const doneText = (r) => [['폐기', r.scrap], ['새로 생산', r.remake], ['기존', r.closed]].filter(([, q]) => q > 0).map(([n, q]) => `${n} ${fmtNum(q)}`).join(' · ');
+const doneText = (r) => [['폐기', r.scrap], ['새로 생산', r.remake], ['재작업', r.rework], ['기존', r.closed]].filter(([, q]) => q > 0).map(([n, q]) => `${n} ${fmtNum(q)}`).join(' · ');
 const CLS = 'cursor-pointer';
 const columns = [
     { header: '발생일시', name: 'occurred_at', width: 130, align: 'center', sortable: true, className: CLS },

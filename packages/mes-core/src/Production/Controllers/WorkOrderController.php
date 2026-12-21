@@ -347,7 +347,8 @@ class WorkOrderController extends Controller {
             'lines.*.finish_warehouse_idx'           => 'nullable|integer',   // 진행 중 지시 : 뒤 공정을 빼서 시작된 공정에서 마무리할 때 제품 입고 창고 ( 12-09 )
             'lines.*.rework'                         => 'nullable|array',   // 부적합품 처리에서 만드는 지시 ( 12-09 )
             'lines.*.rework.defect_idx'              => 'required_with:lines.*.rework|integer',
-            'lines.*.rework.action'                  => 'required_with:lines.*.rework|in:REMAKE',
+            'lines.*.rework.action'                  => 'required_with:lines.*.rework|in:REMAKE,REWORK',
+            'lines.*.rework.start_op_idx'            => 'nullable|integer',   // 재작업 시작 공정 ( 원래 지시의 공정 · 12-21 )
             // 반제품 지시의 부모 ( 완제품 지시 ) : 저장된 줄이면 parent_work_order_idx · 같이 저장하는 새 줄이면 그 줄의 순번 parent_line
             'lines.*.parent_work_order_idx'          => 'nullable|integer',
             'lines.*.parent_line'                    => 'nullable|integer|min:0',

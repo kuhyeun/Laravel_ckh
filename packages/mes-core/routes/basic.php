@@ -22,6 +22,9 @@ Route::middleware([AdminAuth::class])->group(function() {
         Route::prefix('config')->name('config.')->group(function() {
             Route::get('/datas', [ConfigController::class, 'getData'])->name('datas');
             Route::post('/save', [ConfigController::class, 'save'])->middleware(MenuAuth::class . ':Basic/SystemConfig,can_write')->name('save');
+            // 모듈 사용 ( 12-21 · 「모듈」 탭 ) — 저장은 시스템 계정만 ( 컨트롤러 )
+            Route::get('/modules', [ConfigController::class, 'modules'])->middleware(MenuAuth::class . ':Basic/SystemConfig,can_read')->name('modules');
+            Route::post('/modules', [ConfigController::class, 'saveModules'])->middleware(MenuAuth::class . ':Basic/SystemConfig,can_write')->name('modules.save');
         });
         
         // 활동 로그 ( ActivityLog 페이지 · 조회 전용 — 11-12 )

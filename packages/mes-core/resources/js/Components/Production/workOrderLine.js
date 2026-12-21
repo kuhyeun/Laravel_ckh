@@ -33,7 +33,7 @@ export const blankLine = (extra = {}) => ({
     savedMaterials: [],     // 저장된 줄의 자재 사본
     savedItem: '',          // 저장된 품목 이름 ( 지금은 고를 수 없는 품목일 때 표시 )
     production_plan_idx: null, plan_no: '',   // 출처 생산계획 ( 계획에서 만든 지시 )
-    rework: null,           // 부적합품 처리 ( 12-09 ) : { type: REMAKE , defect_idx? } — defect_idx 는 새로 만들 때만
+    rework: null,           // 부적합품 처리 ( 12-09 ) : { type: REMAKE · REWORK( 재작업 12-21 ) , defect_idx? , start_op_idx? } — defect_idx · start_op_idx 는 새로 만들 때만
     item_kind: '',          // 품목 소분류 ( SEMI = 반제품 표시 )
     parent_work_order_idx: null, parent_wo_no: '', parent_item: '',   // 저장된 반제품 지시의 부모( 완제품 지시 ) — 이력
     // 반제품 함께 지시 ( 저장 전 화면에서만 ) : _semiOf = 이 반제품을 쓰는 완제품 줄의 _key · _semiPer = 완제품 1개당 · _semiAuto = 자동으로 넣은 수량( 같으면 완제품 수량을 따라간다 )
@@ -116,5 +116,5 @@ export const linePayload = (l) => ({
     sources: l.sources.map(s => ({ sales_order_line_idx: s.sales_order_line_idx, qty: s.qty === '' ? null : s.qty })),
     production_plan_idx: l.production_plan_idx ?? null,
     finish_warehouse_idx: l._finishWh ? Number(l._finishWh) : null,   // 시작된 공정에서 마무리할 때 입고 창고 ( 12-09 · 저장 확인창에서 )
-    ...(l.rework?.defect_idx && !l.work_order_idx ? { rework: { defect_idx: l.rework.defect_idx, action: l.rework.type } } : {}),
+    ...(l.rework?.defect_idx && !l.work_order_idx ? { rework: { defect_idx: l.rework.defect_idx, action: l.rework.type, start_op_idx: l.rework.start_op_idx ?? null } } : {}),
 });

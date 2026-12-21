@@ -13,7 +13,7 @@ use MesCore\Quality\Services\DefectQuery;
 use MesCore\Quality\Services\NonconformService;
 
 // 부적합품 처리 ( 12-09 · 품질관리 6012 — Quality/NonconformManage )
-//   재생산( 새로 생산 )은 여기서 저장하지 않는다 — 작업지시 · 생산계획 등록 창이 rework 를 같이 보낸다 ( 그 화면의 쓰기 권한도 필요 )
+//   재생산( 새로 생산 · 재작업 )은 여기서 저장하지 않는다 — 작업지시 · 생산계획 등록 창이 rework 를 같이 보낸다 ( 그 화면의 쓰기 권한도 필요 )
 class NonconformController extends Controller {
     use SearchesKeyword, RespondsWithList;
 
@@ -52,15 +52,29 @@ class NonconformController extends Controller {
             ->leftJoin('production_plan as p', 'p.production_plan_idx', '=', 'a.production_plan_idx')
             ->leftJoin('account_member as u', 'u.account_idx', '=', 'a.create_account_idx')
             ->where('a.defect_idx', $defectIdx)->orderBy('a.action_idx')
-            ->get(['a.*', 'w.wo_no', 'w.sheet_idx', 'w.status as wo_status', 'p.plan_no', 'u.user_name', 'u.user_id'])
-            ->map(fn ($a) => [
-                'action_idx' => (int) $a->action_idx, 'action' => $a->action, 'label' => NonconformAction::ACTIONS[$a->action], 'qty' => (float) $a->qty,
+            ->get(['a.*', 'w.wo_no', 'w.sheet_idx', 'w.status as wo_status', 'p.plan_no', 'u.user_name', 'u.user_id']);
+        $starts  = NonconformService::startNames($actions);   // 재작업 시작 공정 ( 12-21 )
+        $actions = $actions->map(fn ($a) => [
+                'action_idx' => (int) $a->action_idx, 'action' => $a->action, 'qty' => (float) $a->qty,
+                'label' => NonconformAction::ACTIONS[$a->action] . (!empty($starts[$a->action_idx]) ? " ( {$starts[$a->action_idx]}부터 )" : ''),
                 'wo_no' => $a->wo_no, 'sheet_idx' => $a->sheet_idx, 'work_order_idx' => $a->work_order_idx, 'wo_status' => $a->wo_status,
                 'production_plan_idx' => $a->plan_no ? (int) $a->production_plan_idx : null, 'plan_no' => $a->plan_no,
                 'remark' => $a->remark, 'by' => $a->user_name ?: $a->user_id, 'at' => substr((string) $a->create_datetime, 0, 16), 'live' => $live->has($a->action_idx),
             ]);
         $defect = \MesCore\Quality\Models\Defect::find($defectIdx);
+        // 재작업 ( 12-21 ) : 원래 작업지시 공정 — 시작 공정 고르기 · 고른 공정 ~ 끝을 작업지시 창에 채운다
+        $rw = $this->service->reworkStarts($defect);
         return response()->json([
+            'rework_ops'     => $rw['ops']->map(fn ($o) => [
+                'work_order_op_idx' => (int) $o->work_order_op_idx, 'name' => \MesCore\Support\OpSeq::name($o->seq, $o->isRmOut(), $o->process?->process_name),
+                'can_start' => $rw['starts']->contains('work_order_op_idx', $o->work_order_op_idx),
+                // 작업지시 창 공정 행 ( 새 지시의 공정 — 설비 · 검사 설정은 원래 지시 그대로 · 작업자 · 기간은 비움 )
+                'process_idx' => (int) $o->process_idx, 'routing_line_idx' => $o->routing_line_idx, 'equipment_idx' => $o->equipment_idx,
+                'crews' => $o->equipment_idx ? [['equipment_idx' => (int) $o->equipment_idx, 'worker_idxs' => []]] : [],
+                'cycle_time_sec' => (float) $o->cycle_time_sec, 'insp_first' => $o->insp_first, 'insp_middle' => $o->insp_middle, 'insp_last' => $o->insp_last,
+                'pre_approve_min' => (int) $o->pre_approve_min,
+            ])->values(),
+            'rework_default' => $rw['default'],
             'defect'  => $this->row($r) + ['item_idx' => (int) $r->item_idx],
             'actions' => $actions,
             'orders'  => $this->service->orderLines($defect)->map(fn ($l) => [
@@ -89,9 +103,9 @@ class NonconformController extends Controller {
 
     private function base() {
         $act = NonconformService::live()->groupBy('a.defect_idx')
-            ->selectRaw("a.defect_idx, SUM(a.qty) AS done, SUM(IF(a.action='SCRAP', a.qty, 0)) AS scrap, SUM(IF(a.action='REMAKE', a.qty, 0)) AS remake, SUM(IF(a.action='CLOSED', a.qty, 0)) AS closed");
+            ->selectRaw("a.defect_idx, SUM(a.qty) AS done, SUM(IF(a.action='SCRAP', a.qty, 0)) AS scrap, SUM(IF(a.action='REMAKE', a.qty, 0)) AS remake, SUM(IF(a.action='REWORK', a.qty, 0)) AS rework, SUM(IF(a.action='CLOSED', a.qty, 0)) AS closed");
         return DefectQuery::base()->leftJoinSub($act, 'act', 'act.defect_idx', '=', 'd.defect_idx')
-            ->addSelect(['act.done', 'act.scrap', 'act.remake', 'act.closed'])
+            ->addSelect(['act.done', 'act.scrap', 'act.remake', 'act.rework', 'act.closed'])
             ->whereIn('d.insp_type', NonconformService::INSP_TYPES)->where('d.is_canceled', 'N')
             ->where(fn ($w) => $w->whereNull('i.insp_type')->orWhere('i.insp_type', 'not like', 'IFL\_%'));
     }
@@ -99,7 +113,7 @@ class NonconformController extends Controller {
     private function row($r): array {
         return DefectQuery::row($r) + [
             'remaining' => max(0, round((float) $r->qty - (float) $r->done, 6)),
-            'scrap' => (float) $r->scrap, 'repair' => (float) $r->repair, 'remake' => (float) $r->remake, 'closed' => (float) $r->closed,
+            'scrap' => (float) $r->scrap, 'remake' => (float) $r->remake, 'rework' => (float) $r->rework, 'closed' => (float) $r->closed,   // repair 는 12-09 재설계로 뺐다 ( 남아 있던 칸 정리 · 12-21 )
         ];
     }
 }

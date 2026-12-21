@@ -97,6 +97,7 @@
                         <label class="lbl">BOM</label>
                         <p class="min-h-[30px] flex items-center text-gray-700">
                             <span v-if="!line.item_idx" class="text-gray-400">품목을 고르면 사용 중 BOM 을 보여 줍니다</span>
+                            <span v-else-if="line.rework?.type === 'REWORK' && !bomInfo" class="text-gray-500">재작업 — 자재 없이 불량품을 다시 씁니다 ( 필요하면 자재출고의 BOM 외 자재 )</span>
                             <template v-else-if="bomInfo">{{ bomInfo }}</template>
                             <span v-else class="text-amber-700">사용 중 BOM 이 없습니다 — 자재 없는 지시로 저장됩니다</span>
                         </p>
@@ -117,7 +118,7 @@
                         <td class="px-2 py-1">{{ s.order_no }} #{{ s.line_no }}</td>
                         <td class="px-2 py-1 truncate" :title="s.partner_name">{{ s.partner_name }}</td>
                         <td class="px-2 py-1 text-center">{{ s.due_date }}</td>
-                        <td class="px-2 py-1 text-right">{{ line.rework ? '재생산' : fmt(s.remaining) }}</td>
+                        <td class="px-2 py-1 text-right">{{ line.rework ? (line.rework.type === 'REWORK' ? '재작업' : '재생산') : fmt(s.remaining) }}</td>
                         <td class="px-1.5 py-1">
                             <BaseInput v-model="s.qty" type="number" min="0" size="md" class="w-full text-right" :disabled="!structEditable" />
                             <p v-if="errors[`sources.${i}.qty`]" class="err">{{ errors[`sources.${i}.qty`][0] }}</p>

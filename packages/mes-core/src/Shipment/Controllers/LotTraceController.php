@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  *   흐름도 : graph( dir, lot_idx ) — 전체 그래프 { rootId, nodes, edges } 한 번에 · 단계 상한 10 · 노드 상한 300 ( 넘치면 "외 N건" 노드 ) · 이미 그린 노드는 선만 잇고 다시 펼치지 않는다
  *     정추적 ( forward )  : 자재 LOT → 제품 LOT → ( 반제품이면 다음 제품 LOT … ) → 출하 · 재고 · 잔재 LOT ( 11-20 : 작업지시 카드 없이 LOT → LOT )
  *     역추적 ( backward ) : ( 출하 → ) 제품 LOT → 투입 자재 · 반제품 LOT → … → 입고( 공급처 ) · 잔재의 원 LOT
+ *     부적합품 재작업 ( 12-21 ) : 불량 LOT → 재작업 지시가 만든 제품 LOT ( 불량품은 재고에 없어 투입 연결이 없다 — nonconform_action REWORK 로 잇는다 · 선 글자 「재작업」 )
+ *       공정 중간에서 난 불량( 실적마다 LOT 의 공정 LOT )은 정추적 요약 보기에 그 LOT 가 안 나오므로 공정 LOT 보기 · 역추적에서 보인다
  *     현물수정 ( 12-09 ) : 원래 LOT → 현물 LOT( parent_lot_idx · 현물 입고 ) → 현물수정 지시에 자재로 투입 → 수정 LOT — 따로 잇지 않고 잔재 · 자재 투입 연결 그대로
  *     process = 공정 LOT 보기 : 자재 LOT → 공정 LOT → 제품 LOT ( 실적마다 LOT 인 지시 )
  *     선의 source 가 위 ( 화면이 dagre TB 로 위에서 아래 배치 )
@@ -360,6 +362,14 @@ class LotTraceController extends Controller {
         foreach (DB::table('lot')->whereIn('parent_lot_idx', $lots)->orderBy('lot_idx')->get(['lot_idx', 'parent_lot_idx']) as $r) {
             $out["L{$r->parent_lot_idx}"][] = ["L{$r->lot_idx}", ''];
         }
+        // 부적합품 재작업 ( 12-21 ) — 불량 LOT → 재작업 지시의 제품 LOT ( 아직 없으면 지시 노드 )
+        $rw = $this->reworkLinks('defect', $lots);
+        $rwMade = $rw->isNotEmpty() ? DB::query()->fromSub($this->lotWoQuery(), 'lw')->whereIn('work_order_idx', $rw->pluck('work_order_idx')->unique())->get()->groupBy('work_order_idx') : collect();
+        foreach ($rw as $r) {
+            $made = $rwMade[$r->work_order_idx] ?? collect();
+            if ($made->isEmpty()) { $out["L{$r->defect_lot}"][] = ["W{$r->work_order_idx}", '재작업']; continue; }
+            foreach ($made as $m) $out["L{$r->defect_lot}"][] = ["L{$m->lot_idx}", '재작업'];
+        }
         // LOT 합치기 ( 11-25 · 재고조정 ) — 원 LOT → 합친 LOT
         foreach ($this->mergeLinks($lots, 'from') as $r) {
             $out["L{$r->from_lot}"][] = ["L{$r->to_lot}", $this->qtyLabel((float) $r->qty, 1)];
@@ -442,7 +452,24 @@ class LotTraceController extends Controller {
         foreach ($this->mergeLinks($lots, 'to') as $r) {
             $out["L{$r->to_lot}"][] = ["L{$r->from_lot}", $this->qtyLabel((float) $r->qty, 1)];
         }
+        // 부적합품 재작업 → 불량 LOT ( 12-21 )
+        $made = DB::query()->fromSub($this->lotWoQuery(), 'lw')->whereIn('lot_idx', $lots)->get();
+        if ($made->isNotEmpty()) {
+            $byWo = $this->reworkLinks('wo', $made->pluck('work_order_idx')->unique()->all())->groupBy('work_order_idx');
+            foreach ($made as $m) {
+                foreach ($byWo[$m->work_order_idx] ?? [] as $r) $out["L{$m->lot_idx}"][] = ["L{$r->defect_lot}", '재작업'];
+            }
+        }
         return $out;
+    }
+
+    // 부적합품 재작업 연결 ( 살아 있는 처리 · 불량 LOT 가 있는 것 ) — $by : defect = 불량 LOT 들 / wo = 재작업 지시들 → defect_lot · work_order_idx
+    private function reworkLinks(string $by, array $ids): Collection {
+        if (!$ids) return collect();
+        return \MesCore\Quality\Services\NonconformService::live()->join('defect as d', 'd.defect_idx', '=', 'a.defect_idx')
+            ->where('a.action', 'REWORK')->where('d.lot_idx', '>', 0)->whereNotNull('a.work_order_idx')
+            ->whereIn($by === 'defect' ? 'd.lot_idx' : 'a.work_order_idx', $ids)
+            ->distinct()->orderBy('a.work_order_idx')->get(['d.lot_idx as defect_lot', 'a.work_order_idx']);
     }
 
     // LOT 합치기 ( 재고조정 LOT 전환 중 기존 LOT 로 옮긴 것 · 취소 제외 ) — from_lot → to_lot · 옮긴 수량 합

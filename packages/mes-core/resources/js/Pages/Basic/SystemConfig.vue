@@ -5,11 +5,17 @@
      - 기본값을 따르는 항목은 "기본값", 바꾼 항목은 "기본값과 다름" + [ 기본값으로 ]
      - 선행 설정이 꺼져 있으면 항목을 숨긴다 ( 예: LOT관리 사용이 꺼지면 출하 LOT 숨김 )
      - 저장은 바뀐 항목만. 검증 · 이력은 서버( PolicyService )
-     - 검색 : '/' 포커스, Enter 로 다음 결과, 강조 -->
+     - 검색 : '/' 포커스, Enter 로 다음 결과, 강조
+     - 「모듈」 탭 ( 12-21 ) : 업체마다 쓰는 모듈 켜고 끄기 — ModuleSettings -->
 
 <template>
     <!-- main 높이를 채우는 flex 컬럼. 헤더는 고정, 목록만 내부 스크롤 → 부모 패딩을 건드리지 않음 -->
     <div class="config-setting-wrap flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
+        <PageTabs v-model="tab" :tabs="TABS" />
+
+        <ModuleSettings v-if="tab === 'module'" class="flex-1" :can-write="canWrite" />
+
+        <template v-else>
         <!-- 검색 바 ( 상단 고정 헤더 ) -->
         <div class="flex items-center gap-3 pb-3 border-b shrink-0">
             <div class="relative">
@@ -103,6 +109,7 @@
                 </template>
             </div>
         </div>
+        </template>
     </div>
 </template>
 
@@ -113,6 +120,8 @@ import { router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 
 import BaseButton from '@core/Components/Base/BaseButton.vue';
+import PageTabs from '@core/Components/Common/PageTabs.vue';
+import ModuleSettings from '@core/Components/Basic/ModuleSettings.vue';
 import ConfigText from '@core/Components/Config/Fields/ConfigText.vue';
 import ConfigSelect from '@core/Components/Config/Fields/ConfigSelect.vue';
 import ConfigRadio from '@core/Components/Config/Fields/ConfigRadio.vue';
@@ -130,6 +139,9 @@ const menuCode = page.props.menuCode;
 const myPerm   = computed(() => page.props.permissions?.[menuCode] ?? {});
 const canWrite = computed(() => myPerm.value.can_write === true);
 const isSystem = ref(false);   // 시스템 계정 여부 ( 서버가 알려 줌 )
+// 탭 ( 12-21 ) : 설정 · 모듈
+const TABS = [{ key: 'config', label: '설정' }, { key: 'module', label: '모듈' }];
+const tab  = ref('config');
 const saving   = ref(false);
 
 // ---- 필드 타입 → 컴포넌트 레지스트리 ----

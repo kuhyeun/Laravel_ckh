@@ -102,8 +102,8 @@ class MenuPermissionService {
             ? $this->tableSignature()
             : Cache::remember(self::VERSION_KEY, self::VERSION_TTL, fn () => $this->tableSignature());
 
-        // 활성 모듈/디버그 변경도 감지 ( config 만 바꿔도 사이드바 자동 갱신 ) — 설정값이라 늘 새로
-        $version = md5($tables . '|' . json_encode(config('mes.modules', [])) . '|' . (config('app.debug') ? '1' : '0'));
+        // 활성 모듈/디버그 변경도 감지 ( 시스템 설정 > 모듈 · 12-21 — 전에는 config mes.modules ) — 늘 새로
+        $version = md5($tables . '|' . json_encode(app(ModuleService::class)->active()) . '|' . (config('app.debug') ? '1' : '0'));
 
         if ($requestId !== null) {
             self::$versionMemo        = $version;
@@ -211,12 +211,8 @@ class MenuPermissionService {
         $userLevel = $user->user_level;
         $this->menuFlags = null;   // 새로 계산할 때마다 메뉴 표시 · 사용 값을 다시 읽는다
 
-        // 기준정보관리 메뉴, 관리자 설정 메뉴, 개발 메뉴는 module 설정에 없어도 표시
-        $defaultModules = ['Config', 'Basic'];
-        if (config('app.debug') == true) {
-            $defaultModules[] = 'Debug';
-        }
-        $activeModules = array_merge($defaultModules, config('mes.modules', []));
+        // 켜진 모듈 ( 시스템 설정 > 모듈 · 12-21 ) — 기준정보 · 설정은 늘 · 개발 메뉴는 디버그 모드에서만
+        $activeModules = app(ModuleService::class)->active();
 
         // 시스템( 레벨 0 )만 전부 허용. 관리자( 레벨 1 )는 메뉴관리의 레벨 옵션 값을 그대로 권한으로 사용
         $isBypass = ($userLevel === 0);

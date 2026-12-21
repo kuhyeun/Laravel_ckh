@@ -1,5 +1,6 @@
-<!-- 부적합품 처리 창 ( 12-09 ) — 불량 하나를 폐기 · 새로 생산으로 나눠 처리 ( 현물수정은 12-09 재설계로 뺐다 — 현물수정관리 )
-     - 수량 · 이을 수주( 불량이 나온 수주 )를 정하고 처리를 고른다 · 폐기는 바로 / 새로 생산은 작업지시 · 생산계획 등록 창을 연다 ( 저장해야 처리된다 )
+<!-- 부적합품 처리 창 ( 12-09 ) — 불량 하나를 폐기 · 새로 생산 · 재작업으로 나눠 처리 ( 현물수정은 12-09 재설계로 뺐다 — 현물수정관리 )
+     - 수량 · 이을 수주( 불량이 나온 수주 )를 정하고 처리를 고른다 · 폐기는 바로 / 새로 생산 · 재작업은 작업지시 · 생산계획 등록 창을 연다 ( 저장해야 처리된다 )
+     - 재작업 ( 12-21 ) : 공정 · 외주 불량만 — 원래 작업지시의 공정 중 시작 공정을 고르면 그 공정 ~ 끝을 자재 없이 작업지시 ( 기본 = 불량 공정 · 검사 공정이면 그 앞 공정 )
      - 처리 이력 : 폐기 · 기존 처리는 [취소] · 재생산은 그 작업지시 · 생산계획을 취소하면 저절로 처리 대기로 -->
 <template>
     <div class="mt-3 text-sm">
@@ -28,7 +29,13 @@
                         <BaseButton size="sm" variant="secondary" title="자재를 넣어 처음부터 만듭니다 ( 불량품은 폐기 )" @click="openWorkOrder">새로 생산 · 작업지시</BaseButton>
                     </template>
                     <BaseButton v-if="info.can_plan" size="sm" variant="secondary" title="자재를 넣어 처음부터 만듭니다 ( 불량품은 폐기 )" @click="openPlan">새로 생산 · 생산계획</BaseButton>
-                    <span class="text-xs text-gray-400">새로 생산은 열리는 창에서 등록해야 처리됩니다.</span>
+                    <template v-if="info.can_wo && startOptions.length">
+                        <span class="mx-1 h-5 border-l border-gray-300"></span>
+                        <span class="text-xs text-gray-600">재작업 시작</span>
+                        <BaseSelect v-model="startOp" :options="startOptions" class="w-44" />
+                        <BaseButton size="sm" variant="secondary" title="불량품을 고른 공정부터 다시 작업합니다 ( 자재 없이 · 원래 작업지시의 공정 )" @click="openRework">재작업 · 작업지시</BaseButton>
+                    </template>
+                    <span class="text-xs text-gray-400">새로 생산 · 재작업은 열리는 창에서 등록해야 처리됩니다.</span>
                 </div>
             </section>
 
@@ -92,7 +99,7 @@ defineEmits(['close']);
 const modalStore = useModalStore();
 const { showFlash } = useToast();
 
-const info     = ref({ actions: [], orders: [] });
+const info     = ref({ actions: [], orders: [], rework_ops: [] });
 const d        = computed(() => info.value.defect ?? null);
 const label    = computed(() => withSpec(itemLabel(d.value), d.value.item_spec));
 const qty      = ref('');
@@ -104,6 +111,9 @@ const errorMsg = ref('');
 toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const orderOptions = computed(() => [...info.value.orders.map(o => ({ value: o.sales_order_line_idx, label: `${o.order_no} #${o.line_no} · ${o.partner_name ?? ''}` })), { value: '', label: '수주 없이 ( 재고 )' }]);
 const order = computed(() => info.value.orders.find(o => Number(o.sales_order_line_idx) === Number(orderIdx.value)));
+// 재작업 시작 공정 ( 12-21 ) — 원래 작업지시의 불량 공정까지 ( 원자재출고 제외 )
+const startOp      = ref('');
+const startOptions = computed(() => info.value.rework_ops.filter(o => o.can_start).map(o => ({ value: o.work_order_op_idx, label: o.name })));
 
 async function load() {
     try {
@@ -112,6 +122,7 @@ async function load() {
         qty.value      = String(data.defect.remaining);
         remark.value   = '';
         orderIdx.value = data.orders[0]?.sales_order_line_idx ?? '';
+        startOp.value  = data.rework_default ?? '';
     } catch (e) {
         errorMsg.value = e.response?.status === 404 ? '불량을 찾을 수 없습니다. 새로고침하세요.' : '부적합품 정보를 불러오지 못했습니다.';
     }
@@ -168,6 +179,26 @@ function openWorkOrder() {
         canWrite: true,
         onSaved: (sheet, warnings = []) => changed(`작업지시서 ${sheet.sheet_no} 를 만들었습니다.`, warnings),
         modalTitle: '작업지시서 등록 [ 부적합품 새로 생산 ]',
+    }, { size: 'xl', closeOnClickOutside: false });
+}
+// 재작업 ( 12-21 ) : 고른 공정 ~ 끝을 자재 없이 — 공정 행은 원래 지시 것( 설비 · 검사 설정 ), 작업자 · 기간은 창에서
+function openRework() {
+    if (!qtyOk()) return;
+    const n = Number(qty.value), o = order.value;
+    const all  = info.value.rework_ops;
+    const from = all.findIndex(x => Number(x.work_order_op_idx) === Number(startOp.value));
+    if (from < 0) { errorMsg.value = '재작업 시작 공정을 고르세요.'; return; }
+    const ops  = all.slice(from).map(({ work_order_op_idx, name, can_start, ...op }) => op);
+    modalStore.open(WorkOrderForm, {
+        prefill: {
+            item_idx: d.value.item_idx, item_label: label.value, target_qty: n,
+            sources: o ? [{ ...o, remaining: n, qty: n }] : [],
+            ops,
+            rework: { type: 'REWORK', defect_idx: props.defectIdx, start_op_idx: Number(startOp.value) },
+        },
+        canWrite: true,
+        onSaved: (sheet, warnings = []) => changed(`작업지시서 ${sheet.sheet_no} 를 만들었습니다.`, warnings),
+        modalTitle: `작업지시서 등록 [ 부적합품 재작업 · ${all[from].name}부터 ]`,
     }, { size: 'xl', closeOnClickOutside: false });
 }
 function openPlan() {

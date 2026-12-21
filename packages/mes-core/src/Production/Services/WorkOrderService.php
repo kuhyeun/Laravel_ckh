@@ -183,13 +183,16 @@ class WorkOrderService {
         $bom = ($sources ? $this->boms->orderLineBom((int) $sources[0]['sales_order_line_idx']) : null)
             ?? Bom::itemBoms()->where('item_idx', $item->item_idx)->where('is_active', 'Y')->first();
         $fromRepair = $sources && SalesOrderLine::with('order:sales_order_idx,order_type')->find((int) $sources[0]['sales_order_line_idx'])?->order?->isRepair();
+        // 부적합품 재작업 ( 12-21 ) : 불량품을 불량 공정부터 다시 — 자재를 복사하지 않는다 ( 필요하면 자재출고의 BOM 외 자재 )
+        $isRework = ($rework['type'] ?? null) === 'REWORK';
+        if ($isRework) $bom = null;
         $bom?->load('lines.substitutes');
         if ($issued) {
             if ($bom?->bom_idx !== $wo->bom_idx) {
                 $warnings[] = '출고된 자재가 있어 바뀐 BOM 을 다시 복사하지 않았습니다.';
             }
             $bom = null;
-        } elseif (!$bom) {
+        } elseif (!$bom && !$isRework) {
             $warnings[] = '사용 중 BOM 이 없습니다. 자재 없는 지시로 저장합니다.';   // W_WO_NO_BOM
         }
         // 원자재출고 공정 없음 : 자재가 있는 지시면 알린다 ( 막지 않음 — 11-11 )

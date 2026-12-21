@@ -9,13 +9,15 @@ use MesCore\Menu\Services\MenuPermissionService;
 use MesCore\Order\Models\SalesOrderLine;
 use MesCore\Production\Models\ProductionPlan;
 use MesCore\Production\Models\WorkOrder;
+use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Quality\Models\Defect;
 use MesCore\Quality\Models\NonconformAction;
 
 /**
  * 부적합품 처리 ( 12-09 · 품질관리 6012 )
  *   대상 = 공정 · 외주 · 출하검사 불량 ( 초 · 중 · 종물 · 취소된 불량 제외 )
- *   처리 = 폐기 / 새로 생산( 작업지시 또는 생산계획 ) — 수량을 나눠 여러 번 ( 현물수정은 12-09 재설계로 뺐다 — 현물수정관리 )
+ *   처리 = 폐기 / 새로 생산( 작업지시 또는 생산계획 ) / 재작업( 작업지시 · 12-21 ) — 수량을 나눠 여러 번 ( 현물수정은 12-09 재설계로 뺐다 — 현물수정관리 )
+ *     재작업 = 공정 · 외주 불량을 불량 난 공정부터 다시 : 원래 작업지시의 공정 중 고른 공정 ~ 끝 · 자재 없음 ( 불량품 실물을 다시 쓴다 — 재고에 없으므로 투입 기록 대신 LOT 추적이 불량 LOT 에 잇는다 )
  *     재고는 움직이지 않는다 : 출하검사 불량은 검사 때 이미 재고에서 빠졌고( SCRAP_INSP ) 공정 불량은 재고에 들어온 적이 없다
  *   재생산 계획 · 지시는 원래 수주 줄에 잇되( rework_action_idx ) 수주의 계획 · 지시 수량 집계에서 뺀다 · 수량은 불량의 남은 처리 수량 안에서
  *   계획 · 지시를 지우거나 취소하면 그 처리는 살아 있지 않은 것이 된다( LIVE ) → 저절로 처리 대기로 돌아온다
@@ -75,6 +77,44 @@ class NonconformService {
         $a->fill(['is_canceled' => 'Y', 'canceled_by' => Auth::id(), 'canceled_at' => now()])->save();
     }
 
+    // ---- 재작업 ( 12-21 ) ----
+
+    /**
+     * 재작업을 시작할 수 있는 공정 — 공정 · 외주 불량만 · 원래 작업지시의 공정 중 불량 공정까지( 원자재출고 제외 )
+     *   기본 = 불량 공정 · 검사 공정에서 난 불량이면 그 앞 수량 공정( 다시 만들어야 다시 검사한다 )
+     * @return array{ops: \Illuminate\Support\Collection, starts: \Illuminate\Support\Collection, default: ?int}  ops = 원래 지시 공정 전부( 순서 )
+     */
+    public function reworkStarts(Defect $d): array {
+        $at = in_array($d->insp_type, ['PROCESS', 'SUBCON'], true) && $d->work_order_op_idx ? WorkOrderOp::with('process')->find($d->work_order_op_idx) : null;
+        if (!$at) {
+            return ['ops' => collect(), 'starts' => collect(), 'default' => null];
+        }
+        $ops    = WorkOrderOp::with('process')->where('work_order_idx', $at->work_order_idx)->orderBy('seq')->get();
+        $starts = $ops->filter(fn (WorkOrderOp $o) => $o->seq <= $at->seq && !$o->isRmOut())->values();
+        $def    = $at->isInspectionOp() ? ($starts->filter(fn (WorkOrderOp $o) => $o->seq < $at->seq && $o->isQtyOp())->last() ?? $at) : $at;
+        return ['ops' => $ops, 'starts' => $starts, 'default' => $def->work_order_op_idx];
+    }
+
+    // 보낸 시작 공정 검사 — 없으면 기본
+    private function reworkStart(Defect $d, int $opIdx): int {
+        $r = $this->reworkStarts($d);
+        if (!$r['default']) {
+            throw ValidationException::withMessages(['rework' => ['재작업은 공정 · 외주 불량만 할 수 있습니다. ( 출하 불량은 새로 생산 )']]);
+        }
+        if ($opIdx && !$r['starts']->contains('work_order_op_idx', $opIdx)) {
+            throw ValidationException::withMessages(['rework' => ['재작업 시작 공정은 원래 작업지시의 불량 공정까지에서 고르세요.']]);
+        }
+        return $opIdx ?: $r['default'];
+    }
+
+    // 처리 이력 · 목록에 쓸 시작 공정 이름 [ 처리 IDX => '0N 공정명' ]
+    public static function startNames(iterable $actions): array {
+        $ids = collect($actions)->filter(fn ($a) => ($a->action ?? null) === 'REWORK' && $a->start_op_idx)->pluck('start_op_idx', 'action_idx');
+        if ($ids->isEmpty()) return [];
+        $ops = WorkOrderOp::with('process')->whereIn('work_order_op_idx', $ids->values()->unique())->get()->keyBy('work_order_op_idx');
+        return $ids->map(fn ($op) => ($o = $ops->get($op)) ? \MesCore\Support\OpSeq::name($o->seq, $o->isRmOut(), $o->process?->process_name) : '')->all();
+    }
+
     // 재생산을 이을 수주 줄 — 출하 불량 = 그 출하 줄의 수주 / 공정 불량 = 그 작업지시가 담은 수주 ( 확정 · 진행 중 · 같은 품목만 )
     public function orderLines(Defect $d) {
         $ids = $d->shipment_line_idx
@@ -101,7 +141,10 @@ class NonconformService {
             if (!app(MenuPermissionService::class)->canPageForMe(self::PAGE, 'can_write')) {
                 throw ValidationException::withMessages(['rework' => ['부적합품 처리 권한이 없습니다.']]);
             }
-            return ['type' => $data['rework']['action'], 'defect' => $this->defect((int) $data['rework']['defect_idx']), 'action' => null, 'direct' => true];
+            $type   = $data['rework']['action'];
+            $defect = $this->defect((int) $data['rework']['defect_idx']);
+            $start  = $type === 'REWORK' ? $this->reworkStart($defect, (int) ($data['rework']['start_op_idx'] ?? 0)) : null;
+            return ['type' => $type, 'defect' => $defect, 'action' => null, 'direct' => true, 'start_op_idx' => $start];
         } elseif (!empty($data['production_plan_idx']) && !$doc instanceof ProductionPlan) {
             $actionIdx = ProductionPlan::whereKey($data['production_plan_idx'])->value('rework_action_idx');
         }
@@ -150,7 +193,8 @@ class NonconformService {
             if ($ctx['action']) {
                 $ctx['action']->update(['qty' => $this->str($qty)]);
             } else {
-                $ctx['action'] = NonconformAction::create(['defect_idx' => $ctx['defect']->defect_idx, 'action' => $ctx['type'], 'qty' => $this->str($qty), $key => $doc->getKey()]);
+                $ctx['action'] = NonconformAction::create(['defect_idx' => $ctx['defect']->defect_idx, 'action' => $ctx['type'], 'qty' => $this->str($qty), $key => $doc->getKey(),
+                    'start_op_idx' => $ctx['start_op_idx'] ?? null]);
             }
         }
         if ((int) $doc->rework_action_idx !== (int) $ctx['action']->action_idx) {
@@ -168,7 +212,7 @@ class NonconformService {
     // 불량( 검사 · 실적 )을 취소하기 전 — 재생산이 살아 있으면 막는다
     public function assertCancelable(array $defectIdxs): void {
         if (!$defectIdxs) return;
-        $nos = self::live()->whereIn('a.defect_idx', $defectIdxs)->where('a.action', 'REMAKE')
+        $nos = self::live()->whereIn('a.defect_idx', $defectIdxs)->whereIn('a.action', NonconformAction::REMAKES)
             ->leftJoin('work_order as w', 'w.work_order_idx', '=', 'a.work_order_idx')
             ->leftJoin('production_plan as p', 'p.production_plan_idx', '=', 'a.production_plan_idx')
             ->selectRaw('COALESCE(w.wo_no, p.plan_no) AS no')->pluck('no')->filter()->unique();

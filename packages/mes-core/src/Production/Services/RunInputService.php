@@ -201,7 +201,7 @@ class RunInputService {
                 'lot_idx' => (int) $r->lot_idx, 'lot_no' => $r->lot?->lot_no, 'run_idx' => (int) $r->run_idx,
                 'worked_at' => $r->worked_at?->format('Y-m-d H:i'), 'qty' => (float) $r->qty,
             ])->keyBy('lot_idx');
-        if (!in_array('Quality', config('mes.modules', []), true)) return $lots;
+        if (!app(\MesCore\Menu\Services\ModuleService::class)->isOn('Quality')) return $lots;
         foreach ($ops->filter(fn (WorkOrderOp $o) => $o->seq > $prev->seq && $o->seq < $op->seq && $o->isInspectionOp()) as $insp) {
             $pass = $this->inspectedByLot($insp);
             $lots = $lots->map(fn ($l) => ['qty' => min($l['qty'], (float) ($pass[$l['lot_idx']]['pass'] ?? 0))] + $l)

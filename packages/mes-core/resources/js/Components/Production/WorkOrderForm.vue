@@ -7,7 +7,8 @@
      - 취소 : [줄 취소] 대기 줄 하나 / [지시서 취소] 모든 줄이 대기일 때 전부 ( 저장 안 한 줄은 ✕ 로 지움 )
      - 수주에서 열면( prefill ) 그 수주 줄을 담은 줄 하나짜리 지시서
      - 생산계획에서 열면( prefill.lines ) 계획마다 줄 하나 ( 출처 계획 · 그 계획의 수주 줄 · 남은 계획 수량 ) · 착수 = 가장 이른 시작일 · 기한 = 가장 늦은 완료 예정일
-     - 부적합품 처리에서 열면( prefill.rework · 12-09 ) 그 불량의 수정 · 재생산 지시 — 품목 · 수주는 바꿀 수 없다
+     - 부적합품 처리에서 열면( prefill.rework · 12-09 ) 그 불량의 재생산 지시 — 품목 · 수주는 바꿀 수 없다
+       재작업( REWORK · 12-21 ) : 공정 = prefill.ops( 원래 지시의 고른 공정 ~ 끝 ) · 자재 없음 · 반제품 함께 지시 안 함
      - 반제품 함께 지시 ( 기본 켬 · 11-10 ) : 완제품 줄을 담으면 BOM 의 하위 반제품( 만드는 것만 · 깊은 것부터 ) 재고 지시 줄을 그 위에 → 줄 번호 1 반제품 · 2 완제품
        반제품 재고가 충분하면 체크를 끄거나 그 줄만 ✕ · 수량은 완제품 1개당 × 완제품 수량 ( 손대지 않으면 따라간다 ) · 재고 부족 경고는 없다 ( 자재출고에서 막힌다 )
        저장하면 반제품 지시에 부모( 그 완제품 지시 — parent_work_order_idx )가 남는다 ( 이력 · 수주 수량과 무관 ) → 다시 열어도 '0N 완제품 용'
@@ -92,7 +93,7 @@
                         </div>
                         <div class="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
                             <!-- 지시 수량 + 단위 · LOT ( 12-02 · 실제 LOT 번호가 있을 때만 — 실적마다 생기는 방식은 표시 안 함 ) -->
-                            <span v-if="l.rework" class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50 text-amber-700">재생산</span>
+                            <span v-if="l.rework" class="shrink-0 whitespace-nowrap px-1 rounded bg-amber-50 text-amber-700">{{ l.rework.type === 'REWORK' ? '재작업' : '재생산' }}</span>
                             <span class="shrink-0">{{ l.target_qty ? `${fmt(l.target_qty)} ${l.spec_unit || ''}`.trim() : '—' }}</span>
                             <span v-if="l.lot_no && l.lot_no !== '실적마다 생성'" class="min-w-0 truncate" :title="`LOT ${l.lot_no}`">LOT {{ l.lot_no }}</span>
                             <span class="ml-auto shrink-0 whitespace-nowrap font-semibold" :style="{ color: woStatusColor(l.status) }">{{ woStatusLabel(l.status) }}</span>
@@ -156,7 +157,7 @@ import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
 import { woStatusLabel, woStatusColor } from '@core/Components/Production/productionCodes';
-import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting, finishInfo } from '@core/Components/Production/workOrderLine';
+import { blankLine, lineFromServer, applyItemDefaults, linePayload, sameRouting, finishInfo, toOps } from '@core/Components/Production/workOrderLine';
 import Swal from 'sweetalert2';
 import { fmtNum, itemLabel, withSpec } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
@@ -475,8 +476,12 @@ onMounted(async () => {
                 line.production_plan_idx = p.production_plan_idx ?? null;
                 line.plan_no    = p.plan_no ?? '';
                 line.rework     = p.rework ?? null;
+                // 재작업 ( 12-21 ) : 원래 지시의 고른 공정 ~ 끝 · 자재 없음 · 하위 반제품 없음
+                const rw = p.rework?.type === 'REWORK';
+                if (rw && p.ops) line.ops = toOps(p.ops);
+                if (rw) line.bom = null;
                 built.push(line);
-                parts.set(line._key, d?.semi_parts);
+                parts.set(line._key, rw ? null : d?.semi_parts);
             }
             if (props.prefill?.lines) {
                 sheet.start_date = props.prefill.start_date ?? sheet.start_date;

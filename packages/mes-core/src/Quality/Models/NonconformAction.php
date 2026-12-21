@@ -15,9 +15,12 @@ class NonconformAction extends Model {
     const CREATED_AT = 'create_datetime';
     const UPDATED_AT = null;
 
-    const ACTIONS = ['SCRAP' => '폐기', 'REMAKE' => '새로 생산', 'CLOSED' => '처리 완료( 기존 )'];
+    const ACTIONS = ['SCRAP' => '폐기', 'REMAKE' => '새로 생산', 'REWORK' => '재작업', 'CLOSED' => '처리 완료( 기존 )'];
 
-    protected $fillable = ['defect_idx', 'action', 'qty', 'production_plan_idx', 'work_order_idx', 'remark', 'is_canceled', 'create_account_idx', 'canceled_by', 'canceled_at'];
+    // 작업지시를 만드는 처리 ( 재생산 — 그 지시를 취소하면 처리 대기로 )
+    const REMAKES = ['REMAKE', 'REWORK'];
+
+    protected $fillable = ['defect_idx', 'action', 'qty', 'production_plan_idx', 'work_order_idx', 'start_op_idx', 'remark', 'is_canceled', 'create_account_idx', 'canceled_by', 'canceled_at'];
 
     protected function casts(): array {
         return ['qty' => 'decimal:6', 'canceled_at' => 'datetime'];

@@ -40,6 +40,8 @@ class MenuSeeder extends Seeder {
         }
 
         $this->retire();
+        // 모듈 사용 ( 시스템 설정 > 모듈 · 12-21 ) : 처음 보는 모듈은 config/mes.php modules 기준으로 켜고 끈다 ( 업데이트로 온 새 모듈이 업체 서버에서 저절로 켜지지 않게 )
+        \MesCore\Menu\Services\ModuleService::fillMissing();
         if( $this->touched ) {
             app( \MesCore\Menu\Services\MenuPermissionService::class )->bumpVersion();
         }

@@ -38,7 +38,7 @@ class DemoBuildCommand extends Command {
     public const COPY = [
         'account_member', 'account_menu_permission', 'permission_template', 'permission_template_menu',
         'system_menu', 'system_menu_option', 'system_code_group', 'system_code',
-        'system_config', 'system_config_override', 'calc_def', 'user_grid_setting', 'notification_pref', 'notice',
+        'system_config', 'system_config_override', 'system_module', 'calc_def', 'user_grid_setting', 'notification_pref', 'notice',
         'label_template', 'doc_folder', 'doc_template', 'migrations',
         // 기준정보 중 업체 설정에 가까운 것 — 공정( 시스템 공정 포함 ) · LOT 규칙 · 검사 항목 / 기준 · 리드타임
         'process', 'lot_rule', 'inspection_item', 'inspection_spec', 'inspection_spec_item', 'lead_time',

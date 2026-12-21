@@ -115,7 +115,7 @@ class OpResultController extends Controller {
             ? app(\MesCore\Production\Services\RunInputService::class)->byRuns($ops->flatMap(fn ($o) => $o->runs->pluck('run_idx'))->all())
             : [];
         // 초 · 중 · 종 판정 ( 11-18 ) : 공정 표에 보기만 — 품질 모듈이 켜져 있을 때 ( 입력은 공정검사 )
-        $iflOps    = in_array('Quality', config('mes.modules', []), true) ? $ops->filter(fn (WorkOrderOp $o) => $o->isIflOp()) : collect();
+        $iflOps    = app(\MesCore\Menu\Services\ModuleService::class)->isOn('Quality') ? $ops->filter(fn (WorkOrderOp $o) => $o->isIflOp()) : collect();
         $iflLatest = $iflOps->isNotEmpty() ? app(\MesCore\Quality\Services\ProcessInspectionService::class)->stageLatestMany($iflOps->pluck('work_order_op_idx')->all()) : [];
         $iflOf = fn (WorkOrderOp $o) => $iflOps->contains('work_order_op_idx', $o->work_order_op_idx)
             ? collect($o->iflStages())->map(fn ($st) => [
@@ -237,7 +237,7 @@ class OpResultController extends Controller {
 
         return response()->json(['line' => [
             'work_order_idx' => $wo->work_order_idx,
-            'quality_on'     => in_array('Quality', config('mes.modules', []), true),   // 검사 공정 = [검사] 창
+            'quality_on'     => app(\MesCore\Menu\Services\ModuleService::class)->isOn('Quality'),   // 검사 공정 = [검사] 창
             'wo_no'          => $wo->wo_no,
             'sheet_no'       => $wo->sheet?->sheet_no,
             'item_label'     => \MesCore\Config\Models\Item::labelOf($wo->item),

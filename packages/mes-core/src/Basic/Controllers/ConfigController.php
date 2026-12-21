@@ -8,6 +8,7 @@ use MesCore\Basic\Services\PolicyException;
 use MesCore\Basic\Services\PolicyService;
 use MesCore\Config\Models\LotRule;
 use MesCore\Config\Services\SiteConfigService;
+use MesCore\Menu\Services\ModuleService;
 use InvalidArgumentException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -120,6 +121,25 @@ class ConfigController extends Controller {
 
             return response()->json(['message' => 'Failed'], 500);
         }
+    }
+
+    // ---- 모듈 사용 ( 12-21 · 「모듈」 탭 ) — 보기는 이 화면 권한 · 바꾸기는 시스템 계정만 ( ModuleService ) ----
+
+    public function modules(ModuleService $modules) {
+        return response()->json(['modules' => $modules->list(), 'can_edit' => $this->isSystem()]);
+    }
+
+    public function saveModules(Request $request, ModuleService $modules) {
+        if (!$this->isSystem()) {
+            return response()->json(['message' => '모듈은 시스템 계정만 바꿀 수 있습니다.'], 403);
+        }
+        $v = $request->validate(['modules' => 'required|array|max:200', 'modules.*' => 'boolean']);
+        $changed = $modules->save($v['modules']);
+        return response()->json(['message' => 'Success', 'changed' => $changed, 'modules' => $modules->list()]);
+    }
+
+    private function isSystem(): bool {
+        return (int) (Auth::user()?->user_level ?? 99) === 0;
     }
 
     // 설정 조합으로 생기는 경고 ( 막지 않음 )

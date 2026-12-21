@@ -31,6 +31,7 @@ class MenuController extends Controller {
     public function insertUserMenu( Request $request ) {
         try {
             $menu = Menu::createUserMenu( $request );
+            \MesCore\Menu\Services\ModuleService::registerNew( $menu->module_code );   // 처음 보는 모듈이면 켜짐 ( 시스템 설정 > 모듈 · 12-21 )
 
             $this->bump();
             return response()->json([
@@ -52,6 +53,7 @@ class MenuController extends Controller {
     public function insertAdminMenu( Request $request ) {
         try {
             $menu = Menu::createAdminMenu( $request );
+            \MesCore\Menu\Services\ModuleService::registerNew( $menu->module_code );   // 처음 보는 모듈이면 켜짐 ( 12-21 )
 
             $this->bump();
             return response()->json([
@@ -98,6 +100,7 @@ class MenuController extends Controller {
                 $menu->update( array_merge( $validated, [
                     'update_account_idx' => Auth::id(),
                 ] ) );
+                \MesCore\Menu\Services\ModuleService::registerNew( $menu->module_code );   // 모듈 코드를 새로 바꿨으면 켜짐 ( 12-21 )
 
                 // 상위 메뉴가 바뀌면 새 형제들 맨 뒤로 ( 모든 레벨 )
                 if( $oldParent !== $menu->parent_menu_code ) {
