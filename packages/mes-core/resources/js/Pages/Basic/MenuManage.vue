@@ -3,6 +3,7 @@
      - 좌: 메뉴 트리 / 우: 상세(신규·수정) + 레벨별 권한 그리드
      - 신규등록 / 수정 / 삭제 / 권한 수정
      - 순서 변경 : 트리에서 끌어다 놓기 ( 같은 상위 메뉴 안 ) → 전체 레벨 같은 순서 또는 레벨 하나만
+     - menus.php 반영 ( 12-18 · 개발 PC 만 ) : 헤더 오른쪽 버튼 → MenuSyncModal ( 차이 확인 · 뺄 줄 고르기 → 반영 )
      - 트리 접기 : 하위가 있는 메뉴 앞 ▾ / ▸ · 머리 아래 [전체 펼치기 / 전체 접기] ( 평소 · 순서 변경 같이 쓴다 · 접힌 메뉴를 옮기면 하위도 같이 ) -->
 
 <template>
@@ -21,6 +22,9 @@
                     @click="activeTab = tab.value"
                 >{{ tab.label }}</button>
             </div>
+            <!-- menus.php 반영 ( 12-18 · 개발 PC 에서만 — 서버가 sync 로 알려 준다 ) -->
+            <BaseButton v-if="syncEnabled" size="sm" variant="secondary" class="ml-auto" :disabled="sortMode || !canWrite"
+                title="메뉴관리 값을 새 설치 · 업데이트용 menus.php 에 반영" @click="openSync">menus.php 반영</BaseButton>
         </div>
 
         <!-- 본문: 좌 트리 / 우 상세 -->
@@ -234,6 +238,8 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import { useToast } from '@core/Composables/useToast';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import MenuSyncModal from '@core/Components/Basic/MenuSyncModal.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 
 defineOptions({
     layout: AppLayout
@@ -247,14 +253,22 @@ const canWrite  = computed(() => myPerm.value.can_write  === true);   // 등록�
 const canDelete = computed(() => myPerm.value.can_delete === true);   // 삭제
 
 const menus = ref([]);
+const syncEnabled = ref(false);   // 개발 PC — [menus.php 반영] 버튼 ( 12-18 )
+const modalStore  = useModalStore();
 
 async function loadMenus() {
     try {
         const { data } = await window.axios.get( route( 'menu.list' ) );
         menus.value = data.menus ?? [];
+        syncEnabled.value = data.sync === true;
     } catch (e) {
         showFlash( '메뉴 목록을 불러오지 못했습니다', true );
     }
+}
+
+// menus.php 반영 ( 12-18 ) — 메뉴관리 값을 새 설치 · 업데이트용 사본에
+function openSync() {
+    modalStore.open(MenuSyncModal, { modalTitle: 'menus.php 반영' }, { size: 'xl', closeOnClickOutside: false, closeOnEsc: true });
 }
 
 // 좌측 사이드바( 공유 prop )만 부분 리로드해서 변경 즉시 반영

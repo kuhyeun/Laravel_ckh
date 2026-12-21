@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use MesCore\Menu\Services\MenuDefinitionSync;
 
 class MenuController extends Controller {
 
@@ -23,7 +24,8 @@ class MenuController extends Controller {
             ->orderBy( 'menu_code' )
             ->get();
 
-        return response()->json( [ 'menus' => $menus ] );
+        // sync : 개발 PC 면 [menus.php 반영] 버튼을 보인다 ( 12-18 )
+        return response()->json( [ 'menus' => $menus, 'sync' => MenuDefinitionSync::enabled() ] );
     }
 
     public function insertUserMenu( Request $request ) {
@@ -242,6 +244,29 @@ class MenuController extends Controller {
             Log::error( '메뉴 순서 저장 실패 : '. $e->getMessage() );
 
             return response()->json([ 'message' => 'Failed' ], 500 );
+        }
+    }
+
+    // ---- menus.php 반영 ( 12-18 · 개발 PC 전용 — APP_ENV=local 이고 파일을 쓸 수 있을 때 · 업체 서버에서는 없는 주소 ) ----
+    //   지금 연결된 DB 의 메뉴 ↔ packages/mes-core/config/menus.php — 화면에 DB 이름을 보여 준다 ( 시연 DB 등에 붙어 있으면 바로 알게 )
+    public function syncDiff() {
+        abort_unless( MenuDefinitionSync::enabled(), 404 );
+        try {
+            return response()->json( app( MenuDefinitionSync::class )->diff() + [ 'db' => DB::connection()->getDatabaseName() ] );
+        } catch( \RuntimeException $e ) {
+            return response()->json( [ 'message' => $e->getMessage() ], 422 );
+        }
+    }
+
+    // skip : 반영하지 않을 줄 ( add:코드 · change:코드 · remove:코드 )
+    public function syncApply( Request $request ) {
+        abort_unless( MenuDefinitionSync::enabled(), 404 );
+        $validated = $request->validate( [ 'skip' => 'nullable|array', 'skip.*' => 'string|max:40' ] );
+        try {
+            return response()->json( app( MenuDefinitionSync::class )->apply( $validated['skip'] ?? [] ) );
+        } catch( \RuntimeException $e ) {
+            Log::warning( 'menus.php 반영 실패 : ' . $e->getMessage() );
+            return response()->json( [ 'message' => $e->getMessage() ], 422 );
         }
     }
 

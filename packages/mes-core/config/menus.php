@@ -1,10 +1,12 @@
 <?php
 
 // Core 기본 메뉴 — 업체 메뉴는 업체 config/menus.php 에 더한다 ( SeedDefinitions )
-// 처음 설치 메뉴 ( MenuSeeder — 없는 메뉴만 만든다 · 이미 있는 메뉴는 메뉴관리 값이 기준 )
+// ★ 손으로 고치지 않는다 — 개발 PC 메뉴관리에서 메뉴를 만들고 [menus.php 반영] 버튼으로 쓴다 ( 12-18 · MenuDefinitionSync )
+//   주석은 메뉴 코드별로 남는다 ( 항목 앞 · 칸 앞 · 칸 뒤 ) — 주석만 손으로 더하는 것은 괜찮다
+//   지운 메뉴는 menus_retired.php 로 ( 설치된 곳은 업데이트 때 미사용 )
+// 새 설치 · 업데이트 메뉴 ( MenuSeeder — 없는 메뉴는 만들고 · 이미 있는 메뉴는 화면 값( 경로 · 화면 옵션 · 조회 전용 )만 맞춘다 · 이름 · 정렬 · 권한은 메뉴관리 값이 기준 )
 //   배열 순서 = 처음 설치의 정렬 순서
 //   level_perms : 레벨별 권한 중 기본과 다른 것만 ( 기본 — 레벨 0 · 사용자 메뉴 = 읽기 · 쓰기 · 삭제 / 관리자 메뉴 = 읽기만 )
-//   2026-11-09 현재 메뉴관리 값으로 다시 맞춤
 return [
     [
         'menu_code' => '0000',
@@ -449,7 +451,7 @@ return [
         'children' => [
             [
                 'menu_code' => '4001',
-                'menu_name' => '생산계획관리',
+                'menu_name' => '생산계획관리 ( 달력 )',
                 'menu_icon' => null,
                 'module_code' => 'Production',
                 'url_path' => '/production/plan',
@@ -957,14 +959,6 @@ return [
             [
                 'menu_code' => '9004',
                 'menu_name' => '설비별 일정관리 ( 미개발 )',
-                'menu_icon' => null,
-                'module_code' => 'Equip',
-                'is_display' => 'N',
-                'menu_level' => 99,
-            ],
-            [
-                'menu_code' => '9005',
-                'menu_name' => '공구구매 ( 미개발 )',
                 'menu_icon' => null,
                 'module_code' => 'Equip',
                 'is_display' => 'N',

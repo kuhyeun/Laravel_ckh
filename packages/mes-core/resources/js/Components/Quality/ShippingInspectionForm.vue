@@ -75,17 +75,8 @@
             </div>
 
             <!-- 판정 뒤 → 결과 -->
-            <div v-else-if="inspection" class="mt-3 px-3 py-2.5 rounded border" :class="inspection.result === 'FAIL' ? 'border-red-200 bg-red-50' : inspection.result === 'PARTIAL' ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
-                <p class="font-medium">{{ inspection.result === 'FAIL' ? '불합격' : inspection.result === 'PARTIAL' ? '부분 합격' : '합격' }}<template v-if="inspection.fail_qty > 0"> — 불량 {{ fmtNum(inspection.fail_qty) }} 폐기<template v-if="inspection.result === 'PARTIAL'"> · 합격 {{ fmtNum(inspection.pass_qty) }} 출하</template></template></p>
-                <!-- 한 줄 가운데 맞춤 ( 12-03 · 날짜 칸만 아래로 내려가 보이던 것 — flex · items-center ) -->
-                <p class="text-xs text-gray-600 mt-0.5 flex flex-wrap items-center gap-x-1">
-                    <span>검사자 {{ inspection.inspector_name }}</span><span>·</span>
-                    <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('quality.shipping.editDate', lineIdx)" :can-edit="canWrite" @saved="load()" />
-                    <template v-if="inspection.defect_type || inspection.reason"><span>·</span><span>불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</span></template>
-                </p>
-                <p class="text-xs text-gray-600 mt-0.5">검사 시간 <InspectionTimeText :insp="inspection" :base="inspection.inspected_at" :can-edit="canWrite" @saved="load()" /></p>
-                <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
-            </div>
+            <InspectionResultCard v-else-if="inspection" class="mt-3" :insp="inspection" :unit="line.spec_unit" :date-url="route('quality.shipping.editDate', lineIdx)" :note="shipNote"
+                :can-edit-date="canWrite" :can-edit-time="canWrite" @saved="load()" />
 
             </div>
 
@@ -135,9 +126,8 @@ import { measurePayload, blankValues } from '@core/Components/Quality/reportCode
 import { showAlert } from '@core/Utils/message';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
-import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
-import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
+import InspectionResultCard from '@core/Components/Quality/InspectionResultCard.vue';
 
 const props = defineProps({
     lineIdx: { type: Number,   required: true },
@@ -171,6 +161,12 @@ const { options } = useCommonCode(['DEFECT_TYPE']);
 
 const waiting = computed(() => line.value?.inspect_status === 'WAIT' && line.value?.shipment_status === 'WAIT');
 const hasReport = computed(() => (report.value && waiting.value) || (inspection.value?.measures?.length ?? 0) > 0);
+// 결과 카드 머리 한 줄 ( 12-18 ) — 불량은 폐기 · 부분 합격이면 합격분만 출하
+const shipNote = computed(() => {
+    const i = inspection.value;
+    if (!i || !(i.fail_qty > 0)) return '';
+    return i.result === 'PARTIAL' ? `불량 ${fmtNum(i.fail_qty)} 폐기 · 합격 ${fmtNum(i.pass_qty)} 출하` : `불량 ${fmtNum(i.fail_qty)} 폐기`;
+});
 
 // 탭 : 검사( 판정 · 불량 내역 ) · 첨부 — 첨부 개수 · 오류 점
 const tab       = ref('insp');
@@ -247,7 +243,7 @@ async function cancelInspection() {
     }
 }
 
-// 검사일시 수정 ( 11-25 ) — 결과 칸에서 그 자리에서 ( InlineDateEdit ) · 출하 품목의 검사일시 · 불량 발생일시도 같이 ( 서버 )
+// 검사일시 수정 ( 11-25 ) — 결과 카드에서 그 자리에서 ( InspectionResultCard ) · 출하 품목의 검사일시 · 불량 발생일시도 같이 ( 서버 )
 //   저장되면 다시 불러온다 ( 알림은 InlineDateEdit 가 띄운다 )
 
 function handleError(e, fallback) {

@@ -19,6 +19,11 @@ class SeedDefinitions {
         return array_merge(self::core('menus'), self::vendor('menus'));
     }
 
+    // 지운 Core 메뉴 ( 12-18 · 메뉴관리 [menus.php 반영] 이 적는다 ) — 코드 => [ 이름 · 화면 · 날짜 ] · MenuSeeder 가 미사용으로
+    public static function retiredMenus(): array {
+        return is_file(__DIR__ . '/../../config/menus_retired.php') ? self::core('menus_retired') : [];
+    }
+
     // 정책 = 묶음 → 항목 → 속성 단위로 합친다 ( 업체는 새 묶음 · 새 항목을 더하거나 Core 항목의 속성 하나만 바꿀 수 있다 )
     //   options 처럼 목록인 속성도 키 단위로 합쳐진다 — 후보를 빼려면 Core 를 고친다
     public static function systemConfig(): array {

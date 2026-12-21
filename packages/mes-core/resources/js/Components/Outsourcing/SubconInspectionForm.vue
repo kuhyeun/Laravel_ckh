@@ -46,12 +46,8 @@
             <p class="col-span-4 text-xs text-gray-400">{{ receipt.wo_no ? '합격 수량만 외주 공정 실적( 재고 · 다음 공정 기준 )으로 들어갑니다.' : '합격 수량만 받을 품목의 새 LOT 로 재고에 들어갑니다. ( 품목 외주 )' }} 불합격분은 불량으로 기록됩니다.</p>
         </div>
 
-        <div v-else-if="inspection" class="mt-4 px-3 py-2.5 rounded border" :class="inspection.fail_qty > 0 ? 'border-amber-200 bg-amber-50' : 'border-green-200 bg-green-50'">
-            <p class="font-medium">합격 {{ fmtNum(inspection.pass_qty) }} · 불합격 {{ fmtNum(inspection.fail_qty) }}</p>
-            <p class="text-xs text-gray-600 mt-0.5">검사자 {{ inspection.inspector_name }} · <InlineDateEdit :value="inspection.inspected_at" mode="datetime" field="inspected_at" label="검사일시" :url="route('outsourcing.inspection.editDate', receipt.subcon_receipt_idx)" :warning="dateWarning" :can-edit="canWrite && receipt.status === 'DONE' && !inspection.is_canceled" class="ml-0.5" @saved="loadInspection()" /><template v-if="inspection.defect_type || inspection.reason"> · 불량 : {{ [inspection.defect_type, inspection.reason].filter(Boolean).join(' — ') }}</template></p>
-            <p class="text-xs text-gray-600 mt-0.5">검사 시간 <InspectionTimeText :insp="inspection" :base="inspection.inspected_at" route-name="outsourcing.inspection.time.editDate" :can-edit="canWrite" @saved="loadInspection()" /></p>
-            <p v-if="inspection.remark" class="text-xs text-gray-500 mt-0.5">{{ inspection.remark }}</p>
-        </div>
+        <InspectionResultCard v-else-if="inspection" class="mt-4" :insp="inspection" :unit="receipt.spec_unit" :date-url="route('outsourcing.inspection.editDate', receipt.subcon_receipt_idx)" :date-warning="dateWarning"
+            time-route="outsourcing.inspection.time.editDate" :can-edit-date="canWrite && receipt.status === 'DONE' && !inspection.is_canceled" :can-edit-time="canWrite" @saved="loadInspection()" />
         <p v-else class="mt-4 text-gray-500">{{ receipt.status === 'CANCELED' ? '취소된 입고입니다.' : '검사 없이 입고 완료된 건입니다.' }}</p>
 
         <ModalFooter>
@@ -73,9 +69,8 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { useCommonCode } from '@core/Composables/useCommonCode';
 import { useFormErrors } from '@core/Composables/useFormErrors';
 import { fmtNum, fmtQty, itemLabel } from '@core/Utils/format';
-import InlineDateEdit from '@core/Components/Common/InlineDateEdit.vue';
 import InspectionTimeFields from '@core/Components/Quality/InspectionTimeFields.vue';
-import InspectionTimeText from '@core/Components/Quality/InspectionTimeText.vue';
+import InspectionResultCard from '@core/Components/Quality/InspectionResultCard.vue';
 import FieldError from '@core/Components/Common/FieldError.vue';
 
 const props = defineProps({
@@ -115,7 +110,7 @@ async function loadInspection() {
 }
 onMounted(() => { if (props.receipt.status !== 'WAIT') loadInspection(); });
 
-// 검사일시 수정 ( 11-25 · 결과 칸에서 그 자리에서 — InlineDateEdit ) — 입고 완료 · 외주 공정 실적 시각도 같이 ( 서버 )
+// 검사일시 수정 ( 11-25 · 결과 카드에서 그 자리에서 — InspectionResultCard ) — 입고 완료 · 외주 공정 실적 시각도 같이 ( 서버 )
 //   저장되면 검사 결과를 다시 불러온다 ( 목록은 다음 조회 때 · 알림은 InlineDateEdit 가 띄운다 )
 const dateWarning = computed(() => inspection.value?.run_received
     ? '합격분 외주 공정 실적 · 재공 이력 시각과 제품을 입고한 일시( 재고 원장 )도 같이 바뀝니다.\n그 날짜 기준 재고 · 수불 결과가 달라질 수 있습니다.'

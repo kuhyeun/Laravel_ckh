@@ -19,6 +19,8 @@ Route::prefix('menu')->name('menu.')->middleware([AdminAuth::class, LevelAuth::c
     $menuDelete = MenuAuth::class . ':Basic/MenuManage,can_delete';
 
     Route::get('/list', [MenuController::class, 'list'])->name('list');
+    // menus.php 반영 ( 12-18 · 개발 PC 전용 — 컨트롤러가 막는다 ) : 차이 보기
+    Route::get('/sync', [MenuController::class, 'syncDiff'])->name('sync.diff');
 
     // 등록·수정·권한저장 = can_write
     Route::middleware($menuWrite)->group(function() {
@@ -28,6 +30,7 @@ Route::prefix('menu')->name('menu.')->middleware([AdminAuth::class, LevelAuth::c
         Route::post('/updateUserMenu',  [MenuController::class, 'updateUserMenu'])->name('upt.user');
         Route::post('/saveMenuOptions', [MenuController::class, 'saveMenuOptions'])->name('opt.save');
         Route::post('/saveMenuSort',    [MenuController::class, 'saveMenuSort'])->name('sort.save');
+        Route::post('/sync',            [MenuController::class, 'syncApply'])->name('sync.apply');   // menus.php 반영 ( 12-18 )
     });
 
     // 삭제 = can_delete

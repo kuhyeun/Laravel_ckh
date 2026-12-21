@@ -2,10 +2,12 @@
      - 라이브러리는 이 파일 안에서만 쓴다 ( 바꾸거나 지울 때 이 파일만 고치면 된다 — vite.config.js alias 2줄 · package.json )
      - 값은 브라우저 기본 입력과 같은 문자열 : date = "2026-10-29" / datetime = "2026-10-29T15:00" ( 서버 · 화면 로직을 바꾸지 않고 갈아 끼우게 )
      - mode : date | datetime · size : sm | md ( BaseInput 과 같은 높이 ) | lg ( 11-30 · 현장용 큰 칸 52px + 큰 달력 — 실적 등록 단순 화면 ) · 일요일 빨강 · 토요일 파랑 · 테마 색은 시스템 파랑
+     - 빈 일시 칸( datetime ) 을 열면 지금 시각을 고르는 중 값으로 미리 ( 12-18 ) — 라이브러리는 날짜를 눌러야 고른 것으로 쳐서, 빈 칸에서 [선택]만 누르거나 시간만 바꾸면 아무것도 안 들어갔다 · [취소] 하면 그대로 빈 칸
      - range ( 11-27 · date 만 ) : 시작 ~ 끝을 한 번에 — 값 = [ 시작, 끝 ] ( 날짜 하나만 고르면 [ 그날, 그날 ] · 지우면 [ '', '' ] ) · 칸에는 「시작 ~ 끝」 -->
 <template>
     <div class="base-dp" :class="[`base-dp--${size}`, range ? 'base-dp--r' : mode === 'datetime' ? 'base-dp--dt' : 'base-dp--d']">
         <VueDatePicker
+            ref="dp"
             :model-value="pickerValue"
             :model-type="mode === 'datetime' ? `yyyy-MM-dd'T'HH:mm` : 'yyyy-MM-dd'"
             :format="range ? rangeText : mode === 'datetime' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd'"
@@ -29,6 +31,7 @@
             @update:model-value="onUpdate"
             @internal-model-change="d => { inner = d instanceof Date ? d : null; }"
             @closed="inner = null"
+            @open="onOpen"
         >
             <!-- 시 · 분 목록의 지금 값 파랑 ( 11-25 ) — 라이브러리는 시간 목록에 선택 표시를 끄고 있다( active: false 고정 ) → 칸 안에 표시를 넣고 CSS :has 로 칸을 칠한다 -->
             <template v-if="mode === 'datetime'" #hours-overlay-value="{ text, value }">
@@ -81,6 +84,18 @@ const rangeText = (dates) => {
 
 // 메뉴 안에서 고르는 중인 값( [선택] 전 ) — 없으면 입력값
 const inner = ref(null);
+const dp    = ref(null);
+
+// 빈 일시 칸을 열면 지금 시각( 초 0 )을 고르는 중 값으로 ( 12-18 ) — [선택] 이 그 값을 넣는다 · [취소] · 바깥 누르기 = 그대로 빈 칸
+function onOpen() {
+    if (props.range || props.mode !== 'datetime' || props.modelValue) return;
+    setTimeout(() => {   // 라이브러리가 메뉴를 열며 고르는 중 값을 입력값( 빈 값 )으로 다시 맞춘 뒤에
+        const d = new Date();
+        d.setSeconds(0, 0);
+        dp.value?.updateInternalModelValue?.(d);
+        inner.value = d;
+    });
+}
 const curTime = computed(() => {
     if (inner.value) return { h: inner.value.getHours(), m: inner.value.getMinutes() };
     const t = /T(\d{2}):(\d{2})/.exec(props.modelValue || '');

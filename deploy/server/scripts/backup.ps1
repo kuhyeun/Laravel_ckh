@@ -2,6 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File D:\mes\scripts\backup.ps1 [-CopyTo \\NAS\mes]
 #   결과 : backup\mes_날짜_시각_daily.sql.gz · 30일 지난 것은 지운다 ( 최근 10개는 남김 )
 #   -CopyTo : 서버 밖에도 — DB 백업과 첨부( storage\app )를 복사한다 ( 그쪽에서 지우지는 않는다 )
+#             없으면 .env 의 BACKUP_COPY_TO ( 12-18 — 예약 명령은 그대로 두고 .env 만 고치면 된다 ) · 둘 다 없으면 DB 만
 param([string]$CopyTo = '', [string]$Project = '')
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -9,6 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 try {
     Write-Step 'DB 백업'
     Assert-Server
+    if (-not $CopyTo) { $CopyTo = Get-EnvValue 'BACKUP_COPY_TO' }
     $file = Backup-Db 'daily'
     Clear-OldBackup
     if ($CopyTo) {

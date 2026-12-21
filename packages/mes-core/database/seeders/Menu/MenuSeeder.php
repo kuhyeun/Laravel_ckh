@@ -8,11 +8,17 @@ use Illuminate\Support\Facades\Log;
 use MesCore\Database\Seeders\SeedDefinitions;
 
 // 메뉴는 없을 때만 만든다 ( 처음 설치 · Core 업데이트로 늘어난 메뉴 )
-//   이미 있는 메뉴( menu_code 기준 )는 이름 · 경로 · 정렬 · 레벨 옵션 모두 건드리지 않는다 → 메뉴관리에서 바꾼 값이 기준
-//   menus.php 에서 기존 메뉴의 값을 바꿔도 설치된 곳에는 반영되지 않는다 ( 메뉴관리에서 직접 고친다 )
+//   이미 있는 메뉴( menu_code 기준 )는 이름 · 정렬 · 사용 · 표시 · 레벨 옵션을 건드리지 않는다 → 업체가 메뉴관리에서 바꾼 값이 기준
+//   화면에 딸린 값( 경로 · 화면 옵션 · 조회 전용 )만 menus.php 대로 맞춘다 ( 12-18 — 개발 PC 메뉴관리 [menus.php 반영] 으로 Core 가 바꾼 것을 업데이트로 받는다 )
+//     화면이 비어 있던 메뉴( 「미개발」 자리 )는 화면까지 붙인다 · 화면이 다르면( 업체가 같은 코드로 만든 메뉴 ) 건드리지 않고 경고
+//     이름을 바꾸거나 화면을 다른 화면으로 바꾸는 것은 지금처럼 migration 으로
+//   지운 Core 메뉴( menus_retired.php )는 미사용( is_use N )으로 — 화면이 같은 메뉴만 · 지우지는 않는다
 //   새 메뉴의 값은 menus.php 그대로 : url_path · page_component ( 없으면 페이지 없는 메뉴 ) · page_options · is_use · is_display ( 없으면 Y ) · read_only ( 없으면 N )
 //   형제 메뉴의 정렬 = menus.php 배열 순서 ( 11-09 — 전에는 메뉴 코드 순 )
 class MenuSeeder extends Seeder {
+
+    // 이미 있는 메뉴를 고쳤나 ( 끝에 권한 캐시를 지운다 )
+    private bool $touched = false;
 
     public function run(): void {
         // Core 목록 + 업체 목록 ( SeedDefinitions )
@@ -32,17 +38,81 @@ class MenuSeeder extends Seeder {
             }
             $this->seedMenu( $topMenuData, $topMenuData['menu_code'] );
         }
+
+        $this->retire();
+        if( $this->touched ) {
+            app( \MesCore\Menu\Services\MenuPermissionService::class )->bumpVersion();
+        }
+    }
+
+    // 지운 Core 메뉴 → 미사용 ( 12-18 · 같은 코드가 아직 정의에 있으면 다시 만든 것이라 건너뜀 )
+    private function retire(): void {
+        $defined = array_flip( $this->codesOf( SeedDefinitions::menus() ) );
+        foreach( SeedDefinitions::retiredMenus() as $code => $info ) {
+            $code = (string) $code;
+            if( isset( $defined[$code] ) ) {
+                continue;
+            }
+            $n = Menu::where( 'menu_code', $code )->where( 'is_use', 'Y' )
+                ->where( fn( $q ) => ( $info[1] ?? null ) === null ? $q->whereNull( 'page_component' ) : $q->where( 'page_component', $info[1] ) )
+                ->update( [ 'is_use' => 'N' ] );
+            if( $n ) {
+                $this->touched = true;
+                $this->command?->info( "지운 메뉴 미사용 : {$code} " . ( $info[0] ?? '' ) );
+            }
+        }
+    }
+
+    private function codesOf( array $list ): array {
+        $out = [];
+        foreach( $list as $m ) {
+            $out[] = (string) $m['menu_code'];
+            if( !empty( $m['children'] ) ) {
+                array_push( $out, ...$this->codesOf( $m['children'] ) );
+            }
+        }
+        return $out;
+    }
+
+    // 이미 있는 메뉴의 화면에 딸린 값을 menus.php 대로 ( 12-18 ) — 화면이 비었거나 같을 때만
+    private function syncScreen( Menu $existing, array $menuData ): void {
+        if( empty( $menuData['page_component'] ) || ( $existing->page_component !== null && $existing->page_component !== $menuData['page_component'] ) ) {
+            return;
+        }
+        $want = [
+            'url_path'       => $menuData['url_path'] ?? null,
+            'page_component' => $menuData['page_component'],
+            'page_options'   => $menuData['page_options'] ?? null,
+            'read_only'      => $menuData['read_only'] ?? 'N',
+        ];
+        $diff = [];
+        foreach( $want as $k => $v ) {
+            $cur = $existing->$k;
+            $same = $k === 'page_options' && is_string( $cur ) && is_string( $v ) ? json_decode( $cur, true ) == json_decode( $v, true ) : (string) $cur === (string) $v;
+            if( !$same ) {
+                $diff[$k] = $v;
+            }
+        }
+        if( $diff ) {
+            Menu::whereKey( $existing->menu_idx )->update( $diff );
+            $this->touched = true;
+            $this->command?->info( "메뉴 화면 값 맞춤 : {$menuData['menu_code']} " . implode( ' · ', array_keys( $diff ) ) );
+        }
     }
 
     private function seedMenu( Array $menuData, String $topMenuCode, String $parentMenuCode = "", int $depth = 1 ): void {
-        $existing = Menu::where( 'menu_code', $menuData['menu_code'] )->first( [ 'menu_idx', 'menu_name', 'page_component' ] );
+        $existing = Menu::where( 'menu_code', $menuData['menu_code'] )->first( [ 'menu_idx', 'menu_name', 'url_path', 'page_component', 'page_options', 'read_only' ] );
 
-        // 같은 코드가 다른 화면이면 = 업체에서 만든 메뉴와 코드가 겹침 → 이 메뉴는 만들어지지 않으므로 알린다
-        if( $existing && !empty( $menuData['page_component'] ) && $existing->page_component !== $menuData['page_component'] ) {
+        // 같은 코드가 다른 화면이면 = 업체에서 만든 메뉴와 코드가 겹침 → 이 메뉴는 만들어지지 않으므로 알린다 ( 화면이 빈 「미개발」 자리는 겹침이 아님 — 화면을 붙인다 )
+        if( $existing && !empty( $menuData['page_component'] ) && $existing->page_component !== null && $existing->page_component !== $menuData['page_component'] ) {
             $msg = "메뉴 코드 겹침 : {$menuData['menu_code']} = 이미 있는 '{$existing->menu_name}'( " . ( $existing->page_component ?? '페이지 없음' )
                  . " ) → '{$menuData['menu_name']}'( {$menuData['page_component']} ) 를 만들지 못함. 기존 메뉴의 코드를 메뉴관리에서 바꾼 뒤 다시 실행";
             Log::warning( $msg );
             $this->command?->warn( $msg );
+        }
+
+        if( $existing ) {
+            $this->syncScreen( $existing, $menuData );
         }
 
         if( !$existing ) {
