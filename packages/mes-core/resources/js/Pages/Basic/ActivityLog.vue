@@ -20,7 +20,7 @@
                     </div>
                 </div>
                 <DataGrid ref="mainGrid" :loading="loading" setting-key="main" class="flex-1" :data="rows" :columns="columns" :pagination="paging"
-                    empty-text="조건에 맞는 활동이 없습니다." @row-click="openDetail" @page="onPage" @sort="onSort" />
+                    empty-text="조건에 맞는 활동이 없습니다." active-field="activity_log_idx" :active-key="pickedIdx" @row-click="openDetail" @page="onPage" @sort="onSort" />
             </div>
 
             <!-- 상세 -->
@@ -83,15 +83,15 @@ const actionOptions = computed(() => [{ value: '', label: '활동 전체' }, ...
 const ACTION_COLOR = { DELETE: COLORS.red600, CANCEL: COLORS.amber700, LOGIN_FAIL: COLORS.red600, VIEW: COLORS.gray500, EXPORT: COLORS.gray500, LOGIN: COLORS.blue600, LOGOUT: COLORS.gray500 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const columns = [
-    { header: '일시', name: 'logged_at', width: 150, align: 'center', sortable: true },
-    { header: '사용자', name: 'user_name', width: 140, sortable: true, formatter: ({ row }) => row.user_name ? `${esc(row.user_name)} <span style="color:${COLORS.gray400}">${esc(row.user_id)}</span>` : esc(row.user_id) },
-    { header: '메뉴', name: 'menu_path', minWidth: 250, sortable: true, escapeHTML: true },
-    { header: '활동', name: 'action_name', width: 150, sortable: true, formatter: ({ row }) => `<span style="color:${ACTION_COLOR[row.action] ?? COLORS.gray800};font-weight:600">${esc(row.action_name)}</span>` },
-    { header: '대상', name: 'target', width: 170, sortable: true, escapeHTML: true },
-    { header: '결과', name: 'is_success', width: 70, align: 'center', sortable: true,
+    { header: '일시', name: 'logged_at', width: 150, align: 'center', className: 'cursor-pointer', sortable: true },
+    { header: '사용자', name: 'user_name', width: 140, className: 'cursor-pointer', sortable: true, formatter: ({ row }) => row.user_name ? `${esc(row.user_name)} <span style="color:${COLORS.gray400}">${esc(row.user_id)}</span>` : esc(row.user_id) },
+    { header: '메뉴', name: 'menu_path', minWidth: 250, className: 'cursor-pointer', sortable: true, escapeHTML: true },
+    { header: '활동', name: 'action_name', width: 150, className: 'cursor-pointer', sortable: true, formatter: ({ row }) => `<span style="color:${ACTION_COLOR[row.action] ?? COLORS.gray800};font-weight:600">${esc(row.action_name)}</span>` },
+    { header: '대상', name: 'target', width: 170, className: 'cursor-pointer', sortable: true, escapeHTML: true },
+    { header: '결과', name: 'is_success', width: 70, className: 'cursor-pointer', align: 'center', sortable: true,
       formatter: ({ value }) => value === 'Y' ? `<span style="color:${COLORS.green600}">성공</span>` : `<span style="color:${COLORS.red600};font-weight:600">실패</span>` },
-    { header: '실패 사유', name: 'message', width: 250, escapeHTML: true },
-    { header: 'IP', name: 'ip', width: 120, sortable: true },
+    { header: '실패 사유', name: 'message', width: 250, className: 'cursor-pointer', escapeHTML: true },
+    { header: 'IP', name: 'ip', width: 120, className: 'cursor-pointer', sortable: true },
 ];
 
 const rows    = ref([]);
@@ -128,8 +128,10 @@ function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage();
 
 const detail = ref(null);
 const detailLoading = ref(false);
+const pickedIdx = ref(null);   // 목록에서 고른 활동 ( 오른쪽 상세와 같은 줄 색칠 · 12-21 )
 async function openDetail(row) {
     if (!row?.activity_log_idx) return;
+    pickedIdx.value = row.activity_log_idx;
     detailLoading.value = true;
     detail.value = null;
     try {

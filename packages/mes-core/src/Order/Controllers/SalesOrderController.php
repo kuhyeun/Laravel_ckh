@@ -108,7 +108,7 @@ class SalesOrderController extends Controller {
 
     // 등록 · 수정 모달용 선택지 : 고객사( 고객사 구분 · 사용 중 ) + 품목( 제품 대분류 · 사용 중 )
     //   수정 화면의 기존 값이 목록에서 빠졌으면( 미사용으로 내림 ) 화면이 그 값만 덧붙여 보여 준다
-    public function formData(MenuPermissionService $permissions) {
+    public function formData(MenuPermissionService $permissions, \MesCore\Basic\Services\PolicyService $policy) {
         $partners = Partner::where('is_customer', 'Y')->where('is_use', 'Y')
             ->orderBy('partner_name')
             ->forPicker()->get();
@@ -119,6 +119,7 @@ class SalesOrderController extends Controller {
             'today'           => now()->toDateString(),
             'processes'       => $this->routings->processOptions(),   // 줄 공정 편집기
             'can_create_item' => $permissions->canPageForMe('Config/ItemManage', 'can_write'),
+            'default_status'  => $policy->get('order.default_status') ?? 'CONFIRMED',   // 새 수주의 처음 상태 ( 시스템 설정 > 수주 · 12-21 )
         ]);
     }
 

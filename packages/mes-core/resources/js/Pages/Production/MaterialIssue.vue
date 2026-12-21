@@ -56,6 +56,8 @@
                         :columns="columns"
                         :pagination="paging"
                         empty-text="출고할 작업지시가 없습니다."
+                        active-field="work_order_idx"
+                        :active-key="woIdx"
                         @row-click="row => select(row.work_order_idx)"
                         @page="onPage"
                         @sort="onSort"

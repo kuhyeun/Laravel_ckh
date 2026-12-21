@@ -23,7 +23,7 @@
                 </div>
                 <div class="flex-1 min-h-0 flex flex-col">
                     <DataGrid ref="mainGrid" :loading="loading" setting-key="main" class="flex-1" :data="rows" :columns="columns" :options="{}"
-                        :pagination="paging" empty-text="조건에 맞는 수주가 없습니다." @row-click="pick" @page="onPage" @sort="onSort" />
+                        :pagination="paging" empty-text="조건에 맞는 수주가 없습니다." active-field="sales_order_idx" :active-key="pickedIdx" @row-click="pick" @page="onPage" @sort="onSort" />
                 </div>
             </div>
 
@@ -186,11 +186,13 @@ const flowRows = computed(() => {
 const tab = ref('changes');
 const detail = ref(null);
 const detailLoading = ref(false);
+const pickedIdx = ref(null);   // 목록에서 고른 수주 ( 오른쪽 상세와 같은 줄 색칠 · 12-21 )
 const ACTION_BADGE  = { CREATE: 'bg-blue-50 text-blue-700', UPDATE: 'bg-amber-50 text-amber-800', DATES: 'bg-amber-50 text-amber-800', STATUS: 'bg-violet-50 text-violet-700', CANCEL: 'bg-red-50 text-red-600', DELETE: 'bg-red-50 text-red-600' };
 const ACTION_BORDER = { CANCEL: 'border-red-200', DELETE: 'border-red-200' };
 const KIND_COLOR    = { order: '#2563eb', change: '#d97706', wo: '#7c3aed', run: '#0891b2', stock: '#059669', ship: '#64748b', shipped: '#16a34a', invoice: '#4f46e5', cancel: '#dc2626' };
 async function pick(row) {
     if (!row?.sales_order_idx) return;
+    pickedIdx.value = row.sales_order_idx;
     detailLoading.value = true;
     try {
         const { data } = await window.axios.get(route('order.history.detail', row.sales_order_idx));

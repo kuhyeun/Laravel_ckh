@@ -160,6 +160,7 @@ function resolveField(item) {
 const GROUP_TITLES = {
     Common:     '공통',
     feature:    '기능 스위치',
+    order:      '수주',
     stock:      '재고 · 수불',
     plan:       '부족 계산',
     bom:        'BOM',

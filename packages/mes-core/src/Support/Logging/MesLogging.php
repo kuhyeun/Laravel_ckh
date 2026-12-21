@@ -14,7 +14,7 @@ use Monolog\Logger;
  * MES 로그 ( 날짜별 폴더 — storage/logs/{YYYY-MM-DD}/ ) — config/mes.php 'log'
  *   sql.log   : 쿼리( 값을 채운 SQL · 걸린 시간 · 단계 mes.log.sql — off / write / all · 느린 쿼리는 SLOW ) + 실패한 쿼리( SQL · 오류 ) — mes_sql
  *   error.log : 모든 오류( 예외 · 스택 · 쿼리 오류 포함 · Log::error 이상 )                    — mes_error ( 기본 stack 에 늘 붙인다 )
- *   app.log   : 그 밖의 일반 로그 ( LOG_STACK=mes_app 로 쓸 때 — laravel.log 대신 )            — mes_app
+ *   app.log   : 그 밖의 일반 로그 ( LOG_STACK=mes_app 로 쓸 때 — laravel.log 대신 · 경고까지만 — 오류는 error.log 에만 · 12-21 ) — mes_app
  *   줄마다 요청 정보( 요청 번호 rid · 사용자 · 메서드 · 주소 · IP )를 붙인다 — 요청 번호는 응답 머리 X-Request-Id · 화면 오류 알림의 「오류 번호」( 12-03 )
  */
 class MesLogging {
@@ -37,6 +37,8 @@ class MesLogging {
                 // sql.log 는 단계( mes.log.sql )로 거른다 — LOG_LEVEL 을 높여도 빠지지 않게 debug 고정 ( 12-03 )
                 'level'  => $ch === 'mes_sql' ? 'debug' : ($level === 'debug' ? config('logging.channels.single.level', 'debug') : $level),   // LOG_LEVEL — 설정 캐시 뒤 env() 는 비므로 config 로 ( 12-07 )
                 'tap'    => $tap,
+                // app.log 는 경고까지만 — 오류는 error.log 에만 남겨 두 파일에 같은 내용이 겹치지 않게 ( 12-21 )
+                'max_level' => $ch === 'mes_app' ? 'warning' : null,
             ]]);
         }
         // 모든 오류는 error.log 에도 — 기본 stack 에 늘 붙인다 ( 업체 설정과 상관없이 )

@@ -21,7 +21,7 @@
             </div>
             <div class="flex-1 min-h-0 flex flex-col">
                 <DataGrid ref="mainGrid" :loading="loading" setting-key="main" class="flex-1" :data="rows" :columns="columns" :pagination="paging"
-                    empty-text="실적을 넣을 작업지시가 없습니다." active-field="work_order_idx" :active-key="activeWo"
+                    empty-text="실적을 넣을 작업지시가 없습니다."
                     @row-click="row => openWo(row)" @page="onPage" @sort="onSort" />
             </div>
         </div>
@@ -94,7 +94,6 @@ const rows    = ref([]);
 const loading = ref(false);
 const paging  = reactive({ page: 1, perPage: 50, total: 0 });
 const sort    = reactive({ key: '', dir: '' });
-const activeWo = ref(null);
 const { showFlash } = useToast();
 
 async function load() {
@@ -128,7 +127,6 @@ function onSort({ key, dir }) { sort.key = key; sort.dir = dir; loadFirstPage();
 const modalStore = useModalStore();
 const ctx = ref(null);   // 선택지 ( formData — 한 번 )
 async function openWo(row, focus = {}) {
-    activeWo.value = row.work_order_idx;
     modalStore.open(OpResultWoModal, {
         modalTitle: row.wo_no ? `공정 실적 [ ${row.wo_no} · ${row.item_label} ]` : '공정 실적',   // ?wo= 로 들어오면 번호를 아직 모른다
         woIdx: row.work_order_idx, ctx: ctx.value ?? {}, canWrite: canWrite.value, canDelete: canDelete.value,

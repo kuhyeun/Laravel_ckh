@@ -76,6 +76,14 @@ return [
                                'remark' => '켜면 수주관리에 현물수정관리 메뉴가 보입니다 — 품목을 현물품( 품번-RP )으로 입고하고 현물수정 수주 · 작업지시로 다시 생산합니다' ],
     ],
 
+    // ---- B-0. 수주 ( 12-21 ) ----
+    'order' => [
+        // 새 수주 등록 창의 처음 상태 — 미확정은 확정으로 바꿔야 작업지시 · 수주별 생산 현황 · 지난 납기 경고 ( SalesOrderForm · formData )
+        'default_status' => [ 'name' => '수주 기본 상태', 'value' => 'CONFIRMED', 'category' => 'RULE', 'type' => 'ENUM',
+                              'options' => [ 'CONFIRMED' => '확정', 'DRAFT' => '미확정' ],
+                              'remark' => '수주를 새로 등록할 때 처음 골라져 있는 상태입니다. 미확정 수주는 확정으로 바꿔야 작업지시를 만들 수 있고 수주별 생산 현황에 나옵니다' ],
+    ],
+
     // ---- B-1. 재고 · 수불 ----
     'stock' => [
         'allow_negative'     => [ 'name' => '음수 재고 허용', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL', 'visible' => true ],

@@ -542,6 +542,7 @@ onMounted(async () => {
             fillForm(show.data.order);
         } else {
             form.order_date = today.value;
+            if (EDITABLE_STATUSES.includes(fd.data.default_status)) form.status = fd.data.default_status;   // 시스템 설정 > 수주 기본 상태 ( 12-21 )
             form.lines.push(blankLine());
         }
     } catch (e) {

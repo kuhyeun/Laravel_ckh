@@ -2,7 +2,8 @@
      - 검사대기 줄 취소 : 그냥 취소 ( 재고에 없음 ) / 입고완료 줄 취소 : 역분개 + 발주 입고 수량 되돌림
        그 LOT 가 이미 출고 · 이동됐으면 서버가 막는다 ( 하나라도 막히면 전부 되돌림 )
      - LOT 번호는 취소해도 남는다 ( 번호 재사용 없음 )
-     - 선택 줄 [라벨 발행] : 자재식별표 ( 바코드 = LOT 번호 · feature.barcode · 발행 권한 )
+     - [라벨 발행] : 체크 없이 이 입고의 LOT 품목( 취소 제외 )을 모두 라벨 발행 창으로 — 거기서 고르고 장수를 넣는다 ( 12-21 · 체크를 두 번 하던 것 )
+       자재식별표 ( 바코드 = LOT 번호 · feature.barcode · 발행 권한 ) · 여기 체크는 품목 취소에만
      - 줄 취소 → 그 LOT 의 라벨도 폐기( 사유 '입고 취소' ) — 폐기한 장수를 알리고 붙어 있는 라벨을 떼게 한다
      - 입고일시 [수정] ( 11-25 ) : 그 자리에서 일시만 고친다 ( InlineDateEdit ) — 이 입고가 만든 LOT 의 입고일( 선입선출 기준 )도 같이. 취소된 입고는 못 고침 -->
 <template>
@@ -44,7 +45,7 @@
                         <col class="w-20">
                         <col class="w-20">
                         <!-- <col class="w-20"> -->
-                        <col class="w-16">
+                        <col class="w-20">
                         <col class="w-20">
                     </colgroup>
                     <thead class="bg-gray-50 text-gray-500">
@@ -115,8 +116,8 @@
                 <BaseButton v-if="canWrite && rc" size="sm" variant="danger" :disabled="!checked.length || saving" @click="cancelChecked">
                     선택 품목 취소{{ checked.length ? ` ( ${checked.length} )` : '' }}
                 </BaseButton>
-                <BaseButton v-if="label.can_lot && rc" size="sm" variant="secondary" :disabled="!checkedLots.length" @click="openLabel">
-                    라벨 발행{{ checkedLots.length ? ` ( ${checkedLots.length} )` : '' }}
+                <BaseButton v-if="label.can_lot && rc" size="sm" variant="secondary" :disabled="!labelLots.length" @click="openLabel">
+                    라벨 발행
                 </BaseButton>
             </template>
             <BaseButton size="sm" variant="secondary" @click="$emit('close')">닫기</BaseButton>
@@ -154,15 +155,15 @@ toastErrors(errorMsg);   // 오류 문구는 Toast ( 12-11 )
 const rc       = ref(null);
 const checked  = ref([]);
 const label    = useLabelAccess();
-const canCheck = computed(() => props.canWrite || label.can_lot);   // 줄 선택 = 취소 · 라벨 발행
-// 라벨 발행할 줄 = 고른 줄 중 LOT 가 있는 것 ( 수량 = 입고 수량 )
+const canCheck = computed(() => props.canWrite);   // 줄 선택 = 품목 취소 ( 라벨 발행은 체크 없이 · 12-21 )
 // 발주번호 ( 머리 ) — 줄들의 발주 · 하나도 없으면 직접 입고
 const poNos = computed(() => [...new Set((rc.value?._children ?? []).map(l => l.order_no).filter(Boolean))].join(' · ') || '( 직접 )');
 // 검사 칸 — 무검사 / 검사 대기 / 검사 완료 ( 취소 줄은 - )
 const inspText  = (l) => l.insp_mode === 'NONE' ? '무검사' : l.line_status === 'CANCELED' ? '-' : l.line_status === 'WAIT' ? '검사 대기' : '검사 완료';
 const inspClass = (l) => l.insp_mode === 'NONE' || l.line_status === 'CANCELED' ? 'text-gray-400' : l.line_status === 'WAIT' ? 'text-amber-600 font-semibold' : 'text-green-700';
-const checkedLots = computed(() => (rc.value?._children ?? [])
-    .filter(l => checked.value.includes(l.stock_txn_line_idx) && l.lot_idx)
+// 라벨 발행할 줄 = 이 입고의 LOT 가 있는 줄 전부 ( 취소 제외 · 수량 = 입고 수량 ) — 고르기 · 장수는 라벨 발행 창에서
+const labelLots = computed(() => (rc.value?._children ?? [])
+    .filter(l => l.line_status !== 'CANCELED' && l.lot_idx)
     .map(l => ({ id: l.lot_idx, qty: Number(l.qty) })));
 
 
@@ -195,7 +196,7 @@ function openInspection(l) {
 function openLabel() {
     modalStore.open(
         LabelIssueForm,
-        { target: 'LOT', items: checkedLots.value, modalTitle: `라벨 발행 [ ${rc.value.txn_no} ]` },
+        { target: 'LOT', items: labelLots.value, modalTitle: `라벨 발행 [ ${rc.value.txn_no} ]` },
         { size: 'xl', closeOnClickOutside: false }
     );
 }

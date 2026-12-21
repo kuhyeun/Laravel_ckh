@@ -222,11 +222,11 @@
                     </BaseButton>
                 </div>
                 <div v-show="historyOpen" class="overflow-auto">
-                    <table class="line-table-cols w-full min-w-[1120px] table-fixed text-xs">
+                    <table class="line-table-cols w-full table-fixed text-xs">
                         <colgroup>
                             <col class="w-8"><col class="w-40">
-                            <col><col class="w-24"><col class="w-32"><col class="w-40"><col class="w-24">
-                            <col class="w-24"><col class="w-28"><col class="w-24">
+                            <col class="w-60"><col class="w-24"><col class="w-32"><col class="w-40"><col class="w-24">
+                            <col class="w-20"><col class="w-20"><col class="w-24">
                         </colgroup>
                         <thead class="bg-gray-50 text-gray-500 sticky top-0">
                             <tr>

@@ -24,7 +24,7 @@ class MenuController extends Controller {
             ->orderBy( 'menu_code' )
             ->get();
 
-        // sync : 개발 PC 면 [menus.php 반영] 버튼을 보인다 ( 12-18 )
+        // sync : 개발 PC · 시스템 계정이면 [menus.php 반영] 버튼을 보인다 ( 12-18 · 계정 조건 12-21 )
         return response()->json( [ 'menus' => $menus, 'sync' => MenuDefinitionSync::enabled() ] );
     }
 

@@ -14,6 +14,7 @@ return [
         'menu_icon' => 'Cog6ToothIcon',
         'module_code' => 'Basic',
         'menu_level' => 1,
+        'level_perms' => [ 1 => [ 'can_read' => 'N' ] ],
         'children' => [
             [
                 'menu_code' => '0001',
@@ -24,7 +25,7 @@ return [
                 'page_component' => 'Basic/SystemConfig',
                 'menu_level' => 1,
                 // 관리자는 관리자 설정 부분만 보고 수정 ( 시스템 설정 부분은 서버가 내려 주지 않음 )
-                'level_perms' => [ 1 => [ 'can_write' => 'Y' ] ],
+                'level_perms' => [ 1 => [ 'can_read' => 'N' ] ],
             ],
             [
                 'menu_code' => '0002',
@@ -45,6 +46,7 @@ return [
                 'page_component' => 'Basic/ActivityLog',
                 'menu_level' => 1,
                 'read_only' => 'Y',
+                'level_perms' => [ 1 => [ 'can_read' => 'N' ] ],
             ],
         ],
     ],

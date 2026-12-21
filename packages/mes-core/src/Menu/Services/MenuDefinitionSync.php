@@ -2,6 +2,7 @@
 
 namespace MesCore\Menu\Services;
 
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -14,7 +15,7 @@ use RuntimeException;
  *     주석은 메뉴 코드별로 기억했다 다시 붙인다 ( 항목 앞 · 칸 앞 · 칸 뒤 · 목록 끝 ) · 칸 순서도 파일 그대로
  *     쓰기 전에 새 파일을 읽어 보고 DB 와 같은지 확인한다 ( 틀리면 쓰지 않음 )
  *   제외 : 업체 메뉴( src/config/menus.php 의 코드 ) · 지운 메뉴 목록에 있고 미사용인 메뉴 ( 예 5006 · 5007 )
- *   켜짐 : APP_ENV=local 이고 menus.php 를 쓸 수 있을 때만 ( 업체 서버 = 운영 이미지 → 꺼짐 )
+ *   켜짐 : APP_ENV=local 이고 menus.php 를 쓸 수 있고 시스템 계정( 레벨 0 )일 때만 ( 업체 서버 = 운영 이미지 → 꺼짐 )
  */
 class MenuDefinitionSync {
 
@@ -43,7 +44,8 @@ class MenuDefinitionSync {
 
     public static function enabled(): bool {
         $f = dirname(__DIR__, 3) . '/config/menus.php';
-        return app()->environment('local') && is_file($f) && is_writable($f);
+        return app()->environment('local') && is_file($f) && is_writable($f)
+            && (int) (Auth::user()?->user_level ?? 99) === 0;   // 시스템 계정만 ( 12-21 )
     }
 
     // ---------- 비교 ----------
