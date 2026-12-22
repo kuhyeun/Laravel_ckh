@@ -44,17 +44,24 @@ class BomController extends Controller {
     // 품목 목록 ( 좌측 ) : 검색어 + BOM 보유 여부
     public function items(Request $request) {
         $validated = $request->validate([
-            'keyword' => 'nullable|string|max:100',
+            'keyword'       => 'nullable|string|max:100',
+            'contains_item' => 'nullable|integer',   // 「이 자재만」 ( 12-22 · 자재의 [BOM관리 열기] ) — 있으면 검색어 대신 이 품목이 들어가는 제품
         ]);
+        $only = !empty($validated['contains_item']) ? Item::find($validated['contains_item']) : null;
 
         $items = Item::query()
             ->forPicker(['routing_idx'])
             ->where('is_use', 'Y')
             ->where('item_type', 'PRODUCT')
-            ->tap(fn ($q) => $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
+            ->where(fn ($q) => $q->whereNull('item_kind')->orWhere('item_kind', '!=', Item::KIND_REPAIR))   // 현물품은 BOM관리에 안 보인다 ( 12-22 )
+            ->when($only, fn ($q) => $q->whereIn('item_idx', $this->boms->itemsContainingItem((int) $only->item_idx) ?: [0]))
+            ->tap(fn ($q) => $only ? null : $this->applyKeyword($q, $validated['keyword'] ?? null, [   // 검색 조건 ( 11-30 · 통합검색 = 전부 )
                 'item_code' => fn ($q, $kw) => $q->where('item_code', 'like', $kw),
                 'item_name' => fn ($q, $kw) => $q->where('item_name', 'like', $kw),
-            ]))
+            ] + ($request->input('search_field') === 'contains' ? [
+                // 포함 자재 ( 12-22 ) : 이 품번 · 품명 · 규격 · 재질의 자재가 들어가는 제품 ( 반제품을 거친 완제품까지 ) — 골랐을 때만 ( 통합검색에는 넣지 않는다 )
+                'contains'  => fn ($q, $kw) => $q->whereIn('item_idx', $this->boms->itemsContaining($kw) ?: [0]),
+            ] : [])))
             ->orderBy('item_code')
             ->limit(300)
             ->get();
@@ -71,6 +78,8 @@ class BomController extends Controller {
 
         return response()->json([
             'items'           => $items,
+            // 「이 자재만」 띠 ( 품번 · 품명 · 규격 — 어느 자재로 찾았는지 ) · 없는 번호면 null
+            'contains_item'   => $only ? ['item_idx' => (int) $only->item_idx, 'item_code' => $only->item_code, 'item_name' => $only->item_name, 'spec' => $only->spec] : null,
             // 자재 고르기의 [새 자재 등록] ( 품목관리 쓰기 권한 )
             'can_create_item' => app(\MesCore\Menu\Services\MenuPermissionService::class)->canPageForMe('Config/ItemManage', 'can_write'),
         ]);

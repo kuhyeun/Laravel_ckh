@@ -40,6 +40,7 @@ class PurchaseOrderSheetService {
                     'item_code'  => $l->item?->item_code,
                     'item_name'  => $l->item?->item_name,
                     'item_spec'  => $l->item?->spec,
+                    'item_material' => $l->item?->material,   // 재질 ( 12-22 )
                     'unit'       => $l->item?->spec_unit,
                     'qty'        => round((float) $g->sum(fn ($x) => (float) $x->qty), 6),
                     'unit_price' => (float) ($l->unit_price ?? 0),

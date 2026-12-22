@@ -312,6 +312,76 @@ class BomService {
     }
 
     /**
+     * 사용처 ( 12-22 · 품목 상세 [BOM] · [사용처] 탭 ) — 이 품목이 들어가는 위 품목을 맨 위까지
+     *   활성 품목 BOM 의 줄( 주 자재 )과 대체 자재를 거꾸로 따라 올라간다 · 같은 품목은 한 번만( 순환이 있어도 끝난다 ) · 품목 상한 500
+     *   items : [ item_idx => 품목 ] / edges : [ { parent_idx, child_idx, bom_idx, version, qty, yield_qty, substitute } ] — 화면이 위로 펼친다
+     */
+    public function whereUsed(int $itemIdx): array {
+        [$edges, $seen] = $this->upEdges([$itemIdx]);
+        $items = [];
+        foreach (DB::table('item')->whereIn('item_idx', array_keys($seen))
+            ->get(['item_idx', 'item_code', 'item_name', 'spec', 'material', 'spec_unit', 'item_type', 'item_kind', 'is_use']) as $it) {
+            $items[(int) $it->item_idx] = (array) $it;
+        }
+        return ['items' => $items, 'edges' => $edges];
+    }
+
+    /**
+     * BOM관리 「포함 자재」 검색 ( 12-22 ) — 품번 · 품명 · 규격 · 재질이 $like 인 품목이 들어가는 품목을 맨 위까지 ( 반제품을 거친 완제품 포함 · 대체 자재 포함 · 활성 BOM )
+     *   맞는 품목은 500개까지 · 그 품목 자신은 빼고 위 품목만
+     * @return int[] item_idx
+     */
+    public function itemsContaining(string $like): array {
+        $hits = DB::table('item')->where('item_type', '!=', 'TOOL')
+            ->where(fn ($q) => $q->where('item_code', 'like', $like)->orWhere('item_name', 'like', $like)
+                ->orWhere('spec', 'like', $like)->orWhere('material', 'like', $like))
+            ->limit(500)->pluck('item_idx')->map(fn ($x) => (int) $x)->all();
+        if (!$hits) return [];
+        [$edges] = $this->upEdges($hits);
+        return array_values(array_unique(array_column($edges, 'parent_idx')));
+    }
+
+    /** 「이 자재만」 ( 12-22 · 자재의 [BOM관리 열기] ) — 이 품목 하나가 들어가는 품목을 맨 위까지 ( 품번이 겹치는 다른 자재는 섞지 않는다 ) */
+    public function itemsContainingItem(int $itemIdx): array {
+        [$edges] = $this->upEdges([$itemIdx]);
+        return array_values(array_unique(array_column($edges, 'parent_idx')));
+    }
+
+    /**
+     * 위로 따라 올라가는 선 ( whereUsed · itemsContaining · itemsContainingItem ) — 활성 품목 BOM 의 주 자재 · 대체 자재 줄을 거꾸로 · 같은 품목은 한 번만 · 품목 상한 500
+     * @param int[] $start
+     * @return array{0: array, 1: array<int, true>} [ 선, 닿은 품목( 시작 포함 ) ]
+     */
+    private function upEdges(array $start): array {
+        $edges = [];
+        $seen  = array_fill_keys($start, true);
+        $queue = $start;
+        while ($queue && count($seen) <= 500 + count($start)) {
+            $batch = $queue;
+            $queue = [];
+            $main = DB::table('bom_line as l')->join('bom as b', 'b.bom_idx', '=', 'l.bom_idx')
+                ->where('b.owner_type', Bom::OWNER_ITEM)->where('b.is_active', 'Y')->whereIn('l.child_item_idx', $batch)
+                ->get(['b.item_idx as parent_idx', 'l.child_item_idx as child_idx', 'b.bom_idx', 'b.version', 'l.qty', 'l.yield_qty'])
+                ->map(fn ($r) => (array) $r + ['substitute' => false]);
+            $subs = DB::table('bom_line_substitute as s')->join('bom_line as l', 'l.bom_line_idx', '=', 's.bom_line_idx')->join('bom as b', 'b.bom_idx', '=', 'l.bom_idx')
+                ->where('b.owner_type', Bom::OWNER_ITEM)->where('b.is_active', 'Y')->whereIn('s.child_item_idx', $batch)
+                ->get(['b.item_idx as parent_idx', 's.child_item_idx as child_idx', 'b.bom_idx', 'b.version', 's.qty', 's.yield_qty'])
+                ->map(fn ($r) => (array) $r + ['substitute' => true]);
+            foreach ($main->concat($subs) as $e) {
+                $edges[] = [
+                    'parent_idx' => (int) $e['parent_idx'], 'child_idx' => (int) $e['child_idx'], 'bom_idx' => (int) $e['bom_idx'], 'version' => $e['version'],
+                    'qty' => (float) $e['qty'], 'yield_qty' => $e['yield_qty'] !== null ? (float) $e['yield_qty'] : null, 'substitute' => $e['substitute'],
+                ];
+                if (!isset($seen[$e['parent_idx']])) {
+                    $seen[$e['parent_idx']] = true;
+                    $queue[] = (int) $e['parent_idx'];
+                }
+            }
+        }
+        return [$edges, $seen];
+    }
+
+    /**
      * BOM 트리에서 저장 ( 11-12 ) — 고친 품목들의 활성 BOM 을 한 번에 ( 부르는 쪽이 트랜잭션 )
      *   $boms : [ { item_idx, lines[ { bom_line_idx?, child_item_idx, qty, substitutes[ { child_item_idx, qty } ] } ] } ]
      *   트리는 자재 · 소요 · 대체 자재만 다룬다 → 기존 줄의 투입 지점 · 계산식 · 비고는 그대로 둔다 ( bom_line_idx 로 잇는다 )

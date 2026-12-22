@@ -6,7 +6,8 @@
      - 하위가 있는 노드는 [▾ 하위 접기] / [▸ 하위 펼치기] ( 처음엔 모두 펼침 · 접어도 확대 · 위치 그대로 )
      - [편집] ( 11-12 — 제품 · 반제품 · 자재를 한 화면에서 ) : 노드의 [+ 자재] · [+ 대체] · 개당 칸 · ✕ → [저장] 한 번에 고친 품목 모두 ( config.bom.saveTree )
        · 각 품목의 활성 버전을 직접 고친다 ( 없으면 버전 1 을 만들어 활성 ) · 승인된 BOM 은 승인이 풀린다 ( 저장 전 알림 )
-       · 같은 품목은 BOM 이 하나 → 트리 여러 곳에 있으면 같이 바뀐다 · 버전 추가 · 승인 · 계산식은 BOM관리 ( 노드의 [BOM 편집 ›] ) -->
+       · 같은 품목은 BOM 이 하나 → 트리 여러 곳에 있으면 같이 바뀐다 · 버전 추가 · 승인 · 계산식은 BOM관리 ( 노드의 [BOM 편집 ›] )
+     - 품목 상세 [BOM] 탭 ( 12-22 ) : readonly = 편집 · 닫기 단추 없음 · tree-route = config.item.bomTree ( 품목관리 읽기 권한 ) · [BOM 편집 ›] 은 onEdit 이 새 탭으로 -->
 <template>
     <div class="mt-2 flex flex-col flex-1 min-h-0 h-full text-sm">
         <!-- 머리 -->
@@ -20,14 +21,14 @@
             <span class="text-xs text-gray-500">{{ item?.spec_unit }}</span>
             <BaseButton size="sm" variant="secondary" :disabled="!allParents.length" @click="setAll(true)">모두 펼치기</BaseButton>
             <BaseButton size="sm" variant="secondary" :disabled="!allParents.length" @click="setAll(false)">모두 접기</BaseButton>
-            <template v-if="canWrite && item">
+            <template v-if="canWrite && item && !readonly">
                 <BaseButton v-if="!editing" size="sm" variant="primary" :disabled="loading" @click="editing = true; layout()">편집</BaseButton>
                 <template v-else>
                     <BaseButton size="sm" variant="secondary" :disabled="saving" @click="cancelEdit">편집 취소</BaseButton>
                     <BaseButton size="sm" variant="primary" :disabled="saving || !dirtyItems.length" @click="save">{{ saving ? '저장 중…' : '저장' }}</BaseButton>
                 </template>
             </template>
-            <BaseButton size="sm" variant="secondary" @click="close">닫기</BaseButton>
+            <BaseButton v-if="!readonly" size="sm" variant="secondary" @click="close">닫기</BaseButton>
         </div>
 
         <!-- 흐름도 ( elements-selectable 는 켜 둔다 — 끄면 Vue Flow 가 노드의 마우스를 막아 버튼 · 입력 칸이 안 눌림 ) -->
@@ -91,7 +92,7 @@
                 <Controls :show-interactive="false" position="top-right" />
                 <MiniMap pannable zoomable :node-color="n => typeOf(n.data).mini" position="bottom-right" />
             </VueFlow>
-            <p v-else-if="!loading" class="absolute inset-0 flex items-center justify-center text-xs" :class="loadError ? 'text-red-500' : 'text-gray-400'">{{ loadError || '활성 BOM 이 없습니다. [편집] 으로 자재를 넣을 수 있습니다.' }}</p>
+            <p v-else-if="!loading" class="absolute inset-0 flex items-center justify-center text-xs" :class="loadError ? 'text-red-500' : 'text-gray-400'">{{ loadError || (readonly ? '활성 BOM 이 없습니다. BOM관리에서 등록합니다.' : '활성 BOM 이 없습니다. [편집] 으로 자재를 넣을 수 있습니다.') }}</p>
             <div v-if="loading" class="absolute inset-0 flex items-center justify-center bg-white/60 text-xs text-gray-500">불러오는 중…</div>
         </div>
 
@@ -134,6 +135,8 @@ const props = defineProps({
     itemIdx: { type: Number, required: true },
     onEdit:  { type: Function, default: null },   // ( 품목 ) → BOM관리가 그 품목을 연다 — 없으면 [BOM 편집 ›] 을 숨김
     onSaved: { type: Function, default: null },   // 트리에서 저장한 뒤 ( BOM관리 새로고침 )
+    readonly:  { type: Boolean, default: false },              // 조회만 ( 품목 상세 [BOM] 탭 · 12-22 ) — 편집 · 닫기 단추를 숨긴다
+    treeRoute: { type: String,  default: 'config.bom.tree' },  // 트리를 불러올 주소 이름 ( 품목 상세는 config.item.bomTree — 품목관리 읽기 권한 )
 });
 const emit = defineEmits(['close']);
 const modalStore = useModalStore();
@@ -286,7 +289,7 @@ function setAll(open) {
 const canOpen = (n) => !!props.onEdit && !n.isRoot && !n.loop && n.item_type === 'PRODUCT';
 function openInManage(n) {
     props.onEdit({ item_idx: refs[n.key].itemIdx, item_code: n.item_code, item_name: n.item_name, spec: n.spec });
-    emit('close');
+    if (!props.readonly) emit('close');   // 품목 상세 탭 안에서는 창을 닫지 않는다 ( 새 탭으로 연다 )
 }
 
 // ---- 편집 ----
@@ -443,7 +446,7 @@ async function load(refit = true) {
     loading.value = true;
     loadError.value = '';
     try {
-        const { data } = await window.axios.get(route('config.bom.tree', props.itemIdx));
+        const { data } = await window.axios.get(route(props.treeRoute, props.itemIdx));
         Object.keys(items).forEach(k => delete items[k]);
         Object.keys(boms).forEach(k => delete boms[k]);
         Object.keys(orig).forEach(k => delete orig[k]);

@@ -383,6 +383,11 @@
             </section>
         </div>
 
+        <!-- BOM · 사용처 ( 12-22 · 조회만 — ItemBomPanel ) : 제품 = 하위 구성 + 위 품목 · 자재 = 사용처 · 처음 열 때 불러온다 -->
+        <div v-if="bomOpened && isEdit" v-show="tab === 'bom'" class="pt-4">
+            <ItemBomPanel :item-idx="form.item_idx" :item-code="form.item_code" :item-type="props.item?.item_type ?? form.item_type" />
+        </div>
+
         <!-- 탭 5 · 첨부 ( 도면 등 — 수정 : 올리기 · 삭제는 바로 저장 / 신규 : 골라 두면 저장할 때 올린다 ) -->
         <div v-show="tab === 'files'" class="pt-4">
             <AttachFiles ref="attachRef" deferred ref-type="item" :ref-id="form.item_idx" category="DRAWING" :readonly="!canWrite" @change="n => fileCount = n" />
@@ -400,7 +405,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { route } from 'ziggy-js';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -428,6 +433,7 @@ import ItemSearchModal from '@core/Components/Common/ItemSearchModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import ItemBomPanel from '@core/Components/Config/ItemBomPanel.vue';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -698,9 +704,17 @@ const defaultLeadText = computed(() => {
 // 대분류 변경 → 소분류가 맞지 않으면 첫 항목으로
 const isProduct = computed(() => form.item_type === 'PRODUCT');
 const isSet     = computed(() => form.item_type === 'SET');   // 세트 ( 11-27 ) : 기본 · 세트 구성 탭만
-const visibleTabs = computed(() => isSet.value
-    ? [TABS[0], { key: 'set', label: '세트 구성' }]
-    : TABS.filter(t => t.key !== 'routing' || isProduct.value));
+// BOM · 사용처 탭 ( 12-22 ) : 저장된 품목만 ( 등록 중에는 BOM 이 없다 ) · 라벨은 저장된 대분류로 — 첨부 앞
+const bomTab = computed(() => isEdit.value && ['PRODUCT', 'MATERIAL'].includes(props.item?.item_type)
+    ? { key: 'bom', label: props.item.item_type === 'PRODUCT' ? 'BOM' : '사용처' } : null);
+const visibleTabs = computed(() => {
+    if (isSet.value) return [TABS[0], { key: 'set', label: '세트 구성' }];
+    const tabs = TABS.filter(t => t.key !== 'routing' || isProduct.value);
+    if (bomTab.value) tabs.splice(tabs.findIndex(t => t.key === 'files'), 0, bomTab.value);
+    return tabs;
+});
+const bomOpened = ref(false);   // 처음 [BOM] 탭을 열 때 불러온다
+watch(tab, (t) => { if (t === 'bom') bomOpened.value = true; });
 
 // ---- 세트 구성 ( 11-27 ) ----
 const setLines     = reactive([]);   // [{ item_idx, item_code, item_name, spec, spec_unit, item_type, is_use }] 순서대로

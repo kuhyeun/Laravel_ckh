@@ -35,6 +35,7 @@ class ShipmentOrderSheetService {
                 'item_code'      => $l->item?->item_code,
                 'item_name'      => $l->item?->item_name,
                 'item_spec'      => $l->item?->spec,
+                'item_material'  => $l->item?->material,   // 재질 ( 12-22 )
                 'unit'           => $l->item?->spec_unit,
                 'qty'            => (float) $l->qty,
                 'lot_nos'        => $l->picks->map(fn ($p) => $p->lot?->lot_no)->filter()->unique()->implode(', '),

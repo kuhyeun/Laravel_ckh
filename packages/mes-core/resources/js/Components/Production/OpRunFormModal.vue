@@ -294,7 +294,7 @@ async function save() {
             defects: form.defects,
         });
         if (props.op.receives_on_run) { try { localStorage.setItem(WH_KEY, String(form.warehouse_idx)); } catch (x) { /* 무시 */ } }
-        props.onDone?.(`${props.op.name} 실적 ${fmtNum(form.qty)} 을 넣었습니다.${defectTotal.value > 0 ? ` ( 불량 ${fmtNum(defectTotal.value)} )` : ''}${props.op.receives_on_run ? ' ( 제품 입고 )' : ''}`, data.warnings ?? []);
+        props.onDone?.(`${props.op.name} 실적 ${fmtNum(form.qty)} 을 넣었습니다.${defectTotal.value > 0 ? ` ( 불량 ${fmtNum(defectTotal.value)} )` : ''}${props.op.receives_on_run ? ' ( 제품 입고 )' : ''}${data.auto_done ? ` ${data.auto_done}` : ''}`, data.warnings ?? []);   // auto_done : 작업지시 자동 완료 ( 12-22 )
         emit('close');
     } catch (x) {
         const s = x.response?.status;

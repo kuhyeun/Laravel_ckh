@@ -165,7 +165,8 @@ class SubconOrderController extends Controller {
                 'receiver' => ['name' => $p?->partner_name, 'biz_no' => $p?->biz_no, 'ceo_name' => $p?->ceo_name, 'address' => $p?->address, 'tel' => $p?->tel ?: $contact?->phone, 'contact' => $contact?->contact_name,
                     'fax' => $p?->fax, 'email' => $p?->email ?: $contact?->email],   // fax · email : 11-25 ( 이메일은 거래처 → 담당자 )
                 'lines' => collect($o['lines'])->values()->map(fn ($l, $k) => [
-                    'no' => $k + 1, 'wo_no' => $l['wo_no'] ?? '품목 외주',   // 품목 외주 줄 ( 11-26 ) — 공정 칸 = 작업 내용 'item_code' => $l['item_code'], 'item_name' => $l['item_name'], 'item_spec' => $l['item_spec'],
+                    'no' => $k + 1, 'wo_no' => $l['wo_no'] ?? '품목 외주',   // 품목 외주 줄 ( 11-26 ) — 공정 칸 = 작업 내용
+                    'item_code' => $l['item_code'], 'item_name' => $l['item_name'], 'item_spec' => $l['item_spec'], 'item_material' => $l['item_material'] ?? null,   // 12-22 : 품번 · 품명 · 규격이 주석 안에 들어가 빠져 있던 것 꺼냄 + 재질
                     'process_name' => $l['process_name'], 'unit' => $l['spec_unit'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'], 'amount' => $l['amount'],
                     'due_date' => $l['due_date'], 'remark' => $l['remark'],
                 ])->all(),

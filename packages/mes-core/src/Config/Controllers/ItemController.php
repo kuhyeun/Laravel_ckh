@@ -85,10 +85,27 @@ class ItemController extends Controller {
             ->orderBy('item_code')
             ->orderBy('item_idx');
 
+        // BOM · 사용처 유무 ( 12-22 ) — 이 페이지 품목만 한 번에 · 활성 품목 BOM 기준
+        //   has_bom : 제품의 활성 BOM 이 있는가 / used_in : 이 품목을 쓰는 활성 BOM 이 있는가( 주 자재 · 대체 자재 )
+        $prepare = function ($rows) {
+            $ids = $rows->pluck('item_idx')->all();
+            if (!$ids) return;
+            $hasBom = Bom::itemBoms()->where('is_active', 'Y')->whereIn('item_idx', $ids)->pluck('item_idx')->flip();
+            $active = DB::table('bom')->where('owner_type', Bom::OWNER_ITEM)->where('is_active', 'Y')->select('bom_idx');
+            $usedIn = DB::table('bom_line')->whereIn('bom_idx', $active)->whereIn('child_item_idx', $ids)->distinct()->pluck('child_item_idx')
+                ->merge(DB::table('bom_line_substitute as s')->join('bom_line as l', 'l.bom_line_idx', '=', 's.bom_line_idx')
+                    ->whereIn('l.bom_idx', $active)->whereIn('s.child_item_idx', $ids)->distinct()->pluck('s.child_item_idx'))
+                ->flip();
+            $rows->each(function ($r) use ($hasBom, $usedIn) {
+                $r->setAttribute('has_bom', $r->item_type === 'PRODUCT' ? ($hasBom->has($r->item_idx) ? 'Y' : 'N') : null);
+                $r->setAttribute('used_in', $usedIn->has($r->item_idx) ? 'Y' : 'N');
+            });
+        };
+
         return $this->listResponse($request, $query, [
             'item_code', 'item_name', 'item_type', 'item_kind', 'spec_unit', 'spec', 'material',
             'safety_stock', 'std_sale_price', 'procure_type', 'is_sale', 'is_use',
-        ], 'items');
+        ], 'items', null, $prepare);
     }
 
     public function show(int $itemIdx) {
@@ -98,6 +115,39 @@ class ItemController extends Controller {
         }
 
         return response()->json(['item' => $item]);
+    }
+
+    // 품목 상세 [BOM] · [사용처] 탭 ( 12-22 · 조회만 — 고치기는 BOM관리 ) — 품목관리 읽기 권한
+    //   up : 이 품목이 들어가는 위 품목 ( whereUsed ) · 제품의 하위 구성은 bomTree ( 흐름도 )
+    //   bom_url : BOM관리 화면 주소 ( 그 화면을 읽을 수 있을 때만 — [BOM관리 열기] 는 새 탭 )
+    public function bom(int $itemIdx) {
+        $item = Item::find($itemIdx);
+        if (!$item || $item->item_type === Item::TYPE_TOOL) {
+            return response()->json(['message' => 'NotFound'], 404);
+        }
+        $active = $this->boms->activeItemBom((int) $item->item_idx);
+        $perm   = app(\MesCore\Menu\Services\MenuPermissionService::class);
+        $bomUrl = $perm->canPageForMe('Config/BomManage', 'can_read')
+            ? DB::table('system_menu')->where('page_component', 'Config/BomManage')->where('is_use', 'Y')->value('url_path')
+            : null;
+        return response()->json([
+            'up'         => $this->boms->whereUsed((int) $item->item_idx),
+            'active_bom' => $active ? ['bom_idx' => (int) $active->bom_idx, 'version' => $active->version, 'approved' => $active->isApproved()] : null,
+            'bom_count'  => Bom::itemBoms()->where('item_idx', $item->item_idx)->count(),
+            'bom_url'    => $bomUrl,
+        ]);
+    }
+
+    // 품목 상세 [BOM] 탭의 트리 ( 12-22 · BomTree readonly ) — BOM관리 [트리 보기] 와 같은 모양 · 품목관리 읽기 권한 · 편집 없음
+    public function bomTree(int $itemIdx) {
+        $item = Item::find($itemIdx);
+        if (!$item || $item->item_type !== 'PRODUCT') {
+            return response()->json(['message' => 'NotFound'], 404);
+        }
+        return response()->json([
+            'item'      => ['item_idx' => $item->item_idx, 'item_code' => $item->item_code, 'item_name' => $item->item_name, 'spec' => $item->spec, 'spec_unit' => $item->spec_unit],
+            'can_write' => false,
+        ] + $this->boms->treeData((int) $item->item_idx));
     }
 
     // 선택 삭제 = 미사용 처리 ( 소프트 삭제, ADR 0019 )

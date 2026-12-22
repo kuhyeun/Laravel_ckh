@@ -426,12 +426,13 @@ class OpResultController extends Controller {
         $sessions = app(\MesCore\Production\Services\OpSessionService::class);
         if (!empty($v['session_idx'])) $sessions->openFor((int) $v['session_idx'], (int) $op->work_order_op_idx);   // 진행 중 · 종료할 수 있는 사람인지 먼저
         // 실적 저장 + 진행 중 작업 종료를 한 트랜잭션으로 ( 12-01 점검 — 둘 중 하나만 남지 않게 )
-        [, $warnings] = DB::transaction(function () use ($op, $v, $sessions) {
-            [$run, $warnings] = $this->results->addRun($op, $v);
+        [, $warnings, $autoDone] = DB::transaction(function () use ($op, $v, $sessions) {
+            [$run, $warnings, $autoDone] = $this->results->addRun($op, $v);
             if (!empty($v['session_idx'])) $sessions->finish((int) $v['session_idx'], (int) $run->run_idx);
-            return [$run, $warnings];
+            return [$run, $warnings, $autoDone];
         });
-        return response()->json(['message' => 'Success', 'warnings' => $warnings]);
+        // auto_done : 작업지시 자동 완료 안내 ( 12-22 — 경고가 아닌 성공 문구에 붙인다 )
+        return response()->json(['message' => 'Success', 'warnings' => $warnings, 'auto_done' => $autoDone]);
     }
 
     // ---- 작업 시작 / 종료 ( 12-01 · 시스템 설정 production.op_run_start_stop ) ----

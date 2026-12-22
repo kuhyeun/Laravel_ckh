@@ -209,6 +209,9 @@ return [
                                     'remark' => '끄면 경고 후 허용' ],
         'op_after_prev_done'   => [ 'name' => '앞 공정 완료 후 다음 공정', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
                                     'remark' => '켜면 앞 생산 공정을 [공정 완료] 한 뒤에만 다음 공정 실적을 넣는다 ( 묶음 이동 ). 끄면 흐름 생산 — 뒤 공정은 앞 공정 실적까지만' ],
+        // 작업지시 자동 완료 ( 12-22 · 실적 기준 ) — OpResultService::autoComplete
+        'wo_auto_complete'     => [ 'name' => '실적이 다 차면 작업지시 자동 완료', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL',
+                                    'remark' => '켜면 마지막 수량 공정의 양품 실적이 만들 수량( 지시 수량 − 현물 전환 )에 닿을 때 그 공정과 앞 공정을 완료하고, 그 공정이 마지막이면 작업지시도 완료합니다 ( [모든 공정 완료] 와 같은 규칙 ). 뒤에 [완료] 만 누르는 공정이 남아 있으면 거기서 멈춥니다. 끄면 사람이 [완료] 를 누릅니다' ],
         // 공정 순번 ( 11-26 · MesCore\Support\OpSeq ) — 원자재출고는 이 문자 · 나머지 공정은 010 부터
         'rm_out_seq_label'      => [ 'name' => '원자재출고 순번 표시', 'value' => 'M', 'category' => 'RULE', 'type' => 'STRING', 'editable_by' => 'SYSTEM_ADMIN',
                                     'remark' => '작업지시 · 공정실적 · 공정흐름표 등에서 원자재출고 공정의 순번 자리에 보이는 문자 ( 나머지 공정은 원자재출고를 빼고 010 · 020 … ). 실적 LOT 번호에는 원자재출고가 쓰이지 않는다' ],

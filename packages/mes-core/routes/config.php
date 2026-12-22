@@ -35,6 +35,8 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         Route::middleware($itemRead)->group(function() {
             Route::get('/list', [ItemController::class, 'list'])->name('list');
             Route::get('/show/{itemIdx}', [ItemController::class, 'show'])->whereNumber('itemIdx')->name('show');
+            Route::get('/bom/{itemIdx}', [ItemController::class, 'bom'])->whereNumber('itemIdx')->name('bom');   // 품목 상세 [BOM] · [사용처] 탭 ( 12-22 · 조회만 )
+            Route::get('/bomTree/{itemIdx}', [ItemController::class, 'bomTree'])->whereNumber('itemIdx')->name('bomTree');   // 그 탭의 트리 ( BomTree readonly )
             // 품목 모달용 : 라우팅 · 자재 선택지 + 주 자재( BOM ) 현황
             Route::get('/formData', [ItemController::class, 'formData'])->name('formData');
             Route::get('/routingTemplate/{routingIdx}', [ItemController::class, 'routingTemplate'])->whereNumber('routingIdx')->name('routingTemplate');

@@ -58,12 +58,12 @@ class DocTemplateController extends Controller {
     private const SUM_COLUMNS = ['qty', 'amount'];
     // 품목 표의 열
     private const COLUMNS = [
-        'PURCHASE_ORDER' => ['no', 'item_code', 'item_name', 'item_spec', 'name_spec', 'unit', 'qty', 'unit_price', 'amount', 'due_date', 'remark', 'blank'],
-        'SHIPMENT_ORDER' => ['no', 'item_code', 'item_name', 'item_spec', 'name_spec', 'unit', 'qty', 'lot_nos', 'warehouse', 'order_no', 'customer_po_no', 'remark', 'blank'],
+        'PURCHASE_ORDER' => ['no', 'item_code', 'item_name', 'item_spec', 'item_material', 'name_spec', 'unit', 'qty', 'unit_price', 'amount', 'due_date', 'remark', 'blank'],
+        'SHIPMENT_ORDER' => ['no', 'item_code', 'item_name', 'item_spec', 'item_material', 'name_spec', 'unit', 'qty', 'lot_nos', 'warehouse', 'order_no', 'customer_po_no', 'remark', 'blank'],
         // 검사기준서 : 표 = 검사 항목 ( 빈 칸 열 = 측정값 · 판정을 손으로 적는 칸 )
         'INSPECTION_SPEC' => ['no', 'inspection_item_name', 'nature', 'method', 'standard_value', 'lower_limit', 'upper_limit', 'limit', 'unit', 'criteria', 'criteria_all', 'blank'],
         // 외주 발주서 : 작업지시의 외주 공정 줄
-        'SUBCON_ORDER' => ['no', 'wo_no', 'item_code', 'item_name', 'item_spec', 'name_spec', 'process_name', 'unit', 'qty', 'unit_price', 'amount', 'due_date', 'remark', 'blank'],
+        'SUBCON_ORDER' => ['no', 'wo_no', 'item_code', 'item_name', 'item_spec', 'item_material', 'name_spec', 'process_name', 'unit', 'qty', 'unit_price', 'amount', 'due_date', 'remark', 'blank'],
         // 검사성적서 : 기준서 열 + 시료 1 ~ 10 · 측정값( 합침 ) · 판정
         'INSPECTION_REPORT' => ['no', 'inspection_item_name', 'nature', 'method', 'standard_value', 'lower_limit', 'upper_limit', 'limit', 'unit', 'criteria', 'criteria_all',
             'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9', 'x10', 'measured_all', 'judge', 'blank'],

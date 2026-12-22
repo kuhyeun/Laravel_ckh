@@ -180,8 +180,15 @@ class OpResultService {
             $op->qty = $this->str($this->runSum($op));
             $op->save();
 
+            // 작업지시 자동 완료 ( 12-22 · 정책 production.wo_auto_complete ) — 완료했으면 지시 · 공정을 다시 읽는다 ( 안에서 바뀐 상태를 덮어쓰지 않게 )
+            $autoDone = $this->autoComplete($wo, $ops, $op);
+            if ($autoDone !== null) {
+                $wo->refresh();
+                $ops = WorkOrderOp::with('process')->where('work_order_idx', $wo->work_order_idx)->orderBy('seq')->get();
+            }
+
             $this->afterChange($wo, $ops);
-            return [$run, $warnings];
+            return [$run, $warnings, $autoDone];
         });
     }
 
@@ -434,6 +441,43 @@ class OpResultService {
     //   · 수량 공정의 차이( 앞 공정이 더 만든 것 )는 사유 없이 미달 수량만 · 원자재출고는 덜 나간 자재가 있어도 완료( 경고 )
     //   · 품질 모듈이 켜진 검사 공정은 검사 창에서만 → 거기서 멈춘다 ( 그 앞까지 완료 )
     //   · 끝까지 가면 줄 완료 — 아직 입고 안 한 수량이 있으면 창고가 필요
+
+    // ---- 작업지시 자동 완료 ( 12-22 · 실적 기준 · 시스템 설정 production.wo_auto_complete ) ----
+    //   마지막 수량 공정의 양품 실적이 만들 수량( 지시 − 현물 전환 )에 닿으면 그 공정까지 순서대로 완료 ( [모든 공정 완료] 와 같은 규칙 · _bulk )
+    //   · 그 공정이 마지막 공정이면 completeOp 가 줄 완료까지 ( 실적마다 입고돼 창고를 묻지 않는다 )
+    //   · 뒤에 남은 공정( [완료] 만 누르는 공정 · 검사 공정 )은 그대로 — 검사 공정( 품질 켬 )은 검사가 다 끝나면 지금처럼 자동 완료
+    //   · 그 앞에 검사 창에서만 끝낼 수 있는 검사 공정이 열려 있으면 하지 않는다 ( [모든 공정 완료] · 사람 )
+    //   · 공정 완료가 막히면( 검사 · 순서 ) 거기서 멈춘다 — 실적 저장은 그대로 ( 세이브포인트 )
+    /** @return ?string 완료했으면 화면에 띄울 말 */
+    private function autoComplete(WorkOrder $wo, Collection $ops, WorkOrderOp $op): ?string {
+        if (!$this->policy->get('production.wo_auto_complete')) {
+            return null;
+        }
+        $last = $ops->filter(fn (WorkOrderOp $o) => $o->isQtyOp())->last();
+        if (!$last || $last->work_order_op_idx !== $op->work_order_op_idx || (float) $op->qty + self::EPS < $wo->planQty()) {
+            return null;
+        }
+        $open = $ops->filter(fn (WorkOrderOp $o) => $o->seq <= $op->seq && $o->status !== 'DONE')->values();
+        if ($open->isEmpty() || ($this->qualityOn() && $open->contains(fn (WorkOrderOp $o) => $o->isInspectionOp()))) {
+            return null;
+        }
+        $done = 0;
+        foreach ($open as $o) {
+            if (WorkOrderOp::whereKey($o->work_order_op_idx)->value('status') === 'DONE') continue;   // 앞 공정 완료로 자동 완료된 공정
+            try {
+                $this->completeOp($o, ['_bulk' => true, 'force_issue' => true]);
+                $done++;
+            } catch (ValidationException $e) {
+                break;
+            }
+        }
+        if ($done === 0) {
+            return null;
+        }
+        return WorkOrder::whereKey($wo->work_order_idx)->value('status') === 'DONE'
+            ? '만들 수량을 채워 작업지시를 완료했습니다.'
+            : "만들 수량을 채워 {$this->opName($op)} 까지 공정을 완료했습니다. 남은 공정은 [완료] 를 누르세요.";
+    }
 
     /** @return array{can: bool, needs_warehouse: bool, why: ?string, open: int} 화면용 — 한꺼번에 완료할 수 있는가 */
     public function completeAllState(WorkOrder $wo, Collection $ops): array {

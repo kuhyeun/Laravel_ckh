@@ -7,7 +7,12 @@
      - 도장( 11-25 ) : 「도장」 탭 — 그림 올리기 · 자사 직인 / 로고( 자사정보관리 ) · 목록 [삭제] / 종이에서 끌어 옮기고 오른쪽 아래 네모로 크기
                        칸과 상관없이 글자 위에 겹친다 · 여러 장인 문서는 장마다 같은 자리 ( 예전 칸 그림( IMAGE )을 대신한다 )
      - 기본 양식으로 켠 양식이 그 문서의 인쇄에 쓰인다. 기본 양식이 없으면 발주서 = 예전 고정 배치 · 출하지시서 = 처음 배치
-     - [초기화] = 고치기 전( 양식을 연 때 · 마지막 저장 )으로 되돌린다 ( 확인창 ) -->
+     - [초기화] = 고치기 전( 양식을 연 때 · 마지막 저장 )으로 되돌린다 ( 확인창 )
+     - 화면 배율 ( 12-22 ) : 종이 오른쪽 위 [−] 80% [+] [폭 맞춤] · 기본 = 폭 맞춤( 창 크기 따라 ) · 고른 배율은 이 PC 에 기억 ( localStorage )
+       옮기기 = 휠 · Shift + 휠( 좌우 ) · Ctrl + 휠 = 마우스 자리 기준 확대 · 스페이스바 누른 채 끌기 ( 그동안 칸 고르기 · 도장 끌기는 막는다 )
+       배율 막대는 왼쪽 손잡이로 끌어 옮긴다( 종이 칸 안 · 기억 · 손잡이 두 번 누르면 오른쪽 위로 )
+       영역 단추( 머리 · 표 · 아래 )를 누르면 그 영역이 화면 밖일 때 보이게 스크롤 · 왼쪽 양식 목록은 « 로 접는다( 기억 )
+     - [인쇄 시험] ( 12-22 ) : 지금 고치는 양식( 저장 전이어도 )을 예시 문서로 실제 크기 인쇄 — DocPages( 인쇄와 같은 부품 )를 잠깐 띄워 브라우저 인쇄 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
         <div class="flex items-center gap-2 pb-2 shrink-0">
@@ -17,8 +22,16 @@
 
         <div class="flex flex-1 min-h-0 gap-3">
             <!-- 좌 : 양식 목록 -->
-            <div class="w-60 shrink-0 flex flex-col border border-gray-200 overflow-hidden">
-                <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0 text-sm font-semibold text-gray-600">양식 <span class="text-xs font-normal text-gray-400">{{ templates.length }}</span></div>
+            <button v-if="!listOpen" type="button" class="w-8 shrink-0 flex flex-col items-center gap-2 py-2 border border-gray-200 bg-gray-50/70 text-gray-500 hover:bg-gray-100" title="양식 목록 펼치기" @click="setListOpen(true)">
+                <ChevronDoubleRightIcon class="w-4 h-4" />
+                <span class="text-xs font-semibold [writing-mode:vertical-rl]">양식 목록</span>
+            </button>
+            <div v-show="listOpen" class="w-60 shrink-0 flex flex-col border border-gray-200 overflow-hidden">
+                <div class="flex items-center px-3 py-2 border-b bg-gray-50/70 shrink-0 text-sm font-semibold text-gray-600">
+                    <span>양식 <span class="text-xs font-normal text-gray-400">{{ templates.length }}</span></span>
+                    <div class="flex-1"></div>
+                    <button type="button" class="p-0.5 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-200" title="양식 목록 접기 ( 종이를 넓게 )" @click="setListOpen(false)"><ChevronDoubleLeftIcon class="w-4 h-4" /></button>
+                </div>
                 <div class="flex-1 min-h-0 overflow-y-auto py-1">
                     <p v-if="!templates.length" class="px-3 py-4 text-sm text-gray-400">{{ loading ? '불러오는 중…' : '만든 양식이 없습니다. [+ 새 양식] 으로 시작하세요.' }}</p>
                     <div v-for="t in templates" :key="t.doc_template_idx" class="px-3 py-2 cursor-pointer text-sm transition-colors"
@@ -65,23 +78,41 @@
                     <BaseCheckbox variant="switch" v-model="form.is_default" true-value="Y" false-value="N" :disabled="!canWrite" class="pb-1.5">기본 양식</BaseCheckbox>
                     <BaseCheckbox variant="switch" v-model="form.is_use" true-value="Y" false-value="N" :disabled="!canWrite" class="pb-1.5">{{ form.is_use === 'Y' ? '사용' : '미사용' }}</BaseCheckbox>
                     <span class="pb-2 text-xs" :class="overflow ? 'text-red-500 font-semibold' : 'text-gray-400'">높이 {{ fmt1(need) }} / {{ pageSize.h }}mm<template v-if="overflow"> — 종이를 넘습니다. 줄 수나 영역 높이를 줄이세요</template></span>
+                    <BaseButton size="sm" variant="secondary" class="ml-auto mb-0.5" :disabled="printing"
+                        title="지금 고치는 양식( 저장 전이어도 )을 예시 문서로 실제 크기 인쇄합니다 · 브라우저 인쇄 창에서 여백 「없음」 · 배율 100%" @click="testPrint">
+                        <PrinterIcon class="w-4 h-4 mr-1 inline-block align-[-3px]" />인쇄 시험
+                    </BaseButton>
                 </div>
 
                 <div class="flex flex-1 min-h-0">
                     <!-- 종이 -->
-                    <div class="flex-1 min-w-0 overflow-auto bg-gray-200 p-4">
+                    <div class="relative flex-1 min-w-0">
+                    <div ref="paperEl" class="absolute inset-0 overflow-auto bg-gray-200 p-4" :class="panning ? 'cursor-grabbing select-none' : spaceDown ? 'cursor-grab select-none' : ''"
+                        @wheel="onWheel" @pointerdown.capture="onPanDown" @mousedown.capture="blockWhilePan" @click.capture="blockWhilePan">
                         <div class="mx-auto w-fit shadow-md" :style="{ zoom }">
                             <DocSheet :doc-type="form.doc_type" :design="form.design" :orientation="form.orientation" :page="samplePage" :images="images"
                                 :editable="canWrite && zone !== 'stamp'" :active="zone" :selected="grid?.selKeys.value ?? null" @pick="onPick"
                                 :stamp-edit="canWrite && zone === 'stamp'" :stamp-sel="stampSel" @stamp-select="id => stampSel = id" />
                         </div>
                     </div>
+                    <!-- 배율 ( 12-22 ) -->
+                    <div ref="barEl" class="absolute z-10 inline-flex items-center gap-1 pl-0.5 pr-1.5 py-1 rounded-md bg-white/95 border border-gray-200 shadow-sm"
+                        :class="barPos ? '' : 'top-2 right-5'" :style="barPos ? { left: `${barPos.x}px`, top: `${barPos.y}px` } : null"
+                        title="Ctrl + 휠 = 확대 · 축소 · 스페이스바를 누른 채 끌면 옮기기">
+                        <span class="px-0.5 py-0.5 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 touch-none" :class="barDrag ? 'cursor-grabbing' : 'cursor-grab'"
+                            title="끌어서 옮기기 · 두 번 누르면 제자리( 오른쪽 위 )" @pointerdown="onBarDown" @dblclick="resetBar"><EllipsisVerticalIcon class="w-4 h-4" /></span>
+                        <button type="button" class="dt-zb" title="줄이기" @click="stepZoom(-1)"><MinusIcon class="w-4 h-4" /></button>
+                        <span class="w-11 text-center text-xs tabular-nums text-gray-600">{{ Math.round(zoom * 100) }}%</span>
+                        <button type="button" class="dt-zb" title="키우기" @click="stepZoom(1)"><PlusIcon class="w-4 h-4" /></button>
+                        <button type="button" class="ml-0.5 px-2 h-6 rounded text-xs" :class="zoomFit ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100'" title="종이를 이 칸 폭에 맞춥니다" @click="setFit">폭 맞춤</button>
+                    </div>
+                    </div>
 
                     <!-- 설정 -->
                     <div class="w-[30rem] shrink-0 border-l border-gray-200 flex flex-col text-sm">
                         <div class="inline-flex p-0.5 m-2 rounded bg-gray-100 shrink-0">
                             <button v-for="z in ZONES" :key="z.key" type="button" class="flex-1 px-2 py-1.5 rounded text-xs"
-                                :class="zone === z.key ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-700'" @click="setZone(z.key)">{{ z.label }}</button>
+                                :class="zone === z.key ? 'bg-white shadow-sm font-semibold text-gray-900' : 'text-gray-500 hover:text-gray-700'" @click="setZone(z.key, true)">{{ z.label }}</button>
                         </div>
 
                         <!-- 품목 표 -->
@@ -260,11 +291,17 @@
                 </div>
             </div>
         </div>
+
+        <!-- 인쇄 시험 ( 12-22 ) — 화면 사본은 숨기고 인쇄 사본( body 아래 )만 쓴다 -->
+        <div v-if="printing" class="hidden">
+            <DocPages :doc-type="printJob.docType" :docs="printJob.docs" :design="printJob.design" :orientation="printJob.orientation" :images="images" />
+        </div>
     </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { ChevronDoubleLeftIcon, ChevronDoubleRightIcon, EllipsisVerticalIcon, MinusIcon, PlusIcon, PrinterIcon } from '@heroicons/vue/24/outline';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import AppLayout from '@core/Layouts/AppLayout.vue';
@@ -273,7 +310,9 @@ import BaseInput from '@core/Components/Base/BaseInput.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import BaseCheckbox from '@core/Components/Base/BaseCheckbox.vue';
 import DocSheet from '@core/Components/Doc/DocSheet.vue';
+import DocPages from '@core/Components/Doc/DocPages.vue';
 import StampPanel from '@core/Components/Common/StampPanel.vue';
+import { useModalStore } from '@core/Stores/modalStore';
 import { DOC_TYPES, FIELDS, COLUMNS, CODE_FIELDS, CODE_COLUMNS, SAMPLE, PAGE, MAX_COLS, MAX_ROWS, docTypeLabel, columnDef, starterDesign, paginate, neededHeight, defaultWrap, SUM_CELLS, canSum, sumModes } from '@core/Components/Doc/docDesign';
 import { measureLineHeights } from '@core/Components/Doc/measureLines';
 import { useGridEdit } from '@core/Components/Doc/useGridEdit';
@@ -345,7 +384,155 @@ async function resetForm() {
 
 // ---- 종이 ( 예시 문서 ) ----
 const pageSize   = computed(() => PAGE[form.orientation] ?? PAGE.P);
-const zoom       = computed(() => form.orientation === 'L' ? 0.62 : 0.8);
+// 화면 배율 ( 12-22 ) — 폭 맞춤( 기본 ) 또는 고른 %( 이 PC 에 기억 ) · 인쇄와는 상관없다
+const ZOOM_KEY   = 'mes.docTemplate.zoom';
+const PX_PER_MM  = 96 / 25.4;
+const clampZoom  = (v) => Math.min(2, Math.max(0.3, v));
+const readZoom   = () => { try { const v = Number(localStorage.getItem(ZOOM_KEY)); return v >= 0.3 && v <= 2 ? v : null; } catch (e) { return null; } };
+const paperEl    = ref(null);
+const paperW     = ref(0);
+const manualZoom = ref(readZoom());   // null = 폭 맞춤
+const zoomFit    = computed(() => manualZoom.value === null);
+const fitZoom    = computed(() => paperW.value ? clampZoom((paperW.value - 40) / (pageSize.value.w * PX_PER_MM)) : (form.orientation === 'L' ? 0.62 : 0.8));
+const zoom       = computed(() => manualZoom.value ?? fitZoom.value);
+function saveZoom() { try { manualZoom.value === null ? localStorage.removeItem(ZOOM_KEY) : localStorage.setItem(ZOOM_KEY, String(manualZoom.value)); } catch (e) { /* 이번만 */ } }
+// 배율을 바꾸면서 기준점( 화면 안 px — 없으면 가운데 )이 가리키던 종이 자리를 그대로 둔다
+function applyZoom(z, at = null) {
+    const el = paperEl.value, before = zoom.value;
+    manualZoom.value = clampZoom(Math.round(z * 100) / 100);
+    saveZoom();
+    if (!el) return;
+    const ax = at?.x ?? el.clientWidth / 2, ay = at?.y ?? el.clientHeight / 2;
+    const k = manualZoom.value / before, sx = el.scrollLeft, sy = el.scrollTop;
+    nextTick(() => { el.scrollLeft = (sx + ax) * k - ax; el.scrollTop = (sy + ay) * k - ay; });
+}
+function stepZoom(dir, at = null) { applyZoom((Math.round(zoom.value * 10) + dir) / 10, at); }
+function setFit() { manualZoom.value = null; saveZoom(); }
+function onWheel(e) {
+    if (!e.ctrlKey) return;   // 그냥 휠 · Shift + 휠 = 스크롤( 브라우저 그대로 )
+    e.preventDefault();
+    const r = paperEl.value.getBoundingClientRect();
+    stepZoom(e.deltaY < 0 ? 1 : -1, { x: e.clientX - r.left, y: e.clientY - r.top });
+}
+// 스페이스바 누른 채 끌기 = 옮기기 — 그동안 칸 고르기 · 도장 끌기( 아래 단계 )로 가지 않게 잡는 단계에서 막는다
+const spaceDown = ref(false);
+const panning   = ref(false);
+let panFrom = null, panMoved = false;
+const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
+function onKeyDown(e) {
+    if (e.code !== 'Space' || typing(e.target) || modalStore.top) return;
+    e.preventDefault();   // 화면이 아래로 내려가지 않게
+    spaceDown.value = true;
+}
+function onKeyUp(e) { if (e.code === 'Space') spaceDown.value = false; }
+function onBlurWin() { spaceDown.value = false; }
+function onPanDown(e) {
+    if (!spaceDown.value || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const el = paperEl.value;
+    panning.value = true; panMoved = false;
+    panFrom = { x: e.clientX, y: e.clientY, sx: el.scrollLeft, sy: el.scrollTop };
+    window.addEventListener('pointermove', onPanMove);
+    window.addEventListener('pointerup', onPanUp, { once: true });
+}
+function onPanMove(e) {
+    if (!panFrom) return;
+    const el = paperEl.value;
+    if (Math.abs(e.clientX - panFrom.x) + Math.abs(e.clientY - panFrom.y) > 2) panMoved = true;
+    el.scrollLeft = panFrom.sx - (e.clientX - panFrom.x);
+    el.scrollTop  = panFrom.sy - (e.clientY - panFrom.y);
+}
+function onPanUp() {
+    window.removeEventListener('pointermove', onPanMove);
+    panFrom = null;
+    panning.value = false;
+    setTimeout(() => { panMoved = false; });   // 끝난 뒤 따라오는 click 까지 막는다
+}
+function blockWhilePan(e) { if (spaceDown.value || panning.value || panMoved) { e.preventDefault(); e.stopPropagation(); } }
+let paperRo = null;
+onMounted(() => {
+    paperRo = new ResizeObserver(() => { paperW.value = paperEl.value?.clientWidth ?? 0; if (barPos.value) barPos.value = clampBar(barPos.value); });
+    if (paperEl.value) paperRo.observe(paperEl.value);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlurWin);
+});
+onBeforeUnmount(() => {
+    paperRo?.disconnect();
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlurWin);
+    window.removeEventListener('pointermove', onPanMove);
+    window.removeEventListener('pointermove', onBarMove);
+});
+// 배율 막대 옮기기 ( 12-22 ) — 손잡이로만 · 종이 칸 안 · 자리 기억 · 두 번 누르면 제자리( null = 오른쪽 위 )
+const BAR_KEY = 'mes.docTemplate.zoomBar';
+const barEl   = ref(null);
+const barPos  = ref((() => { try { const v = JSON.parse(localStorage.getItem(BAR_KEY) ?? 'null'); return Number.isFinite(v?.x) && Number.isFinite(v?.y) ? v : null; } catch (e) { return null; } })());
+const barDrag = ref(false);
+let barFrom = null;
+function clampBar(pos) {
+    const bar = barEl.value, wrap = bar?.parentElement;
+    if (!bar || !wrap) return pos;
+    const maxX = Math.max(4, wrap.clientWidth - bar.offsetWidth - 4), maxY = Math.max(4, wrap.clientHeight - bar.offsetHeight - 4);
+    return { x: Math.round(Math.min(maxX, Math.max(4, pos.x))), y: Math.round(Math.min(maxY, Math.max(4, pos.y))) };
+}
+function saveBar() { try { barPos.value ? localStorage.setItem(BAR_KEY, JSON.stringify(barPos.value)) : localStorage.removeItem(BAR_KEY); } catch (e) { /* 이번만 */ } }
+function onBarDown(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const bar = barEl.value;
+    barFrom = { mx: e.clientX, my: e.clientY, x: bar.offsetLeft, y: bar.offsetTop };
+    barDrag.value = true;
+    window.addEventListener('pointermove', onBarMove);
+    window.addEventListener('pointerup', onBarUp, { once: true });
+}
+function onBarMove(e) {
+    if (!barFrom) return;
+    barPos.value = clampBar({ x: barFrom.x + e.clientX - barFrom.mx, y: barFrom.y + e.clientY - barFrom.my });
+}
+function onBarUp() {
+    window.removeEventListener('pointermove', onBarMove);
+    barFrom = null;
+    barDrag.value = false;
+    saveBar();
+}
+function resetBar() { barPos.value = null; saveBar(); }
+onMounted(() => nextTick(() => { if (barPos.value) barPos.value = clampBar(barPos.value); }));   // 기억한 자리가 지금 칸 밖이면 안으로
+
+// 영역 단추로 고르면 그 영역이 화면 밖일 때 보이게 ( 12-22 )
+function revealZone() {
+    nextTick(() => {
+        const el = paperEl.value, z = el?.querySelector('.ds-active');
+        if (!z) return;
+        const a = el.getBoundingClientRect(), b = z.getBoundingClientRect();
+        if (b.top >= a.top && b.bottom <= a.bottom && b.left >= a.left && b.right <= a.right) return;
+        z.scrollIntoView({ block: b.height > a.height ? 'start' : 'nearest', inline: 'nearest', behavior: 'smooth' });
+    });
+}
+// 양식 목록 접기 ( 12-22 · 기억 )
+const LIST_KEY = 'mes.docTemplate.listOpen';
+const listOpen = ref((() => { try { return localStorage.getItem(LIST_KEY) !== 'N'; } catch (e) { return true; } })());
+function setListOpen(v) { listOpen.value = v; try { localStorage.setItem(LIST_KEY, v ? 'Y' : 'N'); } catch (e) { /* 이번만 */ } }
+const modalStore = useModalStore();   // 떠 있는 창이 있으면 스페이스바는 그 창 몫
+// 인쇄 시험 ( 12-22 ) — 지금 양식의 사본으로 DocPages 를 띄우고( 줄 높이 재기 · 글꼴 기다림 ) 인쇄 창 → 닫히면 내린다
+const printing = ref(false);
+const printJob = ref(null);
+async function testPrint() {
+    if (printing.value) return;
+    printJob.value = {
+        docType: form.doc_type, orientation: form.orientation, docs: [SAMPLE[form.doc_type]].filter(Boolean),
+        design: { ...clone(form.design), margin_mm: Number(form.design.margin_mm) || 0 },
+    };
+    printing.value = true;
+    await nextTick(); await nextTick();   // DocPages 가 줄 높이를 재고 다시 그린 뒤
+    await (document.fonts?.ready ?? Promise.resolve());
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const done = () => { printing.value = false; printJob.value = null; };
+    window.addEventListener('afterprint', done, { once: true });
+    window.print();
+    setTimeout(() => { if (printing.value) { window.removeEventListener('afterprint', done); done(); } }, 1000);   // afterprint 가 안 오는 브라우저
+}
 // 예시 문서 첫 장 — 줄바꿈 열이 있으면 줄 높이를 재서 ( 11-24 · 인쇄와 같은 셈 )
 const sampleHeights = ref(null);
 watch(() => [form.doc_type, form.design, form.orientation], () => nextTick(() => {
@@ -365,10 +552,11 @@ const grid     = computed(() => grids[zone.value] ?? null);   // 품목 표면 n
 const zoneGrid = computed(() => form.design[zone.value]);
 const tbl      = computed(() => form.design.table);
 const cur      = computed(() => grid.value?.cur.value ?? null);
-function setZone(z) {
-    if (zone.value === z) return;
+function setZone(z, reveal = false) {
+    if (zone.value === z) { if (reveal) revealZone(); return; }
     grids.head.clearPick(); grids.foot.clearPick();
     zone.value = z;
+    if (reveal) revealZone();   // 단추로 고를 때만 ( 종이에서 누르면 이미 보인다 )
 }
 function onPick(z, t, ev) {
     if (zone.value !== z) setZone(z);
@@ -529,4 +717,6 @@ onMounted(async () => {
 .dt-ico:hover:not(:disabled) { background: #f3f4f6; color: #111827; }
 .dt-ratio { width: 3rem; height: 1.75rem; padding: 0 0.25rem; border: 1px solid #d1d5db; border-radius: 0.25rem; font-size: 13px; text-align: center; }
 .dt-ratio:focus { outline: none; border-color: #2563eb; }
+.dt-zb { width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 0.25rem; color: #4b5563; }
+.dt-zb:hover { background: #f3f4f6; }
 </style>

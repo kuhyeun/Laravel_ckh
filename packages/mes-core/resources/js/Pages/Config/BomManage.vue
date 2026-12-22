@@ -4,7 +4,11 @@
      - 승인은 관문이 아니라 기록 : 승인 없이도 활성 전환되고 경고만
      - 정책 bom.activate_on_approve( 시스템 설정 · 기본 켬 ) : [승인] 하면 그 버전이 바로 활성 ( 끄면 승인은 기록만 )
      - 정책 bom.approval( 11-25 · 기본 끔 ) : 끄면 승인 표시 · [승인] · 승인 열이 없고, [저장] 하면 그 버전이 바로 활성 ( 사용 )
-     - 투입 지점은 라우팅의 "줄" ( 그 줄이 작업지시에 없으면 그 자재도 소요 없음 ) -->
+     - 투입 지점은 라우팅의 "줄" ( 그 줄이 작업지시에 없으면 그 자재도 소요 없음 )
+     - 주소 ?item=품목번호&code=품번 ( 12-22 · 품목 상세 [BOM관리 열기] 새 탭 ) : 품번으로 찾아 그 품목을 바로 고른다
+       주소 ?contains=품번 : 검색 조건 「포함 자재」 + 그 품번 ( 글자로 찾는 평소 검색 )
+       주소 ?contains_item=품목번호&code=품번 ( 자재의 [BOM관리 열기] ) : 「이 자재만」 — 그 자재 하나가 들어가는 제품만 ( 품번이 겹치는 다른 자재는 섞지 않는다 )
+         검색칸 = 그 품번 · 아래 띠 = 품번 · 품명 · 규격 · ✕ / 검색칸 · 조건을 고치거나 Enter 를 다시 누르면 평소 검색으로 -->
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
 
@@ -14,8 +18,19 @@
                 <div class="px-3 py-2 border-b bg-gray-50/70 shrink-0">
                     <div class="flex items-center gap-1.5">   <!-- 검색 조건 · 검색어 ( 11-30 · 통합검색 = 전부 ) -->
                         <BaseSelect v-model="itemSearch.search_field" :options="ITEM_SEARCH_FIELDS" size="md" class="w-28 shrink-0" />
-                        <BaseInput v-model="itemSearch.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="loadItems" />
+                        <BaseInput v-model="itemSearch.keyword" size="md" class="flex-1 min-w-0" placeholder="검색어를 입력하세요" @keyup.enter="searchItems" />
                     </div>
+                    <!-- 「이 자재만」 ( 12-22 · 자재의 [BOM관리 열기] ) — 어느 자재로 찾았는지 · ✕ = 검색칸의 품번으로 평소 검색 -->
+                    <template v-if="onlyItem">
+                        <div class="mt-1.5 flex items-center gap-1.5 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-xs text-blue-800">
+                            <span class="shrink-0 font-semibold">이 자재만</span>
+                            <span class="flex-1 min-w-0 truncate" :title="withSpec(itemLabel(onlyItem), onlyItem.spec)">{{ withSpec(itemLabel(onlyItem), onlyItem.spec) }}</span>
+                            <button type="button" class="shrink-0 cursor-pointer text-blue-500 hover:text-blue-800" title="풀기 — 검색칸의 품번으로 다시 찾습니다" @click="clearOnly">
+                                <XMarkIcon class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                        <p class="mt-1 text-[11px] text-gray-500">{{ onlyItem.item_code }} 가 들어가는 제품 {{ items.length }}개</p>
+                    </template>
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto py-1">
                     <p v-if="!items.length" class="px-3 py-4 text-sm text-gray-400">품목이 없습니다.</p>
@@ -240,10 +255,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/vue/24/outline';
+import { ChevronDownIcon, ChevronUpIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import AppLayout from '@core/Layouts/AppLayout.vue';
 import BaseButton from '@core/Components/Base/BaseButton.vue';
 import BaseInput from '@core/Components/Base/BaseInput.vue';
@@ -299,7 +314,8 @@ const canWrite = computed(() => myPerm.value.can_write === true);
 const items        = ref([]);
 const canCreateItem = ref(false);   // 자재 고르기의 [+ 새 자재 등록] ( 품목관리 쓰기 권한 )
 const itemSearch   = reactive({ search_field: '', keyword: '' });   // 품목 찾기 ( 11-30 · 검색 조건 )
-const ITEM_SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }];
+// 포함 자재 ( 12-22 ) : 그 자재( 품번 · 품명 · 규격 · 재질 )가 들어가는 제품 — 반제품을 거친 완제품까지 · 대체 자재 포함 · 활성 BOM 기준 ( 통합검색에는 안 들어간다 )
+const ITEM_SEARCH_FIELDS = [{ value: '', label: '통합검색' }, { value: 'item_code', label: '품번' }, { value: 'item_name', label: '품명' }, { value: 'contains', label: '포함 자재' }];
 const selectedItem = ref(null);
 const versions     = ref([]);
 const routingLines = ref([]);
@@ -352,10 +368,26 @@ function addSubstitute(line) {
 }
 
 // ---- 데이터 ----
+// 「이 자재만」 ( 12-22 ) : { item_idx, item_code, item_name?, spec? } — 있으면 검색어 대신 이 품목 번호로 찾는다
+const onlyItem = ref(null);
+// 검색칸 · 조건을 고치면 평소 검색으로 ( 띠를 내린다 )
+watch(() => [itemSearch.keyword, itemSearch.search_field], ([kw, field]) => {
+    if (onlyItem.value && (kw !== onlyItem.value.item_code || field !== 'contains')) onlyItem.value = null;
+});
+function searchItems() { onlyItem.value = null; loadItems(); }   // Enter = 평소 검색
+function clearOnly() { onlyItem.value = null; loadItems(); }      // ✕ = 검색칸의 품번으로 포함 자재 검색
+
 async function loadItems() {
     try {
-        const { data } = await window.axios.get(route('config.bom.items'), { params: itemSearch.keyword ? { keyword: itemSearch.keyword, search_field: itemSearch.search_field || undefined } : {} });
+        const params = onlyItem.value ? { contains_item: onlyItem.value.item_idx }
+            : itemSearch.keyword ? { keyword: itemSearch.keyword, search_field: itemSearch.search_field || undefined } : {};
+        const { data } = await window.axios.get(route('config.bom.items'), { params });
         items.value = data.items ?? [];
+        if (onlyItem.value) {
+            onlyItem.value = data.contains_item ?? null;   // 품명 · 규격 채움
+            if (onlyItem.value) itemSearch.keyword = onlyItem.value.item_code;   // 검색칸 = 그 자재의 실제 품번 ( 주소의 품번이 비었거나 달라도 )
+            else return loadItems();   // 없는 번호 ( 지워진 품목 등 ) : 띠를 내리고 검색칸의 품번으로 평소 검색 — 전체 목록이 나오지 않게
+        }
         canCreateItem.value = data.can_create_item === true;
     } catch (e) {
         showFlash('품목 목록을 불러오지 못했습니다', true);
@@ -573,5 +605,29 @@ async function approve() {
     }
 }
 
-onMounted(loadItems);
+// 주소의 ?item= · ?code= ( 품목 상세 [BOM관리 열기] — 12-22 ) : 품번으로 찾고 그 품목을 고른다 · 목록에 없으면 찾은 결과만 보여 준다
+onMounted(async () => {
+    const q    = new URLSearchParams(window.location.search);
+    const idx  = Number(q.get('item')) || null;
+    const code = q.get('code')?.trim() || '';
+    const contains = q.get('contains')?.trim() || '';
+    const onlyIdx  = Number(q.get('contains_item')) || null;
+    if (onlyIdx) {   // 자재에서 연 BOM관리 : 이 자재만 ( 12-22 ) — 검색칸에는 품번
+        itemSearch.search_field = 'contains';
+        itemSearch.keyword      = code;
+        onlyItem.value          = { item_idx: onlyIdx, item_code: code };
+        await loadItems();
+        return;
+    }
+    if (code) {
+        itemSearch.search_field = 'item_code';
+        itemSearch.keyword      = code;
+    } else if (contains) {   // 자재에서 연 BOM관리 : 포함 자재 검색 ( 12-22 )
+        itemSearch.search_field = 'contains';
+        itemSearch.keyword      = contains;
+    }
+    await loadItems();
+    const hit = idx ? items.value.find(it => Number(it.item_idx) === idx) : null;
+    if (hit) selectItem(hit);
+});
 </script>

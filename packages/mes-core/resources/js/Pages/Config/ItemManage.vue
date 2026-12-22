@@ -132,6 +132,12 @@ const itemColumns = [
       formatter: ({ value }) => value === 'BUY' ? '구매' : value === 'SUPPLIED' ? '<span style="color:#7e22ce">사급</span>' : value === 'NONE' ? '생산' : '<span style="color:#d1d5db">-</span>' },   // NONE = 생산 ( 11-26 )
     { header: '판매', name: 'is_sale', sortable: true, width: 60, align: 'center', className: 'cursor-pointer',
       formatter: ({ value }) => value === 'Y' ? '판매' : '<span style="color:#d1d5db">-</span>' },
+    // BOM · 사용처 유무 ( 12-22 · 활성 BOM 기준 — 자세한 것은 품목 상세 [BOM] · [사용처] 탭 )
+    //   BOM : 제품의 활성 BOM 있음 / 없음 ( 자재는 - ) · 사용처 : 이 품목을 쓰는 활성 BOM 이 있는가 ( 대체 자재 포함 )
+    { header: 'BOM', name: 'has_bom', width: 70, align: 'center', className: 'cursor-pointer',
+      formatter: ({ value }) => value === 'Y' ? '있음' : value === 'N' ? `<span style="color:${COLORS.red600}">없음</span>` : `<span style="color:${COLORS.gray300}">-</span>` },
+    { header: '사용처', name: 'used_in', width: 70, align: 'center', className: 'cursor-pointer',
+      formatter: ({ value }) => value === 'Y' ? '있음' : `<span style="color:${COLORS.gray400}">없음</span>` },
     {
         header: '사용', name: 'is_use', sortable: true, width: 60, align: 'center', className: 'cursor-pointer',
         // 미사용은 회색 텍스트

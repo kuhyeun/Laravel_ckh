@@ -94,11 +94,11 @@ export const FIELDS = {
 const C = (key, label, align = 'left', sum = false) => ({ key, label, head: label, align, sum });
 export const COLUMNS = {
     PURCHASE_ORDER: [
-        C('no', 'No.', 'center'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('name_spec', '품명 / 규격'), C('unit', '단위', 'center'),
+        C('no', 'No.', 'center'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('item_material', '재질'), C('name_spec', '품명 / 규격'), C('unit', '단위', 'center'),
         C('qty', '수량', 'right', true), C('unit_price', '단가', 'right'), C('amount', '금액', 'right', true), C('due_date', '납기일', 'center'), C('remark', '비고'), C('blank', '빈 칸 ( 손으로 적는 칸 )'),
     ],
     SHIPMENT_ORDER: [
-        C('no', 'No.', 'center'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('name_spec', '품명 / 규격'), C('unit', '단위', 'center'),
+        C('no', 'No.', 'center'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('item_material', '재질'), C('name_spec', '품명 / 규격'), C('unit', '단위', 'center'),
         C('qty', '수량', 'right', true), C('lot_nos', '출고 LOT'), C('warehouse', '창고'), C('order_no', '수주번호'), C('customer_po_no', '고객 발주번호'), C('remark', '비고'), C('blank', '빈 칸 ( 손으로 적는 칸 )'),
     ],
     // 검사기준서 : 표 = 검사 항목 ( 빈 칸 열 = 측정값 · 판정을 손으로 적는 칸 )
@@ -109,7 +109,7 @@ export const COLUMNS = {
     ],
     // 외주 발주서 ( 11-23 ) : 작업지시의 외주 공정 줄
     SUBCON_ORDER: [
-        C('no', 'No.', 'center'), C('wo_no', '작업지시'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('name_spec', '품명 / 규격'),
+        C('no', 'No.', 'center'), C('wo_no', '작업지시'), C('item_code', '품번'), C('item_name', '품명'), C('item_spec', '규격'), C('item_material', '재질'), C('name_spec', '품명 / 규격'),
         C('process_name', '외주 공정'), C('unit', '단위', 'center'), C('qty', '수량', 'right', true), C('unit_price', '단가', 'right'), C('amount', '금액', 'right', true),
         C('due_date', '납기', 'center'), C('remark', '비고'), C('blank', '빈 칸 ( 손으로 적는 칸 )'),
     ],
@@ -454,8 +454,8 @@ export const SAMPLE = {
         order_no: 'SCO-261123-001', order_date: '2026-11-23', due_date: '2026-11-30', manager_name: '이생산', remark: '도금 두께 8㎛ 이상', total: 640000, total_qty: 320,
         supplier: OUR, receiver: { name: '예시 도금', biz_no: '333-44-55555', ceo_name: '박외주', address: '경기도 안산시 예시로 9', tel: '031-555-6666', contact: '김담당', fax: '031-555-6667', email: 'order@example-plating.co.kr' },
         lines: [
-            { no: 1, wo_no: 'WO-261117-001-02', item_code: 'PLT-210', item_name: '도금 플레이트', item_spec: '120 × 80', unit: 'EA', process_name: '도금', qty: 300, unit_price: 2000, amount: 600000, due_date: '2026-11-28', remark: '' },
-            { no: 2, wo_no: 'WO-261120-005-01', item_code: 'PNL-330', item_name: '전면 패널', item_spec: '400 × 300', unit: 'EA', process_name: '도금', qty: 20, unit_price: 2000, amount: 40000, due_date: '2026-11-30', remark: '' },
+            { no: 1, wo_no: 'WO-261117-001-02', item_code: 'PLT-210', item_name: '도금 플레이트', item_spec: '120 × 80', item_material: 'SPCC', unit: 'EA', process_name: '도금', qty: 300, unit_price: 2000, amount: 600000, due_date: '2026-11-28', remark: '' },
+            { no: 2, wo_no: 'WO-261120-005-01', item_code: 'PNL-330', item_name: '전면 패널', item_spec: '400 × 300', item_material: 'AL5052', unit: 'EA', process_name: '도금', qty: 20, unit_price: 2000, amount: 40000, due_date: '2026-11-30', remark: '' },
         ],
     },
     INSPECTION_REPORT: {
@@ -472,16 +472,16 @@ export const SAMPLE = {
         order_no: 'PO-261118-001', order_date: '2026-11-18', order_name: '11월 3주 원자재', due_date: '2026-11-25', remark: '비고란 예시 텍스트 입니다', total: 1870000,
         supplier: OUR, receiver: { name: '예시 공급처', biz_no: '222-33-44444', ceo_name: '김공급', address: '인천시 남동구 예시대로 45', tel: '032-111-2222', contact: '박담당', fax: '032-111-2223', email: 'sales@example-supply.co.kr' },
         lines: [
-            { no: 1, item_code: 'MT-01', item_name: '자재 - 1', item_spec: 'Φ20 × 3000', unit: 'EA', qty: 100, unit_price: 12000, amount: 1200000, due_date: '0000-00-00', remark: '' },
-            { no: 2, item_code: 'MT-02', item_name: '자재 - 2', item_spec: '500 × 200 x 70', unit: 'EA', qty: 150, unit_price: 31000, amount: 620000, due_date: '0000-00-00', remark: '' },
+            { no: 1, item_code: 'MT-01', item_name: '자재 - 1', item_spec: 'Φ20 × 3000', item_material: 'SUS304', unit: 'EA', qty: 100, unit_price: 12000, amount: 1200000, due_date: '0000-00-00', remark: '' },
+            { no: 2, item_code: 'MT-02', item_name: '자재 - 2', item_spec: '500 × 200 x 70', item_material: 'SS400', unit: 'EA', qty: 150, unit_price: 31000, amount: 620000, due_date: '0000-00-00', remark: '' },
         ],
     },
     SHIPMENT_ORDER: {
         shipment_no: 'SH-261118-001', plan_date: '2026-11-19', shipped_at: '', status_label: '출하대기', manager_name: '이출하', ship_address: '충남 아산시 예시산단로 77 2공장', remark: '오전 중 상차', total_qty: 180,
         supplier: OUR, receiver: { name: '예시 고객사', biz_no: '555-66-77777', ceo_name: '최고객', tel: '041-333-4444', contact: '정담당', fax: '041-333-4445', email: 'buyer@example-customer.co.kr' },
         lines: [
-            { no: 1, item_code: 'PD-01', item_name: '완제품 예시', item_spec: '100 × 50 × 10', unit: 'EA', qty: 100, lot_nos: 'PD-01_2611_002', warehouse: '제품 창고', order_no: 'SO-261110-003', customer_po_no: 'PO-88120', remark: '' },
-            { no: 2, item_code: 'PD-02', item_name: '브라켓', item_spec: 'L형', unit: 'EA', qty: 80, lot_nos: 'PD-02_2611_005', warehouse: '제품 창고', order_no: 'SO-261110-003', customer_po_no: 'PO-88120', remark: '' },
+            { no: 1, item_code: 'PD-01', item_name: '완제품 예시', item_spec: '100 × 50 × 10', item_material: 'SUS304', unit: 'EA', qty: 100, lot_nos: 'PD-01_2611_002', warehouse: '제품 창고', order_no: 'SO-261110-003', customer_po_no: 'PO-88120', remark: '' },
+            { no: 2, item_code: 'PD-02', item_name: '브라켓', item_spec: 'L형', item_material: 'SPHC', unit: 'EA', qty: 80, lot_nos: 'PD-02_2611_005', warehouse: '제품 창고', order_no: 'SO-261110-003', customer_po_no: 'PO-88120', remark: '' },
         ],
     },
 };
