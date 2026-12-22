@@ -40,6 +40,10 @@ class DemoFlows {
     public function build(): void {
         $this->now = Carbon::now();
         Auth::loginUsingId(self::ADMIN);
+        // 전자결재는 만드는 동안 끈다 ( 12-22 ) — 가져온 설정이 결재 켜짐이면 수주 · 출하가 확정되지 않고 임시로 남아 뒤 흐름이 다 멈춘다 · 끝나면 원래대로
+        $approval = DB::table('system_module')->where('module_code', 'Approval')->value('is_use');
+        DB::table('system_module')->updateOrInsert(['module_code' => 'Approval'], ['is_use' => 'N']);
+        \MesCore\Menu\Services\ModuleService::forget();
         $this->procType = DB::table('process')->get()->mapWithKeys(fn ($p) => [$p->process_idx => [$p->process_type, $p->system_key, $p->process_code]])->all();
 
         $flows = [];
@@ -61,9 +65,17 @@ class DemoFlows {
             $flows[] = ['name' => "공구 {$day}일", 'g' => $this->toolFlow($start->copy()->addDays($day))];
         }
         $flows[] = ['name' => '점검', 'g' => $this->checkFlow($start->copy())];
-        $this->run($flows);
-
-        Carbon::setTestNow();
+        try {
+            $this->run($flows);
+        } finally {
+            Carbon::setTestNow();
+            if ($approval === null) {
+                DB::table('system_module')->where('module_code', 'Approval')->delete();
+            } else {
+                DB::table('system_module')->where('module_code', 'Approval')->update(['is_use' => $approval]);
+            }
+            \MesCore\Menu\Services\ModuleService::forget();
+        }
         // 알림 : 사흘 지난 것은 읽음으로 ( 종에 수백 개가 쌓여 보이지 않게 )
         DB::table('notification')->whereNull('read_at')->where('created_at', '<', $this->now->copy()->subDays(3))->update(['read_at' => DB::raw('created_at')]);
         $this->cmd->line('  업무 데이터 : ' . collect($this->count)->map(fn ($n, $k) => "{$k} {$n}")->implode(' · '));

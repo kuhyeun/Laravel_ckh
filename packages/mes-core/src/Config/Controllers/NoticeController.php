@@ -75,6 +75,7 @@ class NoticeController extends Controller {
             if ((string) ($this->policy->get(self::KEY_SEC) ?? '') !== (string) ($sec ?? '')) {
                 $this->policy->set(self::KEY_SEC, $sec === null ? null : (string) $sec, 'TENANT', 0, '공지사항 화면에서 변경');
             }
+            \MesCore\Support\ChangeStamp::touch(\MesCore\Support\ChangeStamp::NOTICE);   // 모니터링이 5초 안에 다시 받는다 ( 12-22 )
         });
 
         return response()->json(['message' => 'Success'] + $this->data()->getData(true));
@@ -101,12 +102,14 @@ class NoticeController extends Controller {
                 'content' => trim($v['content']), 'sort_order' => 0, 'is_use' => 'Y', 'is_urgent' => 'Y',
                 'start_date' => $now->format('Y-m-d H:i:s'), 'end_date' => $now->copy()->addMinutes((int) $v['minutes'])->format('Y-m-d H:i:s'),
             ]);
+            \MesCore\Support\ChangeStamp::touch(\MesCore\Support\ChangeStamp::NOTICE);
         });
         return response()->json(['message' => 'Success'] + $this->data()->getData(true));
     }
 
     public function urgentStop() {
         Notice::urgentNow()->update(['end_date' => now()->format('Y-m-d H:i:s'), 'update_account_idx' => \Illuminate\Support\Facades\Auth::id()]);
+        \MesCore\Support\ChangeStamp::touch(\MesCore\Support\ChangeStamp::NOTICE);
         return response()->json(['message' => 'Success'] + $this->data()->getData(true));
     }
 
@@ -147,7 +150,7 @@ class NoticeController extends Controller {
         ]);
     }
 
-    // 모니터링 화면 ( 10초마다 ) — 지금 띄우는 긴급 공지 하나 ( 없으면 null )
+    // 모니터링 화면 — 지금 띄우는 긴급 공지 하나 ( 없으면 null ) · 도장( ChangeStamp notice )이 바뀔 때 · 1분마다 · 끝날 때
     public function urgentNow() {
         return response()->json(['urgent' => $this->urgentRow(Notice::urgentNow()->first())]);
     }

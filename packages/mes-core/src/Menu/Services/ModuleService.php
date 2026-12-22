@@ -46,6 +46,11 @@ class ModuleService {
         return config('app.debug') ? array_merge(self::$memo, ['Debug']) : self::$memo;
     }
 
+    /** 다시 읽게 ( 한 프로세스에서 모듈을 바꿀 때 — 시연 DB 만들기 12-22 ) */
+    public static function forget(): void {
+        self::$memo = null;
+    }
+
     public function isOn(string $module): bool {
         return in_array($module, $this->active(), true);
     }

@@ -9,6 +9,7 @@ use MesCore\Http\Concerns\RespondsWithList;
 use MesCore\Http\Concerns\SearchesKeyword;
 use MesCore\Http\Controller;
 use MesCore\Menu\Services\MenuPermissionService;
+use MesCore\Support\ChangeStamp;
 use MesCore\Support\NotificationService;
 
 /**
@@ -41,7 +42,13 @@ class NotificationController extends Controller {
             'unread' => (int) $s->u,
             'rows'   => $this->mapRows($rows),
             'v'      => $ver,
+            'sk'     => ChangeStamp::notifyKey((int) Auth::id()),   // 내 알림 도장 이름 ( 12-22 · 종이 세션 없이 /stamp/{sk} 로 묻는다 )
         ]);
+    }
+
+    // 바뀜 도장 ( 12-22 · 세션 · 로그인 없이 — CoreServiceProvider 가 web 묶음 밖에 등록 ) : 종 · 모니터링이 「바뀌었나?」만 묻는다
+    public function stamp(string $key) {
+        return response()->json(['v' => ChangeStamp::get($key)])->header('Cache-Control', 'no-store');
     }
 
     public function formData() {
@@ -79,6 +86,7 @@ class NotificationController extends Controller {
     // 읽음 표시 ( 누를 때 ) — 내 알림만
     public function read(int $idx) {
         $this->mine()->where('notification_idx', $idx)->whereNull('read_at')->update(['read_at' => now()]);
+        ChangeStamp::touchNotify([Auth::id()]);   // 다른 탭 종도 맞춘다
         return response()->json(['message' => 'Success', 'unread' => $this->unreadCount()]);
     }
 
@@ -88,6 +96,7 @@ class NotificationController extends Controller {
         $q = $this->mine()->whereNull('read_at');
         if (!empty($v['idxs'])) $q->whereIn('notification_idx', $v['idxs']);
         $q->update(['read_at' => now()]);
+        ChangeStamp::touchNotify([Auth::id()]);
         return response()->json(['message' => 'Success', 'unread' => $this->unreadCount()]);
     }
 

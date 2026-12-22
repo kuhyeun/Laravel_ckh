@@ -106,7 +106,7 @@ const search = reactive({ keyword: '', search_field: '', ...blankFilters() });
 // ---- 기간 : 이번 주 월요일부터 오른쪽으로 ----
 const thisMonday = mondayOf(todayYmd());
 const from = ref(thisMonday);
-const days = ref(14);
+const days = ref(28);
 const to   = computed(() => addDays(from.value, days.value - 1));
 const timeline = ref(null);
 function shift(n) { from.value = addDays(from.value, n); load(); }

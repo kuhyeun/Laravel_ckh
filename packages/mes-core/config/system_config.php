@@ -269,6 +269,22 @@ return [
         'search_range_to_days'   => [ 'name' => '기본 검색 종료일 ( 오늘 + N일 )', 'value' => '15', 'category' => 'RULE', 'type' => 'INT', 'visible' => true ],
     ],
 
+    // ---- 인증 ( 12-22 · ApplySessionLifetime ) — 로그인 유지 시간 ----
+    'auth' => [
+        'session_minutes' => [ 'name' => '로그인 유지 시간 ( 분 )', 'value' => null, 'category' => 'RULE', 'type' => 'INT', 'editable_by' => 'SYSTEM_ADMIN',
+                               'remark' => '아무 조작이 없을 때 로그인이 유지되는 시간. 지나면 만료 안내 후 로그인 화면으로 갑니다 ( 만료 몇 분 전 [연장] 안내 ). 10 ~ 10080분( 7일 ) · 비우면 서버 기본값( .env SESSION_LIFETIME ) · 저장하면 다음 요청부터 적용. 하루 종일 켜 두는 현장 PC 는 길게 ( 예 : 720 = 12시간 )' ],
+    ],
+
+    // ---- 활동 로그 보관 ( 12-22 · ActivityArchiveService · 매일 03:30 mes:prune ) — 지난 줄은 달별 압축 파일로 옮기고 DB 에서 지운다 ----
+    'log' => [
+        'view_keep_days' => [ 'name' => '화면 열기 기록 보관 ( 일 )', 'value' => '90', 'category' => 'RULE', 'type' => 'INT', 'editable_by' => 'SYSTEM_ADMIN',
+                              'remark' => '활동 로그 중 화면 열기 기록을 DB 에 두는 일수. 지나면 매일 새벽 정리 때 백업 파일로 옮기고 지웁니다. 0 이면 지우지 않습니다' ],
+        'keep_days'      => [ 'name' => '그 밖의 기록 보관 ( 일 )', 'value' => '365', 'category' => 'RULE', 'type' => 'INT', 'editable_by' => 'SYSTEM_ADMIN',
+                              'remark' => '저장 · 삭제 · 로그인 등 화면 열기를 뺀 활동 로그를 DB 에 두는 일수. 0 이면 지우지 않습니다' ],
+        'archive'        => [ 'name' => '지우기 전에 백업', 'value' => 'Y', 'category' => 'RULE', 'type' => 'BOOL', 'editable_by' => 'SYSTEM_ADMIN',
+                              'remark' => '켜면 지울 기록을 달별 압축 파일( storage/app/activity-archive )에 먼저 남깁니다. 활동 로그 화면 [백업 파일] 에서 내려받습니다. 끄면 그냥 지웁니다' ],
+    ],
+
     // ---- B-6-1. 모니터링 화면 ( 11-26 ) — 모니터링 화면 머리 왼쪽 [⚙] 에서 시스템 계정이 바꾼다 ----
     'monitor' => [
         'slide_sec' => [ 'name' => '모니터링 장 넘김 시간 ( 초 )', 'value' => '10', 'category' => 'RULE', 'type' => 'INT', 'editable_by' => 'SYSTEM_ADMIN',

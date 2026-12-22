@@ -114,6 +114,7 @@ class NotificationService {
                 'read_at'        => null,
             ], $to);
             DB::table('notification')->insert($rows);
+            ChangeStamp::touchNotify($to);   // 받는 사람 종이 30초 안에 ( 일하는 중이면 바로 ) 안다 ( 12-22 )
             if (random_int(1, 50) === 1) {
                 DB::table('notification')->whereNotNull('read_at')->where('read_at', '<', $now->copy()->subDays(self::KEEP_DAYS))->delete();
             }

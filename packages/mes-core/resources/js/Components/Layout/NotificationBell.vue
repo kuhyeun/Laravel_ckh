@@ -1,10 +1,12 @@
 <!-- 상단 종 ( 내 알림 · 11-13 ) — 안 읽은 수 뱃지 · 누르면 안 읽은 알림 최신 10건 ( 12-22 — 읽으면 목록에서 빠진다 · 읽은 알림은 [전체 보기] )
      - 알림을 누르면 읽음 표시 후 그 화면으로 ( 주소 ?kw=문서번호 — SearchBar 가 검색어로 받는다 )
      - [전체 보기] ( 11-23 ) : 내 알림 전체 창( NotificationInbox — 기간 · 종류 · 검색 · 페이지 ) · 알림관리 메뉴는 받기 설정( 관리자 )
-     - 새로 고침 : 1분마다( 탭이 보일 때만 ) · 화면을 옮길 때 · 알림관리 화면이 'mes:notifications' 를 쏠 때
-       ( 12-04 · 가볍게 ) ① 지난 응답의 버전( v )을 보내 바뀐 게 없으면 서버가 빈 응답( 204 ) — 쿼리 한 번
-                         ② 탭으로 돌아오거나 창을 다시 볼 때 바로 한 번 → 간격은 2분
-                         ③ 키보드 · 마우스 입력이 10분 넘게 없으면 5분 간격 ( 입력이 생기면 바로 2분으로 · 이 탭의 입력만 본다 — 세션 만료 기준과는 따로 ) -->
+     - 새로 고침 ( 12-22 · 도장 — ChangeStamp ) : 알림이 생기거나 읽히면 서버가 내 「알림 도장」을 새로 찍는다 → 도장이 바뀔 때만 목록을 부른다
+       ① 일하는 중 : 모든 응답 머리 X-Notify-Ver 를 견준다 → 요청을 늘리지 않고 바로
+       ② 가만히 있을 때 : 30초마다 도장만 묻는다 ( GET /stamp/{sk} — 세션 없이 · 물어도 세션이 늘지 않는다 ) · 입력이 10분 넘게 없으면 2분마다
+       ③ 탭으로 돌아올 때 · 화면을 옮길 때 바로 한 번 묻는다 · 펼칠 때 · 알림관리 화면이 'mes:notifications' 를 쏠 때는 목록을 새로
+       목록 : 지난 응답의 버전( v )을 보내 바뀐 게 없으면 서버가 빈 응답( 204 ) ( 12-04 )
+       종이 스스로 부른 요청은 사용자 활동이 아니다 ( background — 세션 만료 안내 기준에 넣지 않는다 ) -->
 <template>
     <div ref="root" class="relative mr-3">
         <button id="alarm" type="button" class="relative flex items-center text-gray-700 hover:text-blue-500" title="알림" @click="toggle">
@@ -52,11 +54,13 @@ import { useToast } from '@core/Composables/useToast';
 import { useModalStore } from '@core/Stores/modalStore';
 import NotificationInbox from '@core/Components/Layout/NotificationInbox.vue';
 
-const POLL_MS      = 120_000;   // 평소 2분 ( 탭으로 돌아올 때 바로 한 번 묻는다 )
-const IDLE_POLL_MS = 300_000;   // 입력이 없을 때 5분
+const POLL_MS      = 30_000;    // 평소 30초마다 도장만 ( 12-22 )
+const IDLE_POLL_MS = 120_000;   // 입력이 없을 때 2분
 const IDLE_AFTER   = 600_000;   // 10분 입력 없으면 「쉬는 중」
-const TICK_MS      = 15_000;    // 이 간격으로 묻을 때가 됐는지 본다
-let ver = '';                   // 지난 응답의 버전 ( 서버 v )
+const TICK_MS      = 5_000;     // 이 간격으로 묻을 때가 됐는지 본다
+let ver = '';                   // 지난 목록 응답의 버전 ( 서버 v )
+let stamp = '';                 // 마지막으로 본 내 알림 도장 ( 12-22 )
+let stampKey = '';              // 내 도장 이름 ( 목록 응답 sk )
 let lastInput = Date.now();     // 이 탭의 마지막 키보드 · 마우스 입력
 // 종류 색 : 끝말로 ( 출하 결재 · 나중의 다른 결재 같이 — NotificationService::KINDS )
 const KIND_CLASS = {
@@ -82,21 +86,45 @@ const loading = ref(false);
 
 
 let lastAt = 0;   // 마지막으로 물은 때
-async function refresh() {
+let again = false;   // 목록을 부르는 중에 도장이 또 바뀜 → 끝나고 한 번 더
+async function refresh(background = false) {
+    if (loading.value) { again = true; return; }
     lastAt = Date.now();
     loading.value = true;
     try {
-        const res = await window.axios.get(route('common.notifications.summary'), { params: ver ? { v: ver } : {} });
+        const res = await window.axios.get(route('common.notifications.summary'), { params: ver ? { v: ver } : {}, background });
         if (res.status === 204 || !res.data) return;   // 바뀐 것 없음
         unread.value = res.data.unread ?? 0;
         rows.value   = res.data.rows ?? [];
         ver          = res.data.v ?? '';
+        stampKey     = res.data.sk ?? stampKey;
     } catch (e) {
         /* 세션이 끊긴 경우 등 — 종만 조용히 */
     } finally {
         loading.value = false;
+        if (again) { again = false; refresh(true); }
     }
 }
+
+// 도장 견주기 ( 12-22 ) — 처음 본 도장은 적어 두기만 · 다르면 목록을 새로
+function onStamp(s) {
+    if (!s) return;
+    if (!stamp) { stamp = s; return; }
+    if (s === stamp) return;
+    stamp = s;
+    refresh(true);
+}
+// 도장만 묻기 — 세션 없는 주소 ( 도장 이름을 아직 모르면 목록을 한 번 )
+async function askStamp() {
+    if (!stampKey) return refresh(true);
+    lastAt = Date.now();
+    try {
+        const { data } = await window.axios.get(route('stamp', stampKey), { background: true });
+        onStamp(data?.v);
+    } catch (e) { /* 다음에 */ }
+}
+// 모든 응답 머리의 도장 ( NotifyStampHeader ) — 일하는 중이면 따로 묻지 않아도 안다
+let interceptor = null;
 
 function toggle() {
     open.value = !open.value;
@@ -164,11 +192,11 @@ let offNavigate = null;
 function tick() {
     if (document.visibilityState !== 'visible' || loading.value) return;
     const gap = Date.now() - lastInput > IDLE_AFTER ? IDLE_POLL_MS : POLL_MS;
-    if (Date.now() - lastAt >= gap) refresh();
+    if (Date.now() - lastAt >= gap) askStamp();
 }
 // 탭으로 돌아오거나 창을 다시 볼 때 — 바로 한 번 ( 방금 물었으면 건너뜀 )
 function onVisible() {
-    if (document.visibilityState === 'visible' && !loading.value && Date.now() - lastAt > 3000) refresh();
+    if (document.visibilityState === 'visible' && !loading.value && Date.now() - lastAt > 3000) askStamp();
 }
 // 이 탭의 입력 — 쉬다가 다시 움직이면 늦게 물은 만큼 바로 확인
 let inputThrottle = 0;
@@ -178,23 +206,25 @@ function onInput() {
     inputThrottle = now;
     const wasIdle = now - lastInput > IDLE_AFTER;
     lastInput = now;
-    if (wasIdle && now - lastAt > POLL_MS) refresh();
+    if (wasIdle && now - lastAt > POLL_MS) askStamp();
 }
 const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel'];
 
 onMounted(() => {
-    refresh();
+    interceptor = window.axios.interceptors.response.use((res) => { onStamp(res.headers?.['x-notify-ver']); return res; });
+    refresh(true);
     timer = setInterval(tick, TICK_MS);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     INPUT_EVENTS.forEach(ev => window.addEventListener(ev, onInput, { passive: true, capture: true }));
     // 화면을 옮길 때 — 방금( 3초 안 ) 물었거나 묻는 중이면 건너뛴다 ( 12-04 · 처음 열 때 mounted 와 navigate 가 같이 와 두 번 물었다 )
-    offNavigate = router.on('navigate', () => { if (!loading.value && Date.now() - lastAt > 3000) refresh(); });
+    offNavigate = router.on('navigate', () => { if (!loading.value && Date.now() - lastAt > 3000) askStamp(); });
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
     window.addEventListener('mes:notifications', onChanged);
 });
 onBeforeUnmount(() => {
+    if (interceptor !== null) window.axios.interceptors.response.eject(interceptor);
     clearInterval(timer);
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('focus', onVisible);

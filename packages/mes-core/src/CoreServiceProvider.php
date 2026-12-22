@@ -106,8 +106,10 @@ class CoreServiceProvider extends ServiceProvider {
 
         // 활동 로그 ( 누가 · 어느 메뉴에서 · 무엇을 — 표 activity_log · 11-12 ) : web 묶음 맨 뒤 ( 세션 · 로그인 뒤 · 라우트 미들웨어 바깥 )
         $router = $this->app->make('router');   // $this->app['router'] 와 같다 ( 편집기 타입 경고만 피함 · 12-15 )
+        $router->prependMiddlewareToGroup('web', \MesCore\Support\ApplySessionLifetime::class);   // 로그인 유지 시간 ( 12-22 · 시스템 설정 — 세션 시작 전 )
         $router->prependMiddlewareToGroup('web', \MesCore\Support\Logging\AttachRequestId::class);   // 응답 머리 X-Request-Id ( 12-03 · 화면 오류 번호 )
         $router->pushMiddlewareToGroup('web', \MesCore\Support\ActivityLogger::class);
+        $router->pushMiddlewareToGroup('web', \MesCore\Support\NotifyStampHeader::class);   // 응답 머리 X-Notify-Ver ( 12-22 · 종이 바로 안다 )
 
         // 마이그레이션 등록
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
@@ -117,8 +119,14 @@ class CoreServiceProvider extends ServiceProvider {
             $this->commands([
                 \MesCore\Console\ResetTransactionsCommand::class,   // mes:reset-transactions — 업무 데이터 초기화
                 \MesCore\Console\DemoBuildCommand::class,           // mes:demo-build — 화면 시연용 DB ( 12-15 )
+                \MesCore\Console\PruneCommand::class,               // mes:prune — 만료 캐시 · 활동 로그 보관 정리 ( 12-22 )
             ]);
         }
+
+        // 매일 정리 ( 12-22 ) — 서버 cron 에 「* * * * * php artisan schedule:run」 한 줄이 있어야 돈다
+        $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, function (\Illuminate\Console\Scheduling\Schedule $schedule) {
+            $schedule->command('mes:prune')->dailyAt('03:30')->withoutOverlapping();
+        });
 
         // 라우트 등록
         $this->loadRoutes();
@@ -162,6 +170,10 @@ class CoreServiceProvider extends ServiceProvider {
     }
 
     protected function loadRoutes(): void {
+        // 바뀜 도장 ( 12-22 · ChangeStamp ) — web 묶음 밖 : 세션 · 로그인 없이 ( 물어도 세션이 늘지 않는다 ) · 이름은 정해진 꼴만
+        Route::get('/stamp/{key}', [\MesCore\Basic\Controllers\NotificationController::class, 'stamp'])
+            ->where('key', \MesCore\Support\ChangeStamp::PATTERN)->name('stamp');
+
         Route::middleware('web')->group(function () {
             // Core 라우트
             $this->loadRoutesFrom(__DIR__ . '/../routes/auth.php');

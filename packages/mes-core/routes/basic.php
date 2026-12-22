@@ -32,6 +32,9 @@ Route::middleware([AdminAuth::class])->group(function() {
             Route::get('/formData', [ActivityLogController::class, 'formData'])->name('formData');
             Route::get('/list', [ActivityLogController::class, 'list'])->name('list');
             Route::get('/show/{idx}', [ActivityLogController::class, 'show'])->whereNumber('idx')->name('show');
+            // 백업 파일 ( 12-22 · 보관 기간이 지나 옮긴 달별 파일 ) — 목록 · 내려받기( 풀어서 CSV )
+            Route::get('/archives', [ActivityLogController::class, 'archives'])->name('archives');
+            Route::get('/archives/{name}', [ActivityLogController::class, 'archiveDownload'])->where('name', '\d{4}-\d{2}\.csv\.gz')->name('archives.download');
         });
 
         // 공통 코드관리 ( CodeManage 페이지 ). 등록·수정·삭제는 해당 페이지 권한 검사

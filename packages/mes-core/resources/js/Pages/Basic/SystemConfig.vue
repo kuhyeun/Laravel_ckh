@@ -186,6 +186,7 @@ const GROUP_TITLES = {
     barcode:    '바코드 · 라벨',
     auth:       '인증',
     ui:         '화면 기본값',
+    log:        '활동 로그',
 };
 const SECTION_TITLES = { admin: '관리자 설정', system: '시스템 설정' };
 

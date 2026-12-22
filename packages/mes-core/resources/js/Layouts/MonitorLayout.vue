@@ -104,7 +104,7 @@ import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outli
 import { monitorMock } from '@core/Components/Monitor/monitorMock';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
-import { loadMonitorNotices, NOTICE_DEFAULT_SEC, loadUrgent, URGENT_POLL_MS, URGENT_BIG_MS } from '@core/Components/Monitor/monitorNotice';
+import { loadMonitorNotices, NOTICE_DEFAULT_SEC, loadUrgent, URGENT_POLL_MS, URGENT_BIG_MS, loadNoticeStamp, STAMP_POLL_MS } from '@core/Components/Monitor/monitorNotice';
 
 const page = usePage();
 const company = computed(() => page.props.company ?? {});   // 자사정보관리 상호 · 로고 ( 11-27 )
@@ -203,9 +203,23 @@ async function refreshUrgent() {
             bigUntil.value = Date.now() + URGENT_BIG_MS;
         }
         if (!u) bigUntil.value = 0;
+        // 끝나는 때 다시 ( 12-22 · 도장은 시간이 다 돼 끝날 때는 바뀌지 않는다 )
+        clearTimeout(urgentEndTimer);
+        if (u) urgentEndTimer = setTimeout(refreshUrgent, (u.remain_sec + 1) * 1000);
     } catch (e) { /* 못 불러오면 그대로 */ }
 }
 let urgentTimer = null;
+let urgentEndTimer = null;
+// 공지 도장 ( 12-22 ) — 바뀌면 긴급 · 아래 공지를 바로 새로 ( 처음 본 도장은 적어 두기만 )
+let noticeStamp = '';
+let stampTimer = null;
+async function checkNoticeStamp() {
+    try {
+        const s = await loadNoticeStamp();
+        if (noticeStamp && s && s !== noticeStamp) { refreshUrgent(); refreshNotices(); }
+        if (s) noticeStamp = s;
+    } catch (e) { /* 다음에 */ }
+}
 // 띠 글이 넘치면 흐르게 ( 12-22 ) — 숨긴 사본( measure )의 폭과 칸 폭을 견준다 · 칸 크기 · 글 · 크게 → 띠 가 바뀌면 다시
 const BAND_CROSS_SEC = 10;   // 띠 폭 하나를 지나가는 시간
 const bandTrack   = ref(null);
@@ -253,11 +267,15 @@ onMounted(() => {
     noticeTimer = setInterval(refreshNotices, NOTICE_REFRESH_MS);
     refreshUrgent();
     urgentTimer = setInterval(refreshUrgent, URGENT_POLL_MS);
+    checkNoticeStamp();
+    stampTimer = setInterval(checkNoticeStamp, STAMP_POLL_MS);
 });
 onBeforeUnmount(() => {
     clearInterval(timer);
     clearInterval(noticeTimer);
     clearInterval(urgentTimer);
+    clearInterval(stampTimer);
+    clearTimeout(urgentEndTimer);
     bandRo?.disconnect();
     document.removeEventListener('fullscreenchange', syncFull);
     document.removeEventListener('mousedown', onDocClick);
