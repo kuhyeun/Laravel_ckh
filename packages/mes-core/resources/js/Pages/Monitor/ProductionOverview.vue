@@ -13,9 +13,10 @@
                 <span v-if="pages > 1" class="pm-pager">
                     <i v-for="p in pages" :key="p" :class="{ on: p - 1 === pageNo }"></i>
                     <b>{{ pageNo + 1 }} / {{ pages }}</b>
+                    <MonitorPageArrows @step="step" />
                 </span>
             </template>
-            <div ref="stage" class="pm-stage">
+            <div ref="stage" class="pm-stage" :class="{ back }">
                 <Transition name="pm-slide">
                     <div :key="pageNo" class="pm-equip-grid" :style="gridStyle">
                         <div v-for="eq in pageItems" :key="eq.name" class="pm-card m-card" :class="eq.running ? 'run' : 'stop'">
@@ -59,6 +60,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Doughnut } from 'vue-chartjs';
 import { Chart as ChartJS, ArcElement, Tooltip } from 'chart.js';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorPlanPanel from '@core/Components/Monitor/MonitorPlanPanel.vue';
 import { productionMock } from '@core/Components/Monitor/productionMock';
 import { chartColors } from '@core/Components/Monitor/monitorTheme';
@@ -102,7 +104,7 @@ const gridStyle = computed(() => ({
 
 // ---- 장 넘김 ( 옆으로 밀기 ) ----
 const pages  = computed(() => Math.max(1, Math.ceil(equipments.value.length / layout.value.per)));
-const { pageNo, cycle } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
+const { pageNo, cycle, step, back } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
 const pageItems = computed(() => equipments.value.slice(pageNo.value * layout.value.per, (pageNo.value + 1) * layout.value.per));
 
 const num = (v) => Number(v ?? 0).toLocaleString();
@@ -149,6 +151,8 @@ onBeforeUnmount(() => ro?.disconnect());
 .pm-slide-enter-active, .pm-slide-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .pm-slide-enter-from { transform: translateX(100%); opacity: 0.4; }
 .pm-slide-leave-to { transform: translateX(-100%); opacity: 0.4; }
+.back .pm-slide-enter-from { transform: translateX(-100%); }   /* 앞 장으로 넘기면 반대로 ( 12-22 ) */
+.back .pm-slide-leave-to { transform: translateX(100%); }
 
 /* 설비 카드 */
 /*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 정지면 도넛 뒤에 흰 원판( 빨강 위에서 도넛 색이 묻히지 않게 ) */

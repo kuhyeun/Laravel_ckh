@@ -68,7 +68,7 @@
                 <div class="p-4 space-y-3">
                     <div class="flex items-center gap-3">
                         <label for="notice-sec" class="w-28 shrink-0 text-sm text-gray-600 font-semibold">흐름 시간</label>
-                        <BaseInput id="notice-sec" v-model="noticeSec" type="number" class="w-28" :placeholder="`기본 ${NOTICE_DEFAULT_SEC}`" :disabled="!canWrite" />
+                        <BaseInput id="notice-sec" v-model="noticeSec" type="number" :min="MIN_SEC" :max="MAX_SEC" step="1" class="w-28" :placeholder="`기본 ${NOTICE_DEFAULT_SEC}`" :disabled="!canWrite" @blur="fitSec" @keydown.enter="fitSec" />
                         <span class="text-sm text-gray-500">초 · 한 바퀴 흐르는 시간 ( {{ MIN_SEC }} ~ {{ MAX_SEC }}초 · 기본 {{ NOTICE_DEFAULT_SEC }}초 — 비우면 기본 )</span>
                     </div>
                     <p v-if="errors.notice_sec" class="err pl-[7.75rem]">{{ errors.notice_sec[0] }}</p>
@@ -168,7 +168,7 @@ const canDelete = computed(() => myPerm.value.can_delete === true);
 const { showFlash } = useToast();
 
 const MIN_SEC = 10;
-const MAX_SEC = 600;
+const MAX_SEC = 180;   // 12-22 : 600 → 180 ( 서버 NoticeController::MAX_SEC 와 맞출 것 )
 
 const loading   = ref(true);
 const saving    = ref(false);
@@ -272,9 +272,17 @@ const STATE_CLASS = { ON: 'text-green-600 font-semibold', WAIT: 'text-blue-600',
 
 // 미리보기 = 오늘 보일 공지 · 흐름 시간
 const previewTexts = computed(() => rows.value.filter(r => stateOf(r) === 'ON' && r.content.trim()).map(r => r.content.trim()));
-const previewSec   = computed(() => {
+// 범위 밖 · 소수는 칸을 벗어날 때 범위 안 정수로 맞춘다 ( 12-22 — 전에는 그대로 두어 미리보기만 기본 45초로 흘렀다 ) · 비우면 기본
+const clampSec = (v) => Math.min(MAX_SEC, Math.max(MIN_SEC, Math.round(v)));
+function fitSec() {
+    if (noticeSec.value === '' || noticeSec.value === null) return;
     const n = Number(noticeSec.value);
-    return n >= MIN_SEC && n <= MAX_SEC ? n : NOTICE_DEFAULT_SEC;
+    noticeSec.value = Number.isFinite(n) && n > 0 ? String(clampSec(n)) : '';
+}
+const previewSec   = computed(() => {
+    if (noticeSec.value === '' || noticeSec.value === null) return NOTICE_DEFAULT_SEC;
+    const n = Number(noticeSec.value);
+    return Number.isFinite(n) && n > 0 ? clampSec(n) : NOTICE_DEFAULT_SEC;   // 치는 중에도 저장될 값으로 흐른다
 });
 const previewKey = computed(() => `${previewSec.value}|${previewTexts.value.join('|')}`);   // 바뀌면 처음부터 다시 흐른다
 
@@ -307,7 +315,7 @@ async function save() {
     try {
         const { data } = await window.axios.post(route('config.notice.save'), {
             notices: rows.value.map(r => ({ notice_idx: r.notice_idx, content: r.content, start_date: r.start_date || null, end_date: r.end_date || null, is_use: r.is_use })),
-            notice_sec: noticeSec.value === '' || noticeSec.value === null ? null : Number(noticeSec.value),
+            notice_sec: (fitSec(), noticeSec.value === '' || noticeSec.value === null ? null : Number(noticeSec.value)),   // 칸에서 바로 [저장] 해도 맞춘 값으로
         });
         apply(data);
         showFlash('공지사항을 저장했습니다.');

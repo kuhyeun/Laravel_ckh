@@ -81,6 +81,13 @@ const NAMES = {
     customer:  ['가온테크 (예시)', '누리기계 (예시)', '다솜전자 (예시)', '라온산업 (예시)', '미르정밀 (예시)'],
 };
 
+// 나눠 보기 치우침 ( 12-22 · 예시를 그럴듯하게 ) — 불량 유형은 몇 개가 대부분( 파레토 ) · 리드타임은 가공 · 용접이 오래
+//   비율 KPI = 그 줄의 양( 분모 · 분자 ) 배수 · 평균 KPI = 값 배수
+const SKEW = {
+    'defect|dtype':     [0.45, 0.8, 2.6, 1.5, 0.35],   // 치수 · 긁힘 · 버 · 용접 · 도장
+    'leadtime|process': [0.45, 1.8, 1.4, 0.9, 0.7, 0.3],
+};
+
 // ---- 씨앗 고정 난수 ----
 function seedOf(s) {
     let h = 2166136261;
@@ -134,72 +141,124 @@ export function sumOf(def, cells) {
     return { num: round(num, 1), den: round(den, 1), ...(def.key === 'ontime' ? { late: den - num } : {}) };
 }
 
-// ---- 기간 칸 ----
-//   DAY : 고른 달의 날짜 · WEEK : 고른 달 끝에서 거꾸로 12주 · MONTH : 고른 달까지 12개월
-//   오늘 뒤의 칸은 비운다 ( 아직 오지 않은 날 )
-export function buckets(month, unit) {
-    const [y, m] = month.split('-').map(Number);
-    const today  = new Date(); today.setHours(0, 0, 0, 0);
+// ---- 기간 칸 ( 12-22 다시 — 고른 기간 안을 그 단위로 쪼갠다 ) ----
+//   보기 DAY   : 기간 = 달( 2026-12 ) → 1일 ~ 말일
+//   보기 WEEK  : 기간 = 달( 2026-12 ) → 그 달의 주 4 ~ 6개 ( 월요일 시작 · 달을 걸친 주는 그 달 날짜만 — 다 더하면 그 달 )
+//   보기 MONTH : 기간 = 해( 2026 )    → 1월 ~ 12월
+//   오지 않은 칸은 future ( 그래프에서 비운다 ) · w = 칸의 무게( 예시 숫자 크기 — 일요일 · 일한 날 수 )
+const pad = (n) => String(n).padStart(2, '0');
+const md  = (d) => `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+const todayAt = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+export function buckets(period, unit) {
+    const today = todayAt();
     const out = [];
+    if (unit === 'MONTH') {
+        const y = Number(String(period).slice(0, 4));
+        for (let m = 1; m <= 12; m++) {
+            const at = new Date(y, m - 1, 1);
+            out.push({ key: `${y}-${pad(m)}`, label: `${m}월`, range: '', future: at > today, start: at, w: 26 });
+        }
+        return out;
+    }
+    const [y, m] = period.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
     if (unit === 'DAY') {
-        const days = new Date(y, m, 0).getDate();
-        for (let d = 1; d <= days; d++) {
+        for (let d = 1; d <= last; d++) {
             const at = new Date(y, m - 1, d);
-            out.push({ key: `${month}-${String(d).padStart(2, '0')}`, label: `${d}일`, future: at > today, off: at.getDay() === 0 });
+            out.push({ key: `${period}-${pad(d)}`, label: `${d}일`, range: '', future: at > today, start: at, w: at.getDay() === 0 ? 0.15 : 1 });
         }
-    } else if (unit === 'WEEK') {
-        const end = new Date(y, m, 0);
-        for (let i = 11; i >= 0; i--) {
-            const at = new Date(end); at.setDate(end.getDate() - i * 7 - ((end.getDay() + 6) % 7));
-            out.push({ key: `W${at.toISOString().slice(0, 10)}`, label: `${at.getMonth() + 1}/${at.getDate()}주`, future: at > today });
-        }
-    } else {
-        for (let i = 11; i >= 0; i--) {
-            const at = new Date(y, m - 1 - i, 1);
-            out.push({ key: `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`, label: `${String(at.getFullYear()).slice(2)}.${at.getMonth() + 1}`, future: at > today });
-        }
+        return out;
+    }
+    // WEEK
+    for (let d = 1, n = 1; d <= last; n++) {
+        const at  = new Date(y, m - 1, d);
+        const end = Math.min(last, d + (6 - (at.getDay() + 6) % 7));   // 그 주 일요일 ( 달 끝에서 자른다 )
+        let work = 0;
+        for (let k = d; k <= end; k++) if (new Date(y, m - 1, k).getDay() !== 0) work++;
+        out.push({ key: `${period}-W${n}`, label: `${n}주`, range: `${md(at)} ~ ${md(new Date(y, m - 1, end))}`, future: at > today, start: at, w: Math.max(0.15, work) });
+        d = end + 1;
     }
     return out;
 }
 
-// 앞 기간 ( 지난달 · 지난 12주 앞 · 지난해 같은 12개월 ) — 카드의 「지난 기간」
-const prevMonth = (month) => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+// 앞 기간 ( 비교 대상 ) — 일별 · 주별 = 앞 달 · 월별 = 앞 해
+export function prevBase(period, unit) {
+    if (unit === 'MONTH') return String(Number(String(period).slice(0, 4)) - 1);
+    const [y, m] = period.split('-').map(Number);
+    const d = new Date(y, m - 2, 1);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+
+// 기간 이름 — { title : 2026년 12월 · 2026년 , range : 1일 ~ 22일 · 오늘까지 / 1월 ~ 12월 }
+export function periodName(period, unit) {
+    const today = todayAt();
+    if (unit === 'MONTH') {
+        const y = Number(String(period).slice(0, 4));
+        const done = y < today.getFullYear() ? 12 : y > today.getFullYear() ? 0 : today.getMonth() + 1;
+        return { title: `${y}년`, range: y < today.getFullYear() ? '1월 ~ 12월' : done ? `1월 ~ ${done}월 · 이번 달까지` : '아직 없음' };
+    }
+    const [y, m] = period.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
+    const cur  = y === today.getFullYear() && m === today.getMonth() + 1;
+    const fut  = new Date(y, m - 1, 1) > today;
+    return { title: `${y}년 ${m}월`, range: fut ? '아직 없음' : cur && today.getDate() < last ? `1일 ~ ${today.getDate()}일 · 오늘까지` : `1일 ~ ${last}일` };
+}
 
 /**
  * 한 KPI 의 예시 데이터
- * @return {{ trend: Array<{label, future, value, cell}>, total: object, prevTotal: object, rows: Array<{name, cell, value}> }}
+ * @param period 보기가 MONTH 면 해( '2026' ) · 아니면 달( '2026-12' )
+ * @return {{ trend: Array<{label, range, future, value, cell}>, total: object, prevTotal: object, prevN: number, rows: Array<{name, cell, value}> }}
  */
-export function mockKpi(key, month, unit, dim) {
-    const def   = { ...KPI_DEFS[key], key };
-    const scale = unit === 'DAY' ? 1 : unit === 'WEEK' ? 6 : 26;
-    const make  = (mo) => buckets(mo, unit).map(b => {
-        if (b.future) return { label: b.label, future: true, value: null, cell: null };
+export function mockKpi(key, period, unit, dim) {
+    const def  = { ...KPI_DEFS[key], key };
+    const make = (p) => buckets(p, unit).map(b => {
+        if (b.future) return { label: b.label, range: b.range, future: true, value: null, cell: null, w: b.w };
         const r = rng(seedOf(`${key}|${unit}|${b.key}`));
-        const c = cell(def, r, b.off ? 0.15 : scale);
-        return { label: b.label, future: false, value: valueOf(def, c), cell: c };
+        const c = cell(def, r, b.w);
+        return { label: b.label, range: b.range, future: false, value: valueOf(def, c), cell: c, w: b.w };
     });
-    const trend     = make(month);
+    const trend     = make(period);
     const done      = trend.filter(t => !t.future);
     const total     = sumOf(def, done.map(t => t.cell));
-    const prev      = make(prevMonth(month)).filter(t => !t.future);
+    const prev      = make(prevBase(period, unit)).filter(t => !t.future);
     const prevTotal = prev.length ? sumOf(def, prev.map(t => t.cell)) : null;
 
     // 나눠 보기 : 이름마다 한 줄 · 합이 전체와 같게 맞추지는 않는다 ( 샘플 )
-    const names = NAMES[dim] ?? [];
-    const rows  = names.map(name => {
-        const r = rng(seedOf(`${key}|${month}|${unit}|${dim}|${name}`));
-        const c = cell(def, r, (scale * done.length) / names.length);
+    const names  = NAMES[dim] ?? [];
+    const weight = done.reduce((s, t) => s + t.w, 0);
+    const rows   = names.map((name, i) => {
+        const r = rng(seedOf(`${key}|${period}|${unit}|${dim}|${name}`));
+        const k = SKEW[`${key}|${dim}`]?.[i] ?? 1;
+        const c = cell(def, r, weight / names.length * (def.kind === 'avg' ? 1 : k));
+        if (def.kind === 'avg' && k !== 1) { c.value = round(c.value * k, 1); c.max = round(c.max * k, 1); }
         return { name, cell: c, value: valueOf(def, c) };
     });
-    return { def, trend, total, prevTotal, rows };
+    return { def, trend, total, prevTotal, prevN: prev.length, rows };
 }
 
-// 기간 고르기 : 이번 달부터 거꾸로 12개월
-export function monthOptions() {
+// 무사고 일수 ( 12-22 · 위험작업 ) — 오늘부터 거꾸로 하루씩 보며 건수가 있던 마지막 날을 찾는다 ( 일별 추이와 같은 씨앗 — 그래프와 맞다 )
+//   { days : 마지막 발생 다음 날부터 오늘까지 · 0 = 오늘 발생 , last : 'YYYY-MM-DD' | null ( max 일 안에 없음 ) }
+export function quietDays(key, max = 730) {
+    const def = { ...KPI_DEFS[key], key };
+    const t   = todayAt();
+    for (let i = 0; i < max; i++) {
+        const d = new Date(t); d.setDate(t.getDate() - i);
+        const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const c = cell(def, rng(seedOf(`${key}|DAY|${k}`)), d.getDay() === 0 ? 0.15 : 1);
+        if ((valueOf(def, c) ?? 0) > 0) return { days: i, last: k };
+    }
+    return { days: max, last: null };
+}
+
+// 기간 고르기 — 달 : 이번 달부터 거꾸로 n개월 ( 기본 36 = 해 고르기와 같은 3년 ) · 해 : 올해부터 거꾸로 3년
+export function monthOptions(n = 36) {
     const d = new Date(); d.setDate(1);
-    return Array.from({ length: 12 }, (_, i) => {
+    return Array.from({ length: n }, (_, i) => {
         const at = new Date(d.getFullYear(), d.getMonth() - i, 1);
-        const v  = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
-        return { value: v, label: `${at.getFullYear()}년 ${at.getMonth() + 1}월` };
+        return { value: `${at.getFullYear()}-${pad(at.getMonth() + 1)}`, label: `${at.getFullYear()}년 ${at.getMonth() + 1}월` };
     });
+}
+export function yearOptions(n = 3) {
+    const y = new Date().getFullYear();
+    return Array.from({ length: n }, (_, i) => ({ value: String(y - i), label: `${y - i}년` }));
 }

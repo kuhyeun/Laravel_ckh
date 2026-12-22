@@ -21,6 +21,7 @@
                 <span v-if="pages > 1" class="er-pager">
                     <i v-for="p in pages" :key="p" :class="{ on: p - 1 === pageNo }"></i>
                     <b>{{ pageNo + 1 }} / {{ pages }}</b>
+                    <MonitorPageArrows @step="step" />
                 </span>
                 <!-- 보기 바꾸기 -->
                 <span class="er-toggle" role="group" aria-label="보기">
@@ -37,7 +38,7 @@
                     <div v-for="h in 24" :key="h" class="er-h" :class="{ now: h - 1 === nowH }">{{ pad(h - 1) }}</div>
                     <div class="er-avg">평균</div>
                 </div>
-                <div ref="stage" class="er-stage">
+                <div ref="stage" class="er-stage" :class="{ back }">
                     <Transition name="er-slide">
                         <div :key="`h${pageNo}`" class="er-rows" :style="rowStyle">
                             <div v-for="n in pageNames" :key="n" class="er-row">
@@ -52,7 +53,7 @@
             </div>
 
             <!-- 차트 -->
-            <div v-else class="er-chart-stage">
+            <div v-else class="er-chart-stage" :class="{ back }">
                 <Transition name="er-side">
                     <div :key="`c${pageNo}-${chartKey}`" class="er-chart">
                         <Line :data="lineData" :options="lineOptions" />
@@ -70,6 +71,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorPlanPanel from '@core/Components/Monitor/MonitorPlanPanel.vue';
 import { equipmentRateMock } from '@core/Components/Monitor/equipmentRateMock';
 import { productionMock } from '@core/Components/Monitor/productionMock';
@@ -135,7 +137,7 @@ const rowStyle = computed(() => {
 const colStyle = { '--er-cols': '11vh repeat(24, minmax(0, 1fr)) 7.5vh' };
 
 const pages  = computed(() => Math.max(1, Math.ceil(names.value.length / per.value)));
-const { pageNo, cycle, restart } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
+const { pageNo, cycle, restart, step, back } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
 const pageNames = computed(() => names.value.slice(pageNo.value * per.value, (pageNo.value + 1) * per.value));
 
 // ---- 차트 ----
@@ -228,6 +230,8 @@ onBeforeUnmount(() => {
 .er-slide-enter-active, .er-slide-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .er-slide-enter-from { transform: translateY(100%); opacity: 0.3; }
 .er-slide-leave-to { transform: translateY(-100%); opacity: 0.3; }
+.back .er-slide-enter-from { transform: translateY(-100%); }   /* 앞 장으로 넘기면 반대로 ( 12-22 ) */
+.back .er-slide-leave-to { transform: translateY(100%); }
 
 .er-name { display: flex; align-items: center; padding-left: 0.4vh; font-size: 1.55vh; font-weight: 700; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .er-cell { display: flex; align-items: center; justify-content: center; min-width: 0; border-radius: 0.5vh; font-size: 1.25vh; font-weight: 700; color: var(--m-text-2); font-variant-numeric: tabular-nums; background: var(--m-heat-0); transition: background 0.3s; }
@@ -246,4 +250,6 @@ onBeforeUnmount(() => {
 .er-side-enter-active, .er-side-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .er-side-enter-from { transform: translateX(100%); opacity: 0.3; }
 .er-side-leave-to { transform: translateX(-100%); opacity: 0.3; }
+.back .er-side-enter-from { transform: translateX(-100%); }
+.back .er-side-leave-to { transform: translateX(100%); }
 </style>

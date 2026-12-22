@@ -10,7 +10,8 @@
      - 회사는 지금 예시( monitorMock ) — 나중에 자사정보로
      - 공지 = 기준정보관리 > 공지사항 ( 오늘 게시할 공지 · 흐름 시간 — 5분마다 다시 불러온다 · 11-27 )
      - 긴급 공지 ( 11-27 ) : 10초마다 확인 · 처음 보이면 10초 동안 화면 가운데 크게( 뒤 어둡게 · 테두리 깜빡 ) → 그 뒤 끝날 때까지 머리 아래 빨간 띠 · 소리 없음
-       남은 시간은 서버가 준 남은 초로 센다( 모니터 시계가 틀려도 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 ) -->
+       남은 시간은 보이지 않는다 ( 12-22 — 공지가 떠 있는 기간일 뿐 · 상황이 끝나는 시각으로 읽혀서 뺌 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 · 서버 기준 )
+       띠 글이 칸보다 길면 ( 12-22 ) 아래 공지처럼 오른쪽 → 왼쪽으로 흐른다 · 빠르기 = 띠 폭을 약 10초에 지나가게( 글 길이에 맞춰 시간 ) · 짧으면 그대로 멈춰 있다 -->
 <template>
     <div class="mon" :class="{ dark: monitorDark }">
         <header class="mon-head">
@@ -65,8 +66,11 @@
         <!-- 긴급 공지 띠 ( 크게 보인 뒤 끝날 때까지 ) -->
         <div v-if="urgent && !urgentBig" class="mon-urgent-band">
             <span class="tag">⚠ 긴급</span>
-            <span class="txt">{{ urgent.content }}</span>
-            <span class="left">남은 {{ urgentLeftText }}</span>
+            <span ref="bandTrack" class="txt" :class="{ flowing: bandFlow }">
+                <span v-if="bandFlow" :key="`${urgent.content}|${bandSec}`" class="flow" :style="{ animationDuration: `${bandSec}s` }">{{ urgent.content }}</span>
+                <template v-else>{{ urgent.content }}</template>
+                <span ref="bandMeasure" class="measure" aria-hidden="true">{{ urgent.content }}</span>
+            </span>
         </div>
 
         <main class="mon-body">
@@ -78,10 +82,6 @@
             <div class="mon-urgent-box">
                 <div class="head"><span>⚠ 긴급 공지</span><span class="time">{{ urgent.start }} ~ {{ urgent.end }}</span></div>
                 <div class="body">{{ urgent.content }}</div>
-                <div class="foot">
-                    <div class="bar"><i :style="{ width: `${urgentPct}%` }"></i></div>
-                    <span>남은 시간 {{ urgentLeftText }}</span>
-                </div>
             </div>
         </div>
 
@@ -97,7 +97,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline';
@@ -169,7 +169,7 @@ function tick() {
     const n = new Date();
     clock.date = `${n.getFullYear()}년 ${pad(n.getMonth() + 1)}월 ${pad(n.getDate())}일 ( ${WEEK[n.getDay()]} )`;
     clock.time = `${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
-    nowMs.value = n.getTime();   // 긴급 공지 남은 시간 · 크게 → 띠 ( 11-27 )
+    nowMs.value = n.getTime();   // 긴급 공지 크게 → 띠 ( 11-27 )
 }
 
 // ---- 공지 ( 글 길이에 맞춰 속도 ) ----
@@ -190,23 +190,13 @@ let noticeTimer = null;
 
 // ---- 긴급 공지 ( 11-27 ) ----
 const urgent    = ref(null);    // { notice_idx, content, start, end, total_sec, remain_sec }
-const urgentAt  = ref(0);       // 받은 시각( ms ) — 남은 초를 여기서부터 센다
 const nowMs     = ref(Date.now());
 const bigUntil  = ref(0);       // 크게 보일 끝 시각( ms )
 let   bigShownId = null;        // 크게 보인 공지 ( 같은 공지는 한 번만 크게 )
-const urgentLeft = computed(() => urgent.value ? Math.max(0, urgent.value.remain_sec - (nowMs.value - urgentAt.value) / 1000) : 0);
 const urgentBig  = computed(() => nowMs.value < bigUntil.value);
-const urgentPct  = computed(() => urgent.value ? Math.max(0, Math.min(100, (urgentLeft.value / urgent.value.total_sec) * 100)) : 0);
-const urgentLeftText = computed(() => {
-    const s = Math.ceil(urgentLeft.value);
-    if (s >= 3600) return `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분`;
-    if (s >= 60) return `${Math.floor(s / 60)}분 ${s % 60}초`;
-    return `${s}초`;
-});
 async function refreshUrgent() {
     try {
         const u = await loadUrgent();
-        urgentAt.value = Date.now();
         urgent.value = u;
         if (u && u.notice_idx !== bigShownId) {   // 새 긴급 공지 — 크게
             bigShownId = u.notice_idx;
@@ -216,6 +206,25 @@ async function refreshUrgent() {
     } catch (e) { /* 못 불러오면 그대로 */ }
 }
 let urgentTimer = null;
+// 띠 글이 넘치면 흐르게 ( 12-22 ) — 숨긴 사본( measure )의 폭과 칸 폭을 견준다 · 칸 크기 · 글 · 크게 → 띠 가 바뀌면 다시
+const BAND_CROSS_SEC = 10;   // 띠 폭 하나를 지나가는 시간
+const bandTrack   = ref(null);
+const bandMeasure = ref(null);
+const bandFlow    = ref(false);
+const bandSec     = ref(BAND_CROSS_SEC);
+function measureBand() {
+    const t = bandTrack.value, m = bandMeasure.value;
+    if (!t || !m) { bandFlow.value = false; return; }
+    const tw = t.clientWidth, mw = m.offsetWidth;
+    bandFlow.value = tw > 0 && mw > tw + 1;
+    bandSec.value = tw > 0 ? Math.round(BAND_CROSS_SEC * (1 + mw / tw)) : BAND_CROSS_SEC;   // 글 길이만큼 길게 — 빠르기는 늘 같다
+}
+let bandRo = null;
+watch(() => [urgent.value?.content, urgentBig.value], () => nextTick(() => {
+    bandRo?.disconnect();
+    if (bandTrack.value) { bandRo ??= new ResizeObserver(measureBand); bandRo.observe(bandTrack.value); }
+    measureBand();
+}));
 
 // ---- 전체화면 · 나가기 ----
 const isFull = ref(false);
@@ -249,6 +258,7 @@ onBeforeUnmount(() => {
     clearInterval(timer);
     clearInterval(noticeTimer);
     clearInterval(urgentTimer);
+    bandRo?.disconnect();
     document.removeEventListener('fullscreenchange', syncFull);
     document.removeEventListener('mousedown', onDocClick);
 });
@@ -289,16 +299,15 @@ onBeforeUnmount(() => {
 /* 긴급 공지 ( 11-27 ) — 띠 : 머리 아래 · 크게 : 화면 덮기( 뒤 어둡게 · 테두리 깜빡 3번 ) */
 .mon-urgent-band { flex: none; display: flex; align-items: center; gap: 1.4vw; padding: 0.9vh 1.6vw; background: #dc2626; color: #fff; font-weight: 700; position: relative; z-index: 15; box-shadow: 0 2px 10px rgba(220, 38, 38, 0.35); }
 .mon-urgent-band .tag { flex: none; font-size: 2vh; letter-spacing: 0.15em; padding: 0.3vh 1vh; border-radius: 6px; background: rgba(255, 255, 255, 0.2); }
-.mon-urgent-band .txt { flex: 1; min-width: 0; font-size: 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-urgent-band .left { flex: none; font-size: 1.9vh; opacity: 0.9; font-variant-numeric: tabular-nums; }
+.mon-urgent-band .txt { flex: 1; min-width: 0; font-size: 2.6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.mon-urgent-band .txt.flowing { text-overflow: clip; }   /* 흐르는 글이 「…」 로 바뀌지 않게 */
+.mon-urgent-band .txt .flow { display: inline-block; padding-left: 100%; animation: mon-marquee 20s linear infinite; }   /* 넘칠 때 ( 12-22 · 아래 공지와 같은 흐름 ) */
+.mon-urgent-band .txt .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; }
 .mon-urgent-cover { position: absolute; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.62); }
 .mon-urgent-box { width: min(80vw, 1400px); background: #fff; color: #111827; border: 0.8vh solid #dc2626; border-radius: 2vh; box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.4); animation: mon-urgent-blink 0.7s ease-in-out 3; overflow: hidden; }
 .mon-urgent-box .head { display: flex; align-items: center; justify-content: space-between; padding: 1.6vh 2.4vw; background: #dc2626; color: #fff; font-size: 3vh; font-weight: 800; letter-spacing: 0.1em; }
 .mon-urgent-box .head .time { font-size: 2.2vh; font-weight: 600; letter-spacing: 0; opacity: 0.9; font-variant-numeric: tabular-nums; }
 .mon-urgent-box .body { padding: 5vh 3vw; font-size: 6vh; font-weight: 800; line-height: 1.35; text-align: center; word-break: keep-all; }
-.mon-urgent-box .foot { display: flex; align-items: center; gap: 1.6vw; padding: 0 2.4vw 2.6vh; font-size: 2.3vh; font-weight: 700; color: #b91c1c; font-variant-numeric: tabular-nums; }
-.mon-urgent-box .bar { flex: 1; height: 1.2vh; border-radius: 99px; background: #fee2e2; overflow: hidden; }
-.mon-urgent-box .bar i { display: block; height: 100%; background: #dc2626; transition: width 1s linear; }
 @keyframes mon-urgent-blink { 0%, 100% { border-color: #dc2626; } 50% { border-color: #fecaca; } }
 
 .mon-head { flex: 0 0 9vh; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 1.4vw 0 1.2vw; background: var(--m-surface); border-bottom: 1px solid var(--m-border); box-shadow: var(--m-head-shadow); position: relative; z-index: 20; transition: background 0.3s, border-color 0.3s; }

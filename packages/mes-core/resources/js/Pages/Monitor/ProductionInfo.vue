@@ -16,9 +16,10 @@
                 <span v-if="pages > 1" class="pi-pager">
                     <i v-for="p in pages" :key="p" :class="{ on: p - 1 === pageNo }"></i>
                     <b>{{ pageNo + 1 }} / {{ pages }}</b>
+                    <MonitorPageArrows @step="step" />
                 </span>
             </template>
-            <div ref="stage" class="pi-stage">
+            <div ref="stage" class="pi-stage" :class="{ back }">
                 <Transition name="pi-side">
                     <div :key="pageNo" class="pi-grid" :style="gridStyle">
                         <div v-for="e in pageItems" :key="e.name" class="pi-card m-card" :class="e.state.toLowerCase()">
@@ -69,6 +70,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import { productionInfoMock } from '@core/Components/Monitor/monitorScreensMock';
 import { useCardPager } from '@core/Components/Monitor/useMonitorPager';
 
@@ -83,7 +85,7 @@ const count = computed(() => ({
 const num = (v) => Number(v ?? 0).toLocaleString();
 const pct = (j) => j?.target > 0 ? Math.min(100, Math.round(j.done / j.target * 100)) : 0;
 
-const { stage, gridStyle, pageNo, pages, pageItems, cycle } = useCardPager(list, { minW: 33, minH: 30 });
+const { stage, gridStyle, pageNo, pages, pageItems, cycle, step, back } = useCardPager(list, { minW: 33, minH: 30 });
 </script>
 
 <style scoped>
@@ -104,6 +106,8 @@ const { stage, gridStyle, pageNo, pages, pageItems, cycle } = useCardPager(list,
 .pi-side-enter-active, .pi-side-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .pi-side-enter-from { transform: translateX(100%); opacity: 0.3; }
 .pi-side-leave-to { transform: translateX(-100%); opacity: 0.3; }
+.back .pi-side-enter-from { transform: translateX(-100%); }   /* 앞 장으로 넘기면 반대로 ( 12-22 ) */
+.back .pi-side-leave-to { transform: translateX(100%); }
 
 /* 카드 */
 /*   색 · 점 · 깜빡임은 공통 카드( MonitorLayout .m-card — 정상은 차분 · 정지만 빨강으로 꽉 채움 · 12-15 ) · 흰 판( 오늘 값 · 품목 )은 정지여도 흰 판 그대로 */

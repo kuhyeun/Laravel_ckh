@@ -68,7 +68,7 @@ export const PLAN_TONE = {
     // 작업지시 ( 진하게 )
     run:      { fill: '#3B82F6', text: COLORS.white },        // 진행 ( 대기 포함 )
     done:     { fill: '#1fbd59', text: COLORS.white },       // 완료
-    late:     { fill: '#c25550', text: COLORS.white },          // 지연 ( 기한이 지났는데 안 끝남 )
+    late:     { fill: '#eb4b44', text: COLORS.white },          // 지연 ( 기한이 지났는데 안 끝남 )
 };
 
 // 차트 계열색 — 화면 상태색과 섞이지 않게 따로 ( 일부러 팔레트 밖 · §7-1 )

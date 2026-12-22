@@ -19,7 +19,7 @@ use MesCore\Menu\Services\MenuPermissionService;
 class NoticeController extends Controller {
 
     public const MIN_SEC = 10;
-    public const MAX_SEC = 600;
+    public const MAX_SEC = 180;   // 12-22 : 600 → 180 ( 화면 NoticeManage MAX_SEC 와 맞출 것 · 이미 저장된 큰 값은 읽을 때 180 으로 )
     public const DEFAULT_SEC = 45;
     public const URGENT_MAX_MIN = 1440;   // 긴급 공지 최대 하루   // 흐름 시간을 비워 두면 ( 화면 NOTICE_DEFAULT_SEC 와 맞출 것 · 11-27 )
     private const KEY_SEC = 'monitor.notice_sec';

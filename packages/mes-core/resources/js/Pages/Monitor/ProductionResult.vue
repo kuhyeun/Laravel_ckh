@@ -24,9 +24,10 @@
                     <span v-if="pages > 1" class="pr-pager">
                         <i v-for="p in pages" :key="p" :class="{ on: p - 1 === pageNo }"></i>
                         <b>{{ pageNo + 1 }} / {{ pages }}</b>
+                        <MonitorPageArrows @step="step" />
                     </span>
                 </template>
-                <div class="pr-stage">
+                <div class="pr-stage" :class="{ back }">
                     <Transition name="pr-side">
                         <div :key="`${pageNo}-${chartKey}`" class="pr-chart">
                             <Bar :data="barData" :options="barOptions" />
@@ -69,6 +70,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Bar, Line } from 'vue-chartjs';
 import { Chart as ChartJS, BarElement, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend, Filler } from 'chart.js';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorStat from '@core/Components/Monitor/MonitorStat.vue';
 import { productionResultMock, nextFeed } from '@core/Components/Monitor/monitorScreensMock';
 import { chartColors, monitorDark } from '@core/Components/Monitor/monitorTheme';
@@ -106,7 +108,7 @@ const ranked = computed(() => [...data.equipments].sort((a, b) => (b.good + b.ba
 
 const per = computed(() => { const n = data.equipments.length; return n <= BAR_PER ? n : Math.ceil(n / Math.ceil(n / BAR_PER)); });
 const pages = computed(() => Math.max(1, Math.ceil(data.equipments.length / per.value)));
-const { pageNo, cycle } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
+const { pageNo, cycle, step, back } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
 const pageEquip = computed(() => ranked.value.slice(pageNo.value * per.value, (pageNo.value + 1) * per.value));
 
 // ---- 차트 공통 ( 글자 크기 · 색 ) ----
@@ -189,6 +191,8 @@ onBeforeUnmount(() => { window.removeEventListener('resize', onResize); clearInt
 .pr-side-enter-active, .pr-side-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .pr-side-enter-from { transform: translateX(100%); opacity: 0.3; }
 .pr-side-leave-to { transform: translateX(-100%); opacity: 0.3; }
+.back .pr-side-enter-from { transform: translateX(-100%); }   /* 앞 장으로 넘기면 반대로 ( 12-22 ) */
+.back .pr-side-leave-to { transform: translateX(100%); }
 
 /* 최근 실적 */
 .pr-live { display: flex; align-items: center; gap: 0.6vh; color: var(--m-on-text); font-weight: 700; }

@@ -10,9 +10,9 @@ const even = (n, max) => n <= max ? n : Math.ceil(n / Math.ceil(n / max));
 
 function usePaging(list, per) {
     const pages  = computed(() => Math.max(1, Math.ceil(list.value.length / per.value)));
-    const { pageNo, cycle } = useSlideTimer(pages);
+    const { pageNo, cycle, step, back } = useSlideTimer(pages);
     const pageItems = computed(() => list.value.slice(pageNo.value * per.value, (pageNo.value + 1) * per.value));
-    return { pageNo, pages, pageItems, cycle };
+    return { pageNo, pages, pageItems, cycle, step, back };
 }
 
 function useBox() {
