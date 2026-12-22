@@ -2,7 +2,8 @@
      - 목록 = 최상위 메뉴의 모듈 코드 ( 메뉴관리에서 새로 만들면 바로 여기 · 켜짐 )
      - 끄면 그 모듈의 메뉴가 왼쪽 메뉴 · 권한에서 빠진다 ( 데이터는 그대로 — 다시 켜면 보인다 ) · 저장하면 바로 ( 빌드 · 재시작 없음 )
      - 기준정보 · 설정은 늘 사용 · 바꾸기는 시스템 계정만 ( 관리자는 보기만 )
-     - 필요한 모듈이 꺼지면 경고 ( 막지 않음 — 저장 전에 한 번 더 묻는다 ) -->
+     - 필요한 모듈이 꺼지면 경고 ( 막지 않음 — 저장 전에 한 번 더 묻는다 )
+     - 전자결재( Approval )를 끌 때 결재 진행 중 건수를 경고 ( 12-21 — 끄면 결재 중이어도 업무를 막지 않고, 다시 켜면 이어서 결재 ) -->
 <template>
     <div class="flex flex-col min-h-0 text-sm">
         <div class="flex items-center gap-3 pb-3 border-b shrink-0">
@@ -69,6 +70,7 @@ const { showFlash } = useToast();
 const rows    = ref([]);   // [{ module_code, menu_name, menu_count, always, is_use( 저장된 값 ), on( 화면 값 ), needs, updated_by, updated_at }]
 const canEdit = ref(false);
 const loading = ref(true);
+const approvalPending = ref(0);   // 결재 진행 중 건수 ( 12-21 )
 const saving  = ref(false);
 const editable = computed(() => canEdit.value && props.canWrite);
 
@@ -90,6 +92,7 @@ async function load() {
     try {
         const { data } = await window.axios.get(route('basic.config.modules'));
         canEdit.value = data.can_edit === true;
+        approvalPending.value = data.approval_pending ?? 0;
         fill(data.modules ?? []);
     } catch (e) {
         showFlash('모듈 목록을 불러오지 못했습니다.', true);
@@ -107,8 +110,11 @@ function reset() {
 async function save() {
     const off = dirty.value.filter(m => !m.on).map(m => m.menu_name);
     const on  = dirty.value.filter(m => m.on).map(m => m.menu_name);
-    const text = [on.length ? `켬 : ${on.join(', ')}` : '', off.length ? `끔 : ${off.join(', ')}` : '', ...needWarnings.value.map(w => `⚠ ${w}`)].filter(Boolean).join('\n');
-    const r = await showAlert('모듈 사용 저장', `${text}\n\n저장하면 바로 왼쪽 메뉴에 반영됩니다.`, needWarnings.value.length ? 'warning' : 'question', 'confirm');
+    const approvalOff = approvalPending.value > 0 && dirty.value.some(m => m.module_code === 'Approval' && !m.on)
+        ? [`⚠ 결재 진행 중 ${approvalPending.value}건 — 끄면 결재 없이 진행되고, 다시 켜면 이어서 결재를 받아야 합니다.`] : [];
+    const warn = [...needWarnings.value.map(w => `⚠ ${w}`), ...approvalOff];
+    const text = [on.length ? `켬 : ${on.join(', ')}` : '', off.length ? `끔 : ${off.join(', ')}` : '', ...warn].filter(Boolean).join('\n');
+    const r = await showAlert('모듈 사용 저장', `${text}\n\n저장하면 바로 왼쪽 메뉴에 반영됩니다.`, warn.length ? 'warning' : 'question', 'confirm');
     if (!r.isConfirmed) return;
     saving.value = true;
     try {

@@ -27,7 +27,7 @@ use MesCore\Support\DateEdit;
  * 출하 ( SHP-02 ) — docs/screens/60-출하.md
  *
  *   단계   : 출하대기( WAIT ) → 결재( 설정 ) → 출하검사( 설정 · 품목별 ) → 출하처리( DONE · 원장 OUT_SHIPMENT )
- *            결재 = feature.approval 과 shipment.approval 이 둘 다 켜졌을 때만 ( 처리할 때의 설정으로 판단 )
+ *            결재 = 전자결재( ApprovalService::required('SHIPMENT') — 모듈 + approval.shipment · 처리할 때의 설정으로 판단 · 12-21 간이 승인 대체 )
  *            출하검사 = quality.shipping_inspection( 업체 기본 + 품목 ) 이 켜진 품목의 줄
  *   저장   : 대기 중에만. 줄 · 수량 · LOT 지정( 선점 ). 원장 없음. 고치면 승인 · 검사가 풀린다
  *   선점   : LOT 후보의 가용 = 잔고 − 다른 출하대기의 지정분 ( 처리 때 잔고를 다시 본다 )
@@ -59,7 +59,7 @@ class ShipmentService {
     // ---- 판정 ----
 
     public function approvalRequired(): bool {
-        return (bool) $this->policy->get('feature.approval') && (bool) $this->policy->get('shipment.approval');
+        return app(\MesCore\Approval\Services\ApprovalService::class)->required('SHIPMENT');
     }
 
     // 바로 출하 ( 12-03 · shipment.direct ) — 결재를 쓰면 쓸 수 없다
@@ -319,56 +319,23 @@ class ShipmentService {
         return [$saved->fresh(), $warnings];
     }
 
-    // ---- 결재 ( 간이 승인 — 전자결재 Phase 2 전까지 ) ----
+    // ---- 결재 ( 12-21 · 전자결재 — 결재선 · 결재함 · 승인 / 반려는 ApprovalService · 결과는 ShipmentApproval 이 받는다 ) ----
 
-    public function requestApproval(Shipment $s): void {
-        $this->transition($s, function (Shipment $s) {
+    public function requestApproval(Shipment $s, ?string $comment = null): void {
+        $this->transition($s, function (Shipment $s) use ($comment) {
             if (!$this->approvalRequired()) {
                 throw ValidationException::withMessages(['status' => ['출하 결재를 쓰지 않는 설정입니다.']]);
             }
             if (!in_array($s->approval_status, ['NONE', 'REJECTED'], true)) {
                 throw ValidationException::withMessages(['status' => ['이미 결재 요청했거나 승인된 건입니다.']]);
             }
-            $s->fill(['approval_status' => 'PENDING', 'approval_requested_by' => Auth::id(), 'approval_requested_at' => now(), 'approved_by' => null, 'approved_at' => null, 'reject_reason' => null]);
+            $r = app(\MesCore\Approval\Services\ApprovalService::class)->submit('SHIPMENT', (int) $s->shipment_idx, $comment);
+            $s->fill([
+                'approval_status' => $r['status'] === 'APPROVED' ? 'APPROVED' : 'PENDING', 'approval_doc_idx' => $r['doc_idx'],
+                'approval_requested_by' => Auth::id(), 'approval_requested_at' => now(),
+                'approved_by' => null, 'approved_at' => $r['status'] === 'APPROVED' ? now() : null, 'reject_reason' => null,
+            ]);
         });
-        // 알림 : 승인할 수 있는 사람( 출하관리 삭제 권한 — 승인 · 반려 주소의 권한 )에게 ( 11-13 )
-        $notes = app(\MesCore\Support\NotificationService::class);
-        $notes->send('SHIP_APPROVAL_REQUEST', $notes->usersWithPage(self::PAGE, 'can_delete'), $this->noteMsg($s, '출하 결재 요청', "{$this->actorName()} 님이 결재를 요청했습니다."));
-    }
-
-    public function approve(Shipment $s): void {
-        $this->transition($s, function (Shipment $s) {
-            if ($s->approval_status !== 'PENDING') {
-                throw ValidationException::withMessages(['status' => ['결재 대기 중인 건이 아닙니다.']]);
-            }
-            $s->fill(['approval_status' => 'APPROVED', 'approved_by' => Auth::id(), 'approved_at' => now()]);
-        });
-        // 알림 : 요청한 사람에게
-        app(\MesCore\Support\NotificationService::class)->send('SHIP_APPROVAL_APPROVED', [(int) $s->approval_requested_by], $this->noteMsg($s, '출하 결재 승인', "{$this->actorName()} 님이 승인했습니다."));
-    }
-
-    public function reject(Shipment $s, string $reason): void {
-        $this->transition($s, function (Shipment $s) use ($reason) {
-            if ($s->approval_status !== 'PENDING') {
-                throw ValidationException::withMessages(['status' => ['결재 대기 중인 건이 아닙니다.']]);
-            }
-            $s->fill(['approval_status' => 'REJECTED', 'approved_by' => Auth::id(), 'approved_at' => now(), 'reject_reason' => $reason]);
-        });
-        app(\MesCore\Support\NotificationService::class)->send('SHIP_APPROVAL_REJECTED', [(int) $s->approval_requested_by], $this->noteMsg($s, '출하 결재 반려', "{$this->actorName()} 님이 반려했습니다. 사유 : {$reason}"));
-    }
-
-    // 알림 내용 ( 출하 결재 ) — 누르면 출하관리 · 검색어 = 출하번호
-    private const PAGE = 'Shipment/ShipmentManage';
-    private function noteMsg(Shipment $s, string $title, string $body): array {
-        $partner = DB::table('partner')->where('partner_idx', $s->partner_idx)->value('partner_name');
-        return [
-            'title' => "{$title} · {$s->shipment_no}", 'body' => trim(($partner ? "{$partner} · " : '') . $body),
-            'page' => self::PAGE, 'keyword' => $s->shipment_no, 'ref_type' => 'shipment', 'ref_idx' => (int) $s->shipment_idx,
-        ];
-    }
-    private function actorName(): string {
-        $u = Auth::user();
-        return $u ? ($u->user_name ?: $u->user_id) : '';
     }
 
     private function transition(Shipment $s, callable $fn): void {
@@ -543,6 +510,9 @@ class ShipmentService {
                         $this->bumpShipped($line->sales_order_line_idx, -(float) $line->qty);
                     }
                 }
+            }
+            if ($s->approval_status === 'PENDING') {
+                app(\MesCore\Approval\Services\ApprovalService::class)->cancelFor('SHIPMENT', (int) $s->shipment_idx);   // 결재 중이면 회수로 닫는다 ( 12-21 )
             }
             $s->fill(['status' => 'CANCELED', 'canceled_by' => Auth::id(), 'canceled_at' => now()])->save();
             $this->refreshOrders($s);

@@ -120,6 +120,7 @@ class SalesOrderController extends Controller {
             'processes'       => $this->routings->processOptions(),   // 줄 공정 편집기
             'can_create_item' => $permissions->canPageForMe('Config/ItemManage', 'can_write'),
             'default_status'  => $policy->get('order.default_status') ?? 'CONFIRMED',   // 새 수주의 처음 상태 ( 시스템 설정 > 수주 · 12-21 )
+            'approval_required' => app(\MesCore\Approval\Services\ApprovalService::class)->required(\MesCore\Order\Services\SalesOrderService::APPROVAL),   // 12-21 · 확정은 결재로 ( 기본 상태보다 우선 )
         ]);
     }
 
@@ -213,6 +214,21 @@ class SalesOrderController extends Controller {
         }
 
         return response()->json(['message' => 'Success'] + $result);
+    }
+
+    // ---- 전자결재 ( 12-21 · A안 — 승인 = 확정 · OrderApprovalGate ) — 승인 · 반려는 결재함( approval.box.* ) ----
+
+    public function requestApproval(Request $request, \MesCore\Approval\Services\OrderApprovalGate $gate) {
+        $v = $request->validate(['sales_order_idx' => 'required|integer', 'comment' => 'nullable|string|max:500'], [], ['comment' => '상신 의견']);
+        $order = SalesOrder::normal()->findOrFail($v['sales_order_idx']);
+        $gate->request(\MesCore\Order\Services\SalesOrderService::APPROVAL, $order, $v['comment'] ?? null);
+        return response()->json(['message' => 'Success', 'order' => $this->toForm($order->fresh(['partner', 'lines.item']))]);
+    }
+
+    public function recallApproval(Request $request, \MesCore\Approval\Services\OrderApprovalGate $gate) {
+        $order = SalesOrder::normal()->findOrFail($request->validate(['sales_order_idx' => 'required|integer'])['sales_order_idx']);
+        $gate->recall($order);
+        return response()->json(['message' => 'Success', 'order' => $this->toForm($order->fresh(['partner', 'lines.item']))]);
     }
 
     // 상태 바꾸기 : 마감( CLOSED ) · 다시 열기( CONFIRMED )
@@ -313,6 +329,7 @@ class SalesOrderController extends Controller {
             'total_amount'    => (float) $o->total_amount,
             'next_due_date'   => $o->next_due_date,
             'status'          => $o->status,
+            'approval_status' => $o->approval_status,   // 12-21 · 목록 상태 옆 결재 표시
             'line_count'      => $lines->count(),
             '_children'       => $lines->map(fn (SalesOrderLine $l) => [
                 'sales_order_idx'      => $o->sales_order_idx,
@@ -386,6 +403,8 @@ class SalesOrderController extends Controller {
             'customer_po_no'  => $o->customer_po_no,
             'manager_name'    => $o->manager_name,
             'status'          => $o->status,
+            'approval_status' => $o->approval_status,
+            'approval'        => app(\MesCore\Approval\Services\OrderApprovalGate::class)->progress(\MesCore\Order\Services\SalesOrderService::APPROVAL, $o),   // 결재 진행 ( 12-21 )
             'total_amount'    => (float) $o->total_amount,
             'remark'          => $o->remark,
             'locked'          => $o->hasDownstream(),

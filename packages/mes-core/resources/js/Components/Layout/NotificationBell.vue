@@ -1,4 +1,4 @@
-<!-- 상단 종 ( 내 알림 · 11-13 ) — 안 읽은 수 뱃지 · 누르면 최근 10건
+<!-- 상단 종 ( 내 알림 · 11-13 ) — 안 읽은 수 뱃지 · 누르면 안 읽은 알림 최신 10건 ( 12-22 — 읽으면 목록에서 빠진다 · 읽은 알림은 [전체 보기] )
      - 알림을 누르면 읽음 표시 후 그 화면으로 ( 주소 ?kw=문서번호 — SearchBar 가 검색어로 받는다 )
      - [전체 보기] ( 11-23 ) : 내 알림 전체 창( NotificationInbox — 기간 · 종류 · 검색 · 페이지 ) · 알림관리 메뉴는 받기 설정( 관리자 )
      - 새로 고침 : 1분마다( 탭이 보일 때만 ) · 화면을 옮길 때 · 알림관리 화면이 'mes:notifications' 를 쏠 때
@@ -17,11 +17,11 @@
 
         <div v-if="open" class="absolute right-0 top-9 z-50 w-[380px] bg-white border border-gray-200 rounded-md shadow-lg font-normal">
             <div class="flex items-center justify-between px-3 py-2 border-b border-gray-100">
-                <span class="text-sm font-semibold text-gray-700">알림 <span class="text-xs text-gray-400">안 읽음 {{ unread }}</span></span>
+                <span class="text-sm font-semibold text-gray-700">알림 <span class="text-xs text-gray-400">안 읽음 {{ unread }}<template v-if="unread > rows.length"> · 최신 {{ rows.length }}건</template></span></span>
                 <button type="button" class="text-xs text-blue-600 hover:underline disabled:text-gray-300 disabled:no-underline" :disabled="!unread" @click="readAll">모두 읽음</button>
             </div>
             <div class="max-h-[420px] overflow-auto">
-                <p v-if="!rows.length" class="px-3 py-8 text-center text-xs text-gray-400">{{ loading ? '불러오는 중…' : '알림이 없습니다.' }}</p>
+                <p v-if="!rows.length" class="px-3 py-8 text-center text-xs text-gray-400">{{ loading ? '불러오는 중…' : '새 알림이 없습니다.' }}</p>
                 <button v-for="n in rows" :key="n.notification_idx" type="button"
                     class="w-full text-left px-3 py-2 border-b border-gray-50 hover:bg-blue-50/60 flex gap-2"
                     :class="n.read_at ? 'opacity-60' : ''" @click="go(n)">
@@ -109,7 +109,8 @@ async function go(n) {
         try {
             const { data } = await window.axios.post(route('common.notifications.read', n.notification_idx));
             unread.value = data.unread ?? unread.value;
-            n.read_at = 'Y';
+            rows.value = rows.value.filter(x => x.notification_idx !== n.notification_idx);   // 읽으면 목록에서 뺀다
+            ver = '';   // 다음에 열 때 그 밑의 안 읽은 알림을 채운다
         } catch (e) { /* 읽음 표시를 못 해도 이동은 */ }
     }
     if (n.url) router.visit(n.url);
@@ -120,7 +121,7 @@ async function readAll() {
     try {
         const { data } = await window.axios.post(route('common.notifications.readAll'));
         unread.value = data.unread ?? 0;
-        rows.value.forEach(n => { n.read_at ??= 'Y'; });
+        rows.value = [];
         window.dispatchEvent(new CustomEvent('mes:notifications', { detail: { unread: unread.value, from: 'bell' } }));
         ver = '';
     } catch (e) {

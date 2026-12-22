@@ -1,5 +1,5 @@
 // 수주 상태 · 줄 상태 ( 서버 SalesOrder::STATUSES · SalesOrderLine::LINE_STATUSES 와 맞출 것 )
-import { STATUS_COLOR } from '@core/Utils/colors';
+import { STATUS_COLOR, COLORS } from '@core/Utils/colors';
 
 export const ORDER_STATUSES = [
     { value: 'DRAFT',     label: '미확정', color: STATUS_COLOR.idle },
@@ -20,6 +20,15 @@ export const LINE_STATUSES = [
 export const orderStatusLabel = (v) => ORDER_STATUSES.find(s => s.value === v)?.label ?? v ?? '';
 export const orderStatusColor = (v) => ORDER_STATUSES.find(s => s.value === v)?.color ?? STATUS_COLOR.idle;
 export const lineStatusLabel  = (v) => LINE_STATUSES.find(s => s.value === v)?.label ?? v ?? '';
+
+// 결재 표시 ( 12-21 · 전자결재 — 결재를 켠 수주 · 발주 ) : 상태 옆에 붙인다 · 승인 · 없음은 안 붙인다 ( 승인 = 확정 )
+//   서버 approval_status : NONE · PENDING · APPROVED · REJECTED
+export const APPROVAL_MARKS = {
+    PENDING:  { label: '결재 중', color: COLORS.amber700 },
+    REJECTED: { label: '반려',    color: COLORS.red600 },
+};
+export const approvalMarkHtml = (v) => APPROVAL_MARKS[v]
+    ? ` <span style="font-size:11px;color:${APPROVAL_MARKS[v].color}">${APPROVAL_MARKS[v].label}</span>` : '';
 
 // 목록 상태 거르기 ( OPEN = 진행 중 : 미확정 + 확정 )
 export const STATUS_FILTER_OPTIONS = [

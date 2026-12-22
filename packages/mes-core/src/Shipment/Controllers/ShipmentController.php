@@ -124,6 +124,8 @@ class ShipmentController extends Controller {
             'approval_requested'    => $s->approval_requested_at ? trim(($users[$s->approval_requested_by] ?? '') . ' ' . $s->approval_requested_at->format('Y-m-d H:i')) : null,
             'approved'              => $s->approved_at ? trim(($users[$s->approved_by] ?? '') . ' ' . $s->approved_at->format('Y-m-d H:i')) : null,
             'reject_reason'         => $s->reject_reason,
+            // 결재 진행 ( 12-21 · 결재선 단계 · 결재자 · 내가 할 수 있는 것 ) — 결재를 쓰지 않으면 없음
+            'approval'              => $s->approval_doc_idx && $this->shipments->approvalRequired() ? app(\MesCore\Approval\Services\ApprovalService::class)->progress((int) $s->approval_doc_idx) : null,
             'shipped_by'            => $users[$s->shipped_by] ?? null,
             'canceled'              => $s->canceled_at ? trim(($users[$s->canceled_by] ?? '') . ' ' . $s->canceled_at->format('Y-m-d H:i')) : null,
             'remark'                => $s->remark,
@@ -301,19 +303,20 @@ class ShipmentController extends Controller {
         ]);
     }
 
+    // 결재 요청 ( 상신 — 12-21 전자결재 ) · 승인 · 반려는 결재함( approval.box.* ) — 지금 단계 결재자만
     public function requestApproval(Request $request) {
-        $this->shipments->requestApproval($this->find($request));
+        $comment = $request->validate(['comment' => 'nullable|string|max:500'], [], ['comment' => '상신 의견'])['comment'] ?? null;
+        $this->shipments->requestApproval($this->find($request), $comment);
         return response()->json(['message' => 'Success']);
     }
 
-    public function approve(Request $request) {
-        $this->shipments->approve($this->find($request));
-        return response()->json(['message' => 'Success']);
-    }
-
-    public function reject(Request $request) {
-        $reason = $request->validate(['reason' => 'required|string|max:200'], [], ['reason' => '반려 사유'])['reason'];
-        $this->shipments->reject($this->find($request), $reason);
+    // 회수 ( 올린 사람 · 결재 중 ) → 결재 요청 전으로
+    public function recallApproval(Request $request) {
+        $s = $this->find($request);
+        if ($s->approval_status !== 'PENDING' || !$s->approval_doc_idx) {
+            return response()->json(['message' => '결재 중인 건이 아닙니다.'], 422);
+        }
+        app(\MesCore\Approval\Services\ApprovalService::class)->recall((int) $s->approval_doc_idx);
         return response()->json(['message' => 'Success']);
     }
 

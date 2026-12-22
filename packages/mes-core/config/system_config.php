@@ -56,9 +56,7 @@ return [
         'bom'             => [ 'name' => 'BOM 메뉴 사용',            'value' => 'Y', 'category' => 'FEATURE', 'type' => 'BOOL',
                                'remark' => '실 가공만 하는 업체는 끕니다 — 품목의 주 자재로만 관리' ],
         'barcode'         => [ 'name' => '바코드관리 사용',          'value' => 'Y', 'category' => 'FEATURE', 'type' => 'BOOL' ],
-        // 문서별로 다시 켠다 ( 지금은 출하 — shipment.approval ). 결재선 · 결재함은 Phase 2, 그 전까지는 간이 승인
-        'approval'        => [ 'name' => '전자결재 사용',            'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL',
-                               'remark' => '켜면 문서별 결재 사용이 보입니다 ( 지금은 출하 ). 결재선 · 결재함 전까지는 승인 권한자 한 명의 간이 승인' ],
+        // 전자결재 전체 켜고 끄기는 시스템 설정 > 모듈 「전자결재( Approval )」 ( 12-21 — 전에는 feature.approval ) · 문서별은 approval.*
         'subcontract'     => [ 'name' => '외주관리 사용',            'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL', 'visible' => false ],
         // 설비 보전 · 가동 ( Phase 3 ). 설비관리( 등록 )와 공정의 설비 선택은 이 스위치와 무관
         'equipment'       => [ 'name' => '설비 보전 · 가동 관리 사용', 'value' => 'N', 'category' => 'FEATURE', 'type' => 'BOOL', 'visible' => false ],
@@ -136,15 +134,23 @@ return [
                               'remark' => '켜면 자재출고 창에서 입력 방식을 [ BOM 입력 ] · [ 바코드 스캔 ] 중에 고릅니다. 바코드 스캔은 자재 라벨을 찍을 때마다 그 LOT 의 출고 수량이 1 씩 오릅니다. 끄면 BOM 입력만 씁니다' ],
     ],
 
+    // 전자결재 문서별 사용 ( 12-21 · docs/전자결재-설계.md §5 ) — 모듈 「전자결재」가 켜져 있을 때만 보이고 · 판단은 ApprovalService::required()
+    //   처리할 때의 설정으로 판단 : 끄면 결재 중인 문서도 막지 않는다 ( 상태 · 이력은 남김 ) · 다시 켜면 대기 문서는 이어서 결재
+    'approval' => [
+        'sales_order'    => [ 'name' => '수주 결재 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                              'remark' => '켜면 수주는 미확정으로 저장되고 [결재 요청] → 결재선대로 승인되면 확정됩니다. 확정 전에는 생산계획 · 작업지시를 할 수 없습니다. 수주 기본 상태 설정보다 우선합니다' ],
+        'purchase_order' => [ 'name' => '발주 결재 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                              'remark' => '켜면 발주는 미확정으로 저장되고 [결재 요청] → 결재선대로 승인되면 확정됩니다. 확정 전에는 입고할 수 없습니다' ],
+        'shipment' => [ 'name' => '출하 결재 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
+                        'remark' => '켜면 출하대기 건은 결재선대로 승인을 받아야 출하검사 · 출하처리를 할 수 있습니다. 결재선은 전자결재 > 결재선 관리에서 정합니다' ],
+    ],
+
     'shipment' => [
         // 출하대기 → ( 결재 ) → ( 출하검사 ) → 출하처리 — docs/screens/60-출하.md §0-1
-        'approval'       => [ 'name' => '출하 전자결재 사용', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
-                              'remark' => '켜면 출하대기 건은 승인을 받아야 출하처리됩니다 ( 승인 = 출하관리 삭제 권한 )',
-                              'depends_on' => [ 'feature.approval', 'Y' ] ],
         // 바로 출하 ( 12-03 ) : 켜면 출하 창에서 [저장] 대신 [출하처리] — 저장과 출하처리를 한 번에( 출하대기를 거치지 않음 )
         //   결재를 쓰면 쓸 수 없다( 승인을 받아야 하므로 ) · 출하검사 대상 품목이 있으면 그 출하는 출하대기로 저장하고 알린다
         'direct'         => [ 'name' => '출하대기 없이 바로 출하', 'value' => 'N', 'category' => 'RULE', 'type' => 'BOOL',
-                              'remark' => '켜면 출하 등록 때 출하대기를 거치지 않고 바로 출하처리합니다 ( 재고가 바로 빠집니다 ). 출하 전자결재를 쓰면 적용되지 않고, 출하검사 대상 품목이 있는 출하는 출하대기로 저장됩니다' ],
+                              'remark' => '켜면 출하 등록 때 출하대기를 거치지 않고 바로 출하처리합니다 ( 재고가 바로 빠집니다 ). 출하 결재를 쓰면 적용되지 않고, 출하검사 대상 품목이 있는 출하는 출하대기로 저장됩니다' ],
         'consume_source' => [ 'name' => '제품 차감 위치', 'value' => 'FIFO', 'category' => 'RULE', 'type' => 'ENUM', 'scopes' => 'TENANT,ITEM',
                               'options' => [ 'ORDER_LINKED' => '수주연동 생산품만', 'FIFO' => '재고 선입선출' ] ],
     ],

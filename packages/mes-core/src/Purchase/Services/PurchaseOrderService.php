@@ -21,11 +21,17 @@ use Illuminate\Support\Facades\Auth;
  *   수주( SalesOrderService )와 같은 규칙. 다른 것
  *     거래처 = 구매처 구분 · 사용 중 / 품목 = 자재 대분류( 제품은 경고 후 허용 )
  *     아래 단계 = 입고 ( 입고된 줄은 품목 변경 · 삭제 불가, 수량은 입고량 아래로 못 줄임 )
+ *   전자결재 ( 12-21 · A안 ) : 발주 결재를 쓰면 확정은 결재 승인으로만 — 규칙은 OrderApprovalGate ( 저장 · 삭제 · 마감 · 다시 열기 )
  */
 class PurchaseOrderService {
     use \MesCore\Support\FormatsQty, \MesCore\Support\OrderHeaderActions;   // str() · num() ( 코드 검사 C-1 )
 
     public const NO_PREFIX = 'PO-';
+    public const APPROVAL  = 'PURCHASE_ORDER';   // 전자결재 문서 종류 ( 12-21 )
+
+    private function gate(): \MesCore\Approval\Services\OrderApprovalGate {
+        return app(\MesCore\Approval\Services\OrderApprovalGate::class);
+    }
 
     public function __construct(private AttachmentService $attachments, private OrderMaterialDemand $demand, private PurchaseRequestService $requests) {}
 
@@ -36,6 +42,9 @@ class PurchaseOrderService {
     public function save(array $data, ?PurchaseOrder $order): array {
         $order    = $order ?? new PurchaseOrder();
         $isNew    = !$order->exists;   // 알림 : 자재 발주 등록 ( 11-27 )
+        // 전자결재 ( 12-21 ) : 결재 중이면 막고 · 확정은 결재로만 · 승인받은 내용과 비교할 값
+        $data['status'] = $this->gate()->statusOnSave(self::APPROVAL, $order, $data['status'] ?? null);
+        $sigBefore = $order->exists ? $this->gate()->signature($order) : null;
         $existing = $order->exists ? $order->lines()->get()->keyBy('purchase_order_line_idx') : collect();
         $lines    = array_values($data['lines']);
         $errors   = [];
@@ -279,6 +288,10 @@ class PurchaseOrderService {
             $this->requests->refresh(array_merge($beforeReq, $this->requests->requestIdxsOfOrders([$order->purchase_order_idx])));
         });
 
+        if ($w = $this->gate()->afterSave(self::APPROVAL, $order, $sigBefore, '발주')) {
+            $warnings[] = $w;
+        }
+
         if ($isNew) {
             app(\MesCore\Support\BizNotifier::class)->purchaseOrderCreated($order);
         }
@@ -296,6 +309,7 @@ class PurchaseOrderService {
      */
     public function delete(PurchaseOrder $order): string {
         $reqs = $this->requests->requestIdxsOfOrders([$order->purchase_order_idx]);   // 지우면 연결이 사라지므로 먼저 ( 11-30 )
+        $this->gate()->close(self::APPROVAL, $order);   // 결재 중이면 닫는다 ( 12-21 )
         // 알림 : 발주 취소 ( 삭제 · 취소 — 11-27 )
         $result = app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'PO', fn () => $this->deleteOrCancel($order, 'purchase_order'));   // Support/OrderHeaderActions
         $this->requests->refresh($reqs);   // 구매요청이 다시 「요청」으로
@@ -304,7 +318,13 @@ class PurchaseOrderService {
 
     // 상태 바꾸기 ( 목록의 [마감] · 수정 화면의 [다시 열기] )
     public function changeStatus(PurchaseOrder $order, string $to): void {
+        if ($to === 'CLOSED') {
+            $this->gate()->close(self::APPROVAL, $order);   // 결재 중이면 닫는다 ( 12-21 )
+        }
         $this->changeHeaderStatus($order, $to);   // Support/OrderHeaderActions
+        if ($to === 'CONFIRMED' && $this->gate()->reopenStatus(self::APPROVAL, $order) === 'DRAFT') {
+            $order->forceFill(['status' => 'DRAFT'])->save();   // 결재를 쓰는데 승인받지 않은 건은 미확정으로 연다 ( 12-21 )
+        }
         $this->requests->refresh($this->requests->requestIdxsOfOrders([$order->purchase_order_idx]));   // 다시 열기 · 마감 → 구매요청 다시 계산 ( 11-30 )
     }
 

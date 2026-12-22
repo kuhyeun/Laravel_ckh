@@ -45,6 +45,8 @@ class BizNotifier {
         [$kind, $page, $noun, $lineTable, $key, $ref] = $type === 'SO'
             ? ['SO_CANCELED', self::PAGE_SO, '수주', 'sales_order_line', 'sales_order_idx', 'sales_order']
             : ['PO_CANCELED', self::PAGE_PO, '자재 발주', 'purchase_order_line', 'purchase_order_idx', 'purchase_order'];
+        // 취소로 남긴 이유 ( 12-22 ) — 지울 수 없는 조건 그대로 ( SalesOrderLine · PurchaseOrderLine 의 hasDownstream · hasReference )
+        $keptWhy = $type === 'SO' ? '생산계획 · 작업지시 · 출하 · 자재 발주와 연결되어 지우지 않고 취소로 남김' : '입고 기록이 있어 지우지 않고 취소로 남김';
         try {
             $msg = $this->orderMsg($o, $ref, "{$noun} 취소", $lineTable, $key);
         } catch (\Throwable $e) {
@@ -54,8 +56,13 @@ class BizNotifier {
         $already = ($o->status ?? null) === 'CANCELED';   // 이미 취소된 건을 다시 삭제 → 알리지 않음
         $result  = $do();
         if ($msg && !($already && $result === 'canceled')) {
-            $msg['body'] = ($result === 'deleted' ? '삭제됨 ( 아래 단계가 없어 지움 )' : '취소됨') . ' · ' . $msg['body'];
-            if ($result === 'deleted') $msg['keyword'] = null;   // 지워서 찾을 수 없다
+            // 알림 종류는 하나( 수주 취소 · 자재 발주 취소 ) — 제목 · 내용으로 삭제 / 취소를 나눈다 ( 12-22 )
+            if ($result === 'deleted') {
+                $msg['title']   = "{$noun} 삭제 · {$o->order_no}";
+                $msg['keyword'] = null;   // 지워서 찾을 수 없다
+            } else {
+                $msg['body'] = "{$keptWhy} · {$msg['body']}";
+            }
             $this->later(fn () => $this->toPage($kind, $page, $msg));
         }
         return $result;

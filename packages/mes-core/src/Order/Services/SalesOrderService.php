@@ -29,6 +29,11 @@ class SalesOrderService {
     use \MesCore\Support\FormatsQty, \MesCore\Support\OrderHeaderActions;   // str() · num() ( 코드 검사 C-1 )
 
     public const NO_PREFIX = 'SO-';
+    public const APPROVAL  = 'SALES_ORDER';   // 전자결재 문서 종류 ( 12-21 · A안 — 승인 = 확정 · OrderApprovalGate )
+
+    private function gate(): \MesCore\Approval\Services\OrderApprovalGate {
+        return app(\MesCore\Approval\Services\OrderApprovalGate::class);
+    }
 
     public function __construct(private AttachmentService $attachments, private RoutingService $routings, private BomService $boms) {}
 
@@ -39,6 +44,9 @@ class SalesOrderService {
     public function save(array $data, ?SalesOrder $order): array {
         $order    = $order ?? new SalesOrder();
         $isNew    = !$order->exists;   // 알림 : 수주 등록 ( 11-27 )
+        // 전자결재 ( 12-21 · A안 ) : 결재 중이면 막고 · 확정은 결재로만 · 승인받은 내용과 비교할 값
+        $data['status'] = $this->gate()->statusOnSave(self::APPROVAL, $order, $data['status'] ?? null);
+        $sigBefore = $order->exists ? $this->gate()->signature($order) : null;
         $existing = $order->exists ? $order->lines()->get()->keyBy('sales_order_line_idx') : collect();
         $lines    = array_values($data['lines']);
         $errors   = [];
@@ -217,6 +225,10 @@ class SalesOrderService {
             $history->record($order->sales_order_idx, $before ? 'UPDATE' : 'CREATE', $before, $history->snapshot($order));
         });
 
+        if ($w = $this->gate()->afterSave(self::APPROVAL, $order, $sigBefore, '수주')) {
+            $warnings[] = $w;
+        }
+
         if ($isNew) {
             app(\MesCore\Support\BizNotifier::class)->salesOrderCreated($order);
         }
@@ -334,6 +346,7 @@ class SalesOrderService {
     public function delete(SalesOrder $order): string {
         $history = app(SalesOrderHistory::class);
         $before  = $history->snapshot($order);
+        $this->gate()->close(self::APPROVAL, $order);   // 결재 중이면 닫는다 ( 12-21 )
         // 알림 : 수주 취소 ( 삭제 · 취소 — 11-27 )
         $result = app(\MesCore\Support\BizNotifier::class)->orderCanceled($order, 'SO', fn () => $this->deleteOrCancel($order, 'sales_order'));   // Support/OrderHeaderActions
         // 변경 이력 ( 11-30 ) — 지우면 기록만 남는다
@@ -345,7 +358,13 @@ class SalesOrderService {
     public function changeStatus(SalesOrder $order, string $to): void {
         $history = app(SalesOrderHistory::class);
         $before  = $history->snapshot($order);
+        if ($to === 'CLOSED') {
+            $this->gate()->close(self::APPROVAL, $order);   // 결재 중이면 닫는다 ( 12-21 )
+        }
         $this->changeHeaderStatus($order, $to);   // Support/OrderHeaderActions
+        if ($to === 'CONFIRMED' && $this->gate()->reopenStatus(self::APPROVAL, $order) === 'DRAFT') {
+            $order->forceFill(['status' => 'DRAFT'])->save();   // 결재를 쓰는데 승인받지 않은 건은 미확정으로 연다 ( 12-21 )
+        }
         $history->record($order->sales_order_idx, 'STATUS', $before, $history->snapshot($order));   // 변경 이력 ( 11-30 )
     }
 

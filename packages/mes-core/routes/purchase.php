@@ -35,6 +35,8 @@ Route::prefix('purchase')->name('purchase.')->middleware([UserAuth::class])->gro
 
         Route::middleware($write)->group(function() {
             Route::post('/save', [PurchaseOrderController::class, 'save'])->name('save');
+            Route::post('/requestApproval', [PurchaseOrderController::class, 'requestApproval'])->name('requestApproval');   // 결재 요청 ( 12-21 · 승인 · 반려는 결재함 )
+            Route::post('/recallApproval', [PurchaseOrderController::class, 'recallApproval'])->name('recallApproval');     // 회수
             Route::post('/status', [PurchaseOrderController::class, 'status'])->name('status');
             Route::post('/editDate', [PurchaseOrderController::class, 'editDate'])->name('editDate');   // 완료 발주의 날짜만 ( 11-25 )
             Route::post('/requestReject', [PurchaseOrderController::class, 'requestReject'])->name('requestReject');   // 구매요청 반려 ( 11-30 )

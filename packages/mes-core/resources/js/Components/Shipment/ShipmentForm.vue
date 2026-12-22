@@ -3,6 +3,8 @@
      - 출하대기 : 고객사 · 예정일 · 줄( [+ 수주 줄] / [+ 품목] ) · 줄마다 LOT 지정( 선입선출 채움 — 가용 = 잔고 − 다른 출하대기 − 이 출하의 다른 줄 ( 12-15 ) )
        수주 줄에서 담은 줄은 그 수주 작업지시로 만든 LOT 가 맨 위( 「이 수주」 · 12-15 — 원래 수주 · 현물수정 수주를 함께 담으면 각자 자기 LOT )
      - 고친 뒤에는 저장해야 결재 요청 · 출하처리를 누를 수 있다 ( 저장된 그대로 나간다 )
+     - 결재 ( 12-21 · 전자결재 — 간이 승인 대체 ) : [결재 요청]( 상신 의견 선택 ) → 결재선대로 · 단계 아래에 진행 표시
+       지금 내 단계면 아래에 의견 + [반려] [전결 승인] [승인] ( 결재함과 같음 ) · 내가 올린 결재 중이면 [회수]
      - 결재 대기 · 완료 · 취소 건은 읽기 전용. 완료 건은 [수정]으로 출하 일시 · 출하 예정일 칸만 열어 [저장] ( 출고 원장 일시도 함께 · 11-25 )
      - 현품표 스캔 ( 11-25 · MES_1125 #13 ) : 제품 LOT 현품표( 현품표 7005 · 생산 입고 뒤 발행 )를 찍으면 그 LOT 지정 + 1 · 다시 찍을 때마다 + 1
        그 줄을 처음 찍으면 선입선출로 채운 지정을 비우고 찍은 만큼만 · 출하 수량 = 지정 합 · 지정 · 출하 수량은 손으로 고칠 수 있다
@@ -38,6 +40,11 @@
                     <template v-if="form.shipped_at"> · 출하 {{ form.shipped_at }} {{ form.shipped_by }}</template>
                     <template v-if="form.canceled"> · 취소 {{ form.canceled }}</template>
                 </span>
+            </div>
+
+            <!-- 결재 진행 ( 12-21 · 전자결재 ) — 결재선 단계 · 결재자 · 의견 -->
+            <div v-if="form.approval && ctx.approval_required" class="mb-3 px-3 py-2 rounded border border-gray-200 bg-gray-50/60 shrink-0">
+                <ApprovalProgress :doc="form.approval" />
             </div>
 
             <!-- 출하검사가 꺼져 있을 때 안내 ( 12-03 ) — 아직 안 나간 건만 · 품목별로 켠 줄이 있으면 띄우지 않는다 -->
@@ -179,12 +186,12 @@
             </template>
             <span v-if="dirty && form.shipment_idx && form.status === 'WAIT'" class="text-xs text-amber-600">고친 내용을 저장해야 다음 단계로 갈 수 있습니다</span>
             <template v-if="form.status === 'WAIT' && !dirty && form.shipment_idx">
-                <BaseButton v-if="canWrite && ['APPROVAL_NEED', 'REJECTED'].includes(form.stage)" variant="secondary" :disabled="busy" @click="act('requestApproval', '결재를 요청했습니다.')">결재 요청</BaseButton>
-                <template v-if="canDelete && form.stage === 'APPROVAL_PENDING'">
-                    <BaseInput v-model="rejectReason" size="md" class="w-40" placeholder="반려 사유" maxlength="200" />
-                    <BaseButton variant="danger" :disabled="busy" @click="reject">반려</BaseButton>
-                    <BaseButton variant="primary" :disabled="busy" @click="act('approve', '승인했습니다.')">승인</BaseButton>
+                <template v-if="canWrite && ['APPROVAL_NEED', 'REJECTED'].includes(form.stage)">
+                    <BaseInput v-if="SHOW_DRAFT_COMMENT" v-model="draftComment" size="md" class="w-52" placeholder="상신 의견 ( 선택 )" maxlength="500" />
+                    <BaseButton variant="secondary" :disabled="busy" @click="requestApproval">결재 요청</BaseButton>
                 </template>
+                <BaseButton v-if="canWrite && form.stage === 'APPROVAL_PENDING' && form.approval?.can_recall" variant="secondary" :disabled="busy" @click="recallApproval">회수</BaseButton>
+                <ApprovalDecide v-if="form.stage === 'APPROVAL_PENDING' && form.approval?.can_act" :doc="form.approval" inline @done="afterDecide" />
                 <template v-if="canWrite && form.stage === 'READY'">
                     <label class="text-xs text-black font-medium">출하일시</label>
                     <BaseDatePicker v-model="shippedAt" mode="datetime" size="md" class="w-44" />
@@ -237,6 +244,8 @@ import ModalFooter from '@core/Components/Common/ModalFooter.vue';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import LineTable from '@core/Components/Common/LineTable.vue';
+import ApprovalProgress from '@core/Components/Approval/ApprovalProgress.vue';
+import ApprovalDecide from '@core/Components/Approval/ApprovalDecide.vue';
 
 const props = defineProps({
     shipmentIdx: { type: Number, default: null },
@@ -274,10 +283,11 @@ const dirty    = ref(false);
 const ctx      = reactive({ partners: [], partner_addresses: {}, sites: {}, items: [], approval_required: false, direct: false, inspection_on: true, today: '', now: '' });
 const form     = reactive({ shipment_idx: null, shipment_no: '', partner_idx: '', plan_date: '', remark: '',
                             manager_name: '', site_idx: '', site_name: '', ship_address: '', status: 'WAIT', stage: '', approval_status: 'NONE',
-                            approval_requested: null, approved: null, reject_reason: null, shipped_at: null, shipped_by: null, canceled: null });
+                            approval_requested: null, approved: null, reject_reason: null, shipped_at: null, shipped_by: null, canceled: null, approval: null });
 const lines        = ref([]);
 const addItemIdx   = ref('');
-const rejectReason = ref('');
+const draftComment = ref('');   // 상신 의견 ( 12-21 )
+const SHOW_DRAFT_COMMENT = false;   // 상신 의견 칸 — 일단 숨김 ( 12-22 사용자 요청 · true 로 바꾸면 다시 보인다 )
 const shippedAt    = ref('');
 let keySeq = 0;
 const label = useLabelAccess();
@@ -442,7 +452,7 @@ async function load() {
                 shipment_idx: s.shipment_idx, shipment_no: s.shipment_no, partner_idx: s.partner_idx, plan_date: s.plan_date, remark: s.remark ?? '',
                 manager_name: s.manager_name ?? '', site_idx: s.site_idx ?? '', site_name: s.site_name ?? '', ship_address: s.ship_address ?? '',
                 status: s.status, stage: s.stage, approval_status: s.approval_status, approval_requested: s.approval_requested, approved: s.approved,
-                reject_reason: s.reject_reason, shipped_at: s.shipped_at, shipped_by: s.shipped_by, canceled: s.canceled,
+                reject_reason: s.reject_reason, shipped_at: s.shipped_at, shipped_by: s.shipped_by, canceled: s.canceled, approval: s.approval ?? null,
             });
             // 고객사가 미사용이 됐으면 선택지에 덧붙인다
             if (!ctx.partners.some(p => p.partner_idx === s.partner_idx)) ctx.partners.push({ partner_idx: s.partner_idx, partner_name: s.partner_name });
@@ -539,11 +549,23 @@ async function saveAndProcess() {
         : `${res.data.shipment.shipment_no} 출하했습니다.`);
 }
 
-const act = (name, text) => run(() => window.axios.post(route(`shipment.manage.${name}`), { shipment_idx: form.shipment_idx }), () => `${form.shipment_no} ${text}`);
+// 결재 ( 12-21 · 전자결재 ) — 요청 · 회수는 출하 화면 권한 · 승인 · 반려는 ApprovalDecide( 결재함 주소 · 지금 단계 결재자 )
+const requestApproval = () => run(async () => {
+    const res = await window.axios.post(route('shipment.manage.requestApproval'), { shipment_idx: form.shipment_idx, comment: draftComment.value });
+    draftComment.value = '';
+    return res;
+}, () => `${form.shipment_no} 결재를 요청했습니다.`);
 
-function reject() {
-    if (!rejectReason.value.trim()) { errorMsg.value = '반려 사유를 넣으세요.'; return; }
-    run(() => window.axios.post(route('shipment.manage.reject'), { shipment_idx: form.shipment_idx, reason: rejectReason.value }), () => `${form.shipment_no} 반려했습니다.`);
+async function recallApproval() {
+    const r = await showAlert('회수', `${form.shipment_no} 결재를 회수합니다.\n결재 요청 전으로 돌아갑니다.`, 'warning', 'confirm');
+    if (!r.isConfirmed) return;
+    run(() => window.axios.post(route('shipment.manage.recallApproval'), { shipment_idx: form.shipment_idx }), () => `${form.shipment_no} 결재를 회수했습니다.`);
+}
+
+// 승인 · 반려 뒤 : 다시 불러오고 목록도 ( 알림은 ApprovalDecide 가 띄웠다 )
+async function afterDecide() {
+    props.onSaved?.(null);
+    await load();
 }
 
 async function process() {

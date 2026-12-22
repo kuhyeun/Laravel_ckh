@@ -164,6 +164,7 @@ class PurchaseOrderController extends Controller {
         return response()->json([
             'partners' => $partners,
             'today'    => now()->toDateString(),
+            'approval_required' => app(\MesCore\Approval\Services\ApprovalService::class)->required(PurchaseOrderService::APPROVAL),   // 12-21 · 확정은 결재로
         ]);
     }
 
@@ -248,6 +249,21 @@ class PurchaseOrderController extends Controller {
         }
 
         return response()->json(['message' => 'Success'] + $result);
+    }
+
+    // ---- 전자결재 ( 12-21 · A안 — 승인 = 확정 · OrderApprovalGate ) — 승인 · 반려는 결재함( approval.box.* ) ----
+
+    public function requestApproval(Request $request, \MesCore\Approval\Services\OrderApprovalGate $gate) {
+        $v = $request->validate(['purchase_order_idx' => 'required|integer', 'comment' => 'nullable|string|max:500'], [], ['comment' => '상신 의견']);
+        $order = PurchaseOrder::findOrFail($v['purchase_order_idx']);
+        $gate->request(PurchaseOrderService::APPROVAL, $order, $v['comment'] ?? null);
+        return response()->json(['message' => 'Success', 'order' => $this->toForm($order->fresh(['partner', 'lines.item']))]);
+    }
+
+    public function recallApproval(Request $request, \MesCore\Approval\Services\OrderApprovalGate $gate) {
+        $order = PurchaseOrder::findOrFail($request->validate(['purchase_order_idx' => 'required|integer'])['purchase_order_idx']);
+        $gate->recall($order);
+        return response()->json(['message' => 'Success', 'order' => $this->toForm($order->fresh(['partner', 'lines.item']))]);
     }
 
     // 상태 바꾸기 : 마감( CLOSED ) · 다시 열기( CONFIRMED )
@@ -342,6 +358,7 @@ class PurchaseOrderController extends Controller {
             'total_amount'       => (float) $o->total_amount,
             'next_due_date'      => $o->next_due_date,
             'status'             => $o->status,
+            'approval_status'    => $o->approval_status,   // 12-21 · 목록 상태 옆 결재 표시
             'line_count'         => $lines->count(),
             'done_count'         => $lines->where('line_status', 'DONE')->count(),
             '_children'          => $lines->map(fn (PurchaseOrderLine $l) => [
@@ -386,6 +403,8 @@ class PurchaseOrderController extends Controller {
             'partner_code'       => $o->partner?->partner_code,
             'order_name'         => $o->order_name,
             'status'             => $o->status,
+            'approval_status'    => $o->approval_status,
+            'approval'           => app(\MesCore\Approval\Services\OrderApprovalGate::class)->progress(PurchaseOrderService::APPROVAL, $o),   // 결재 진행 ( 12-21 )
             'total_amount'       => (float) $o->total_amount,
             'remark'             => $o->remark,
             'locked'             => $o->hasDownstream(),

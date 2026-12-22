@@ -35,7 +35,8 @@ class NotificationController extends Controller {
         if ($request->query('v') === $ver) {
             return response()->noContent();
         }
-        $rows = $this->base()->orderByDesc('n.created_at')->orderByDesc('n.notification_idx')->limit(10)->get();
+        // 종 밑 목록은 안 읽은 알림만 최신 10건 ( 12-22 ) — 읽은 알림은 [전체 보기]에서
+        $rows = $this->base()->whereNull('n.read_at')->orderByDesc('n.created_at')->orderByDesc('n.notification_idx')->limit(10)->get();
         return response()->json([
             'unread' => (int) $s->u,
             'rows'   => $this->mapRows($rows),

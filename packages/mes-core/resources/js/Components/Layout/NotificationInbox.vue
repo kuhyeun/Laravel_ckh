@@ -1,6 +1,7 @@
 <!-- 내 알림 전체 ( 상단 종 [전체 보기] 창 본체 · 11-23 — 알림관리 화면에서 옮겨 옴 ) — 내 알림만 · 조회 + 읽음 표시
      - 지금 쌓이는 알림 : 출하 결재 요청( 승인할 수 있는 사람에게 ) · 승인 · 반려( 요청한 사람에게 ) — 받을지는 알림관리( 관리자 )에서
-     - 행을 누르면 읽음 표시 후 창을 닫고 그 화면으로 ( 검색어 = 문서 번호 ) · 고른 행 / 모두 읽음
+     - 행을 누르면 읽음 표시 후 그 화면을 「알림용 탭」 하나에 연다 ( 12-22 ) — 다음 알림도 같은 탭을 다시 쓴다 · 이 창은 닫지 않고 목록만 새로 ( 페이지 · 검색 그대로 )
+       ( 검색어 = 문서 번호 · 주소 ?kw= ) · 고른 행 / 모두 읽음 · 종 밑 작은 목록은 지금 탭에서 이동 ( NotificationBell )
      - 상단 종과 같은 알림 ( 'mes:notifications' 로 종 숫자를 맞춘다 ) · 주소의 ?kw= 는 쓰지 않는다( 지금 화면의 검색어 ) -->
 <template>
     <div class="mt-2 flex flex-col h-[70vh] min-h-0 text-gray-800 antialiased">
@@ -11,13 +12,13 @@
 
         <div class="flex-1 min-h-0 flex flex-col border border-gray-200 overflow-hidden">
             <div class="flex items-center justify-between px-3 py-2 bg-gray-50/70 shrink-0">
-                <span class="text-sm font-semibold text-gray-600">알림 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건 · 안 읽음 {{ unread }} · 행을 누르면 그 화면으로</span></span>
+                <span class="text-sm font-semibold text-gray-600">알림 · <span class="text-xs text-gray-400">{{ paging.total.toLocaleString() }} 건 · 안 읽음 {{ unread }} · 행을 누르면 알림용 탭에서 그 화면을 엽니다</span></span>
                 <div class="flex items-center gap-1.5">
                     <BaseButton variant="secondary" :disabled="!unread" @click="readChecked">고른 행 읽음</BaseButton>
                     <BaseButton variant="secondary" :disabled="!unread" @click="readAll">모두 읽음</BaseButton>
                 </div>
             </div>
-            <DataGrid :loading="loading" class="flex-1" :data="rows" :columns="columns" :pagination="paging" :options="{ rowHeaders: 'checkbox' }"
+            <DataGrid :loading="loading" class="flex-1 inbox-grid" :data="rows" :columns="columns" :pagination="paging" :options="{ rowHeaders: 'checkbox' }"
                 empty-text="알림이 없습니다." @row-click="go" @select="(r) => checked = r" @page="onPage" @sort="onSort" />
         </div>
     </div>
@@ -26,7 +27,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import { route } from 'ziggy-js';
-import { router } from '@inertiajs/vue3';
 import DataGrid from '@core/Components/Common/DataGrid.vue';
 import SearchBar from '@core/Components/Common/SearchBar.vue';
 import BaseSelect from '@core/Components/Base/BaseSelect.vue';
@@ -34,8 +34,9 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import { useToast } from '@core/Composables/useToast';
 import { COLORS } from '@core/Utils/colors';
 
-const emit = defineEmits(['close']);
 const { showFlash } = useToast();
+// 알림용 탭 이름 — 같은 이름으로 열면 새 탭을 만들지 않고 그 탭의 화면을 바꾼다
+const NOTICE_TAB = 'mes-notice';
 
 const SEARCH_FIELDS = [{ value: 'title', label: '제목 · 내용' }, { value: 'no', label: '문서 번호' }, { value: 'actor', label: '보낸 사람' }];
 const READ_OPTIONS  = [{ value: '', label: '읽음 전체' }, { value: 'N', label: '안 읽음' }, { value: 'Y', label: '읽음' }];
@@ -104,8 +105,9 @@ async function go(row) {
     if (!row.read_at) {
         try { setUnread((await window.axios.post(route('common.notifications.read', row.notification_idx))).data.unread ?? unread.value); } catch (e) { /* 이동은 */ }
     }
-    if (row.url) { emit('close'); router.visit(row.url); }
-    else { showFlash('이동할 화면이 없거나 그 화면의 권한이 없습니다.', true); load(); }
+    if (row.url) window.open(row.url, NOTICE_TAB)?.focus();
+    else showFlash('이동할 화면이 없거나 그 화면의 권한이 없습니다.', true);
+    load();   // 읽음 표시를 목록에 ( 이 창은 그대로 )
 }
 
 async function markRead(idxs) {
@@ -130,3 +132,8 @@ onMounted(async () => {
     } catch (e) { /* 거르기 없이도 조회된다 */ }
 });
 </script>
+
+<style scoped>
+/* 행을 누르면 그 화면으로 — 손가락 커서 ( 12-22 ) · 체크박스 칸은 그대로 */
+.inbox-grid :deep(.tui-grid-body-area .tui-grid-cell:not(.tui-grid-cell-row-header)) { cursor: pointer; }
+</style>

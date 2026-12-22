@@ -34,13 +34,12 @@ Route::prefix('shipment')->name('shipment.')->middleware([UserAuth::class])->gro
         Route::middleware($write)->group(function() {
             Route::post('/save', [ShipmentController::class, 'save'])->name('save');
             Route::post('/requestApproval', [ShipmentController::class, 'requestApproval'])->name('requestApproval');
+            Route::post('/recallApproval', [ShipmentController::class, 'recallApproval'])->name('recallApproval');   // 회수 ( 12-21 · 승인 · 반려는 결재함 )
             Route::post('/process', [ShipmentController::class, 'process'])->name('process');
             Route::post('/saveAndProcess', [ShipmentController::class, 'saveAndProcess'])->name('saveAndProcess');   // 바로 출하 ( 12-03 · shipment.direct )
             Route::post('/editDate', [ShipmentController::class, 'editDate'])->name('editDate');   // 출하 완료 건의 날짜만 ( 11-25 )
         });
         Route::middleware($delete)->group(function() {
-            Route::post('/approve', [ShipmentController::class, 'approve'])->name('approve');
-            Route::post('/reject', [ShipmentController::class, 'reject'])->name('reject');
             Route::post('/cancel', [ShipmentController::class, 'cancel'])->name('cancel');
         });
     });

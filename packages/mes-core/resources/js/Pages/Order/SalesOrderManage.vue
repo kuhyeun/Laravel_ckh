@@ -75,7 +75,7 @@ import BaseSelect from '@core/Components/Base/BaseSelect.vue';
 import SalesOrderForm from '@core/Components/Order/SalesOrderForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
-import { STATUS_FILTER_OPTIONS, orderStatusLabel, orderStatusColor, lineStatusLabel } from '@core/Components/Order/orderCodes';
+import { STATUS_FILTER_OPTIONS, orderStatusLabel, orderStatusColor, lineStatusLabel, approvalMarkHtml } from '@core/Components/Order/orderCodes';
 import { COLORS } from '@core/Utils/colors';
 import { useToast } from '@core/Composables/useToast';
 import { useListAction } from '@core/Composables/useListAction';
@@ -137,6 +137,10 @@ const columns = [
       formatter: ditto(r => escapeHtml(r.customer_po_no)) },
     { header: '프로젝트명', name: 'order_name', minWidth: 150, className: 'cursor-pointer',
       formatter: ditto(r => escapeHtml(r.order_name)) },
+    { header: '상태', name: 'status', width: 110, align: 'center', className: 'cursor-pointer',   // 결재 중 · 반려는 상태 옆에 ( 12-21 )
+        formatter: ({ row }) => row.is_line
+            ? `<span style="color:${COLORS.gray500}">${lineStatusLabel(row.line_status)}</span>`
+            : `<span style="color:${orderStatusColor(row.status)};font-weight:600">${orderStatusLabel(row.status)}</span>${approvalMarkHtml(row.approval_status)}` },
     { header: '품목', name: 'item_summary', minWidth: 200, sortable: true, className: 'cursor-pointer', escapeHTML: true,
       formatter: pick(r => r.item_summary, r => itemLabel(r)) },
     // 도면 버전 ( 12-01 · 수주 당시 ) — 품목 줄 · 한 줄 수주
@@ -158,10 +162,6 @@ const columns = [
       } },
     { header: '담당자', name: 'manager_name', width: 80, align: 'center', className: 'cursor-pointer',
       formatter: ditto(r => escapeHtml(r.manager_name)) },
-    { header: '상태', name: 'status', width: 80, align: 'center', className: 'cursor-pointer',
-      formatter: ({ row }) => row.is_line
-          ? `<span style="color:${COLORS.gray500}">${lineStatusLabel(row.line_status)}</span>`
-          : `<span style="color:${orderStatusColor(row.status)};font-weight:600">${orderStatusLabel(row.status)}</span>` },
 ];
 
 const rows        = ref([]);

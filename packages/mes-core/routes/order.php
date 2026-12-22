@@ -34,6 +34,8 @@ Route::prefix('order')->name('order.')->middleware([UserAuth::class])->group(fun
 
         Route::middleware($write)->group(function() {
             Route::post('/save', [SalesOrderController::class, 'save'])->name('save');
+            Route::post('/requestApproval', [SalesOrderController::class, 'requestApproval'])->name('requestApproval');   // 결재 요청 ( 12-21 · 승인 · 반려는 결재함 )
+            Route::post('/recallApproval', [SalesOrderController::class, 'recallApproval'])->name('recallApproval');     // 회수
             Route::post('/status', [SalesOrderController::class, 'status'])->name('status');
             Route::post('/editDate', [SalesOrderController::class, 'editDate'])->name('editDate');   // 완료 수주의 날짜만 ( 11-25 )
             Route::post('/drawingSave', [SalesOrderController::class, 'drawingSave'])->name('drawingSave');   // 수주 화면의 [+ 새 버전] ( 12-01 · 새로 등록만 )

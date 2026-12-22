@@ -11,7 +11,8 @@ use MesCore\Menu\Services\MenuPermissionService;
 /**
  * 알림 보내기 ( 표 notification · 11-13 ) — 받는 사람마다 한 줄
  *   send()          : 받는 사람 목록에게 ( 일으킨 본인은 뺀다 )
- *   usersWithPage() : 그 화면의 권한이 있는 사용 중 사용자 ( 결재 요청 → 승인할 수 있는 사람 )
+ *   usersWithPage() : 그 화면의 권한이 있는 사용 중 사용자
+ *   결재 알림 ( 12-21 · 전자결재 ) : ApprovalService 가 보낸다 — 요청 · 참조 → 결재선의 그 단계 사람( 결재함으로 ) · 승인 · 반려 → 올린 사람( 원본 화면으로 )
  *   알림을 못 보내도 업무는 그대로 ( 경고 로그만 ) · 읽은 지 90일 지난 알림은 가끔 지운다
  *   받기 설정 ( notification_pref · 11-23 ) : 그 종류를 끈 사람( is_on = N )은 뺀다 — 행이 없으면 받음 · 알림관리 화면에서 정한다
  */
@@ -32,9 +33,18 @@ class NotificationService {
         'SUBCON_RECEIVED'        => '외주 입고',
         'PROD_DONE'              => '생산완료',
         'SHIP_CREATED'           => '출하 등록',
+        'SO_APPROVAL_REQUEST'    => '수주 결재 요청 받음',     // 12-21 · 전자결재 2b
+        'SO_APPROVAL_APPROVED'   => '내 수주 결재 승인됨',
+        'SO_APPROVAL_REJECTED'   => '내 수주 결재 반려됨',
+        'SO_APPROVAL_REFERENCE'  => '수주 결재 참조 받음',
+        'PO_APPROVAL_REQUEST'    => '발주 결재 요청 받음',
+        'PO_APPROVAL_APPROVED'   => '내 발주 결재 승인됨',
+        'PO_APPROVAL_REJECTED'   => '내 발주 결재 반려됨',
+        'PO_APPROVAL_REFERENCE'  => '발주 결재 참조 받음',
         'SHIP_APPROVAL_REQUEST'  => '출하 결재 요청 받음',
         'SHIP_APPROVAL_APPROVED' => '내 출하 결재 승인됨',
         'SHIP_APPROVAL_REJECTED' => '내 출하 결재 반려됨',
+        'SHIP_APPROVAL_REFERENCE' => '출하 결재 참조 받음',
         'SHIP_DONE'              => '출하 처리',
         'SHIP_CANCELED'          => '출하 취소',
         'TOOL_REQUEST_CREATED'   => '공구 구매요청 받음',     // 11-30 · 공구 관리
@@ -54,7 +64,16 @@ class NotificationService {
         'WO_CANCELED'     => ['when' => '작업지시를 취소했을 때 ( 품목 취소 · 지시서 전체 취소 )', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'PROD_DONE'       => ['when' => '작업지시 품목의 공정이 모두 끝나 제품이 입고됐을 때', 'to' => '작업지시관리를 볼 수 있는 사람', 'needs' => ['Production/WorkOrderManage', 'can_read', '작업지시관리 읽기 권한']],
         'SHIP_CREATED'    => ['when' => '출하를 등록했을 때 ( 출하대기 )', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],
-        'SHIP_APPROVAL_REQUEST'  => ['when' => '누군가 출하 결재를 요청했을 때', 'to' => '승인할 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_delete', '출하관리 삭제( 승인 ) 권한']],
+        'SO_APPROVAL_REQUEST'    => ['when' => '수주 결재가 내 단계로 왔을 때 ( 결재 · 합의 )', 'to' => '결재선에서 그 단계 결재자', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
+        'SO_APPROVAL_APPROVED'   => ['when' => '내가 요청한 수주 결재가 승인됐을 때 ( 수주 확정 )', 'to' => '결재를 요청한 사람', 'needs' => ['Order/SalesOrderManage', 'can_write', '수주관리 쓰기( 결재 요청 ) 권한']],
+        'SO_APPROVAL_REJECTED'   => ['when' => '내가 요청한 수주 결재가 반려됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Order/SalesOrderManage', 'can_write', '수주관리 쓰기( 결재 요청 ) 권한']],
+        'SO_APPROVAL_REFERENCE'  => ['when' => '수주 결재가 참조 단계를 지날 때', 'to' => '결재선에서 참조로 지정된 사람', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
+        'PO_APPROVAL_REQUEST'    => ['when' => '발주 결재가 내 단계로 왔을 때 ( 결재 · 합의 )', 'to' => '결재선에서 그 단계 결재자', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
+        'PO_APPROVAL_APPROVED'   => ['when' => '내가 요청한 발주 결재가 승인됐을 때 ( 발주 확정 )', 'to' => '결재를 요청한 사람', 'needs' => ['Purchase/PurchaseOrderManage', 'can_write', '구매관리 쓰기( 결재 요청 ) 권한']],
+        'PO_APPROVAL_REJECTED'   => ['when' => '내가 요청한 발주 결재가 반려됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Purchase/PurchaseOrderManage', 'can_write', '구매관리 쓰기( 결재 요청 ) 권한']],
+        'PO_APPROVAL_REFERENCE'  => ['when' => '발주 결재가 참조 단계를 지날 때', 'to' => '결재선에서 참조로 지정된 사람', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
+        'SHIP_APPROVAL_REQUEST'  => ['when' => '출하 결재가 내 단계로 왔을 때 ( 결재 · 합의 )', 'to' => '결재선에서 그 단계 결재자', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
+        'SHIP_APPROVAL_REFERENCE' => ['when' => '출하 결재가 참조 단계를 지날 때', 'to' => '결재선에서 참조로 지정된 사람', 'needs' => ['Approval/ApprovalBox', 'can_read', '결재함 읽기 권한']],
         'SHIP_APPROVAL_APPROVED' => ['when' => '내가 요청한 출하 결재가 승인됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Shipment/ShipmentManage', 'can_write', '출하관리 쓰기( 결재 요청 ) 권한']],
         'SHIP_APPROVAL_REJECTED' => ['when' => '내가 요청한 출하 결재가 반려됐을 때', 'to' => '결재를 요청한 사람', 'needs' => ['Shipment/ShipmentManage', 'can_write', '출하관리 쓰기( 결재 요청 ) 권한']],
         'SHIP_DONE'       => ['when' => '출하 처리를 했을 때', 'to' => '출하관리를 볼 수 있는 사람', 'needs' => ['Shipment/ShipmentManage', 'can_read', '출하관리 읽기 권한']],

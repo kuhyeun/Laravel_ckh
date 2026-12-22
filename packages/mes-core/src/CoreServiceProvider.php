@@ -43,6 +43,7 @@ class CoreServiceProvider extends ServiceProvider {
         'Label'      => ['label.php'],      // 바코드 라벨 — Material 필요 ( LOT ) · 출하 라벨은 Shipment
         'Document'   => ['document.php'],   // DATA 관리 — 문서관리( 웹 폴더 )
         'Equip'      => ['equip.php'],      // 설비관리 — 공구 관리( 11-30 ) · Material 필요 ( 재고 엔진 )
+        'Approval'   => ['approval.php'],   // 전자결재 ( 12-21 ) — 결재함 · 결재선 관리
     ];
 
     public function register(): void {

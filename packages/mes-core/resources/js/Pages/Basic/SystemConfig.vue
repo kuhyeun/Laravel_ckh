@@ -178,6 +178,7 @@ const GROUP_TITLES = {
     bom:        'BOM',
     material:   '자재',
     shipment:   '출하',
+    approval:   '전자결재',
     lot:        'LOT',
     closing:    '재고 마감',
     quality:    '품질',

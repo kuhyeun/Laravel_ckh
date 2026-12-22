@@ -122,11 +122,11 @@ const pickedKeys = computed(() => picked.value.map(keyOf));
 const boxH = computed(() => pickedSum.value.length ? 'h-[42vh]' : 'h-[60vh]');   // 합계 표가 보이면 위 칸을 줄인다
 
 const columns = [
-    { key: 'order_no',     label: '수주', width: 'w-44', format: r => `${r.order_no} #${r.line_no}` },
+    { key: 'order_no',     label: '수주', width: 'w-40', format: r => `${r.order_no} #${r.line_no}` },
     { key: 'partner_name', label: '고객', width: 'w-[120px]' },
-    { key: 'product',      label: '제품', width: 'w-[350px]', tip: r => itemLabel({ item_code: r.product_code, item_name: r.product_name }) },
+    { key: 'product',      label: '제품', width: 'w-[300px]', tip: r => itemLabel({ item_code: r.product_code, item_name: r.product_name }) },
     { key: 'due_date',     label: '납기', width: 'w-24', align: 'center' },
-    { key: 'item',         label: '자재', wrap: true },
+    { key: 'item',         label: '자재', width: 'w-[300px]', wrap: true },
     { key: 'need_qty',     label: '필요 수량', width: 'w-20', align: 'right', tip: r => `${fmtNum(r.need_qty)} ${r.spec_unit ?? ''}`.trim() },
     { key: 'ordered_qty',  label: '발주됨',   width: 'w-20', align: 'right', format: r => fmtNum(r.ordered_qty) },
     // 불합격 ( 12-15 ) : 수입검사 불합격 — 다시 안 받으므로 남은 수량에 다시 더해진다

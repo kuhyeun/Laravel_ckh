@@ -23,11 +23,13 @@ class ConfigController extends Controller {
     public function getData(PolicyService $policy) {
         $isSystem = (int) (Auth::user()?->user_level ?? 99) === 0;
         $defs     = $policy->definitions();
+        $modulesOn = fn (string $m) => app(ModuleService::class)->isOn($m);
 
         $items = collect($defs)
             ->filter(fn ($def) => $def['is_visible'])
             ->filter(fn ($def) => !in_array($def['group'], SiteConfigService::GROUPS, true))   // 사이트설정( 1012 ) 화면이 맡는다
             ->filter(fn ($def) => $isSystem || $def['editable_by'] !== 'SYSTEM_ADMIN')
+            ->filter(fn ($def) => $def['group'] !== 'approval' || $modulesOn('Approval'))   // 전자결재 문서별 설정은 모듈이 켜져 있을 때만 ( 12-21 )
             ->map(fn ($def, $key) => [
                 'group'            => $def['group'],
                 'key'              => $def['key'],
@@ -126,7 +128,9 @@ class ConfigController extends Controller {
     // ---- 모듈 사용 ( 12-21 · 「모듈」 탭 ) — 보기는 이 화면 권한 · 바꾸기는 시스템 계정만 ( ModuleService ) ----
 
     public function modules(ModuleService $modules) {
-        return response()->json(['modules' => $modules->list(), 'can_edit' => $this->isSystem()]);
+        // 결재 진행 중 건수 ( 전자결재를 끌 때 경고 · 12-21 — 끄면 결재 중이어도 업무를 막지 않는다 )
+        return response()->json(['modules' => $modules->list(), 'can_edit' => $this->isSystem(),
+            'approval_pending' => app(\MesCore\Approval\Services\ApprovalService::class)->pendingCount()]);
     }
 
     public function saveModules(Request $request, ModuleService $modules) {

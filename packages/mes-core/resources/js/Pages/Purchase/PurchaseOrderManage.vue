@@ -117,7 +117,7 @@ import PurchaseOrderPreview from '@core/Components/Purchase/PurchaseOrderPreview
 import PurchaseOrderForm from '@core/Components/Purchase/PurchaseOrderForm.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
-import { STATUS_FILTER_OPTIONS, orderStatusLabel, orderStatusColor, lineStatusLabel } from '@core/Components/Purchase/purchaseCodes';
+import { STATUS_FILTER_OPTIONS, orderStatusLabel, orderStatusColor, lineStatusLabel, approvalMarkHtml } from '@core/Components/Purchase/purchaseCodes';
 import { COLORS } from '@core/Utils/colors';
 import { useToast } from '@core/Composables/useToast';
 import { useListAction } from '@core/Composables/useListAction';
@@ -197,10 +197,10 @@ const columns = [
     // 입고 : 부모 = 완료 줄 / 전체 줄 · 줄 = 입고 수량 + 단위 ( 11-30 ) · 불합격도 단위
     { header: '입고', name: 'done_count', width: 110, align: 'center', className: 'cursor-pointer',
       formatter: pick(r => `${r.done_count} / ${r.line_count}`, r => `${num(r.received_qty)} ${r.spec_unit ?? ''}`.trimEnd() + (r.failed_qty ? ` <span style="color:${COLORS.red600}">( 불합격 ${num(r.failed_qty)} ${r.spec_unit ?? ''} )</span>` : '')) },
-    { header: '상태', name: 'status', width: 80, align: 'center', className: 'cursor-pointer',
+    { header: '상태', name: 'status', width: 110, align: 'center', className: 'cursor-pointer',   // 결재 중 · 반려는 상태 옆에 ( 12-21 )
       formatter: ({ row }) => row.is_line
           ? `<span style="color:${COLORS.gray500}">${lineStatusLabel(row.line_status)}</span>`
-          : `<span style="color:${orderStatusColor(row.status)};font-weight:600">${orderStatusLabel(row.status)}</span>` },
+          : `<span style="color:${orderStatusColor(row.status)};font-weight:600">${orderStatusLabel(row.status)}</span>${approvalMarkHtml(row.approval_status)}` },
 ];
 
 const rows        = ref([]);

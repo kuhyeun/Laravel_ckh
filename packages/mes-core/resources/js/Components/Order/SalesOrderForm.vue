@@ -10,7 +10,9 @@
        그 줄로 작업지시가 생기면 잠김 · 고친 줄만 보낸다( routing_lines ) · docs/라우팅-3단계-설계.md
      - [+ 새 품목] : 품목관리 등록 창( ItemForm ) → 저장하면 품목 목록에 더하고 줄에 바로 고른다 ( 품목관리 쓰기 권한 )
      - 줄 [자재] : 수주 자재 — 품목을 고르면 품목 BOM( 대체 자재 포함 )을 불러오고, 이 수주에 맞게 고친다 ( OrderLineMaterialForm )
-       공정과 같은 잠금 · 고친 줄만 보낸다( material_lines ) · 투입 공정은 수주 공정의 순서로 · docs/대체자재-수주자재-설계.md -->
+       공정과 같은 잠금 · 고친 줄만 보낸다( material_lines ) · 투입 공정은 수주 공정의 순서로 · docs/대체자재-수주자재-설계.md
+     - 결재 ( 12-21 · 전자결재 A안 — 결재 승인 = 확정 ) : 수주 결재를 켜면 새 수주는 미확정 · [결재 요청]( 저장하고 요청 ) → 승인되면 확정
+       결재 중에는 못 고친다( [회수] 하면 고친다 ) · 확정된 수주의 고객사 · 품목 · 수량 · 단가를 고치면 미확정으로 돌아가 다시 결재 ( 서버 OrderApprovalGate ) -->
 <template>
     <div class="mt-3 text-sm flex flex-col min-h-0">
 
@@ -35,6 +37,10 @@
         <template v-else>
             <!-- 탭 1 · 기본 -->
             <div v-show="tab === 'basic'" class="pt-4 space-y-4">
+                <!-- 결재 진행 ( 12-21 · 전자결재 ) — 결재선 단계 · 결재자 · 의견 -->
+                <div v-if="form.approval" class="px-3 py-2 rounded border border-gray-200 bg-gray-50/60">
+                    <ApprovalProgress :doc="form.approval" />
+                </div>
                 <!-- 머리 -->
                 <div class="grid grid-cols-3 gap-x-4 gap-y-3">
                     <FormField label="수주번호">
@@ -44,7 +50,8 @@
                         <BaseDatePicker v-model="form.order_date" class="w-full" :disabled="readonly && !dateEditing" />
                     </FormField>
                     <FormField label="상태">
-                        <div v-if="editableStatus" class="h-[30px] flex items-center gap-4">
+                        <!-- 결재를 켜면 확정은 결재 승인으로만 ( 12-21 · A안 ) — 미확정이면 고르는 칸 대신 결재 안내 · 확정된 건은 미확정으로 되돌릴 수 있다 -->
+                        <div v-if="editableStatus && !approvalLocked" class="h-[30px] flex items-center gap-4">
                             <label v-for="s in statusChoices" :key="s.value" class="inline-flex items-center gap-1.5" :class="readonly ? 'opacity-60' : 'cursor-pointer'">
                                 <input type="radio" class="accent-blue-600" :value="s.value" v-model="form.status" :disabled="readonly" />
                                 <span>{{ s.label }}</span>
@@ -52,6 +59,7 @@
                         </div>
                         <div v-else class="h-[30px] flex items-center gap-2">
                             <span class="px-2 py-0.5 rounded text-xs text-white" :style="{ background: orderStatusColor(form.status) }">{{ orderStatusLabel(form.status) }}</span>
+                            <span v-if="approvalLocked" class="text-xs" :class="approvalNote.cls">{{ approvalNote.text }}</span>
                         </div>
                     </FormField>
 
@@ -188,11 +196,18 @@
                 <BaseButton variant="primary" size="sm" :disabled="saving" @click="saveDateEdit">{{ saving ? '저장 중…' : '저장' }}</BaseButton>
             </template>
             <template v-else>
+                <!-- 결재 ( 12-21 · A안 — 승인되면 확정 ) : [결재 요청 및 저장]은 저장하고 바로 요청( 저장 버튼 오른쪽 · 12-22 ) · 결재 중에는 [회수] · 지금 결재자에게는 승인 · 반려 -->
+                <BaseButton v-if="canWrite && form.approval_status === 'PENDING' && form.approval?.can_recall" variant="secondary" size="sm" :disabled="saving" @click="recallApproval">회수</BaseButton>
+                <ApprovalDecide v-if="form.approval_status === 'PENDING' && form.approval?.can_act" :doc="form.approval" inline @done="afterDecide" />
                 <BaseButton v-if="!readonly" variant="secondary" size="sm" @click="$emit('close')">취소</BaseButton>
                 <BaseButton v-if="canWrite && form.status === 'CLOSED'" variant="primary" size="sm" :disabled="saving" @click="startDateEdit">수정</BaseButton>
-                <BaseButton v-if="!readonly" variant="primary" size="sm" :disabled="saving || loading || underMin.length > 0" @click="save">
+                <BaseButton v-if="!readonly" variant="primary" size="sm" :disabled="saving || loading || underMin.length > 0" @click="save()">
                     {{ isEdit ? '저장' : '등록' }}
                 </BaseButton>
+                <template v-if="canWrite && approvalLocked && form.approval_status !== 'PENDING'">
+                    <BaseInput v-if="SHOW_DRAFT_COMMENT" v-model="draftComment" size="md" class="w-52" placeholder="상신 의견 ( 선택 )" maxlength="500" />
+                    <BaseButton variant="primary" size="sm" :disabled="saving || loading || underMin.length > 0" @click="save({ request: true })">결재 요청 및 저장</BaseButton>
+                </template>
             </template>
         </ModalFooter>
     </div>
@@ -228,6 +243,9 @@ import PartnerSelect from '@core/Components/Common/PartnerSelect.vue';
 import { withSpec, fmtNum, itemLabel } from '@core/Utils/format';
 import { toastErrors } from '@core/Composables/useFormErrors';
 import FieldError from '@core/Components/Common/FieldError.vue';
+import ApprovalProgress from '@core/Components/Approval/ApprovalProgress.vue';
+import ApprovalDecide from '@core/Components/Approval/ApprovalDecide.vue';
+import { failMsg } from '@core/Composables/useFlash';
 
 // 신규 등록 때 골라 둔 첨부를 저장 뒤 올린다 ( AttachFiles deferred · 11-12 ) — 실패한 파일만 알린다
 const attachRef = ref(null);
@@ -278,13 +296,25 @@ const form = reactive({
     customer_po_no:  '',
     manager_name:    '',
     status:          'CONFIRMED',
+    approval_status: 'NONE',   // 결재 ( 12-21 ) — NONE · PENDING · APPROVED · REJECTED
+    approval:        null,     // 결재 진행 ( ApprovalService::progress )
     remark:          '',
     locked:          false,
     lines:           [],
 });
 
 const editableStatus = computed(() => EDITABLE_STATUSES.includes(form.status));
-const readonly       = computed(() => !props.canWrite || !editableStatus.value);
+const readonly       = computed(() => !props.canWrite || !editableStatus.value || form.approval_status === 'PENDING');   // 결재 중에는 못 고친다 ( 회수하면 고친다 )
+
+// 결재 ( 12-21 · A안 — 결재 승인 = 확정 ) : 결재를 켜면 미확정 수주는 [결재 요청]으로만 확정된다
+const approvalRequired = ref(false);
+const approvalLocked   = computed(() => approvalRequired.value && form.status === 'DRAFT');
+const approvalNote     = computed(() => ({
+    PENDING:  { text: '결재 중 — 승인되면 확정됩니다',            cls: 'text-amber-700' },
+    REJECTED: { text: '반려 — 고쳐서 다시 결재 요청하세요',       cls: 'text-red-600' },
+}[form.approval_status] ?? { text: '결재 승인되면 확정됩니다', cls: 'text-gray-500' }));
+const draftComment = ref('');
+const SHOW_DRAFT_COMMENT = false;   // 상신 의견 칸 — 일단 숨김 ( 12-22 사용자 요청 · true 로 바꾸면 다시 보인다 )
 const orderLocked    = computed(() => form.locked);   // 생산 · 출하가 붙은 줄이 있으면 고객사 고정
 // 품목 표의 열 ( LineTable ) — 줄의 <td> 순서 · 조건과 같아야 한다 · 비고는 숨김( 켤 때는 줄의 비고 <td> 주석도 같이 )
 const lineColumns = computed(() => [
@@ -515,6 +545,8 @@ function fillForm(o) {
         customer_po_no:  o.customer_po_no ?? '',
         manager_name:    o.manager_name ?? '',
         status:          o.status,
+        approval_status: o.approval_status ?? 'NONE',
+        approval:        o.approval ?? null,
         remark:          o.remark ?? '',
         locked:          o.locked === true,
         lines:           (o.lines ?? []).map(({ routing, material, ...l }) => {
@@ -537,12 +569,14 @@ onMounted(async () => {
         today.value    = fd.data.today;
         processes.value     = fd.data.processes ?? [];
         canCreateItem.value = fd.data.can_create_item === true && props.canWrite;
+        approvalRequired.value = fd.data.approval_required === true;
 
         if (show) {
             fillForm(show.data.order);
         } else {
             form.order_date = today.value;
-            if (EDITABLE_STATUSES.includes(fd.data.default_status)) form.status = fd.data.default_status;   // 시스템 설정 > 수주 기본 상태 ( 12-21 )
+            if (approvalRequired.value) form.status = 'DRAFT';   // 결재를 켜면 미확정으로 — 결재 승인되면 확정 ( 기본 상태보다 우선 · 12-21 )
+            else if (EDITABLE_STATUSES.includes(fd.data.default_status)) form.status = fd.data.default_status;   // 시스템 설정 > 수주 기본 상태 ( 12-21 )
             form.lines.push(blankLine());
         }
     } catch (e) {
@@ -604,7 +638,8 @@ const isUnderMin = (l) => l.locked && l.qty !== '' && l.qty !== null && Number(l
 const underMin   = computed(() => form.lines.map((l, i) => ({ l, no: i + 1 })).filter(({ l }) => isUnderMin(l)).map(({ l, no }) => ({ no, min: l.min_qty })));
 
 // ---- 저장 ----
-async function save() {
+//   request : [결재 요청] — 저장하고 바로 결재 요청 ( 12-21 ) · 요청이 막히면 저장만 된 채로 닫는다 ( 새 수주면 번호가 생겼다 )
+async function save({ request = false } = {}) {
     if (underMin.value.length) return;
     // 수량 0 · 빈칸은 보내지 않고 그 줄에 바로 ( 11-30 )
     const qErr = qtyErrors(form.lines);
@@ -638,6 +673,10 @@ async function save() {
         };
         const { data } = await window.axios.post(route('order.sales.save'), payload);
         await flushAttach(data.order?.sales_order_idx);
+        if (request) {
+            await requestAfterSave(data);
+            return;
+        }
         props.onSaved?.(data.order, data.warnings ?? []);
         emit('close');
     } catch (e) {
@@ -657,6 +696,41 @@ function startDateEdit() {
     errorMsg.value = '';
     dateEditing.value = true;
 }
+// ---- 결재 ( 12-21 · A안 ) — 요청 · 회수는 이 화면 권한 · 승인 · 반려는 ApprovalDecide( 결재함 주소 · 지금 단계 결재자 ) ----
+async function requestAfterSave(data) {
+    const no = data.order?.order_no;
+    try {
+        await window.axios.post(route('order.sales.requestApproval'), { sales_order_idx: data.order.sales_order_idx, comment: draftComment.value || null });
+        showFlash(`${no} 저장하고 결재를 요청했습니다.`, false, data.warnings ?? []);
+    } catch (e) {
+        await showAlert('결재 요청 실패', `${no} 저장은 되었고, 결재 요청은 하지 못했습니다.\n${failMsg(e)}`, 'warning');
+    }
+    props.onSaved?.(data.order, [], { silent: true });
+    emit('close');
+}
+
+async function recallApproval() {
+    const r = await showAlert('회수', `${form.order_no} 결재를 회수합니다.\n결재 요청 전( 미확정 )으로 돌아갑니다.`, 'warning', 'confirm');
+    if (!r.isConfirmed) return;
+    saving.value = true;
+    try {
+        const { data } = await window.axios.post(route('order.sales.recallApproval'), { sales_order_idx: form.sales_order_idx });
+        showFlash(`${form.order_no} 결재를 회수했습니다.`);
+        props.onSaved?.(data.order, [], { silent: true });
+        emit('close');
+    } catch (e) {
+        errorMsg.value = failMsg(e);
+    } finally {
+        saving.value = false;
+    }
+}
+
+// 승인 · 반려 뒤 : 목록만 새로고침하고 닫는다 ( 알림은 ApprovalDecide 가 띄웠다 )
+function afterDecide() {
+    props.onSaved?.(null, [], { silent: true });
+    emit('close');
+}
+
 function cancelDateEdit() {
     if (dateSnap) {
         form.order_date = dateSnap.order_date;
