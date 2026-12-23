@@ -1,5 +1,6 @@
 <template>
-    <section class="mes-floor" :class="{ 'floor-monitor': !manage && ready, 'floor-editor': manage && ready }" aria-label="SKFI 공장 배치도">
+    <section ref="floorEl" class="mes-floor" :class="{ 'floor-monitor': !manage && ready, 'floor-editor': manage && ready }"
+        :data-monitor-expanded="expanded || undefined" aria-label="SKFI 공장 배치도">
         <div v-if="manage" class="floor-tools">
             <div v-if="ready" class="floor-title">
                 <strong>PLC 연결 {{ count }}대</strong>
@@ -18,17 +19,31 @@
         </div>
         <div v-else-if="!ready" class="floor-wait" role="status">SKFI 공장 배치도를 불러오고 있습니다.</div>
         <div ref="host" v-show="ready" class="floor-host"></div>
+        <Teleport v-if="cameraTools" :to="cameraTools">
+            <button type="button" class="floor-full" :disabled="fullBusy" :title="fullLabel" :aria-label="fullLabel"
+                aria-keyshortcuts="Escape" @click.stop="toggleFull">
+                <ArrowsPointingInIcon v-if="isFull" />
+                <ArrowsPointingOutIcon v-else />
+            </button>
+        </Teleport>
+        <span v-if="exitFailed" role="alert" class="floor-error">Esc 키를 눌러 전체화면을 종료하세요.</span>
     </section>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon } from '@heroicons/vue/24/outline';
+import { useMonitorFullscreen } from '../Monitor/useMonitorFullscreen';
 import { createFloorApi, floorPath, importFloorPins, loadFloorAssets, requestFloorTicket } from './floorApi';
 import { applyFloorStatus, openFloorStream, refreshFloorLayout } from './floorStream';
 import { createLocationViewer } from './locationViewer';
 
 const props = defineProps({ manage: Boolean, canWrite: Boolean, status: String });
 const emit = defineEmits(['machines']);
+const floorEl = ref(null);
+const cameraTools = shallowRef(null);
+const { active: isFull, expanded, busy: fullBusy, exitFailed, toggle: toggleFull } = useMonitorFullscreen(floorEl);
+const fullLabel = computed(() => isFull.value ? '3D 전체화면 종료' : '3D 전체화면');
 const host = ref(null);
 const ready = ref(false);
 const busy = ref(false);
@@ -120,6 +135,7 @@ function context() {
 }
 
 function dispose() {
+    cameraTools.value = null;
     stopStream?.();
     stopStream = null;
     settings = {};
@@ -159,6 +175,9 @@ async function mountPage() {
     const card = page.get('.ft-panel');
     card.setAttribute('aria-label', '선택 설비');
     page.get('.ft-viewport').append(card);
+    const fit = page.get('[data-ft="fit"]');
+    fit.textContent = '맞춤';
+    cameraTools.value = fit.parentElement;
     if (count.value) {
         const token = snapshot.layout_token;
         stopStream = openFloorStream({
@@ -268,6 +287,10 @@ onBeforeUnmount(() => {
 
 /* 선택 설비 카드는 3D 뷰포트 안에서 시점 도구 아래에 고정한다. */
 .floor-monitor { border: 0; padding: 0; container-type: inline-size; }
+.mes-floor:fullscreen, .mes-floor[data-monitor-expanded] {
+    position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; border-radius: 0;
+}
+.floor-full :deep(svg) { width: 16px; height: 16px; stroke-width: 2; }
 .floor-monitor .floor-host, .floor-monitor :deep(.factory-ui) { display: contents; }
 .floor-monitor :deep(.ft-body) { flex: 1; grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .floor-monitor :deep(.ft-bar), .floor-monitor :deep(.ft-filters),

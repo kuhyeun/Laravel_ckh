@@ -12,20 +12,30 @@
        남은 시간은 보이지 않는다 ( 12-22 — 공지가 떠 있는 기간일 뿐 · 상황이 끝나는 시각으로 읽혀서 뺌 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 · 서버 기준 )
        띠 글이 칸보다 길면 ( 12-22 ) 아래 공지처럼 오른쪽 → 왼쪽으로 흐른다 · 빠르기 = 띠 폭을 약 10초에 지나가게( 글 길이에 맞춰 시간 ) · 짧으면 그대로 멈춰 있다 -->
 <template>
-    <div class="mon" :class="{ dark: monitorDark }">
-        <header class="mon-head">
+    <div ref="monitorEl" class="mon" :class="{ dark: monitorDark }">
+        <header v-if="expanded" class="mon-expanded-bar">
+            <strong>{{ title }}</strong>
+            <span role="status">전체화면이 제한되어 창 안에서 확대 중입니다.</span>
+            <button ref="exitButton" type="button" aria-keyshortcuts="Escape" @click="toggleFull">확대 종료 <kbd>Esc</kbd></button>
+        </header>
+        <header v-show="!expanded" class="mon-head">
             <div class="mon-head-left">
                 <!-- 모니터링 메뉴 이동 -->
-                <div class="mon-nav">
-                    <button type="button" class="mon-nav-btn" aria-label="모니터링 메뉴"><Bars3Icon /></button>
-                    <div class="mon-nav-pop">
+                <div ref="navEl" class="mon-nav"
+                     @pointerenter="$event.pointerType === 'mouse' && (navOpen = true)"
+                     @pointerleave="$event.pointerType === 'mouse' && (navOpen = false)"
+                     @focusout="$event.relatedTarget && !navEl.contains($event.relatedTarget) && (navOpen = false)"
+                     @keydown.esc="closeNav">
+                    <button ref="navButton" type="button" class="mon-nav-btn" aria-label="모니터링 메뉴"
+                            aria-controls="monitor-menu" :aria-expanded="navOpen" @click="navOpen = true"><Bars3Icon /></button>
+                    <div v-show="navOpen" id="monitor-menu" class="mon-nav-pop">
                         <div class="mon-nav-title">{{ group?.menu_name?.replace(/\s*\(.*\)\s*$/, '') || '모니터링' }}</div>
                         <template v-for="m in navItems" :key="m.menu_code">
                             <Link v-if="m.url_path" :href="m.url_path" class="mon-nav-item" :class="{ on: m.menu_code === page.props.menuCode }">{{ m.menu_name }}</Link>
                             <span v-else class="mon-nav-item off" title="아직 화면이 없습니다">{{ m.menu_name }} <small>준비 중</small></span>
                         </template>
                         <div class="mon-nav-foot">
-                            <button type="button" @click="toggleFull">{{ isFull ? '⤡ 전체화면 끝' : '⛶ 전체화면' }}</button>
+                            <button type="button" :disabled="fullBusy" @click="toggleFull">{{ isFull ? '⤡ 전체화면 끝' : '⛶ 전체화면' }}</button>
                             <button type="button" @click="leave">← 나가기</button>
                         </div>
                     </div>
@@ -73,6 +83,7 @@
             </span>
         </div>
 
+        <div v-if="exitFailed" role="alert" class="mon-warning">Esc 키를 눌러 전체화면을 종료하세요.</div>
         <div v-if="monitor?.warning && !monitor.message" role="status" class="mon-warning">{{ monitor.warning }}</div>
         <main class="mon-body">
             <slot />
@@ -87,7 +98,7 @@
             </div>
         </div>
 
-        <footer class="mon-foot">
+        <footer v-show="!expanded" class="mon-foot">
             <div class="mon-notice-label">공지사항</div>
             <div class="mon-notice-track">
                 <div v-if="notices.length" :key="marqueeKey" class="mon-notice-text" :style="{ animationDuration: `${marqueeSec}s` }">
@@ -103,6 +114,7 @@ import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, p
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline';
+import { useMonitorFullscreen } from '@core/Components/Monitor/useMonitorFullscreen';
 import { monitorStatusKey } from '@core/Components/Monitor/useMonitorData';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
@@ -162,7 +174,17 @@ async function saveSec() {
         saving.value = false;
     }
 }
-const onDocClick = (e) => { if (setOpen.value && setEl.value && !setEl.value.contains(e.target)) setOpen.value = false; };
+const navOpen = ref(false);
+const navEl = ref(null);
+const navButton = ref(null);
+function closeNav() {
+    navOpen.value = false;
+    navButton.value?.focus();
+}
+function onDocClick(e) {
+    if (!navEl.value?.contains(e.target)) navOpen.value = false;
+    if (!setEl.value?.contains(e.target)) setOpen.value = false;
+}
 
 // ---- 시계 ----
 const clock = reactive({ date: '', time: '' });
@@ -244,27 +266,28 @@ watch(() => [urgent.value?.content, urgentBig.value], () => nextTick(() => {
 }));
 
 // ---- 전체화면 · 나가기 ----
-const isFull = ref(false);
-const syncFull = () => { isFull.value = !!document.fullscreenElement; };
+const monitorEl = ref(null);
+const exitButton = ref(null);
+const { active: isFull, expanded, busy: fullBusy, exitFailed, toggle } = useMonitorFullscreen(monitorEl);
 async function toggleFull() {
-    try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-    } catch (e) { /* 브라우저가 막으면 그대로 */ }
+    navOpen.value = false;
+    await toggle();
+    nextTick(() => (expanded.value ? exitButton : navButton).value?.focus());
 }
 async function leave() {
-    if (document.fullscreenElement) {
-        try { await document.exitFullscreen(); } catch (e) { /* 무시 */ }
-    }
+    if (isFull.value) await toggleFull();
     router.visit(route('user.dashboard'));   // 늘 대시보드로 ( 11-26 — 뒤로 가기면 모니터링 화면끼리 오갔다 )
 }
+watch(() => page.props.menuCode, () => {
+    navOpen.value = false;
+    expanded.value = false;
+});
 
 let timer = null;
 onMounted(() => {
     tick();
     timer = setInterval(tick, 1000);
-    document.addEventListener('fullscreenchange', syncFull);
-    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
     loadMonitorSettings();
     refreshNotices();
     noticeTimer = setInterval(refreshNotices, NOTICE_REFRESH_MS);
@@ -280,8 +303,7 @@ onBeforeUnmount(() => {
     clearInterval(stampTimer);
     clearTimeout(urgentEndTimer);
     bandRo?.disconnect();
-    document.removeEventListener('fullscreenchange', syncFull);
-    document.removeEventListener('mousedown', onDocClick);
+    document.removeEventListener('pointerdown', onDocClick);
 });
 </script>
 
@@ -345,14 +367,24 @@ onBeforeUnmount(() => {
 .mon-theme :deep(svg) { width: 2.3vh; height: 2.3vh; }
 .mon.dark .mon-theme { color: #f6c76b; }
 
-/* 모니터링 메뉴 이동 ( 마우스를 올리면 목록 ) */
+/* 브라우저 전체화면이 제한된 경우. 도면과 긴급 공지를 가리지 않도록 한 줄을 따로 쓴다. */
+.mon-expanded-bar { flex: none; display: flex; align-items: center; gap: 1vw; padding: 4px 1.2vw; background: var(--m-surface); border-bottom: 1px solid var(--m-border); font-size: 13px; position: relative; z-index: 110; }
+.mon-expanded-bar strong { white-space: nowrap; }
+.mon-expanded-bar span { color: var(--m-sub); word-break: keep-all; }
+.mon-expanded-bar button { flex: none; margin-left: auto; padding: 5px 12px; border: 1px solid var(--m-accent); border-radius: 6px; background: var(--m-accent-soft); color: var(--m-accent); font-weight: 700; cursor: pointer; }
+.mon-expanded-bar kbd { margin-left: 4px; font-size: 11px; }
+@media (max-width: 600px) {
+    .mon-expanded-bar strong, .mon-expanded-bar kbd { display: none; }
+    .mon-expanded-bar { font-size: 12px; }
+}
+
+/* 모니터링 메뉴 이동 */
 .mon-nav { position: relative; flex: none; display: flex; }
 /* ☰ · 시계 단추 — 같은 크기 상자 · 아이콘 가운데 ( 글자 기준선 차이로 어긋나지 않게 flex ) */
 .mon-nav-btn { display: flex; align-items: center; justify-content: center; padding: 0; width: 4.2vh; height: 4.2vh; border-radius: 1vh; line-height: 0; color: var(--m-sub); background: var(--m-surface-2); border: 1px solid var(--m-border); cursor: pointer; transition: color 0.15s, background 0.15s; }
 .mon-nav-btn :deep(svg) { width: 2.3vh; height: 2.3vh; flex: none; }
 .mon-nav:hover .mon-nav-btn { color: var(--m-accent); background: var(--m-accent-soft); }
-.mon-nav-pop { position: absolute; top: 100%; left: 0; padding-top: 0.8vh; min-width: 230px; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s; }
-.mon-nav:hover .mon-nav-pop { opacity: 1; visibility: visible; transform: none; }
+.mon-nav-pop { position: absolute; top: 100%; left: 0; padding-top: 0.8vh; min-width: 230px; max-height: 91vh; overflow-y: auto; }
 .mon-nav-pop > * { display: block; }
 .mon-nav-title { padding: 10px 14px 6px; font-size: 12px; font-weight: 700; color: var(--m-mute); background: var(--m-surface); border: 1px solid var(--m-border); border-bottom: 0; border-radius: 10px 10px 0 0; }
 .mon-nav-item { padding: 9px 14px; font-size: 15px; font-weight: 600; color: var(--m-text-2); background: var(--m-surface); border-left: 1px solid var(--m-border); border-right: 1px solid var(--m-border); text-decoration: none; }
