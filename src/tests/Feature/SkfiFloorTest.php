@@ -357,9 +357,37 @@ class SkfiFloorTest extends TestCase
             config(['services.skfi.websocket_url' => $invalid]);
             $this->postJson($url, $body)->assertStatus(503);
         }
-        config(['services.skfi.websocket_url' => 'ws://skfi.test']);
-        $this->postJson('http://smartmes.test'.self::MONITOR.'/stream', $body)->assertStatus(503);
         Http::assertNothingSent();
+    }
+
+    public function test_remote_http_supports_layout_models_and_stream_tickets_with_one_api_key(): void
+    {
+        $server = 'http://skfi.test:5080';
+        config(['services.skfi.url' => $server.'/']);
+        Http::fake(function (Request $request) use ($server) {
+            $this->assertSame(['monitor-key'], $request->header('X-API-Key'));
+            $this->assertStringStartsWith($server.'/api/v1/', $request->url());
+
+            return Http::response(match ($request->method().' '.parse_url($request->url(), PHP_URL_PATH)) {
+                'GET /api/v1/mobile-layout/floor' => $this->floor,
+                'GET /api/v1/monitoring' => ['server_time' => self::TIME, 'data' => $this->live],
+                'GET /api/v1/spectrum' => ['server_time' => self::TIME, 'data' => []],
+                'PUT /api/v1/mobile-layout/floor' => ['revision' => self::NEXT],
+                'GET /api/v1/factory-models' => ['models' => [], 'can_upload' => true, 'can_delete' => true],
+                'POST /api/v1/monitoring/stream-ticket' => ['ticket' => self::SAMPLE, 'expires_in' => 20],
+            });
+        });
+        $edit = $this->edit();
+        $this->getJson(self::CONFIG.'/models')->assertOk();
+        $body = ['layout_token' => $edit['layout_token']];
+        $url = 'http://smartmes.test'.self::MONITOR.'/stream';
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('url', 'ws://skfi.test:5080/ws/monitoring');
+        config(['services.skfi.websocket_url' => 'ws://stream.test:5081']);
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('url', 'ws://stream.test:5081/ws/monitoring');
+        config(['services.skfi.websocket_url' => 'wss://stream.test']);
+        $this->postJson('https://smartmes.test'.self::MONITOR.'/stream', $body)->assertOk()
+            ->assertJsonPath('url', 'wss://stream.test/ws/monitoring');
+        $this->postJson(self::CONFIG.'/layout', $edit)->assertOk()->assertJsonPath('revision', self::NEXT);
     }
 
     public function test_stream_refuses_stale_layout_missing_connections_and_changes_since_last_monitor_read(): void
@@ -417,7 +445,18 @@ class SkfiFloorTest extends TestCase
         $this->skfi(fn () => Http::response(['message' => 'internal details'], 403));
         $this->getJson(self::CONFIG.'/layout')->assertForbidden()->assertSee('layouts:read')->assertDontSee('internal details');
         config(['services.skfi.url' => 'http://remote.test']);
-        $this->getJson(self::MONITOR.'/layout')->assertStatus(503);
-        Http::assertSentCount(1);
+        $this->getJson(self::MONITOR.'/layout')->assertForbidden()->assertDontSee('internal details');
+        Http::assertSentCount(2);
+    }
+
+    public function test_invalid_api_addresses_do_not_receive_the_api_key(): void
+    {
+        Http::fake();
+        foreach (['skfi.test', 'ftp://skfi.test', 'http://', 'http://skfi.test:0', 'http://user:pass@skfi.test',
+            'http://bad host', 'http://skfi.test?key=x', 'https://skfi.test#fragment'] as $invalid) {
+            config(['services.skfi.url' => $invalid]);
+            $this->getJson(self::MONITOR.'/layout')->assertStatus(503);
+        }
+        Http::assertNothingSent();
     }
 }

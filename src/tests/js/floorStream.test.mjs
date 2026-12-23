@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { applyFloorStatus, locationRow, openFloorStream, refreshFloorLayout } from '../../../packages/mes-core/resources/js/Components/Skfi/floorStream.js';
 
 const machine = { machine_id: 'mes-1', name: 'CNC', is_online: true, status: 'Run', timestamp: '2026-12-23T12:00:02Z' };
-const url = 'ws://localhost:5080/ws/monitoring';
+const url = 'ws://skfi.test:5080/ws/monitoring';
 const ticket = 'X'.repeat(43);
 const fixture = () => {
     const observed = [];
@@ -103,7 +103,7 @@ test('인증 전 데이터, 잘못된 연결 주소, 발급 오류에 폴링을 
     let attempt = 0;
     const { sockets, phases, events } = socketFixture(t, async () => {
         if (++attempt === 1) throw new Error('unavailable');
-        return { url: attempt === 2 ? 'ws://remote.invalid/ws/monitoring' : url, ticket };
+        return { url: attempt === 2 ? url + '?ticket=invalid' : url, ticket };
     });
     await Promise.resolve();
     t.mock.timers.tick(1500);
@@ -115,6 +115,24 @@ test('인증 전 데이터, 잘못된 연결 주소, 발급 오류에 폴링을 
     assert.ok(sockets[0].closed);
     assert.deepEqual(events, []);
     assert.deepEqual(phases, ['connecting', 'polling', 'polling', 'polling']);
+});
+
+test('HTTPS로 연 MES에서는 원격 WS를 차단하고 WSS로만 연결한다', async t => {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://smartmes.test') });
+    t.after(() => {
+        if (saved) Object.defineProperty(globalThis, 'location', saved);
+        else delete globalThis.location;
+    });
+    const secure = 'wss://skfi.test/ws/monitoring';
+    let attempt = 0;
+    const { sockets, phases } = socketFixture(t, async () => ({ url: ++attempt === 1 ? url : secure, ticket }));
+    await Promise.resolve();
+    assert.equal(sockets.length, 0);
+    assert.equal(phases.at(-1), 'polling');
+    t.mock.timers.tick(1500);
+    await Promise.resolve();
+    assert.equal(sockets[0].url, secure);
 });
 
 test('화면을 닫으면 발급 중인 요청을 취소하고 지연 응답은 무시한다', async t => {

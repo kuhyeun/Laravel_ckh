@@ -19,15 +19,12 @@ final readonly class SkfiConnection
         if ($this->base === '' || $this->key === '') {
             throw new InvalidArgumentException('SKFI API 주소와 키를 설정하세요.');
         }
-        $host = parse_url($this->base, PHP_URL_HOST);
-        if (! $host || ! in_array(parse_url($this->base, PHP_URL_SCHEME), self::local($host) ? ['https', 'http'] : ['https'], true)) {
-            throw new InvalidArgumentException('SKFI API 주소를 확인하세요. 원격 연결에는 HTTPS가 필요합니다.');
+        $parts = parse_url($this->base);
+        if (empty($parts['host']) || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true)
+            || array_diff(array_keys($parts), ['scheme', 'host', 'port', 'path'])
+            || ($parts['port'] ?? 1) < 1 || preg_match('/[\s\\\\]/', $this->base)) {
+            throw new InvalidArgumentException('SKFI API 주소를 확인하세요. HTTP 또는 HTTPS 서버 주소를 입력하세요.');
         }
-    }
-
-    public static function local(string $host): bool
-    {
-        return in_array(strtolower($host), ['localhost', '127.0.0.1', '[::1]'], true);
     }
 
     public function request(): PendingRequest

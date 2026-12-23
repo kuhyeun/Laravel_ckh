@@ -116,8 +116,8 @@ final class SkfiFloorClient
         if (! filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host'])
             || array_diff(array_keys($parts), ['scheme', 'host', 'port'])
             || ($parts['port'] ?? 1) < 1
-            || ($parts['scheme'] !== 'wss' && ! ($parts['scheme'] === 'ws' && ! $secure && SkfiConnection::local($parts['host'])))) {
-            throw new SkfiFloorException(503, 'SKFI WebSocket 주소를 확인하세요. 원격 또는 HTTPS 화면에는 WSS가 필요합니다.');
+            || ! in_array($parts['scheme'] ?? '', $secure ? ['wss'] : ['ws', 'wss'], true)) {
+            throw new SkfiFloorException(503, 'SKFI WebSocket 주소를 확인하세요. HTTPS 화면에서는 WSS가 필요합니다.');
         }
 
         return $url.'/ws/monitoring';

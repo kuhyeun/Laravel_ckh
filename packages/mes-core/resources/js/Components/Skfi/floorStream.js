@@ -24,8 +24,8 @@ export function openFloorStream({ issue, receive, phase }) {
             const { url, ticket } = await issue(life.signal);
             if (life.signal.aborted) return;
             const endpoint = new URL(url);
-            const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
-            if ((endpoint.protocol !== 'wss:' && !(local && endpoint.protocol === 'ws:'))
+            const allowWs = globalThis.location?.protocol !== 'https:';
+            if ((endpoint.protocol !== 'wss:' && !(allowWs && endpoint.protocol === 'ws:'))
                 || endpoint.pathname !== '/ws/monitoring' || endpoint.search || endpoint.hash
                 || endpoint.username || endpoint.password || !/^[\w-]{43}$/.test(ticket)) {
                 return retry();
