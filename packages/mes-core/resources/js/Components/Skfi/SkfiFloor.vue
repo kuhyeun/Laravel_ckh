@@ -3,6 +3,9 @@
         <div class="floor-tools">
             <div v-if="ready" class="floor-title">
                 <strong>PLC 연결 {{ count }}대</strong>
+                <span v-if="!manage && count" class="floor-stream" :class="phase" role="status">
+                    {{ phase === 'live' ? '실시간' : phase === 'connecting' ? '연결 중' : '주기 조회' }}
+                </span>
                 <template v-if="manage">
                     <span v-if="!writable">조회 전용 · {{ canWrite ? 'SKFI 배치도 수정 권한과 설비 범위를 확인하세요.' : '설비관리 쓰기 권한이 필요합니다.' }}</span>
                     <span v-else-if="!count">사용 중인 설비에 SKFI 설비 ID와 일치하는 PLC 코드를 등록하세요.</span>
@@ -25,7 +28,8 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { createFloorApi, floorPath, importFloorPins, loadFloorAssets } from './floorApi';
+import { createFloorApi, floorPath, importFloorPins, loadFloorAssets, requestFloorTicket } from './floorApi';
+import { applyFloorStatus, openFloorStream, refreshFloorLayout } from './floorStream';
 
 const props = defineProps({ manage: Boolean, canWrite: Boolean });
 const emit = defineEmits(['machines']);
@@ -33,11 +37,14 @@ const host = ref(null);
 const ready = ref(false);
 const busy = ref(false);
 const count = ref(0);
+const phase = ref('connecting');
 const writable = ref(false);
 const error = ref('');
 const request = createFloorApi(props.manage);
 const life = new AbortController();
-let assets, snapshot, page, live, timer;
+let assets, snapshot, page, live, timer, stopStream;
+let settings = {};
+let streamVersion = 0;
 
 const editing = () => !!(page?.editing && (page.undo?.length || page.drawing?.points?.length || page.drawing?.anchor));
 defineExpose({ editing });
@@ -46,22 +53,36 @@ function publish() {
     if (!props.manage) emit('machines', new Map(live));
 }
 
-function accept(result) {
+function receive(message) {
+    const initial = message.type === 'snapshot';
+    if (initial) settings = message.settings ?? {};
+    streamVersion++;
+    applyFloorStatus(live, message.machines, page, initial);
+    publish();
+    page.update();
+}
+
+function accept(result, pollVersion) {
     if (!Array.isArray(result?.machines) || !Array.isArray(result.allowed_machine_ids)
         || typeof result.revision !== 'string' || !result.layout_token) {
         throw new Error('SKFI 배치도 응답을 확인할 수 없습니다.');
     }
     snapshot = result.unchanged ? { ...result, data: snapshot.data } : result;
-    live = new Map(result.machines.map(m => [m.machine_id, m]));
+    if (result.unchanged && page) {
+        refreshFloorLayout(live, result.machines, page, phase.value === 'live' || streamVersion !== pollVersion);
+    } else {
+        live = new Map(result.machines.map(m => [m.machine_id, m]));
+    }
     count.value = live.size;
     writable.value = props.manage && props.canWrite && result.can_write === true;
     publish();
 }
 
 async function fetchLayout(signal, token) {
+    const pollVersion = streamVersion;
     const result = await request(floorPath, { signal, params: token ? { layout_token: token } : {} });
     signal.throwIfAborted();
-    accept(result);
+    accept(result, pollVersion);
     return result.unchanged;
 }
 
@@ -69,7 +90,7 @@ async function fetchLayout(signal, token) {
 function context() {
     let initial = true;
     return {
-        site: () => ({ site_name: 'SKFI' }),
+        site: () => ({ site_name: 'SKFI', ...settings }),
         user: () => ({ id: 'mes', permissions: writable.value ? ['configure_system'] : [] }),
         menuEnabled: () => false,
         syncShell: () => {},
@@ -103,6 +124,10 @@ function context() {
 }
 
 function dispose() {
+    stopStream?.();
+    stopStream = null;
+    settings = {};
+    phase.value = 'connecting';
     page?.unmount();
     page = null;
     host.value?.replaceChildren();
@@ -132,6 +157,14 @@ async function mountPage() {
     if (life.signal.aborted) return;
     page = props.manage ? createEditor() : new assets.FactoryTwinPage(context());
     await page.mount(host.value);
+    if (!props.manage && count.value && !life.signal.aborted) {
+        const token = snapshot.layout_token;
+        stopStream = openFloorStream({
+            issue: signal => requestFloorTicket(token, signal),
+            receive,
+            phase: value => { phase.value = value; },
+        });
+    }
 }
 
 async function reload(poll = false) {
@@ -235,6 +268,10 @@ onBeforeUnmount(() => {
 }
 .floor-monitor .floor-tools, .floor-monitor .floor-host, .floor-monitor :deep(.factory-ui) { display: contents; }
 .floor-monitor .floor-title { grid-area: 1 / 1; white-space: nowrap; flex-wrap: nowrap; gap: 7px; }
+.floor-monitor .floor-stream { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.floor-monitor .floor-stream::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.floor-monitor .floor-stream.live { color: #087754; }
+.floor-monitor .floor-stream.polling { color: #985400; }
 .floor-monitor :deep(.ft-filters) { grid-area: 1 / 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .floor-monitor :deep(.ft-filters button) { flex: none; }
 .floor-monitor :deep(.ft-bar) { grid-area: 1 / 3; flex-flow: row-reverse nowrap; justify-self: end; }

@@ -65,6 +65,7 @@
 <script setup>
 import { ref, computed, shallowRef } from 'vue';
 import SkfiFloor from '@core/Components/Skfi/SkfiFloor.vue';
+import { locationRow } from '@core/Components/Skfi/floorStream';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
 import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorStat from '@core/Components/Monitor/MonitorStat.vue';
@@ -75,7 +76,12 @@ import { fmtNum } from '@core/Utils/format';
 const data = useMonitorData('location');
 const showSide = ref(window.innerWidth >= 1500);
 const machines = shallowRef(null);
-const rows = computed(() => machines.value ? data.equipments.filter(row => machines.value.has(row.id)) : data.equipments);
+// 도면, 상단 상태별 대수, 우측 목록은 같은 시점의 PLC 상태를 사용한다.
+const rows = computed(() => {
+    if (!machines.value) return data.equipments;
+    return data.equipments.filter(row => machines.value.has(row.id))
+        .map(row => locationRow(row, machines.value.get(row.id)));
+});
 const count = computed(() => stateCounts(rows.value));
 const share = (n) => rows.value.length ? Math.round(n / rows.value.length * 100) : 0;
 const measured = computed(() => rows.value.filter(r => r.rate != null));

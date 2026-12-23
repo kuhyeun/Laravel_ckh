@@ -3,6 +3,12 @@ import { route } from 'ziggy-js';
 const modelPath = /^\/v1\/factory-models(?:\/([0-9a-f]{64}))?$/;
 export const floorPath = '/v1/mobile-layout/floor';
 
+export async function requestFloorTicket(token, signal) {
+    const { data } = await window.axios.post(route('production.monitor.location.stream'),
+        { layout_token: token }, { signal, background: true, timeout: 10000 });
+    return data;
+}
+
 // SKFI 편집기의 요청 중 배치도·모델 API만 같은 출처의 MES 메뉴 권한으로 보낸다.
 export function createFloorApi(manage) {
     const prefix = manage ? 'config.equipment.' : 'production.monitor.location.';
