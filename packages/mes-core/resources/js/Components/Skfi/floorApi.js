@@ -94,7 +94,7 @@ export function loadFloorAssets() {
             link.onerror = reject;
             document.head.appendChild(link);
         });
-        const entry = '/skfi-floor/floor.js';
+        const entry = '/skfi-floor/floor.js?v=multiple-floors';
         assets = Promise.all([import(/* @vite-ignore */ entry), style])
             .then(([module]) => module)
             .catch(() => {

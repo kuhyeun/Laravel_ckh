@@ -48,7 +48,22 @@ async function floorEditor({ path }) {
     const contents = await readFile(path, 'utf8')
     const load = 'const result = json ? readFloorLayout(await file.text()) : await floorImage(file)'
     if (contents.split(load).length !== 2) throw new Error('Review SKFI floor import hook')
-    return { contents: contents.replace(load, load + '\n      if (json && result.pins.length && !signal.aborted) await this.importPins(result, signal)') }
+    // An empty named layout may import any eligible PLC, even before it has pins.
+    const ids = 'const ids = new Set([...this.items.keys()].map(id => id.toUpperCase()))'
+    const plan = 'freeFloorPlan(this.floorMachines(), result)'
+    if ([ids, plan].some(key => contents.split(key).length !== 2)) throw new Error('Review SKFI floor membership hook')
+    return { contents: contents
+        .replace(load, load + '\n      if (json && result.pins.length && !signal.aborted) await this.importPins(result, signal)')
+        .replace(ids, 'const ids = new Set(this.floorMachines(result).map(m => m.machine_id.toUpperCase()))')
+        .replace(plan, 'freeFloorPlan(this.floorMachines(result), result)') }
+}
+
+// MES groups several SKFI states into one card. Filter the rendered pins, never the floor plan.
+async function floorViewer({ path }) {
+    const source = await readFile(path, 'utf8')
+    const shown = "const shown = matches && (this.tone === 'all' || tone === this.tone)"
+    if (source.split(shown).length !== 2) throw new Error('Review SKFI location filter hook')
+    return { contents: source.replace(shown, shown + ' && (this.matchesLocation?.(machine) ?? true)') }
 }
 
 // SKFI's browser imports include independent cache keys for the same module.
@@ -57,7 +72,9 @@ const bundle = await build({
     absWorkingDir: web,
     stdin: {
         contents: `export { MobileFloorPage } from './ui-mobile-floor.js'
-                   export { FactoryTwinPage } from './ui-factory-twin.js'`,
+                   export { FactoryTwinPage } from './ui-factory-twin.js'
+                   export { factoryTransition } from './ui-factory-events.js'
+                   export { freeFloorPlan } from './ui-floor-layout.js'`,
         resolveDir: web,
     },
     plugins: [{
@@ -65,6 +82,7 @@ const bundle = await build({
         setup(builder) {
             builder.onLoad({ filter: /ui-factory-models\.js$/ }, modelPicker)
             builder.onLoad({ filter: /ui-mobile-floor\.js$/ }, floorEditor)
+            builder.onLoad({ filter: /ui-factory-twin\.js$/ }, floorViewer)
             builder.onResolve({ filter: /^\.\/.*\.js\?v=/ }, ({ path, resolveDir }) => ({
                 path: resolve(resolveDir, path.split('?')[0]),
             }))
