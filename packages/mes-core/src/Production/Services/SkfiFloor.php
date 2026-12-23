@@ -98,6 +98,25 @@ final class SkfiFloor
         }
     }
 
+    // 브라우저에서 설비 ID를 받지 않는다. 티켓 발급 시점에 다시 확인한 PLC 연결만 SKFI로 보낸다.
+    public function streamMachines(string $token): array
+    {
+        $this->checkRevision($this->floor['revision'], $token);
+        if (! $this->toSkfi) {
+            throw new SkfiFloorException(403, '실시간 현황을 조회할 수 있는 설비가 없습니다.');
+        }
+        if (count($this->toSkfi) > 512) {
+            throw new SkfiFloorException(413, '실시간 연결은 설비 512대까지 지원합니다.');
+        }
+
+        $machines = [];
+        foreach ($this->toSkfi as $alias => $id) {
+            $machines[] = compact('id', 'alias');
+        }
+
+        return $machines;
+    }
+
     public function forSave(string $revision, string $token, ?array $data): ?array
     {
         $this->checkRevision($revision, $token);

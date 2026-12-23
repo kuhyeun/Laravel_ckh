@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use MesCore\Auth\Middleware\MenuAuth;
 use MesCore\Auth\Middleware\UserAuth;
+use MesCore\Auth\Models\User;
+use MesCore\Http\HandleInertiaRequests;
 use MesCore\Menu\Services\MenuPermissionService;
+use MesCore\Support\ApplySessionLifetime;
+use MesCore\Support\NotifyStampHeader;
 use Tests\TestCase;
 
 class SkfiFloorTest extends TestCase
@@ -38,6 +42,10 @@ class SkfiFloorTest extends TestCase
     private const FLOOR = 'https://skfi.test/api/v1/mobile-layout/floor';
 
     private const MODELS = 'https://skfi.test/api/v1/factory-models';
+
+    private const TICKET = 'https://skfi.test/api/v1/monitoring/stream-ticket';
+
+    private const SAMPLE = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcde_-';
 
     private array $floor;
 
@@ -109,6 +117,9 @@ class SkfiFloorTest extends TestCase
             return match (true) {
                 str_ends_with($url, '/monitoring') => Http::response(['server_time' => self::TIME, 'data' => $this->live]),
                 str_ends_with($url, '/spectrum') => Http::response(['server_time' => self::TIME, 'data' => ['plc-alpha' => '012', 'PLC-Beta' => '112']]),
+                $url === self::TICKET && $method === 'POST' => Http::response([
+                    'ticket' => self::SAMPLE, 'expires_in' => 20, 'private' => 'internal details',
+                ]),
                 $url === self::FLOOR && $method === 'GET' => Http::response($this->floor),
                 $url === self::FLOOR && $method === 'PUT' => Http::response(['revision' => self::NEXT]),
                 $url === self::MODELS && $method === 'GET' => Http::response([
@@ -288,6 +299,108 @@ class SkfiFloorTest extends TestCase
         $upload($this->mesh)->assertOk()->assertJsonPath('id', $this->id);
         $this->getJson(self::CONFIG.'/models/'.$this->id)->assertStatus(502);
         $this->deleteJson(self::CONFIG.'/models/'.$this->id)->assertOk()->assertJsonPath('id', $this->id);
+    }
+
+    public function test_stream_uses_fresh_server_bindings_only_and_does_not_return_credentials_or_log_tickets(): void
+    {
+        $this->skfi();
+        $route = Route::getRoutes()->getByName('production.monitor.location.stream');
+        $this->assertSame(['POST'], $route->methods());
+        $this->assertContains(UserAuth::class, $route->middleware());
+        $this->assertContains(MenuAuth::class.':Monitor/LocationStatus,can_read', $route->middleware());
+        $this->assertNull(Route::getRoutes()->getByName('config.equipment.stream'));
+
+        // 실제 로그인·메뉴 검사와 활동 로그 미들웨어를 통과시킨다.
+        $this->withMiddleware()->withoutMiddleware([HandleInertiaRequests::class, ApplySessionLifetime::class, NotifyStampHeader::class]);
+        config(['app.key' => str_repeat('x', 32)]);
+        DB::connection()->getPdo()->exec(<<<'SQL'
+            CREATE TABLE system_menu (menu_code, parent_menu_code, menu_name, url_path);
+            CREATE TABLE activity_log (logged_at, account_idx, user_id, user_name, menu_code, menu_path,
+                action, action_name, route_name, method, url, target, is_success, status_code, message, payload, ip, user_agent);
+        SQL);
+        $endpoint = 'http://smartmes.test:8080'.self::MONITOR.'/stream';
+        $this->postJson($endpoint)->assertUnauthorized();
+        $user = new User(['user_id' => 'viewer', 'is_use' => true, 'user_level' => 2]);
+        $user->account_idx = 3;
+        $permissions = app(MenuPermissionService::class);
+        $permissions->shouldReceive('pageCodes')->with('Monitor/LocationStatus')->andReturn(['location']);
+        $permissions->shouldReceive('can')->with($user, 'location', 'can_read')->andReturn(false, true);
+        $this->actingAs($user)->withSession(['user_id' => 'viewer', 'user_level' => 2])->postJson($endpoint)->assertForbidden();
+        Http::assertNothingSent();
+        $token = $this->getJson(self::MONITOR.'/layout')->assertOk()->json('layout_token');
+        $reply = $this->postJson($endpoint, ['layout_token' => $token], ['Origin' => 'http://smartmes.test:8080'])
+            ->assertOk()->assertExactJson([
+                'url' => 'wss://skfi.test/ws/monitoring', 'ticket' => self::SAMPLE, 'expires_in' => 20,
+            ]);
+        $this->assertTrue($reply->headers->hasCacheControlDirective('no-store'));
+        $this->assertSame(0, DB::table('activity_log')->count());
+        Http::assertSent(fn (Request $r) => $r->url() === self::TICKET && $r->method() === 'POST'
+            && $r->hasHeader('Content-Type', 'application/json') && $r->data() === [
+                'origin' => 'http://smartmes.test:8080',
+                'machines' => [['id' => 'PLC-Alpha', 'alias' => 'mes-1']],
+            ]);
+    }
+
+    public function test_stream_rejects_cross_origin_requests_forged_mappings_and_invalid_websocket_addresses(): void
+    {
+        $this->skfi();
+        $url = 'https://smartmes.test'.self::MONITOR.'/stream';
+        $body = ['layout_token' => str_repeat('a', 64)];
+        $this->postJson($url, $body, ['Origin' => 'https://another.test'])->assertForbidden();
+        $this->postJson($url, $body, ['Origin' => 'null'])->assertForbidden();
+        $this->postJson($url, $body + ['machines' => [['id' => 'PLC-Beta', 'alias' => 'mes-1']]])->assertUnprocessable();
+        $this->postJson($url, ['layout_token' => []])->assertUnprocessable();
+        $this->postJson($url.'?layout_token='.$body['layout_token'])->assertUnprocessable();
+        $this->post($url, $body)->assertUnprocessable();
+        foreach (['ws://localhost:5080', 'ws://skfi.test', 'https://skfi.test', 'wss://user:pass@skfi.test',
+            'wss://skfi.test/path', 'wss://skfi.test?ticket=x', 'wss://skfi.test#fragment'] as $invalid) {
+            config(['services.skfi.websocket_url' => $invalid]);
+            $this->postJson($url, $body)->assertStatus(503);
+        }
+        config(['services.skfi.websocket_url' => 'ws://skfi.test']);
+        $this->postJson('http://smartmes.test'.self::MONITOR.'/stream', $body)->assertStatus(503);
+        Http::assertNothingSent();
+    }
+
+    public function test_stream_refuses_stale_layout_missing_connections_and_changes_since_last_monitor_read(): void
+    {
+        $this->skfi();
+        $body = ['layout_token' => $this->getJson(self::MONITOR.'/layout')->json('layout_token')];
+        $url = self::MONITOR.'/stream';
+        $this->floor['revision'] = self::NEXT;
+        $this->postJson($url, $body)->assertConflict();
+        $this->floor['revision'] = self::REV;
+        DB::table('equipment')->where('equipment_idx', 1)->update(['plc_code' => 'PLC-Beta']);
+        $this->postJson($url, $body)->assertConflict();
+        DB::table('equipment')->where('equipment_idx', 1)->update(['plc_code' => 'PLC-Alpha']);
+        $this->live = [];
+        $this->postJson($url, $body)->assertConflict();
+        $this->floor['allowed_machine_ids'] = [];
+        $token = $this->getJson(self::MONITOR.'/layout')->json('layout_token');
+        $this->postJson($url, ['layout_token' => $token])->assertForbidden();
+        Http::assertNotSent(fn (Request $r) => $r->url() === self::TICKET);
+    }
+
+    public function test_stream_supports_a_public_socket_origin_and_sanitizes_ticket_failures(): void
+    {
+        $status = 200;
+        $this->skfi(function (Request $request) use (&$status) {
+            if ($request->url() === self::TICKET && $status !== 200) {
+                return Http::response(['message' => 'private', 'ticket' => 'bad'], $status === 0 ? 200 : $status);
+            }
+
+            return null;
+        });
+        $body = ['layout_token' => $this->edit()['layout_token']];
+        $url = 'http://smartmes.test'.self::MONITOR.'/stream';
+        config(['services.skfi.websocket_url' => 'ws://localhost:5080/']);
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('url', 'ws://localhost:5080/ws/monitoring');
+        config(['services.skfi.websocket_url' => 'wss://skfi-public.test:443']);
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('url', 'wss://skfi-public.test:443/ws/monitoring');
+        foreach ([403, 429, 503, 401, 0] as $status) {
+            $this->postJson($url, $body)->assertStatus(in_array($status, [0, 401], true) ? 502 : $status)
+                ->assertDontSee('private')->assertJsonMissingPath('ticket');
+        }
     }
 
     public function test_missing_api_key_blocks_layout_and_model_requests(): void

@@ -56,6 +56,26 @@ final class EquipmentLayoutController extends Controller
         return response()->json($view->read($snapshot, $this->editor($request), is_string($token) ? $token : null), 200, self::HEADERS);
     }
 
+    public function stream(Request $request): JsonResponse
+    {
+        $origin = $request->getSchemeAndHttpHost();
+        if (! filter_var($origin, FILTER_VALIDATE_URL)
+            || ($request->headers->has('Origin') && $request->headers->all('Origin') !== [$origin])) {
+            throw new SkfiFloorException(403, '현재 MES 주소에서만 실시간 연결을 요청할 수 있습니다.');
+        }
+        $body = $request->isJson() ? $request->json()->all() : [];
+        if (array_keys($body) !== ['layout_token'] || ! is_string($body['layout_token'])
+            || ! preg_match('/\A[a-f0-9]{64}\z/', $body['layout_token'])) {
+            throw new SkfiFloorException(422, '배치도 확인 정보가 필요합니다.');
+        }
+
+        $url = $this->skfi->streamUrl($request->isSecure());
+        $view = new SkfiFloor($this->skfi->floor(), $this->skfi->machines(), $this->equipment());
+        $ticket = $this->skfi->streamTicket($origin, $view->streamMachines($body['layout_token']));
+
+        return response()->json(['url' => $url] + $ticket, 200, self::HEADERS);
+    }
+
     public function save(Request $request): JsonResponse
     {
         // Laravel의 빈 문자열 → null 변환 이전 원문이 필요하다 (최초 revision, 배경 이미지, 구역명).

@@ -11,6 +11,8 @@ final class SkfiFloorClient
 
     private const MODELS = 'factory-models';
 
+    private const TICKET = 'monitoring/stream-ticket';
+
     private const MAX_MESH = 4_800_008;
 
     private function call(string $method, string $path, ?string $body = null, string $type = 'application/json'): array
@@ -32,6 +34,11 @@ final class SkfiFloorClient
 
         $result = $response->json();
         if (! $response->successful()) {
+            if ($path === self::TICKET) {
+                $status = $response->status();
+                throw new SkfiFloorException(in_array($status, [400, 403, 404, 413, 429, 503], true) ? $status : 502,
+                    'SKFI 실시간 연결을 사용할 수 없습니다. 모니터링 조회 권한과 연결 상태를 확인하세요.');
+            }
             $code = $result['code'] ?? null;
             throw match ($response->status()) {
                 400, 415, 422 => new SkfiFloorException(422, '배치도 또는 3D 모델의 형식과 범위를 확인하세요.'),
@@ -95,6 +102,37 @@ final class SkfiFloorClient
         }
 
         return $live['data'];
+    }
+
+    // 브라우저는 SKFI와 직접 연결한다. 자격 증명, 경로, 쿼리가 있는 주소를 전달하지 않는다.
+    public function streamUrl(bool $secure): string
+    {
+        $url = trim((string) config('services.skfi.websocket_url'));
+        if ($url === '') {
+            $url = preg_replace('/^http/', 'ws', trim((string) config('services.skfi.url')));
+        }
+        $url = rtrim($url, '/');
+        $parts = parse_url($url);
+        if (! filter_var($url, FILTER_VALIDATE_URL) || empty($parts['host'])
+            || array_diff(array_keys($parts), ['scheme', 'host', 'port'])
+            || ($parts['port'] ?? 1) < 1
+            || ($parts['scheme'] !== 'wss' && ! ($parts['scheme'] === 'ws' && ! $secure && SkfiConnection::local($parts['host'])))) {
+            throw new SkfiFloorException(503, 'SKFI WebSocket 주소를 확인하세요. 원격 또는 HTTPS 화면에는 WSS가 필요합니다.');
+        }
+
+        return $url.'/ws/monitoring';
+    }
+
+    public function streamTicket(string $origin, array $machines): array
+    {
+        $body = json_encode(compact('origin', 'machines'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $result = $this->call('POST', self::TICKET, $body);
+        if (! is_string($result['ticket'] ?? null) || ! preg_match('/\A[A-Za-z0-9_-]{43}\z/', $result['ticket'])
+            || ($result['expires_in'] ?? null) !== 20) {
+            throw new SkfiFloorException(502, 'SKFI 실시간 연결 응답을 확인할 수 없습니다.');
+        }
+
+        return ['ticket' => $result['ticket'], 'expires_in' => $result['expires_in']];
     }
 
     public function save(string $revision, ?array $data): string

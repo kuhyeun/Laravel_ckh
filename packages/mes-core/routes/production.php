@@ -51,6 +51,7 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
     Route::prefix('monitor/location')->name('monitor.location.')
         ->middleware(MenuAuth::class . ':Monitor/LocationStatus,can_read')->group(function() {
             Route::get('/layout', [EquipmentLayoutController::class, 'layout'])->name('layout');
+            Route::post('/stream', [EquipmentLayoutController::class, 'stream'])->name('stream');
             Route::get('/models', [EquipmentLayoutController::class, 'models'])->name('models');
             Route::get('/models/{id}', [EquipmentLayoutController::class, 'model'])->where('id', '[a-f0-9]{64}')->name('models.show');
         });

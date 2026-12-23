@@ -62,6 +62,8 @@ class ActivityLogger {
     private function row(Request $request, Response $response, $before): ?array {
         $route  = $request->route();
         $name   = (string) ($route?->getName() ?? '');
+        // 실시간 모니터링 연결을 위한 일회성 인증은 요청·응답 모두 기록하지 않는다.
+        if ($name === 'production.monitor.location.stream') return null;
         $last   = $name === '' ? '' : (string) last(explode('.', $name));
         $method = strtoupper($request->method());
         $status = $response->getStatusCode();
