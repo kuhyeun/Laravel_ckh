@@ -70,3 +70,29 @@ export function useRowPager(list, { minRowVh = 3.3, maxRowVh = 7, padY = 6, gapV
     });
     return { stage, rowStyle, ...usePaging(list, per) };
 }
+
+// 상세 줄 수가 다른 목록은 행마다 필요한 높이를 더하고, 행 사이에만 간격을 둔다.
+export function useStackPager(list, rowVh, gapVh = 0.65) {
+    const { stage, box } = useBox();
+    const groups = computed(() => {
+        const available = box.h ? box.h / vh() : Infinity;
+        const result = [[]];
+        let used = 0;
+        for (const row of list.value) {
+            const height = rowVh(row);
+            if (used && used + gapVh + height > available) {
+                result.push([]);
+                used = 0;
+            }
+            result.at(-1).push(row);
+            used += (used ? gapVh : 0) + height;
+        }
+        return result;
+    });
+    const pages = computed(() => groups.value.length);
+    const { pageNo, cycle, step } = useSlideTimer(pages);
+    const pageItems = computed(() => groups.value[pageNo.value] ?? groups.value[0]);
+    const listStyle = { gap: `${gapVh}vh` };
+    const rowStyle = row => ({ height: `${rowVh(row)}vh` });
+    return { stage, pages, pageNo, cycle, step, pageItems, listStyle, rowStyle };
+}

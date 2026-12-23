@@ -20,8 +20,8 @@
                 <MonitorPanel title="정지 · 대기 · 미확인" :slide-on="alertPages > 1" :slide-cycle="alertCycle">
                     <template #sub>{{ alerts.length }}대</template>
                     <template v-if="alertPages > 1" #right>{{ alertPage + 1 }} / {{ alertPages }} <MonitorPageArrows @step="alertStep" /></template>
-                    <div ref="alertStage" class="ls-list">
-                        <div v-for="r in alertItems" :key="r.id" class="al" :class="r.state.toLowerCase()">
+                    <div ref="alertStage" class="ls-list" :style="alertListStyle">
+                        <div v-for="r in alertItems" :key="r.id" class="al" :class="r.state.toLowerCase()" :style="alertStyle(r)">
                             <span class="dot"></span>
                             <span class="nm" :title="r.name">{{ r.name }}</span>
                             <span class="why" :title="r.reason">{{ r.reason || STATUS_LABEL[r.state] }}</span>
@@ -33,8 +33,8 @@
                 <MonitorPanel title="오늘 설비별 생산" :slide-on="productionPages > 1" :slide-cycle="productionCycle">
                     <template #sub>많은 순</template>
                     <template v-if="productionPages > 1" #right>{{ productionPage + 1 }} / {{ productionPages }} <MonitorPageArrows @step="productionStep" /></template>
-                    <div ref="productionStage" class="ls-list">
-                        <div v-for="r in productionItems" :key="r.id" class="pr">
+                    <div ref="productionStage" class="ls-list" :style="productionListStyle">
+                        <div v-for="r in productionItems" :key="r.id" class="pr" :style="productionStyle(r)">
                             <div class="pr-top">
                                 <span class="nm">{{ r.name }}</span>
                                 <b class="qty">{{ r.production == null ? '—' : fmtNum(r.production) }}<small v-if="r.production != null"> EA</small></b>
@@ -42,14 +42,14 @@
                             <div v-if="r.current || r.program" class="pr-bot">
                                 <template v-if="r.current">
                                     <span class="wo">{{ r.current.item || r.current.wo_no }}</span>
-                                    <span v-if="r.current.op" class="op">{{ r.current.op }}</span>
+                                    <span v-if="r.current.op" class="op" :title="r.current.op">{{ r.current.op }}</span>
                                     <span v-if="r.current.target" class="pct">{{ pct(r.current.qty, r.current.target) }}%</span>
                                 </template>
                                 <span v-else class="wo mute">{{ r.program }}</span>
                             </div>
                             <div v-if="r.today_runs" class="pr-bot">
                                 <span>MES 실적 {{ fmtNum(r.today_qty) }} · {{ r.today_runs }}건</span>
-                                <span class="at">{{ r.last_at }}<template v-if="r.operator"> · {{ r.operator }}</template></span>
+                                <span class="at" :title="[r.last_at, r.operator].filter(Boolean).join(' · ')">{{ r.last_at }}<template v-if="r.operator"> · {{ r.operator }}</template></span>
                             </div>
                         </div>
                         <p v-if="!producing.length" class="ls-none">오늘 설비 실적이 없습니다.</p>
@@ -68,7 +68,7 @@ import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
 import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorStat from '@core/Components/Monitor/MonitorStat.vue';
 import { useMonitorData, STATUS_LABEL, stateCounts } from '@core/Components/Monitor/useMonitorData';
-import { useRowPager } from '@core/Components/Monitor/useMonitorPager';
+import { useStackPager } from '@core/Components/Monitor/useMonitorPager';
 import { fmtNum } from '@core/Utils/format';
 
 const data = useMonitorData('location');
@@ -95,11 +95,14 @@ const longestStop = computed(() => {
 });
 const alerts    = computed(() => rows.value.filter(r => r.state !== 'RUN').sort((a, b) => (a.state === 'STOP' ? 0 : 1) - (b.state === 'STOP' ? 0 : 1) || b.minutes - a.minutes));
 const producing = computed(() => [...rows.value].sort((a, b) => (b.production ?? -1) - (a.production ?? -1)));
-const { stage: alertStage, pageItems: alertItems, pages: alertPages, pageNo: alertPage, cycle: alertCycle, step: alertStep }
-    = useRowPager(alerts, { minRowVh: 4.5, gapVh: 0.8, padY: 0 });
-const productionHeight = computed(() => rows.value.some(r => r.today_runs) ? 10.5 : rows.value.some(r => r.current || r.program) ? 8 : 5.5);
-const { stage: productionStage, pageItems: productionItems, pages: productionPages, pageNo: productionPage, cycle: productionCycle, step: productionStep }
-    = useRowPager(producing, { minRowVh: productionHeight, gapVh: 0.8, padY: 0 });
+const {
+    stage: alertStage, pageItems: alertItems, pages: alertPages, pageNo: alertPage, cycle: alertCycle,
+    step: alertStep, listStyle: alertListStyle, rowStyle: alertStyle,
+} = useStackPager(alerts, () => 4.4);
+const {
+    stage: productionStage, pageItems: productionItems, pages: productionPages, pageNo: productionPage, cycle: productionCycle,
+    step: productionStep, listStyle: productionListStyle, rowStyle: productionStyle,
+} = useStackPager(producing, r => 4.35 + (r.current || r.program ? 2 : 0) + (r.today_runs ? 2 : 0));
 
 </script>
 
@@ -129,7 +132,7 @@ const { stage: productionStage, pageItems: productionItems, pages: productionPag
 }
 
 /* 오른쪽 목록 */
-.ls-list { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.8vh; }
+.ls-list { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; }
 .ls-none { margin: auto; font-size: 1.6vh; color: var(--m-mute); }
 .al { --c: var(--m-idle); flex: none; display: grid; grid-template-columns: 1.2vh minmax(0, 1.35fr) minmax(0, 1fr) auto; align-items: center; gap: 1vh; padding: 0.8vh 1.1vh; border-radius: 0.9vh; background: var(--m-surface-2); border: 1px solid var(--m-border-soft); }
 .al.stop { --c: var(--m-off); background: var(--m-off-soft); }
@@ -139,15 +142,15 @@ const { stage: productionStage, pageItems: productionItems, pages: productionPag
 .al .why { font-size: 1.4vh; color: var(--m-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .al .dur { font-size: 1.6vh; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; }
 .al.stop .dur { color: var(--m-off-text); }
-.pr { flex: none; padding: 0.9vh 1.1vh; border-radius: 0.9vh; background: var(--m-surface-2); border: 1px solid var(--m-border-soft); }
+.pr { flex: none; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; padding: 0 1.1vh; border-radius: 0.9vh; background: var(--m-surface-2); border: 1px solid var(--m-border-soft); }
 .pr-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1vh; }
 .pr-top .nm { font-size: 1.7vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-top .qty { font-size: 2.1vh; font-weight: 800; color: var(--m-on-text); font-variant-numeric: tabular-nums; }
 .pr-top .qty small { font-size: 1.2vh; font-weight: 600; color: var(--m-mute); }
 .pr-bot { margin-top: 0.3vh; display: flex; align-items: center; gap: 0.8vh; font-size: 1.35vh; color: var(--m-text-2); min-width: 0; }
-.pr-bot .wo { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-bot span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-bot .wo.mute { color: var(--m-mute); }
-.pr-bot .op { flex: none; padding: 0 0.6vh; border-radius: 0.4vh; background: var(--m-surface); color: var(--m-sub); }
+.pr-bot .op { flex: none; max-width: 45%; padding: 0 0.6vh; border-radius: 0.4vh; background: var(--m-surface); color: var(--m-sub); }
 .pr-bot .pct { flex: none; font-weight: 800; color: var(--m-accent); }
-.pr-bot .at { flex: none; margin-left: auto; color: var(--m-mute); font-variant-numeric: tabular-nums; }
+.pr-bot .at { flex: none; max-width: 50%; margin-left: auto; color: var(--m-mute); font-variant-numeric: tabular-nums; }
 </style>
