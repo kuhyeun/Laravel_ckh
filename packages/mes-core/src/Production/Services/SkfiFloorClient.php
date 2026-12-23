@@ -18,7 +18,7 @@ final class SkfiFloorClient
     private function call(string $method, string $path, ?string $body = null, string $type = 'application/json'): array
     {
         try {
-            $connection = new SkfiConnection();
+            $connection = new SkfiConnection;
         } catch (InvalidArgumentException $e) {
             throw new SkfiFloorException(503, $e->getMessage());
         }
@@ -48,8 +48,13 @@ final class SkfiFloorClient
                     $method === 'GET' => 'SKFI의 배치도 조회 권한(layouts:read)과 기능 설정을 확인하세요.',
                     default => 'SKFI의 배치도 편집 권한(layouts:write)을 확인하세요.',
                 }),
-                404 => new SkfiFloorException(404, 'SKFI에서 배치도 API 또는 3D 모델을 찾을 수 없습니다.'),
+                404 => str_starts_with($path, self::FLOOR.'?')
+                    ? new SkfiFloorException(404, '선택한 배치도를 찾을 수 없습니다. 배치도 목록을 다시 불러오세요.', 'floor_not_found')
+                    : new SkfiFloorException(404, 'SKFI에서 배치도 API 또는 3D 모델을 찾을 수 없습니다.'),
                 409 => match (true) {
+                    $code === 'floor_name_conflict' => new SkfiFloorException(409, '같은 이름의 배치도가 있습니다.', $code),
+                    $code === 'floor_limit' => new SkfiFloorException(409, '배치도를 더 만들 수 없습니다. 배치도 수를 확인하세요.', $code),
+                    $code === 'floor_scope_conflict' && str_contains($path, 'action=delete') => new SkfiFloorException(409, '보호된 설비가 있는 배치도는 삭제할 수 없습니다.', $code),
                     $code === 'factory_model_missing' => new SkfiFloorException(409, '보관함에 없는 모델입니다. 다시 선택하세요.', $code),
                     // 전체 초기화 등 보호된 위치를 잃는 작업은 다시 불러와도 해결되지 않는다. 편집을 유지한다.
                     $code === 'floor_scope_conflict' => new SkfiFloorException(422, 'SKFI에서 보호된 설비가 있어 전체 초기화나 배치 형식 변경을 할 수 없습니다. 기존 배치에서 수정하세요.', $code),
@@ -69,9 +74,23 @@ final class SkfiFloorClient
         return $result;
     }
 
-    public function floor(): array
+    public static function validFloorId(mixed $id): bool
     {
-        $floor = $this->call('GET', self::FLOOR);
+        return $id === 'default' || (is_string($id) && preg_match('/\A[a-f0-9]{32}\z/', $id));
+    }
+
+    private function floorPath(string $id): string
+    {
+        if (! self::validFloorId($id)) {
+            throw new SkfiFloorException(422, '배치도 식별자를 확인하세요.');
+        }
+
+        return $id === 'default' ? self::FLOOR : self::FLOOR.'?floor_id='.$id;
+    }
+
+    public function floor(string $id = 'default'): array
+    {
+        $floor = $this->call('GET', $this->floorPath($id));
         $data = $floor['data'] ?? null;
         if (! is_string($floor['revision'] ?? null) || ! array_key_exists('data', $floor)
             || ! is_array($floor['allowed_machine_ids'] ?? null) || ! array_is_list($floor['allowed_machine_ids'])
@@ -90,7 +109,52 @@ final class SkfiFloorClient
             }
         }
 
+        // 구버전 SKFI는 쿼리를 무시하므로 다른 도면에서 기본 배치도를 읽거나 덮어쓰지 않도록 한다.
+        if (! array_key_exists('floor_id', $floor)) {
+            if ($id !== 'default') {
+                throw new SkfiFloorException(409, '여러 배치도를 사용하려면 SKFI를 업데이트하세요.');
+            }
+
+            return [
+                'floor_id' => 'default', 'floors' => [['id' => 'default', 'name' => '기본 배치도']],
+                'catalog_revision' => '', 'can_manage_floors' => false,
+            ] + $floor;
+        }
+
+        if ($floor['floor_id'] !== $id || ! is_array($floor['floors'] ?? null) || ! array_is_list($floor['floors'])
+            || ! is_string($floor['catalog_revision'] ?? null) || ! preg_match('/\A(?:[a-f0-9]{32})?\z/', $floor['catalog_revision'])) {
+            throw new SkfiFloorException(502, 'SKFI 배치도 목록을 확인할 수 없습니다.');
+        }
+        $entries = [];
+        foreach ($floor['floors'] as $entry) {
+            if (! self::validFloorId($entry['id'] ?? null) || isset($entries[$entry['id']])
+                || ! is_string($entry['name'] ?? null) || trim($entry['name']) === '') {
+                throw new SkfiFloorException(502, 'SKFI 배치도 목록의 형식을 확인하세요.');
+            }
+            $entries[$entry['id']] = ['id' => $entry['id'], 'name' => $entry['name']];
+        }
+        if (! isset($entries['default'], $entries[$id])) {
+            throw new SkfiFloorException(502, 'SKFI 배치도 목록에 현재 배치도가 없습니다.');
+        }
+        $floor['floors'] = array_values($entries);
+
         return $floor;
+    }
+
+    public function manage(string $action, string $id, array $body): array
+    {
+        if (! in_array($action, ['create', 'rename', 'delete'], true) || ! self::validFloorId($id)) {
+            throw new SkfiFloorException(422, '배치도 관리 요청을 확인하세요.');
+        }
+        $path = self::FLOOR.'?action='.$action.($action === 'create' ? '' : '&floor_id='.$id);
+        $result = $this->call('PUT', $path, json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        $changed = $result['floor_id'] ?? null;
+        if (! self::validFloorId($changed) || ($action === 'create' ? $changed === 'default' : $changed !== $id)
+            || ! is_string($result['catalog_revision'] ?? null) || ! preg_match('/\A[a-f0-9]{32}\z/', $result['catalog_revision'])) {
+            throw new SkfiFloorException(502, 'SKFI 배치도 목록 변경 결과를 확인할 수 없습니다. 목록을 다시 불러오세요.');
+        }
+
+        return ['floor_id' => $changed, 'catalog_revision' => $result['catalog_revision']];
     }
 
     // 저장 직전에는 모니터링 화면의 10초 캐시를 쓰지 않는다.
@@ -135,13 +199,13 @@ final class SkfiFloorClient
         return ['ticket' => $result['ticket'], 'expires_in' => $result['expires_in']];
     }
 
-    public function save(string $revision, ?array $data): string
+    public function save(string $revision, ?array $data, string $id = 'default'): string
     {
         $json = json_encode(compact('revision', 'data'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
             throw new SkfiFloorException(422, '배치도의 입력값을 확인하세요.');
         }
-        $result = $this->call('PUT', self::FLOOR, $json);
+        $result = $this->call('PUT', $this->floorPath($id), $json);
         if (! is_string($result['revision'] ?? null) || $result['revision'] === '') {
             throw new SkfiFloorException(502, 'SKFI 배치도의 저장 결과를 확인할 수 없습니다. 다시 불러오세요.');
         }

@@ -188,6 +188,7 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
         Route::middleware($equipmentWrite)->group(function() use ($equipmentDelete) {
             Route::post('/save', [EquipmentController::class, 'save'])->name('save');
             Route::post('/layout', [EquipmentLayoutController::class, 'save'])->name('layout.save');
+            Route::post('/layout/manage', [EquipmentLayoutController::class, 'manage'])->name('layout.manage');
             Route::post('/models', [EquipmentLayoutController::class, 'upload'])->name('models.upload');
             Route::delete('/models/{id}', [EquipmentLayoutController::class, 'delete'])
                 ->middleware($equipmentDelete)->where('id', '[a-f0-9]{64}')->name('models.delete');

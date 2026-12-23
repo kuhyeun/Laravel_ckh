@@ -189,7 +189,7 @@ class ActivityLogger {
 
     private function payload(Request $request): ?string {
         // 도면·3D 모델의 본문은 활동 로그에 복사하지 않는다.
-        if ($request->routeIs('config.equipment.layout.save', 'config.equipment.models.upload')) return null;
+        if ($request->routeIs('config.equipment.layout.save', 'config.equipment.layout.manage', 'config.equipment.models.upload')) return null;
         $clean = function ($v, $k = null) use (&$clean) {
             if (is_string($k) && in_array(strtolower($k), self::MASK_KEYS, true)) return '***';
             if ($v instanceof UploadedFile) return '[파일] ' . $v->getClientOriginalName();

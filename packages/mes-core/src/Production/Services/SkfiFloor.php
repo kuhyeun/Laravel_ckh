@@ -67,26 +67,46 @@ final class SkfiFloor
     // SKFI revision이 같아도 관리자가 MES의 PLC 연결을 고쳤을 수 있다.
     public function token(string $revision): string
     {
-        return hash_hmac('sha256', serialize([$revision, $this->toSkfi]), (string) config('app.key'));
+        return hash_hmac('sha256', serialize([$this->floor['floor_id'], $revision, $this->toSkfi]), (string) config('app.key'));
     }
 
-    public function read(array $snapshot, bool $editor, ?string $previous): array
+    // 기본 배치도의 자동 배치는 유지한다. 추가 도면의 모니터링·실시간 연결은 저장된 설비만 대상으로 한다.
+    private function monitoredMachines(): array
+    {
+        return $this->floor['floor_id'] === 'default'
+            ? $this->toSkfi
+            : array_intersect_key($this->toSkfi, array_column($this->data['pins'] ?? [], null, 'id'));
+    }
+
+    private function deletable(): bool
+    {
+        return $this->floor['floor_id'] !== 'default' && ! $this->protectedPins
+            && ($this->floor['can_delete_floor'] ?? true) === true;
+    }
+
+    public function read(array $snapshot, bool $editor, ?string $previous, bool $canDelete = false): array
     {
         $revision = $this->floor['revision'];
         $token = $this->token($revision);
+        $manage = $editor && ($this->floor['can_manage_floors'] ?? false) === true;
+        $scope = $editor ? $this->toSkfi : $this->monitoredMachines();
         $spectrum = [];
         foreach ($snapshot['spectrum'] as $key => $value) {
             $id = $this->toMes[SkfiEquipmentMatcher::key($key)] ?? null;
-            if ($id !== null && is_string($value)) {
+            if (isset($scope[$id]) && is_string($value)) {
                 $spectrum[$id] = $value;
             }
         }
 
         return [
+            'floor_id' => $this->floor['floor_id'], 'floors' => $this->floor['floors'],
+            'catalog_revision' => $this->floor['catalog_revision'], 'can_manage_floors' => $manage,
+            'can_delete_floor' => $manage && $canDelete && $this->deletable(),
             'revision' => $revision, 'layout_token' => $token, 'unchanged' => $previous === $token,
             'server_time' => $this->floor['server_time'] ?? null,
             'can_write' => $editor && ($this->floor['can_write'] ?? false) === true,
-            'allowed_machine_ids' => array_keys($this->toSkfi), 'machines' => $this->machines,
+            'allowed_machine_ids' => array_keys($scope),
+            'machines' => array_values(array_filter($this->machines, fn ($machine) => isset($scope[$machine['machine_id']]))),
             'spectrum' => (object) $spectrum, 'spectrum_time' => $snapshot['now']->toIso8601String(),
         ] + ($previous === $token ? [] : ['data' => $this->data]);
     }
@@ -102,19 +122,28 @@ final class SkfiFloor
     public function streamMachines(string $token): array
     {
         $this->checkRevision($this->floor['revision'], $token);
-        if (! $this->toSkfi) {
+        $scope = $this->monitoredMachines();
+        if (! $scope) {
             throw new SkfiFloorException(403, '실시간 현황을 조회할 수 있는 설비가 없습니다.');
         }
-        if (count($this->toSkfi) > 512) {
+        if (count($scope) > 512) {
             throw new SkfiFloorException(413, '실시간 연결은 설비 512대까지 지원합니다.');
         }
 
         $machines = [];
-        foreach ($this->toSkfi as $alias => $id) {
+        foreach ($scope as $alias => $id) {
             $machines[] = compact('id', 'alias');
         }
 
         return $machines;
+    }
+
+    public function checkDeletion(string $revision, string $token): void
+    {
+        $this->checkRevision($revision, $token);
+        if (! $this->deletable()) {
+            throw new SkfiFloorException(409, '기본 배치도나 보호된 설비가 있는 배치도는 삭제할 수 없습니다.', 'floor_scope_conflict');
+        }
     }
 
     public function forSave(string $revision, string $token, ?array $data): ?array

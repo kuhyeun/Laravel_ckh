@@ -23,6 +23,15 @@ class SkfiFloorTest extends TestCase
 
     private const NEXT = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
+    private const EXTRA = 'cccccccccccccccccccccccccccccccc';
+
+    private const QUERY = '?floor_id='.self::EXTRA;
+
+    private const CATALOG = [
+        ['id' => 'default', 'name' => '기본 배치도'],
+        ['id' => self::EXTRA, 'name' => '조립동'],
+    ];
+
     private const PIN = ['x' => 1200, 'y' => 2000, 'size' => 95, 'rotation' => 270, 'zone' => ''];
 
     private const PLAN = [
@@ -151,13 +160,172 @@ class SkfiFloorTest extends TestCase
                 $this->assertEqualsCanonicalizing(['GET', 'HEAD'], $route->methods());
             }
         }
-        foreach (['layout.save', 'models.upload', 'models.delete'] as $name) {
+        foreach (['layout.save', 'layout.manage', 'models.upload', 'models.delete'] as $name) {
             $route = Route::getRoutes()->getByName("config.equipment.$name");
             $this->assertContains(MenuAuth::class.':Config/EquipmentManage,can_write', $route->middleware());
             $this->assertNull(Route::getRoutes()->getByName("production.monitor.location.$name"));
         }
         $this->assertContains(MenuAuth::class.':Config/EquipmentManage,can_delete', $route->middleware());
         $this->assertSame('[a-f0-9]{64}', $route->wheres['id']);
+    }
+
+    private function extraFloor(?array $data): array
+    {
+        $this->floor += [
+            'floor_id' => 'default', 'floors' => self::CATALOG,
+            'catalog_revision' => self::REV, 'can_manage_floors' => true,
+        ];
+
+        return ['floor_id' => self::EXTRA, 'data' => $data] + $this->floor;
+    }
+
+    public function test_named_floor_editing_allows_new_pins_but_monitoring_and_stream_share_only_placed_machines(): void
+    {
+        DB::table('equipment')->where('equipment_idx', 2)->update(['plc_code' => 'PLC-Beta']);
+        $extra = $this->extraFloor(['pins' => [['id' => 'PLC-Beta'] + self::PIN]] + self::PLAN);
+        $this->skfi(fn (Request $r) => $r->url() === self::FLOOR.self::QUERY
+            ? Http::response($r->method() === 'GET' ? $extra : ['revision' => self::NEXT])
+            : null);
+        $default = $this->getJson(self::MONITOR.'/layout')->assertOk()
+            ->assertJsonPath('floor_id', 'default')->assertJsonPath('floors', self::CATALOG)
+            ->assertJsonPath('can_manage_floors', false)->assertJsonCount(2, 'machines')->json();
+        $monitor = $this->getJson(self::MONITOR.'/layout'.self::QUERY.'&layout_token='.$default['layout_token'])->assertOk()
+            ->assertJsonPath('unchanged', false)->assertJsonPath('floor_id', self::EXTRA)
+            ->assertJsonPath('can_delete_floor', false)->assertJsonCount(1, 'machines')
+            ->assertJsonPath('allowed_machine_ids', ['mes-2'])->assertJsonPath('machines.0.machine_id', 'mes-2')
+            ->assertJsonPath('data.pins.0.id', 'mes-2')->assertJsonPath('spectrum', ['mes-2' => '112'])->json();
+        $this->assertNotSame($default['layout_token'], $monitor['layout_token']);
+        $this->getJson(self::MONITOR.'/layout'.self::QUERY.'&layout_token='.$monitor['layout_token'])
+            ->assertJsonPath('unchanged', true)->assertJsonPath('floors', self::CATALOG)->assertJsonMissingPath('data');
+        $this->postJson(self::MONITOR.'/stream'.self::QUERY, ['layout_token' => $default['layout_token']])->assertConflict();
+        $this->postJson(self::MONITOR.'/stream'.self::QUERY, ['layout_token' => $monitor['layout_token']])->assertOk();
+        Http::assertSent(fn (Request $r) => $r->url() === self::TICKET
+            && $r->data()['machines'] === [['id' => 'PLC-Beta', 'alias' => 'mes-2']]);
+
+        // 같은 API 키와 같은 PLC 목록이라도 도면별 모델 접근 캐시는 분리한다.
+        $this->getJson(self::MONITOR.'/models/'.$this->id.self::QUERY)->assertNotFound();
+        $this->getJson(self::MONITOR.'/models'.self::QUERY)->assertJsonCount(0, 'models');
+        $this->getJson(self::MONITOR.'/models/'.$this->id)->assertOk();
+        $editor = $this->getJson(self::CONFIG.'/layout'.self::QUERY)->assertOk()->assertJsonCount(2, 'machines')
+            ->assertJsonPath('can_manage_floors', true)->assertJsonPath('can_delete_floor', true)->json();
+        $data = $editor['data'];
+        $data['pins'][] = ['id' => 'mes-1'] + self::PIN;
+        $write = ['data' => $data, 'revision' => self::REV, 'layout_token' => $editor['layout_token']];
+        $this->postJson(self::CONFIG.'/layout', $write)->assertConflict();
+        $this->postJson(self::CONFIG.'/layout'.self::QUERY, $write)->assertOk()->assertJsonPath('revision', self::NEXT);
+        Http::assertSent(fn (Request $r) => $r->method() === 'PUT' && $r->url() === self::FLOOR.self::QUERY
+            && array_column($r->data()['data']['pins'], 'id') === ['PLC-Beta', 'PLC-Alpha']);
+    }
+
+    public function test_an_empty_named_floor_does_not_inherit_default_auto_placement_or_issue_stream_tickets(): void
+    {
+        $extra = $this->extraFloor(null);
+        $extra['revision'] = '';
+        $this->skfi(fn (Request $r) => $r->url() === self::FLOOR.self::QUERY ? Http::response($extra) : null);
+        $token = $this->getJson(self::MONITOR.'/layout'.self::QUERY)->assertOk()->assertJsonCount(0, 'machines')
+            ->assertJsonCount(0, 'allowed_machine_ids')->assertJsonCount(0, 'spectrum')->assertJsonPath('data', null)->json('layout_token');
+        $this->getJson(self::CONFIG.'/layout'.self::QUERY)->assertOk()->assertJsonCount(1, 'machines');
+        $this->postJson(self::MONITOR.'/stream'.self::QUERY, ['layout_token' => $token])->assertForbidden();
+        Http::assertNotSent(fn (Request $r) => $r->url() === self::TICKET);
+    }
+
+    public function test_legacy_skfi_cannot_write_the_default_layout_through_a_named_floor_request(): void
+    {
+        $this->skfi(fn (Request $r) => $r->url() === self::FLOOR.self::QUERY ? Http::response($this->floor) : null);
+        foreach (['?floor_id=', '?floor_id=DEFAULT', '?floor_id[]=default', '?floor_id=../schedule'] as $query) {
+            $this->getJson(self::CONFIG.'/layout'.$query)->assertUnprocessable();
+        }
+        Http::assertNothingSent();
+        $layout = $this->getJson(self::CONFIG.'/layout')->assertOk()->assertJsonPath('can_manage_floors', false)
+            ->assertJsonPath('floor_id', 'default')->assertJsonCount(1, 'floors')->json();
+        $this->getJson(self::MONITOR.'/layout'.self::QUERY)->assertConflict();
+        $this->postJson(self::CONFIG.'/layout'.self::QUERY, $layout)->assertConflict();
+        $this->postJson(self::CONFIG.'/layout/manage', [
+            'action' => 'create', 'floor_id' => 'default', 'name' => '제2공장', 'catalog_revision' => '',
+        ])->assertForbidden();
+        $this->floor['floor_id'] = 'default';
+        $this->floor['floors'] = self::CATALOG;
+        $this->floor['catalog_revision'] = self::REV;
+        $this->postJson(self::CONFIG.'/layout'.self::QUERY, $layout)->assertStatus(502);
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT');
+    }
+
+    public function test_layout_catalog_checks_permissions_versions_names_and_forwards_only_the_required_fields(): void
+    {
+        $this->floor += [
+            'floor_id' => 'default', 'floors' => [self::CATALOG[0]],
+            'catalog_revision' => '', 'can_manage_floors' => true,
+        ];
+        $this->skfi(function (Request $r) {
+            if ($r->method() !== 'PUT') {
+                return null;
+            }
+            if ($r->url() === self::FLOOR.'?action=create') {
+                $this->assertSame(['catalog_revision' => '', 'name' => '조립동'], $r->data());
+
+                return Http::response(['floor_id' => self::EXTRA, 'catalog_revision' => self::NEXT, 'private' => 'secret']);
+            }
+            $this->assertSame(self::FLOOR.'?action=rename&floor_id=default', $r->url());
+
+            return $r->data()['name'] === '조립동'
+                ? Http::response(['code' => 'floor_name_conflict', 'message' => 'private'], 409)
+                : Http::response(['floor_id' => 'default', 'catalog_revision' => self::NEXT]);
+        });
+        $url = self::CONFIG.'/layout/manage';
+        $create = ['floor_id' => 'default', 'action' => 'create', 'name' => ' 조립동 ', 'catalog_revision' => ''];
+        $this->writer = false;
+        $this->postJson($url, $create)->assertForbidden();
+        $this->writer = true;
+        foreach (['', ' ', "a\nb", str_repeat('가', 41), str_repeat('🏭', 21), []] as $invalid) {
+            $this->postJson($url, ['name' => $invalid] + $create)->assertUnprocessable();
+        }
+        $this->postJson($url, ['action' => 'save'] + $create)->assertUnprocessable();
+        $this->postJson($url, ['action' => 'delete'] + $create)->assertUnprocessable();
+        Http::assertNothingSent();
+        $this->postJson($url, ['catalog_revision' => self::REV] + $create)->assertConflict();
+        $this->postJson($url, $create + ['revision' => '', 'layout_token' => 'private'])->assertOk()
+            ->assertExactJson(['floor_id' => self::EXTRA, 'catalog_revision' => self::NEXT]);
+        $this->postJson($url, ['action' => 'rename'] + $create)->assertConflict()
+            ->assertJsonPath('code', 'floor_name_conflict')->assertDontSee('private');
+        $this->postJson($url, ['action' => 'rename', 'name' => '가공동'] + $create)->assertOk()
+            ->assertJsonPath('floor_id', 'default');
+    }
+
+    public function test_deleting_an_additional_floor_requires_both_permissions_no_hidden_pins_and_current_layout_token(): void
+    {
+        $extra = $this->extraFloor($this->floor['data']);
+        $this->skfi(function (Request $r) use (&$extra) {
+            if ($r->method() === 'PUT') {
+                $this->assertSame(self::FLOOR.'?action=delete&floor_id='.self::EXTRA, $r->url());
+                $this->assertSame(['catalog_revision' => self::REV, 'revision' => self::REV], $r->data());
+
+                return Http::response(['floor_id' => self::EXTRA, 'catalog_revision' => self::NEXT]);
+            }
+
+            return $r->url() === self::FLOOR.self::QUERY ? Http::response($extra) : null;
+        });
+        $url = self::CONFIG.'/layout/manage';
+        $layout = self::CONFIG.'/layout'.self::QUERY;
+        $token = $this->getJson($layout)->assertJsonPath('can_delete_floor', false)->json('layout_token');
+        $delete = [
+            'action' => 'delete', 'floor_id' => self::EXTRA, 'catalog_revision' => self::REV,
+            'revision' => self::REV, 'layout_token' => $token,
+        ];
+        $this->postJson($url, $delete)->assertConflict()->assertJsonPath('code', 'floor_scope_conflict');
+        array_pop($extra['data']['pins']);
+        $extra['can_delete_floor'] = false;
+        $this->getJson($layout)->assertJsonPath('can_delete_floor', false);
+        $this->postJson($url, $delete)->assertConflict()->assertJsonPath('code', 'floor_scope_conflict');
+        $extra['can_delete_floor'] = true;
+        $this->delete = false;
+        $this->getJson($layout)->assertJsonPath('can_delete_floor', false);
+        $this->postJson($url, $delete)->assertForbidden();
+        $this->delete = true;
+        $this->getJson($layout)->assertJsonPath('can_delete_floor', true);
+        $this->postJson($url, ['layout_token' => 'forged'] + $delete)->assertConflict();
+        $this->postJson($url, ['revision' => ''] + $delete)->assertConflict();
+        Http::assertNotSent(fn (Request $r) => $r->method() === 'PUT');
+        $this->postJson($url, $delete)->assertOk()->assertJsonPath('floor_id', self::EXTRA);
     }
 
     public function test_only_one_to_one_plc_matches_are_shown_and_unchanged_map_is_not_retransmitted(): void
