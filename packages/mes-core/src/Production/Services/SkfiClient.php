@@ -5,7 +5,7 @@ namespace MesCore\Production\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
 
 /** SKFI WebAddon 외부 조회 API. 인증 정보와 원본 응답은 Laravel 안에서만 사용한다. */
 class SkfiClient
@@ -92,26 +92,19 @@ class SkfiClient
 
     private function get(string $path, array $query, CarbonImmutable $now, array &$warnings): ?array
     {
-        $base = rtrim(trim((string) config('services.skfi.url')), '/');
-        $key = trim((string) config('services.skfi.key'));
-        if ($base === '' || $key === '') {
-            $warnings[] = 'SKFI API 주소와 키를 설정하세요.';
-            return null;
-        }
-
-        $host = parse_url($base, PHP_URL_HOST);
-        $local = in_array(strtolower((string) $host), ['localhost', '127.0.0.1', '[::1]'], true);
-        if (!$host || !in_array(parse_url($base, PHP_URL_SCHEME), $local ? ['https', 'http'] : ['https'], true)) {
-            $warnings[] = 'SKFI API 주소를 확인하세요. 원격 연결에는 HTTPS가 필요합니다.';
+        try {
+            $connection = new SkfiConnection();
+        } catch (InvalidArgumentException $e) {
+            $warnings[] = $e->getMessage();
             return null;
         }
 
         // 같은 사업장의 여러 TV가 조회하는 응답만 잠시 공유한다. 날짜와 키가 바뀌면 분리한다.
-        $cacheKey = 'skfi:'.hash('sha256', serialize([$base, $key, $path, $query, $now->toDateString()]));
+        $cacheKey = $connection->cacheKey($path, $query, $now->toDateString());
         // 여러 화면의 생산량·최근 사이클이 같은 조회 시각을 보도록 10초 경계에 함께 만료한다.
         $clock = CarbonImmutable::now();
         $expires = $clock->addSeconds(10 - $clock->second % 10)->startOfSecond();
-        return Cache::remember($cacheKey, $expires, function () use ($base, $key, $path, $query, $now, &$warnings) {
+        return Cache::remember($cacheKey, $expires, function () use ($connection, $path, $query, $now, &$warnings) {
             if (in_array($path, ['analytics', 'production-cycles'], true)) {
                 $query['to'] = $now->format('Y-m-d\TH:i:s.uP');
             }
@@ -123,9 +116,7 @@ class SkfiClient
                 'statistics/production' => '시간대별 생산량',
             };
             try {
-                $response = Http::acceptJson()->withHeaders(['X-API-Key' => $key])
-                    ->withoutRedirecting()->connectTimeout(2)->timeout(5)
-                    ->get($base.'/api/v1/'.$path, $query);
+                $response = $connection->request()->get($path, $query);
             } catch (ConnectionException) {
                 $warnings[] = "SKFI {$label}에 연결할 수 없습니다.";
                 return null;

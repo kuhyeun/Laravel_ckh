@@ -1,0 +1,167 @@
+<?php
+
+namespace MesCore\Production\Services;
+
+use Illuminate\Http\Client\ConnectionException;
+use InvalidArgumentException;
+
+final class SkfiFloorClient
+{
+    private const FLOOR = 'mobile-layout/floor';
+
+    private const MODELS = 'factory-models';
+
+    private const MAX_MESH = 4_800_008;
+
+    private function call(string $method, string $path, ?string $body = null, string $type = 'application/json'): array
+    {
+        try {
+            $connection = new SkfiConnection();
+        } catch (InvalidArgumentException $e) {
+            throw new SkfiFloorException(503, $e->getMessage());
+        }
+        $request = $connection->request()->timeout(15);
+        if ($body !== null) {
+            $request->withBody($body, $type);
+        }
+        try {
+            $response = $request->send($method, $path);
+        } catch (ConnectionException) {
+            throw new SkfiFloorException(502, 'SKFI에 연결할 수 없습니다.');
+        }
+
+        $result = $response->json();
+        if (! $response->successful()) {
+            $code = $result['code'] ?? null;
+            throw match ($response->status()) {
+                400, 415, 422 => new SkfiFloorException(422, '배치도 또는 3D 모델의 형식과 범위를 확인하세요.'),
+                401 => new SkfiFloorException(502, 'SKFI API 키를 확인하세요.'),
+                403 => new SkfiFloorException(403, match (true) {
+                    $path === 'monitoring' => 'SKFI 실시간 현황 조회 권한을 확인하세요.',
+                    $method === 'GET' => 'SKFI의 배치도 조회 권한(layouts:read)과 기능 설정을 확인하세요.',
+                    default => 'SKFI의 배치도 편집 권한(layouts:write)을 확인하세요.',
+                }),
+                404 => new SkfiFloorException(404, 'SKFI에서 배치도 API 또는 3D 모델을 찾을 수 없습니다.'),
+                409 => match (true) {
+                    $code === 'factory_model_missing' => new SkfiFloorException(409, '보관함에 없는 모델입니다. 다시 선택하세요.', $code),
+                    // 전체 초기화 등 보호된 위치를 잃는 작업은 다시 불러와도 해결되지 않는다. 편집을 유지한다.
+                    $code === 'floor_scope_conflict' => new SkfiFloorException(422, 'SKFI에서 보호된 설비가 있어 전체 초기화나 배치 형식 변경을 할 수 없습니다. 기존 배치에서 수정하세요.', $code),
+                    $method === 'DELETE' => new SkfiFloorException(409, '배치도에서 사용 중인 모델입니다.'),
+                    $method === 'POST' => new SkfiFloorException(409, 'SKFI 모델 보관 한도에 도달했습니다.'),
+                    default => new SkfiFloorException(409, '배치도가 변경되었습니다. 최신 배치를 다시 불러오세요.'),
+                },
+                413 => new SkfiFloorException(413, '도면은 최대 2MB, 3D 모델은 삼각형 10만 개까지 지원합니다.'),
+                429 => new SkfiFloorException(429, 'SKFI 요청 한도를 초과했습니다. 잠시 후 다시 시도하세요.'),
+                default => new SkfiFloorException(502, 'SKFI에서 요청을 처리하지 못했습니다.'),
+            };
+        }
+        if (! is_array($result)) {
+            throw new SkfiFloorException(502, 'SKFI 응답 형식을 확인하세요.');
+        }
+
+        return $result;
+    }
+
+    public function floor(): array
+    {
+        $floor = $this->call('GET', self::FLOOR);
+        $data = $floor['data'] ?? null;
+        if (! is_string($floor['revision'] ?? null) || ! array_key_exists('data', $floor)
+            || ! is_array($floor['allowed_machine_ids'] ?? null) || ! array_is_list($floor['allowed_machine_ids'])
+            || ($data !== null && (! in_array($data['version'] ?? null, [1, 2, 3], true)
+                || ! is_array($data['pins'] ?? null) || ! array_is_list($data['pins'])))) {
+            throw new SkfiFloorException(502, 'SKFI 배치도 형식을 확인하세요.');
+        }
+        if (($data['version'] ?? null) === 1 && (! is_int($data['columns'] ?? null) || $data['columns'] < 2
+            || ! is_int($data['rows'] ?? null) || $data['rows'] < 2)) {
+            throw new SkfiFloorException(502, 'SKFI 배치도의 격자 정보를 확인하세요.');
+        }
+        foreach ($data['pins'] ?? [] as $pin) {
+            if (! is_string($pin['id'] ?? null) || ! is_string($pin['zone'] ?? null)
+                || ($data['version'] === 1 && ! is_int($pin['slot'] ?? null))) {
+                throw new SkfiFloorException(502, 'SKFI 배치도의 설비 정보를 확인하세요.');
+            }
+        }
+
+        return $floor;
+    }
+
+    // 저장 직전에는 모니터링 화면의 10초 캐시를 쓰지 않는다.
+    public function machines(): array
+    {
+        $live = $this->call('GET', 'monitoring');
+        if (! is_array($live['data'] ?? null) || ! array_is_list($live['data'])) {
+            throw new SkfiFloorException(502, 'SKFI 설비 목록을 확인할 수 없습니다.');
+        }
+
+        return $live['data'];
+    }
+
+    public function save(string $revision, ?array $data): string
+    {
+        $json = json_encode(compact('revision', 'data'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new SkfiFloorException(422, '배치도의 입력값을 확인하세요.');
+        }
+        $result = $this->call('PUT', self::FLOOR, $json);
+        if (! is_string($result['revision'] ?? null) || $result['revision'] === '') {
+            throw new SkfiFloorException(502, 'SKFI 배치도의 저장 결과를 확인할 수 없습니다. 다시 불러오세요.');
+        }
+
+        return $result['revision'];
+    }
+
+    public function models(): array
+    {
+        $library = $this->call('GET', self::MODELS);
+        if (! is_array($library['models'] ?? null) || ! array_is_list($library['models'])) {
+            throw new SkfiFloorException(502, 'SKFI 모델 보관함을 확인할 수 없습니다.');
+        }
+
+        return $library;
+    }
+
+    // 좌표, 면 및 재질의 유효성은 SKFI가 검증한다. 여기서는 메시의 헤더와 길이를 확인한다.
+    private function validMesh(string $mesh): bool
+    {
+        return strlen($mesh) >= 56 && strlen($mesh) <= self::MAX_MESH
+            && in_array(substr($mesh, 0, 4), ['SKM1', 'SKM2'], true)
+            && strlen($mesh) === 8 + 48 * unpack('V', $mesh, 4)[1];
+    }
+
+    public function model(string $id): string
+    {
+        $model = $this->call('GET', self::MODELS.'/'.$id);
+        $mesh = is_string($model['mesh_base64'] ?? null) ? base64_decode($model['mesh_base64'], true) : false;
+        if (($model['id'] ?? null) !== $id || $mesh === false || ! $this->validMesh($mesh)
+            || hash('sha256', $mesh) !== $id || ($model['bytes'] ?? null) !== strlen($mesh)) {
+            throw new SkfiFloorException(502, 'SKFI 3D 모델 데이터가 올바르지 않습니다.');
+        }
+
+        return $mesh;
+    }
+
+    public function upload(string $name, string $mesh): array
+    {
+        if (strlen($mesh) > self::MAX_MESH) {
+            throw new SkfiFloorException(413, '모델은 삼각형 10만 개까지 지원합니다.');
+        }
+        if ($name === '' || mb_strlen($name) > 80 || ! $this->validMesh($mesh)) {
+            throw new SkfiFloorException(422, '3D 모델의 이름과 메시 형식을 확인하세요.');
+        }
+
+        $result = $this->call('POST', self::MODELS.'?name='.rawurlencode($name), $mesh, 'application/octet-stream');
+        if (($result['id'] ?? null) !== hash('sha256', $mesh)) {
+            throw new SkfiFloorException(502, '3D 모델 저장 결과를 확인할 수 없습니다.');
+        }
+
+        return array_intersect_key($result, array_flip(['id', 'name', 'triangles', 'bytes']));
+    }
+
+    public function delete(string $id): array
+    {
+        $this->call('DELETE', self::MODELS.'/'.$id);
+
+        return ['id' => $id];
+    }
+}
