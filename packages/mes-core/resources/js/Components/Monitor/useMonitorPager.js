@@ -2,7 +2,7 @@
 //   useCardPager : 카드 격자 ( 칸 최소 가로 · 세로 vh ) — 다 들어가면 그 수에 맞춰 칸을 키움
 //   useRowPager  : 줄 목록 ( 줄 최소 높이 vh ) — 줄 높이는 판을 채우되 maxRowVh 까지
 //   둘 다 : stage( 판 ref — 화면이 ref="stage" 로 ) · pageNo · pages · pageItems( list ) · cycle( 진행 막대 ) — 장 넘김은 useSlideTimer( 시스템 설정 초 )
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, unref } from 'vue';
 import { useSlideTimer } from '@core/Components/Monitor/monitorSettings';
 
 const vh = () => window.innerHeight / 100;
@@ -62,7 +62,7 @@ export function useRowPager(list, { minRowVh = 3.3, maxRowVh = 7, padY = 6, gapV
         const n = list.value.length;
         if (!n) return 1;
         if (!box.h) return n;
-        return even(n, Math.max(1, Math.floor((box.h - padY * 2) / ((minRowVh + gapVh) * vh()))));
+        return even(n, Math.max(1, Math.floor((box.h - padY * 2) / ((unref(minRowVh) + gapVh) * vh()))));
     });
     const rowStyle = computed(() => {
         const free = (box.h - padY * 2) / per.value;

@@ -7,7 +7,6 @@
      - [⚙] ( 시스템 계정만 · ☰ 옆 ) : 장 넘김 시간( 초 ) — 시스템 설정 monitor.slide_sec · 모든 모니터링 화면 · 모든 TV 공통 ( 11-26 )
        장 넘김이 있는 판은 제목 줄 아래 얇은 진행 막대로 다음 장까지 남은 시간을 보여 준다 ( MonitorPanel · useSlideTimer )
      - 색은 CSS 변수( --m-… ) — .mon( 밝게 ) / .mon.dark( 어둡게 ) · 화면 · 공통 부품은 변수만 쓴다 · 차트 색은 monitorTheme.chartColors
-     - 회사는 지금 예시( monitorMock ) — 나중에 자사정보로
      - 공지 = 기준정보관리 > 공지사항 ( 오늘 게시할 공지 · 흐름 시간 — 5분마다 다시 불러온다 · 11-27 )
      - 긴급 공지 ( 11-27 ) : 10초마다 확인 · 처음 보이면 10초 동안 화면 가운데 크게( 뒤 어둡게 · 테두리 깜빡 ) → 그 뒤 끝날 때까지 머리 아래 빨간 띠 · 소리 없음
        남은 시간은 보이지 않는다 ( 12-22 — 공지가 떠 있는 기간일 뿐 · 상황이 끝나는 시각으로 읽혀서 뺌 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 · 서버 기준 )
@@ -48,6 +47,7 @@
                 </div>
                 <!-- 자사정보관리 로고 · 상호 ( 11-27 · 로고가 없으면 칸을 뺀다 · 상호가 없으면 MES ) -->
                 <img v-if="company.logo" :src="company.logo" class="mon-logo-img" alt="" />
+                <span v-if="monitor?.time && !monitor.message" class="mon-updated">조회 {{ monitor.time }}</span>
             </div>
             <div class="mon-title">{{ title }}</div>
             <div class="mon-head-right">
@@ -73,8 +73,10 @@
             </span>
         </div>
 
+        <div v-if="monitor?.warning && !monitor.message" role="status" class="mon-warning">{{ monitor.warning }}</div>
         <main class="mon-body">
             <slot />
+            <div v-if="monitor?.message" role="status" class="mon-message">{{ monitor.message }}</div>
         </main>
 
         <!-- 긴급 공지 크게 ( 처음 10초 ) -->
@@ -97,18 +99,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline';
-import { monitorMock } from '@core/Components/Monitor/monitorMock';
+import { monitorStatusKey } from '@core/Components/Monitor/useMonitorData';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
 import { loadMonitorNotices, NOTICE_DEFAULT_SEC, loadUrgent, URGENT_POLL_MS, URGENT_BIG_MS, loadNoticeStamp, STAMP_POLL_MS } from '@core/Components/Monitor/monitorNotice';
 
 const page = usePage();
 const company = computed(() => page.props.company ?? {});   // 자사정보관리 상호 · 로고 ( 11-27 )
-const info = reactive(monitorMock());
+const monitor = ref(null);
+provide(monitorStatusKey, monitor);
 
 // ---- 메뉴 : 지금 화면이 속한 상위 메뉴( 모니터링 )의 하위 화면들 ----
 const findPath = (items, code, trail = []) => {
@@ -380,6 +383,9 @@ onBeforeUnmount(() => {
 
 /* 가운데 ( 화면마다 ) */
 .mon-body { flex: 1 1 0; min-height: 0; position: relative; }
+.mon-updated { font-size: 1.4vh; font-variant-numeric: tabular-nums; color: var(--m-sub); white-space: nowrap; }
+.mon-message { position: absolute; inset: 0; z-index: 10; background: var(--m-bg); color: var(--m-sub); display: grid; place-content: center; text-align: center; font-size: 2.2vh; }
+.mon-warning { flex: none; padding: 0.55vh 1.4vw; background: var(--m-off-soft); color: var(--m-off-text); font-weight: 600; font-size: 1.5vh; text-align: center; }
 
 /* 아래 : 공지 */
 .mon-foot { flex: 0 0 7vh; display: flex; align-items: center; gap: 1.6vw; padding: 0 2.2vw; background: var(--m-surface); border-top: 1px solid var(--m-border); overflow: hidden; transition: background 0.3s, border-color 0.3s; }
@@ -401,6 +407,7 @@ onBeforeUnmount(() => {
     background: var(--card-bg, var(--m-surface-2)); border: var(--card-bw, 1px) solid var(--m-border); transition: background 0.3s, border-color 0.3s; }
 .mon .m-card.idle { --c: var(--m-idle); --card-name: var(--m-sub); --card-st: var(--m-sub); --card-val: var(--m-sub);
     background: var(--m-idle-soft); border-style: dashed; border-color: color-mix(in srgb, var(--m-idle) 60%, transparent); }
+.mon .m-card.unknown { --c: var(--m-sub); --card-st: var(--m-sub); --card-val: var(--m-text); border-style: dashed; border-color: var(--m-mute); background: var(--m-surface-2); }
 .mon .m-card.stop { --c: #ffffff; --card-name: #ffffff; --card-st: #ffffff; --card-val: #ffffff; --card-text: rgba(255, 255, 255, 0.92); --card-mute: rgba(255, 255, 255, 0.8);
     background: var(--m-off-fill); border-color: var(--m-off-fill); animation: m-card-alert 2s ease-in-out infinite; }
 .mon .m-card-st::before { content: ''; display: inline-block; width: var(--card-dot, 1.1vh); height: var(--card-dot, 1.1vh); margin-right: 0.45em; border-radius: 50%; background: var(--c); vertical-align: 0.05em; }
