@@ -98,7 +98,8 @@ export function loadFloorAssets() {
             link.onerror = reject;
             document.head.appendChild(link);
         });
-        const entry = '/skfi-floor/floor.js?v=multiple-floors';
+        // 개발 중에는 이 모듈만 Vite에서 내려오므로 배치도 JS도 CSS와 같은 MES 주소에서 읽는다.
+        const entry = new URL('floor.js?v=multiple-floors', link.href).href;
         assets = Promise.all([import(/* @vite-ignore */ entry), style])
             .then(([module]) => module)
             .catch(() => {
