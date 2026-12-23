@@ -227,4 +227,46 @@ onBeforeUnmount(() => {
     .floor-editor :deep(.mf-body) { grid-template-rows: 60dvh auto; }
     .floor-editor .floor-title span { display: none; }
 }
+
+/* 위치별 상태정보에서는 상태 필터와 공장·지표 선택, MES 버튼을 한 줄에서 사용한다. */
+.floor-monitor {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto minmax(0, 1fr); row-gap: 0;
+    align-items: center; overflow: auto; container-type: inline-size;
+}
+.floor-monitor .floor-tools, .floor-monitor .floor-host, .floor-monitor :deep(.factory-ui) { display: contents; }
+.floor-monitor .floor-title { grid-area: 1 / 1; white-space: nowrap; flex-wrap: nowrap; gap: 7px; }
+.floor-monitor :deep(.ft-filters) { grid-area: 1 / 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.floor-monitor :deep(.ft-filters button) { flex: none; }
+.floor-monitor :deep(.ft-bar) { grid-area: 1 / 3; flex-flow: row-reverse nowrap; justify-self: end; }
+.floor-monitor :deep(.ft-layout) { max-width: 15em; }
+.floor-monitor :deep(.ft-selects) { flex: none; }
+.floor-monitor :deep(.ft-selects select) { max-width: 155px; }
+.floor-monitor .floor-end { grid-area: 1 / 4; flex-wrap: nowrap; white-space: nowrap; }
+.floor-monitor :deep(.ft-body) {
+    grid-area: 3 / 1 / 4 / -1; align-self: stretch; min-height: 270px; margin-top: 10px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.floor-monitor :deep(.ft-panel) { display: none; }
+.floor-monitor :deep(.ft-camera) { opacity: 0; transition: opacity .15s ease; }
+.floor-monitor :deep(.ft-viewport:not(:hover) .ft-camera:not(:has(:focus-visible)) > div) { pointer-events: none; }
+.floor-monitor :deep(.ft-viewport:hover .ft-camera),
+.floor-monitor :deep(.ft-camera:has(:focus-visible)) { opacity: 1; }
+@container (max-width: 1150px) {
+    .floor-monitor :deep(.ft-filters button) { padding-inline: 6px; gap: 4px; }
+    .floor-monitor :deep(.ft-layout) { max-width: 7em; }
+    .floor-monitor :deep(.ft-selects select) { min-width: 0; max-width: 112px; }
+}
+@container (max-width: 960px) {
+    .floor-monitor :deep(.ft-filters) { grid-area: 2 / 1 / 3 / -1; margin-top: 8px; }
+}
+@container (max-width: 660px) {
+    .floor-monitor .floor-title { display: none; }
+    .floor-monitor :deep(.ft-bar) { grid-area: 1 / 1 / 2 / 4; }
+    .floor-monitor :deep(.ft-layout) { display: none; }
+    .floor-monitor :deep(.ft-selects select) { max-width: 92px; padding-inline: 4px; }
+}
+@media (max-width: 900px) {
+    .mes-floor { padding: 8px; }
+    .floor-monitor { grid-template-rows: auto auto auto; }
+}
 </style>

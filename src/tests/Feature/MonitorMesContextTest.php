@@ -19,7 +19,6 @@ class MonitorMesContextTest extends TestCase
         $this->mock(PolicyService::class)->shouldReceive('get')->with('Common.item_label_format')->andReturn('NAME_CODE');
         DB::connection('monitor_test')->getPdo()->exec(<<<'SQL'
             CREATE TABLE equipment (equipment_idx INTEGER PRIMARY KEY, is_use, equipment_name, equipment_code, plc_code);
-            CREATE TABLE equipment_layout (kind, label, x, y, w, h, equipment_idx, equipment_layout_idx, sort_order);
             CREATE TABLE work_order (work_order_idx, wo_no, target_qty, item_idx, status, start_date, due_date);
             CREATE TABLE work_order_op (work_order_op_idx, work_order_idx, equipment_idx, worker_idx, status, seq, qty, process_idx, started_at, start_date, due_date);
             CREATE TABLE work_order_op_equipment (op_equipment_idx, work_order_op_idx, equipment_idx, sort_order);
@@ -30,7 +29,6 @@ class MonitorMesContextTest extends TestCase
             CREATE TABLE account_member (account_idx, user_name);
 
             INSERT INTO equipment VALUES (1,'Y','A','01','101'),(2,'Y','B','02','102'),(3,'Y','C','03',NULL),(4,'N','D','04',NULL);
-            INSERT INTO equipment_layout VALUES ('ZONE','Z',0,0,100,100,NULL,1,0),('EQUIP',NULL,10,10,15,15,1,2,1),('EQUIP',NULL,20,20,15,15,4,3,2);
             INSERT INTO item VALUES (1,'Part','IT01','EA');
             INSERT INTO process VALUES (1,NULL,'Cut');
             INSERT INTO account_member VALUES (11,'Kim'),(12,'Lee');
@@ -67,7 +65,7 @@ class MonitorMesContextTest extends TestCase
         $this->assertNull($rows[2]['job']['target']);
 
         $location = $context->read('location');
-        $this->assertSame([null, 1], array_column($location['boxes'], 'equipment_idx'));
+        $this->assertArrayNotHasKey('boxes', $location);
         $stats = $location['equipments'][2]['stats'];
         $this->assertSame(31.0, $stats['today_qty']);
         $this->assertSame(2, $stats['today_runs']);

@@ -13,7 +13,7 @@ export function stateCounts(equipments) {
 // 화면 하나당 요청 하나만 진행한다. 화면을 옮기면 늦게 도착한 결과도 폐기한다.
 export function useMonitorData(screen) {
     const status = inject(monitorStatusKey);
-    const data = reactive({ equipments: [], plans: [], boxes: [], width: 1600, height: 900, hourly: [], feed: [], now: '', nowMinute: 0 });
+    const data = reactive({ equipments: [], plans: [], hourly: [], feed: [], now: '', nowMinute: 0 });
     const controller = new AbortController();
     let timer;
 
@@ -29,7 +29,8 @@ export function useMonitorData(screen) {
             status.value = {
                 time: result.now,
                 warning,
-                message: result.equipments.length ? '' : warning || '표시할 설비가 없습니다. SKFI의 설비와 조회 권한을 확인하세요.',
+                // 위치 화면에서는 설비가 없어도 SKFI 도면과 구역을 보여 준다.
+                message: screen === 'location' || result.equipments.length ? '' : warning || '표시할 설비가 없습니다. SKFI의 설비와 조회 권한을 확인하세요.',
             };
         } catch (error) {
             if (controller.signal.aborted) return;

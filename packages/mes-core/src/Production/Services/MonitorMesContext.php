@@ -7,12 +7,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use MesCore\Auth\Models\User;
-use MesCore\Config\Controllers\EquipmentController;
 use MesCore\Config\Models\Equipment;
 use MesCore\Support\ItemLabel;
 use MesCore\Support\OpSeq;
 
-// 모니터링에서 MES가 관리하는 설비, 작업지시, 생산계획과 배치도를 읽는다.
+// 모니터링에서 MES가 관리하는 설비, 작업지시와 생산계획을 읽는다.
 // plc_code는 SKFI 설비 연결에만 사용한다. 화면 응답에는 포함하지 않는다.
 class MonitorMesContext {
 
@@ -26,17 +25,6 @@ class MonitorMesContext {
         }
         if (in_array($screen, ['overview', 'info', 'location'], true) && $equipment) {
             $equipment = $this->withJobs($equipment, $screen, $today);
-        }
-        if ($screen === 'location') {
-            $data['width'] = EquipmentController::LAYOUT_W;
-            $data['height'] = EquipmentController::LAYOUT_H;
-            $data['boxes'] = DB::table('equipment_layout')
-                ->where('kind', 'ZONE')->orWhereIn('equipment_idx', array_keys($equipment))
-                ->orderBy('sort_order')->orderBy('equipment_layout_idx')->get()
-                ->map(fn ($b) => [
-                    'kind' => $b->kind, 'equipment_idx' => $b->equipment_idx, 'label' => $b->label,
-                    'x' => (int) $b->x, 'y' => (int) $b->y, 'w' => (int) $b->w, 'h' => (int) $b->h,
-                ])->all();
         }
         return ['equipments' => array_values($equipment)] + $data;
     }
