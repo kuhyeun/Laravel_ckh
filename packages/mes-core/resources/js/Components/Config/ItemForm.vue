@@ -3,7 +3,7 @@
      - 라우터를 모른다 : 저장 후 onSaved( 저장된 품목 ) 호출 + close ( 닫기·이동은 여는 쪽이 정함 )
      - 탭 : 기본 / 공정( 제품만 ) / 재고·발주 / 단가 / 추가정보 / 첨부( 저장한 뒤 첨부 — AttachFiles )
        공정 : 라우팅 틀( ① )을 고르면 틀의 공정을 불러와 고친다 → 저장하면 이 품목 전용 라우팅( ② ) ( docs/라우팅-3단계-설계.md )
-              틀을 고쳐도 이 품목은 그대로 · [틀에서 다시 불러오기] 로 다시 가져온다 · 신규는 기본 틀을 불러온다
+              틀을 고쳐도 이 품목은 그대로 · [라우팅 다시 불러오기] 로 다시 가져온다 · 신규는 기본 틀을 불러온다
        추가정보 : 정책 덮어쓰기( 입고검사 · 출하검사 · 차감 위치 — 대분류별 ) + 리드타임( 기본값 따름 / 품목별 ) + 표준시간( 읽기 전용 )
        커스텀 컬럼은 커스텀 컬럼 기능 개발 시 추가
      - 시리얼 사용 스위치는 기능 스위치 feature.serial 이 켜져 있을 때만 ( 이미 켜진 품목은 끌 수 있게 보인다 )
@@ -183,7 +183,7 @@
                 error-prefix="routing_lines" empty-text="공정이 없습니다. 틀을 고르거나 공정을 추가하세요."
             >
                 <template #actions>
-                    <BaseButton v-if="canWrite && form.routing_idx" size="sm" variant="secondary" :disabled="templateLoading" @click="reloadTemplate">틀에서 다시 불러오기</BaseButton>
+                    <BaseButton v-if="canWrite && form.routing_idx" size="sm" variant="secondary" :disabled="templateLoading" @click="reloadTemplate">라우팅 다시 불러오기</BaseButton>
                 </template>
             </RoutingLinesEditor>
             <p class="mt-2 text-xs text-gray-400">1개 생산 표준시간 = 개당 시간 합계 <b class="text-gray-600">{{ fmtMin(cycleTime) }}</b></p>
@@ -617,7 +617,7 @@ async function onTemplateChange(v) {
 }
 
 async function reloadTemplate() {
-    const r = await showAlert('틀에서 다시 불러오기', '지금 공정을 지우고 틀의 공정을 다시 불러옵니다. 계속할까요?', 'warning', 'confirm');
+    const r = await showAlert('라우팅 다시 불러오기', '지금 공정을 지우고 틀의 공정을 다시 불러옵니다. 계속할까요?', 'warning', 'confirm');
     if (r.isConfirmed) await loadTemplate(form.routing_idx);
 }
 
