@@ -43,12 +43,12 @@
                 <p class="mb-1.5 text-xs font-semibold text-gray-500">처리 이력</p>
                 <div class="border rounded overflow-x-auto">
                     <table class="line-table-cols w-full min-w-[640px] table-fixed text-xs">
-                        <colgroup><col class="w-28"><col class="w-20"><col class="w-44"><col><col class="w-44"><col class="w-20"></colgroup>
-                        <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-left">처리</th><th class="px-2 py-1.5 text-right">수량</th><th class="px-2 py-1.5 text-left">작업지시 · 생산계획</th><th class="px-2 py-1.5 text-left">사유</th><th class="px-2 py-1.5 text-left">처리한 사람</th><th></th></tr></thead>
+                        <colgroup><col class="w-20"><col class="w-24"><col><col><col class="w-52"><col class="w-20"></colgroup>
+                        <thead class="bg-gray-50 text-gray-500"><tr><th class="px-2 py-1.5 text-center">처리</th><th class="px-2 py-1.5 text-right">수량</th><th class="px-2 py-1.5 text-left">작업지시 · 생산계획</th><th class="px-2 py-1.5 text-left">사유</th><th class="px-2 py-1.5 text-left">처리한 사람</th><th></th></tr></thead>
                         <tbody>
                             <tr v-if="!info.actions.length"><td colspan="6" class="px-2 py-4 text-center text-gray-400">아직 처리하지 않았습니다.</td></tr>
                             <tr v-for="a in info.actions" :key="a.action_idx" class="border-t" :class="a.live ? '' : 'text-gray-400 line-through'">
-                                <td class="px-2 py-1.5">{{ a.label }}</td>
+                                <td class="px-2 py-1.5 text-center">{{ a.label }}</td>
                                 <td class="px-2 py-1.5 text-right tabular-nums">{{ fmtNum(a.qty) }}</td>
                                 <td class="px-2 py-1.5">
                                     <button v-if="a.live && a.wo_no && info.can_wo" type="button" class="text-blue-700 hover:underline" @click="openSheet(a)">{{ a.wo_no }}</button>

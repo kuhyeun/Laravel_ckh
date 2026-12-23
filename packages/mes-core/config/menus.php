@@ -1267,6 +1267,8 @@ return [
                 'menu_name' => '판매현황',
                 'menu_icon' => null,
                 'module_code' => 'BI',
+                'url_path' => '/bi/sales-status',
+                'page_component' => 'Bi/SalesStatus',
                 'menu_level' => 99,
             ],
             [
@@ -1274,6 +1276,8 @@ return [
                 'menu_name' => '구매현황',
                 'menu_icon' => null,
                 'module_code' => 'BI',
+                'url_path' => '/bi/purchase-status',
+                'page_component' => 'Bi/PurchaseStatus',
                 'menu_level' => 99,
             ],
             [

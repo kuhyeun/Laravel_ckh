@@ -44,6 +44,7 @@ class CoreServiceProvider extends ServiceProvider {
         'Document'   => ['document.php'],   // DATA 관리 — 문서관리( 웹 폴더 )
         'Equip'      => ['equip.php'],      // 설비관리 — 공구 관리( 11-30 ) · Material 필요 ( 재고 엔진 )
         'Approval'   => ['approval.php'],   // 전자결재 ( 12-21 ) — 결재함 · 결재선 관리
+        'BI'         => ['bi.php'],         // 경영분석 ( 12-23 ) — 판매현황 · 구매현황 ( 조회 전용 )
     ];
 
     public function register(): void {
