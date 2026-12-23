@@ -5,6 +5,7 @@ use MesCore\Config\Controllers\ItemController;
 use MesCore\Config\Controllers\PartnerController;
 use MesCore\Config\Controllers\ProcessController;
 use MesCore\Config\Controllers\EquipmentController;
+use MesCore\Config\Controllers\EquipmentLayoutController;
 use MesCore\Config\Controllers\WarehouseController;
 use MesCore\Config\Controllers\RoutingController;
 use MesCore\Config\Controllers\BomController;
@@ -179,12 +180,17 @@ Route::prefix('config')->name('config.')->middleware([UserAuth::class])->group(f
 
         Route::middleware($equipmentRead)->group(function() {
             Route::get('/list', [EquipmentController::class, 'list'])->name('list');
-            Route::get('/layout', [EquipmentController::class, 'layout'])->name('layout');   // 설비 위치 지정 ( 11-30 )
+            Route::get('/layout', [EquipmentLayoutController::class, 'layout'])->name('layout');
+            Route::get('/models', [EquipmentLayoutController::class, 'models'])->name('models');
+            Route::get('/models/{id}', [EquipmentLayoutController::class, 'model'])->where('id', '[a-f0-9]{64}')->name('models.show');
         });
 
-        Route::middleware($equipmentWrite)->group(function() {
+        Route::middleware($equipmentWrite)->group(function() use ($equipmentDelete) {
             Route::post('/save', [EquipmentController::class, 'save'])->name('save');
-            Route::post('/layout', [EquipmentController::class, 'saveLayout'])->name('layout.save');
+            Route::post('/layout', [EquipmentLayoutController::class, 'save'])->name('layout.save');
+            Route::post('/models', [EquipmentLayoutController::class, 'upload'])->name('models.upload');
+            Route::delete('/models/{id}', [EquipmentLayoutController::class, 'delete'])
+                ->middleware($equipmentDelete)->where('id', '[a-f0-9]{64}')->name('models.delete');
         });
 
         Route::middleware($equipmentDelete)->group(function() {

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use MesCore\Production\Controllers\MaterialIssueController;
 use MesCore\Production\Controllers\MonitorController;
+use MesCore\Config\Controllers\EquipmentLayoutController;
 use MesCore\Production\Controllers\OpHistoryController;
 use MesCore\Production\Controllers\WipController;
 use MesCore\Production\Controllers\OpResultController;
@@ -46,6 +47,13 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
             ->get("/monitor/{$screen}", [MonitorController::class, 'show'])
             ->defaults('screen', $screen)->name("monitor.{$screen}");
     }
+
+    Route::prefix('monitor/location')->name('monitor.location.')
+        ->middleware(MenuAuth::class . ':Monitor/LocationStatus,can_read')->group(function() {
+            Route::get('/layout', [EquipmentLayoutController::class, 'layout'])->name('layout');
+            Route::get('/models', [EquipmentLayoutController::class, 'models'])->name('models');
+            Route::get('/models/{id}', [EquipmentLayoutController::class, 'model'])->where('id', '[a-f0-9]{64}')->name('models.show');
+        });
 
     // 생산일정 ( Production/ProductionSchedule ) — 조회 전용 간트
     Route::middleware(MenuAuth::class . ':Production/ProductionSchedule,can_read')
