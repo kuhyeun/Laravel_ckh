@@ -27,7 +27,17 @@ class MonitorData
 
         $equipment = $context['equipments'];
         unset($context['equipments']);
-        $matches = $this->matchEquipment($equipment, $machines);
+        // 위치 화면은 배치도와 같은 기준으로 연결한다. 설비코드·이름 대체 연결은 다른 화면에서만 허용한다.
+        $floor = $screen === 'location';
+        $matches = $floor
+            ? SkfiEquipmentMatcher::match($equipment, $snapshot['machines'])
+            : $this->matchEquipment($equipment, $machines);
+        if ($floor) {
+            $machines = array_intersect_key($machines, $matches);
+            if (!$machines && !$warnings) {
+                $warnings[] = 'SKFI 설비와 PLC 코드가 일치하는 사용 중인 MES 설비가 없습니다.';
+            }
+        }
         $rows = $names = [];
         foreach ($machines as $id => $machine) {
             $mes = [];
@@ -39,8 +49,10 @@ class MonitorData
             $names[$id] = $row['name'];
             $rows[] = $row;
         }
-        // MES에만 있는 설비도 배치도와 작업지시에서 사라지지 않도록 한다.
-        if ($equipment && !$warnings) {
+        // 다른 화면에서는 MES에만 있는 설비의 작업지시도 유지한다.
+        if ($floor) {
+            $equipment = [];
+        } elseif ($equipment && !$warnings) {
             $warnings[] = 'SKFI에 연결되지 않은 MES 설비 '.count($equipment).'대 · 설비관리에서 PLC 코드를 확인하세요.';
         }
         foreach ($equipment as $mes) {

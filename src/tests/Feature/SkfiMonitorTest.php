@@ -172,17 +172,30 @@ class SkfiMonitorTest extends TestCase
         ]]);
         $result = app(MonitorData::class)->read('location');
         $this->assertNotEmpty($result['warnings']);
-        $this->assertSame([null, null, 1, 2], array_column($result['equipments'], 'equipment_idx'));
-        $this->assertSame([12, null, null, null], array_column($result['equipments'], 'production'));
+        $this->assertSame([], $result['equipments']);
+    }
+
+    public function test_location_requires_a_registered_matching_plc_even_if_equipment_code_matches(): void
+    {
+        Http::fake([
+            '*/monitoring' => Http::response(self::LIVE),
+            '*/analytics*' => Http::response(['data' => ['machines' => [['machine_id' => 'PLC-01', 'production' => 12]]]]),
+            '*/spectrum' => Http::response(['server_time' => self::TIME, 'data' => []]),
+        ]);
+        $result = app(MonitorData::class)->read('location');
+        $this->assertSame(['mes-7'], array_column($result['equipments'], 'id'));
+        $this->assertSame([12], array_column($result['equipments'], 'production'));
+        $this->assertSame(['mes-7', 'mes-8'], array_column(app(MonitorData::class)->read('status')['equipments'], 'id'));
     }
 
     public function test_unconfigured_skfi_keeps_mes_equipment_without_synthetic_measurements(): void
     {
         config(['services.skfi.key' => '']);
         Http::fake();
-        $result = app(MonitorData::class)->read('location');
+        $this->assertSame([], app(MonitorData::class)->read('location')['equipments']);
+        $result = app(MonitorData::class)->read('status');
         $this->assertNotEmpty($result['warnings']);
-        $this->assertSame([7, 8], array_column($result['equipments'], 'equipment_idx'));
+        $this->assertSame(['mes-7', 'mes-8'], array_column($result['equipments'], 'id'));
         $this->assertSame(['UNKNOWN', 'UNKNOWN'], array_column($result['equipments'], 'state'));
         $this->assertSame([null, null], array_column($result['equipments'], 'rate'));
         Http::assertNothingSent();
