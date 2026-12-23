@@ -96,8 +96,8 @@ export function refreshFloorLayout(live, machines, page, useStream) {
     }
 }
 
-// SkfiTimeline::status와 같은 분류를 적용하고 실적과 작업지시는 MES 집계를 유지한다.
-export function locationRow(row, machine) {
+// SkfiTimeline::status와 같은 분류를 상단 집계와 3D 강조에 공통 적용한다.
+export function locationStatus(machine) {
     const { status, collection_paused, is_online, program_completed } = machine;
     let state = 'UNKNOWN', reason = '상태 미확인';
     if (collection_paused) reason = '수집 중지';
@@ -107,10 +107,15 @@ export function locationRow(row, machine) {
     else if (status === 'Stop') [state, reason] = ['STOP', program_completed ? '가공 완료' : '정지'];
     else if (status === 'Alarm') [state, reason] = ['STOP', machine.alarm_message || '알람'];
     else if (status === 'Emergency') [state, reason] = ['STOP', '비상정지'];
+    return { state, reason };
+}
+
+export function locationRow(row, machine) {
+    const { state, reason } = locationStatus(machine);
     const same = row.state === state;
-    if (same && status === 'Hold' && row.reason) reason = row.reason;
     return {
-        ...row, state, reason, name: machine.name,
+        ...row, state, name: machine.name,
+        reason: same && state === 'IDLE' && row.reason ? row.reason : reason,
         program: machine.main_program || machine.run_program || null,
         minutes: same ? row.minutes : null,
     };

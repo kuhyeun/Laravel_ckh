@@ -1,16 +1,11 @@
 <template>
     <section class="mes-floor" :class="{ 'floor-monitor': !manage && ready, 'floor-editor': manage && ready }" aria-label="SKFI 공장 배치도">
-        <div class="floor-tools">
+        <div v-if="manage" class="floor-tools">
             <div v-if="ready" class="floor-title">
                 <strong>PLC 연결 {{ count }}대</strong>
-                <span v-if="!manage && count" class="floor-stream" :class="phase" role="status">
-                    {{ phase === 'live' ? '실시간' : phase === 'connecting' ? '연결 중' : '주기 조회' }}
-                </span>
-                <template v-if="manage">
-                    <span v-if="!writable">조회 전용 · {{ canWrite ? 'SKFI 배치도 수정 권한과 설비 범위를 확인하세요.' : '설비관리 쓰기 권한이 필요합니다.' }}</span>
-                    <span v-else-if="!count">사용 중인 설비에 SKFI 설비 ID와 일치하는 PLC 코드를 등록하세요.</span>
-                    <span v-else>설비를 끌어 위치를 조정하고 배치 저장을 누르세요.</span>
-                </template>
+                <span v-if="!writable">조회 전용 · {{ canWrite ? 'SKFI 배치도 수정 권한과 설비 범위를 확인하세요.' : '설비관리 쓰기 권한이 필요합니다.' }}</span>
+                <span v-else-if="!count">사용 중인 설비에 SKFI 설비 ID와 일치하는 PLC 코드를 등록하세요.</span>
+                <span v-else>설비를 끌어 위치를 조정하고 배치 저장을 누르세요.</span>
             </div>
             <div class="floor-end">
                 <button v-if="ready" type="button" :disabled="busy" @click="reload">새로고침</button>
@@ -27,11 +22,12 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { createFloorApi, floorPath, importFloorPins, loadFloorAssets, requestFloorTicket } from './floorApi';
 import { applyFloorStatus, openFloorStream, refreshFloorLayout } from './floorStream';
+import { createLocationViewer } from './locationViewer';
 
-const props = defineProps({ manage: Boolean, canWrite: Boolean });
+const props = defineProps({ manage: Boolean, canWrite: Boolean, status: String });
 const emit = defineEmits(['machines']);
 const host = ref(null);
 const ready = ref(false);
@@ -152,12 +148,18 @@ function createEditor() {
 }
 
 async function mountPage() {
+    const picked = page?.picked;
     dispose();
     await nextTick();
     if (life.signal.aborted) return;
-    page = props.manage ? createEditor() : new assets.FactoryTwinPage(context());
+    page = props.manage ? createEditor() : createLocationViewer(assets, context(), () => props.status);
+    if (!props.manage) page.picked = picked;
     await page.mount(host.value);
-    if (!props.manage && count.value && !life.signal.aborted) {
+    if (props.manage || life.signal.aborted) return;
+    const card = page.get('.ft-panel');
+    card.setAttribute('aria-label', '선택 설비');
+    page.get('.ft-viewport').append(card);
+    if (count.value) {
         const token = snapshot.layout_token;
         stopStream = openFloorStream({
             issue: signal => requestFloorTicket(token, signal),
@@ -201,6 +203,9 @@ async function reload(poll = false) {
     }
 }
 
+watch(() => props.status, () => {
+    if (!props.manage && page?.floor) page.refresh();
+});
 onMounted(reload);
 onBeforeUnmount(() => {
     life.abort();
@@ -261,49 +266,43 @@ onBeforeUnmount(() => {
     .floor-editor .floor-title span { display: none; }
 }
 
-/* 위치별 상태정보에서는 상태 필터와 공장·지표 선택, MES 버튼을 한 줄에서 사용한다. */
-.floor-monitor {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto minmax(0, 1fr); row-gap: 0;
-    align-items: center; overflow: auto; container-type: inline-size;
+/* 선택 설비 카드는 3D 뷰포트 안에서 시점 도구 아래에 고정한다. */
+.floor-monitor { border: 0; padding: 0; container-type: inline-size; }
+.floor-monitor .floor-host, .floor-monitor :deep(.factory-ui) { display: contents; }
+.floor-monitor :deep(.ft-body) { flex: 1; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.floor-monitor :deep(.ft-bar), .floor-monitor :deep(.ft-filters),
+.floor-monitor :deep(.ft-panel > :not(.ft-detail)) { display: none; }
+.floor-monitor :deep(.ft-viewport) { --card-width: clamp(224px, 20cqw, 308px); }
+.floor-monitor :deep(.ft-panel) {
+    position: absolute; z-index: 1; top: 62px; right: 12px; width: var(--card-width);
+    max-height: calc(100% - 74px); scrollbar-width: thin; overscroll-behavior: contain;
+    color: var(--m-text); background: var(--m-surface); border-color: #9db4d161;
+    box-shadow: 0 4px 16px #173b6314; border-radius: 12px; --secondary: var(--m-sub);
 }
-.floor-monitor .floor-tools, .floor-monitor .floor-host, .floor-monitor :deep(.factory-ui) { display: contents; }
-.floor-monitor .floor-title { grid-area: 1 / 1; white-space: nowrap; flex-wrap: nowrap; gap: 7px; }
-.floor-monitor .floor-stream { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
-.floor-monitor .floor-stream::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.floor-monitor .floor-stream.live { color: #087754; }
-.floor-monitor .floor-stream.polling { color: #985400; }
-.floor-monitor :deep(.ft-filters) { grid-area: 1 / 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-.floor-monitor :deep(.ft-filters button) { flex: none; }
-.floor-monitor :deep(.ft-bar) { grid-area: 1 / 3; flex-flow: row-reverse nowrap; justify-self: end; }
-.floor-monitor :deep(.ft-layout) { max-width: 15em; }
-.floor-monitor :deep(.ft-selects) { flex: none; }
-.floor-monitor :deep(.ft-selects select) { max-width: 155px; }
-.floor-monitor .floor-end { grid-area: 1 / 4; flex-wrap: nowrap; white-space: nowrap; }
-.floor-monitor :deep(.ft-body) {
-    grid-area: 3 / 1 / 4 / -1; align-self: stretch; min-height: 270px; margin-top: 10px;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+.floor-monitor :deep(.ft-detail) { padding: 1.4vh 1.6vh; }
+.floor-monitor :deep(.ft-title) {
+    border-bottom: 1px solid var(--m-border-soft); padding-bottom: .9vh; margin-bottom: .7vh;
 }
-.floor-monitor :deep(.ft-panel) { display: none; }
+.floor-monitor :deep(.ft-title h3) {
+    display: flex; align-items: center; gap: .8vh; font-size: max(15px, 2vh); line-height: 1.35;
+}
+.floor-monitor :deep(.ft-title h3::before) {
+    content: ''; flex: none; width: .5vh; height: 2vh; background: var(--m-bar); border-radius: .3vh;
+}
+.floor-monitor :deep(.ft-detail dl) { margin: .9vh 0; gap: .4vh 10px; }
+.floor-monitor :deep(.ft-values) { grid-template-columns: 1fr 1fr; background: var(--m-surface); }
+.floor-monitor :deep(.ft-values span) { padding: .6vh 1vh; background: var(--m-surface-2); color: var(--m-sub); }
+.floor-monitor :deep(.ft-values b) { font-size: max(13px, 1.55vh); color: var(--m-text); }
 .floor-monitor :deep(.ft-camera) { opacity: 0; transition: opacity .15s ease; }
 .floor-monitor :deep(.ft-viewport:not(:hover) .ft-camera:not(:has(:focus-visible)) > div) { pointer-events: none; }
 .floor-monitor :deep(.ft-viewport:hover .ft-camera),
 .floor-monitor :deep(.ft-camera:has(:focus-visible)) { opacity: 1; }
-@container (max-width: 1150px) {
-    .floor-monitor :deep(.ft-filters button) { padding-inline: 6px; gap: 4px; }
-    .floor-monitor :deep(.ft-layout) { max-width: 7em; }
-    .floor-monitor :deep(.ft-selects select) { min-width: 0; max-width: 112px; }
-}
-@container (max-width: 960px) {
-    .floor-monitor :deep(.ft-filters) { grid-area: 2 / 1 / 3 / -1; margin-top: 8px; }
-}
-@container (max-width: 660px) {
-    .floor-monitor .floor-title { display: none; }
-    .floor-monitor :deep(.ft-bar) { grid-area: 1 / 1 / 2 / 4; }
-    .floor-monitor :deep(.ft-layout) { display: none; }
-    .floor-monitor :deep(.ft-selects select) { max-width: 92px; padding-inline: 4px; }
+@container (max-width: 1200px) {
+    .floor-monitor :deep(.ft-detail) { padding: 10px 12px; }
+    .floor-monitor :deep(.ft-viewport) { --card-width: clamp(184px, 23cqw, 245px); }
+    .floor-monitor :deep(:is(.ft-host,.ft-signs,.ft-labels,.ft-gauges)) { width: calc(100% - var(--card-width) - 12px); }
 }
 @media (max-width: 900px) {
-    .mes-floor { padding: 8px; }
-    .floor-monitor { grid-template-rows: auto auto auto; }
+    .mes-floor:not(.floor-monitor) { padding: 8px; }
 }
 </style>

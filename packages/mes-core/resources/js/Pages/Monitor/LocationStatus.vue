@@ -3,22 +3,20 @@
     <div class="ls">
         <!-- 위 : 가동 정보 -->
         <div class="ls-stats">
-            <MonitorStat label="가동" :value="count.RUN" unit="대" :sub="`전체의 ${share(count.RUN)}%`" tone="on" />
-            <MonitorStat label="대기" :value="count.IDLE" unit="대" :sub="`전체의 ${share(count.IDLE)}%`" tone="idle" />
-            <MonitorStat label="정지" :value="count.STOP" unit="대" :sub="longestStop" tone="off" />
-            <MonitorStat label="미확인" :value="count.UNKNOWN" unit="대" :sub="`전체의 ${share(count.UNKNOWN)}%`" tone="text" />
+            <MonitorStat v-for="(tone, state) in statusTones" :key="state" toggle class="ls-filter"
+                :label="STATUS_LABEL[state]" :value="count[state]" unit="대" :tone="tone"
+                :sub="state === 'STOP' ? longestStop : `전체의 ${share(count[state])}%`"
+                :aria-label="`${STATUS_LABEL[state]} ${count[state]}대`" :aria-pressed="selected === state"
+                :title="selected === state ? '전체 설비 보기' : `${STATUS_LABEL[state]} 설비 강조`"
+                @click="selected = selected === state ? '' : state" />
             <MonitorStat label="평균 가동률" :value="avgRate ?? '—'" :unit="avgRate == null ? '' : '%'" :sub="`이력 수집 ${measured.length}/${rows.length}대`" tone="accent" />
             <MonitorStat label="오늘 생산" :value="todayQty == null ? '—' : fmtNum(todayQty)" :unit="todayQty == null ? '' : 'EA'" :sub="`SKFI 집계 ${reported.length}/${rows.length}대`" tone="now" />
         </div>
 
-        <div class="ls-main" :class="{ 'with-side': showSide }">
-            <SkfiFloor @machines="machines = $event">
-                <button type="button" class="ls-toggle" :aria-expanded="showSide" @click="showSide = !showSide">
-                    {{ showSide ? '실적 접기' : '정지 · 생산실적' }}
-                </button>
-            </SkfiFloor>
+        <div class="ls-main">
+            <SkfiFloor :status="selected" @machines="machines = $event" />
 
-            <div v-show="showSide" class="ls-side">
+            <div class="ls-side">
                 <MonitorPanel title="정지 · 대기 · 미확인" :slide-on="alertPages > 1" :slide-cycle="alertCycle">
                     <template #sub>{{ alerts.length }}대</template>
                     <template v-if="alertPages > 1" #right>{{ alertPage + 1 }} / {{ alertPages }} <MonitorPageArrows @step="alertStep" /></template>
@@ -74,7 +72,8 @@ import { useRowPager } from '@core/Components/Monitor/useMonitorPager';
 import { fmtNum } from '@core/Utils/format';
 
 const data = useMonitorData('location');
-const showSide = ref(window.innerWidth >= 1500);
+const statusTones = { RUN: 'on', IDLE: 'idle', STOP: 'off', UNKNOWN: 'text' };
+const selected = ref('');
 const machines = shallowRef(null);
 // 도면, 상단 상태별 대수, 우측 목록은 같은 시점의 PLC 상태를 사용한다.
 const rows = computed(() => {
@@ -107,13 +106,26 @@ const { stage: productionStage, pageItems: productionItems, pages: productionPag
 <style scoped>
 .ls { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1.3vh; padding: 1.3vh; }
 .ls-stats { flex: 0 0 13vh; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.3vh; }
-.ls-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); gap: 1.3vh; }
-.ls-main.with-side { grid-template-columns: minmax(0,1fr) clamp(290px, 23vw, 46vh); }
-.ls-side { min-height: 0; display: grid; grid-template-rows: 1fr 1.25fr; gap: 1.3vh; }
-.ls-toggle { padding: 6px 12px; border-radius: 7px; background: #e3ecfd; color: #194a99; cursor: pointer; font-weight: 600; }
+.ls-filter { text-align: left; font: inherit; cursor: pointer; }
+.ls-filter:hover { border-color: var(--tone); }
+.ls-filter:focus-visible { outline: 3px solid var(--m-accent); outline-offset: 2px; }
+.ls-filter[aria-pressed="true"] {
+    border-color: var(--tone); box-shadow: inset 0 0 0 1px var(--tone);
+    background: color-mix(in srgb, var(--tone) 9%, var(--m-surface));
+}
+.ls-filter[aria-pressed="true"]::after {
+    content: ''; position: absolute; top: 1.5vh; right: 1.8vh; width: .85vh; height: 1.5vh;
+    border: solid var(--tone); border-width: 0 .28vh .28vh 0; transform: rotate(45deg);
+}
+.ls-main {
+    flex: 1; min-height: 0; display: grid; gap: 1.3vh;
+    grid-template: minmax(0,1fr) / minmax(0,1fr) clamp(290px,23vw,46vh);
+}
+.ls-side { min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) minmax(0,1.25fr); gap: 1.3vh; }
 @media (max-width: 1000px) {
-    .ls-main.with-side { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 23vh; }
+    .ls-main { grid-template: minmax(0,1fr) 23vh / minmax(0,1fr); }
     .ls-side { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); }
+    .ls-filter { padding-inline: 1.2vh; }
 }
 
 /* 오른쪽 목록 */

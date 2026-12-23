@@ -1,14 +1,15 @@
 <!-- 모니터링 큰 숫자 칸 ( 11-26 ) — 이름 · 값 · 단위 · 아래 작은 글 · tone( 색 줄 ) : accent · on · off · now · idle · maint -->
 <template>
-    <div class="ms" :class="`t-${tone}`">
-        <div class="ms-label">{{ label }}</div>
-        <div class="ms-value">{{ value }}<small v-if="unit">{{ unit }}</small></div>
-        <div v-if="sub || $slots.sub" class="ms-sub"><slot name="sub">{{ sub }}</slot></div>
-    </div>
+    <component :is="toggle ? 'button' : 'div'" :type="toggle ? 'button' : undefined" class="ms" :class="`t-${tone}`">
+        <span class="ms-label">{{ label }}</span>
+        <span class="ms-value">{{ value }}<small v-if="unit">{{ unit }}</small></span>
+        <span v-if="sub || $slots.sub" class="ms-sub"><slot name="sub">{{ sub }}</slot></span>
+    </component>
 </template>
 
 <script setup>
 defineProps({
+    toggle: Boolean,
     label: { type: String, default: '' },
     value: { type: [String, Number], default: '' },
     unit:  { type: String, default: '' },
