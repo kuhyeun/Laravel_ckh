@@ -2,6 +2,11 @@
 
 return [
 
+    'skfi' => [
+        'url' => env('SKFI_API_URL'),
+        'key' => env('SKFI_API_KEY'),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
