@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use MesCore\Production\Controllers\MaterialIssueController;
+use MesCore\Production\Controllers\MonitorController;
 use MesCore\Production\Controllers\OpHistoryController;
 use MesCore\Production\Controllers\WipController;
 use MesCore\Production\Controllers\OpResultController;
@@ -32,9 +33,19 @@ Route::prefix('production')->name('production.')->middleware([UserAuth::class])-
     // 긴급 공지 ( 11-27 · 모니터링이 10초마다 — 지금 띄우는 것 하나 )
     Route::get('/monitor/urgent', [\MesCore\Config\Controllers\NoticeController::class, 'urgentNow'])->name('monitor.urgent');
 
-    // 위치별 상태정보 ( 모니터링 12006 · 11-30 ) — 배치도 + 오늘 설비별 실적 · 지금 작업
-    Route::middleware(MenuAuth::class . ':Monitor/LocationStatus,can_read')
-        ->get('/monitor/location', [\MesCore\Production\Controllers\MonitorLocationController::class, 'show'])->name('monitor.location');
+    // 조회 범위와 권한은 각 화면에 고정한다. 위치별 상태정보의 기존 URL도 유지한다.
+    foreach ([
+        'overview' => 'ProductionOverview',
+        'rate' => 'EquipmentRate',
+        'result' => 'ProductionResult',
+        'info' => 'ProductionInfo',
+        'status' => 'EquipmentStatus',
+        'location' => 'LocationStatus',
+    ] as $screen => $page) {
+        Route::middleware(MenuAuth::class . ":Monitor/{$page},can_read")
+            ->get("/monitor/{$screen}", [MonitorController::class, 'show'])
+            ->defaults('screen', $screen)->name("monitor.{$screen}");
+    }
 
     // 생산일정 ( Production/ProductionSchedule ) — 조회 전용 간트
     Route::middleware(MenuAuth::class . ':Production/ProductionSchedule,can_read')

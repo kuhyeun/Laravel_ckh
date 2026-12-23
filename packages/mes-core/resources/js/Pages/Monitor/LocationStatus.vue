@@ -3,8 +3,7 @@
      - 가운데 : 설비 배치도 ( 설비관리 > [설비 위치 지정] 값 — 1600 × 900 기준 좌표를 판 크기에 맞춰 줄인다 )
          설비 박스 색 = 상태 · 이름 · 상태 / 정지 · 대기는 「n분째」 / 오늘 생산 수량 · 구역 박스( 통로 등 )는 점선
      - 오른쪽 : 정지 · 대기 설비( 오래된 순 · 사유 ) / 오늘 설비별 생산( 많은 순 · 지금 작업 )
-     - 데이터 : 배치 · 오늘 실적 · 지금 작업 = 서버( MonitorLocationController ) · 1분마다 다시 읽음
-       가동 · 대기 · 정지 상태 = 아직 예시( equipmentStatusMock — 설비 상태 입력 · PLC 연동 뒤 바꾼다 ) -->
+     - 배치와 작업지시는 MES, 상태와 오늘 생산량은 SKFI에서 조회한다. -->
 <template>
     <div class="ls">
         <!-- 위 : 가동 정보 -->
@@ -12,17 +11,27 @@
             <MonitorStat label="가동" :value="count.RUN" unit="대" :sub="`전체의 ${share(count.RUN)}%`" tone="on" />
             <MonitorStat label="대기" :value="count.IDLE" unit="대" :sub="`전체의 ${share(count.IDLE)}%`" tone="idle" />
             <MonitorStat label="정지" :value="count.STOP" unit="대" :sub="longestStop" tone="off" />
-            <MonitorStat label="평균 가동률" :value="avgRate" unit="%" :sub="`설비 ${rows.length}대 · 06시부터`" tone="accent" />
-            <MonitorStat label="오늘 생산" :value="fmtNum(todayQty)" unit="" :sub="`실적 ${todayRuns}건 · ${data.now || ''} 기준`" tone="now" />
+            <MonitorStat label="미확인" :value="count.UNKNOWN" unit="대" :sub="`전체의 ${share(count.UNKNOWN)}%`" tone="text" />
+            <MonitorStat label="평균 가동률" :value="avgRate ?? '—'" :unit="avgRate == null ? '' : '%'" :sub="`이력 수집 ${measured.length}/${rows.length}대`" tone="accent" />
+            <MonitorStat label="오늘 생산" :value="todayQty == null ? '—' : fmtNum(todayQty)" :unit="todayQty == null ? '' : 'EA'" :sub="`SKFI 집계 ${reported.length}/${rows.length}대`" tone="now" />
         </div>
 
         <div class="ls-main">
             <!-- 가운데 : 배치도 -->
-            <MonitorPanel title="설비 배치도">
-                <template #sub>배치 {{ placedCount }} / {{ rows.length }}대</template>
-                <template #right><span class="ls-key"><i class="run"></i>가동<i class="idle"></i>대기<i class="stop"></i>정지</span></template>
+            <MonitorPanel :title="placedCount ? '설비 배치도' : '미배치 설비'" :slide-on="!placedCount && pages > 1" :slide-cycle="cycle">
+                <template #sub>{{ placedCount ? `배치 ${placedCount} / ${rows.length}대` : '설비관리에서 설비 위치를 지정하세요.' }}</template>
+                <template #right>
+                    <span v-if="!placedCount && pages > 1">{{ pageNo + 1 }} / {{ pages }}</span>
+                    <span class="ls-key"><i class="run"></i>가동<i class="idle"></i>대기<i class="stop"></i>정지<i class="unknown"></i>미확인</span>
+                </template>
                 <div ref="stageRef" class="ls-stage">
-                    <p v-if="loaded && !placedCount" class="ls-empty">배치된 설비가 없습니다.<br><small>설비관리 › [설비 위치 지정] 에서 설비 위치를 정하세요.</small></p>
+                    <div v-if="!placedCount" ref="stage" class="ls-grid" :style="gridStyle">
+                        <div v-for="r in pageItems" :key="r.id" class="ls-unplaced m-card" :class="r.state.toLowerCase()">
+                            <strong>{{ r.name }}</strong>
+                            <span class="m-card-st">{{ STATUS_LABEL[r.state] }}</span>
+                            <span>{{ r.reason || r.program || r.current?.item || '—' }}</span>
+                        </div>
+                    </div>
                     <div v-else class="ls-fit" :style="{ width: `${data.width * scale}px`, height: `${data.height * scale}px` }">
                         <div class="ls-canvas" :style="{ width: `${data.width}px`, height: `${data.height}px`, transform: `scale(${scale})` }">
                             <div v-for="(b, k) in zones" :key="`z${k}`" class="zone" :style="boxStyle(b)"><span>{{ b.label }}</span></div>
@@ -32,8 +41,8 @@
                                 <div class="eq-name"><span class="nm">{{ b.row.name }}</span></div>
                                 <div class="eq-bot">
                                     <span class="st m-card-st">{{ STATUS_LABEL[b.row.state] }}</span>
-                                    <template v-if="b.row.state === 'RUN'"><span class="k">오늘</span><b>{{ fmtNum(b.row.today_qty) }}</b></template>
-                                    <template v-else><b class="dur">{{ dur(b.row.minutes) }}째</b></template>
+                                    <template v-if="b.row.state === 'RUN' && b.row.production != null"><span class="k">오늘</span><b>{{ fmtNum(b.row.production) }}</b></template>
+                                    <b v-else-if="b.row.minutes != null && b.row.state !== 'RUN'" class="dur">{{ dur(b.row.minutes) }}째</b>
                                 </div>
                             </div>
                         </div>
@@ -43,34 +52,39 @@
 
             <!-- 오른쪽 -->
             <div class="ls-side">
-                <MonitorPanel title="정지 · 대기 설비">
+                <MonitorPanel title="정지 · 대기 · 미확인" :slide-on="alertPages > 1" :slide-cycle="alertCycle">
                     <template #sub>{{ alerts.length }}대</template>
-                    <div class="ls-list">
-                        <div v-for="r in alerts" :key="r.equipment_idx" class="al" :class="r.state.toLowerCase()">
+                    <template v-if="alertPages > 1" #right>{{ alertPage + 1 }} / {{ alertPages }} <MonitorPageArrows @step="alertStep" /></template>
+                    <div ref="alertStage" class="ls-list">
+                        <div v-for="r in alertItems" :key="r.id" class="al" :class="r.state.toLowerCase()">
                             <span class="dot"></span>
-                            <span class="nm">{{ r.name }}</span>
-                            <span class="why">{{ r.reason || `${r.since} 부터` }}</span>
-                            <b class="dur">{{ dur(r.minutes) }}</b>
+                            <span class="nm" :title="r.name">{{ r.name }}</span>
+                            <span class="why" :title="r.reason">{{ r.reason || STATUS_LABEL[r.state] }}</span>
+                            <b v-if="r.minutes != null" class="dur">{{ dur(r.minutes) }}</b>
                         </div>
                         <p v-if="!alerts.length" class="ls-none">모든 설비가 가동 중입니다.</p>
                     </div>
                 </MonitorPanel>
-                <MonitorPanel title="오늘 설비별 생산">
+                <MonitorPanel title="오늘 설비별 생산" :slide-on="productionPages > 1" :slide-cycle="productionCycle">
                     <template #sub>많은 순</template>
-                    <div class="ls-list">
-                        <div v-for="r in producing" :key="r.equipment_idx" class="pr">
+                    <template v-if="productionPages > 1" #right>{{ productionPage + 1 }} / {{ productionPages }} <MonitorPageArrows @step="productionStep" /></template>
+                    <div ref="productionStage" class="ls-list">
+                        <div v-for="r in productionItems" :key="r.id" class="pr">
                             <div class="pr-top">
                                 <span class="nm">{{ r.name }}</span>
-                                <b class="qty">{{ fmtNum(r.today_qty) }}<small v-if="r.current?.unit"> {{ r.current.unit }}</small></b>
+                                <b class="qty">{{ r.production == null ? '—' : fmtNum(r.production) }}<small v-if="r.production != null"> EA</small></b>
                             </div>
-                            <div class="pr-bot">
+                            <div v-if="r.current || r.program" class="pr-bot">
                                 <template v-if="r.current">
                                     <span class="wo">{{ r.current.item || r.current.wo_no }}</span>
                                     <span v-if="r.current.op" class="op">{{ r.current.op }}</span>
                                     <span v-if="r.current.target" class="pct">{{ pct(r.current.qty, r.current.target) }}%</span>
                                 </template>
-                                <span v-else class="wo mute">지금 작업 없음</span>
-                                <span v-if="r.last_at" class="at">{{ r.last_at }}<template v-if="r.operator"> · {{ r.operator }}</template></span>
+                                <span v-else class="wo mute">{{ r.program }}</span>
+                            </div>
+                            <div v-if="r.today_runs" class="pr-bot">
+                                <span>MES 실적 {{ fmtNum(r.today_qty) }} · {{ r.today_runs }}건</span>
+                                <span class="at">{{ r.last_at }}<template v-if="r.operator"> · {{ r.operator }}</template></span>
                             </div>
                         </div>
                         <p v-if="!producing.length" class="ls-none">오늘 설비 실적이 없습니다.</p>
@@ -82,47 +96,41 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { route } from 'ziggy-js';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorStat from '@core/Components/Monitor/MonitorStat.vue';
-import { equipmentStatusMock, STATUS_LABEL } from '@core/Components/Monitor/monitorScreensMock';
+import { useMonitorData, STATUS_LABEL, stateCounts } from '@core/Components/Monitor/useMonitorData';
+import { useCardPager, useRowPager } from '@core/Components/Monitor/useMonitorPager';
 import { fmtNum } from '@core/Utils/format';
 
-const data   = reactive({ width: 1600, height: 900, equipments: [], boxes: [], stats: {}, now: '' });
-const loaded = ref(false);
-
-async function load() {
-    try {
-        const { data: d } = await window.axios.get(route('production.monitor.location'));
-        Object.assign(data, d);
-    } catch (e) { /* 모니터링 — 다음 주기에 다시 */ }
-    finally { loaded.value = true; nextTick(fit); }
-}
-
-// 설비 한 대 = 실제( 이름 · 오늘 실적 · 지금 작업 ) + 상태( 예시 )
-const rows = computed(() => {
-    const mock = equipmentStatusMock(data.equipments.map(e => e.equipment_name));
-    return data.equipments.map((e, i) => ({ ...e, ...mock[i], name: e.equipment_name, ...(data.stats[e.equipment_idx] ?? {}) }));
-});
-const rowOf      = computed(() => Object.fromEntries(rows.value.map(r => [r.equipment_idx, r])));
+const data = useMonitorData('location');
+const rows = computed(() => data.equipments);
+const { stage, gridStyle, pageNo, pages, pageItems, cycle } = useCardPager(rows, { minW: 32, minH: 14 });
+const rowOf = computed(() => Object.fromEntries(rows.value.filter(r => r.equipment_idx != null).map(r => [r.equipment_idx, r])));
 const zones      = computed(() => data.boxes.filter(b => b.kind === 'ZONE'));
 const equipBoxes = computed(() => data.boxes.filter(b => b.kind === 'EQUIP' && rowOf.value[b.equipment_idx]).map(b => ({ ...b, row: rowOf.value[b.equipment_idx] })));
 const placedCount = computed(() => equipBoxes.value.length);
 
-const count = computed(() => ['RUN', 'IDLE', 'STOP'].reduce((o, s) => ({ ...o, [s]: rows.value.filter(r => r.state === s).length }), {}));
+const count = computed(() => stateCounts(rows.value));
 const share = (n) => rows.value.length ? Math.round(n / rows.value.length * 100) : 0;
-const avgRate = computed(() => rows.value.length ? Math.round(rows.value.reduce((s, r) => s + (r.rate ?? 0), 0) / rows.value.length) : 0);
-const todayQty  = computed(() => rows.value.reduce((s, r) => s + (r.today_qty ?? 0), 0));
-const todayRuns = computed(() => rows.value.reduce((s, r) => s + (r.today_runs ?? 0), 0));
+const measured = computed(() => rows.value.filter(r => r.rate != null));
+const avgRate = computed(() => measured.value.length ? Math.round(measured.value.reduce((s, r) => s + r.rate, 0) / measured.value.length) : null);
+const reported = computed(() => rows.value.filter(r => r.production != null));
+const todayQty = computed(() => reported.value.length ? reported.value.reduce((s, r) => s + r.production, 0) : null);
 const dur = (m) => m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
 const pct = (a, b) => b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0;
 const longestStop = computed(() => {
-    const s = rows.value.filter(r => r.state === 'STOP').sort((a, b) => b.minutes - a.minutes)[0];
-    return s ? `가장 오래 : ${s.name} ${dur(s.minutes)}` : '정지 설비 없음';
+    const s = rows.value.filter(r => r.state === 'STOP' && r.minutes != null).sort((a, b) => b.minutes - a.minutes)[0];
+    return s ? `최장 정지 · ${s.name} ${dur(s.minutes)}` : `전체의 ${share(count.value.STOP)}%`;
 });
 const alerts    = computed(() => rows.value.filter(r => r.state !== 'RUN').sort((a, b) => (a.state === 'STOP' ? 0 : 1) - (b.state === 'STOP' ? 0 : 1) || b.minutes - a.minutes));
-const producing = computed(() => rows.value.filter(r => r.today_qty > 0 || r.running).sort((a, b) => b.today_qty - a.today_qty));
+const producing = computed(() => [...rows.value].sort((a, b) => (b.production ?? -1) - (a.production ?? -1)));
+const { stage: alertStage, pageItems: alertItems, pages: alertPages, pageNo: alertPage, cycle: alertCycle, step: alertStep }
+    = useRowPager(alerts, { minRowVh: 4.5, gapVh: 0.8, padY: 0 });
+const productionHeight = computed(() => rows.value.some(r => r.today_runs) ? 10.5 : rows.value.some(r => r.current || r.program) ? 8 : 5.5);
+const { stage: productionStage, pageItems: productionItems, pages: productionPages, pageNo: productionPage, cycle: productionCycle, step: productionStep }
+    = useRowPager(producing, { minRowVh: productionHeight, gapVh: 0.8, padY: 0 });
 
 // 배치도 크기 ( 판에 맞춰 )
 const stageRef = ref(null);
@@ -134,19 +142,17 @@ function fit() {
 }
 const boxStyle = (b) => ({ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
 
-let timer = null, ro = null;
+let ro = null;
 onMounted(() => {
-    load();
-    timer = setInterval(load, 60000);   // 1분마다
     ro = new ResizeObserver(fit);
     if (stageRef.value) ro.observe(stageRef.value);
 });
-onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
+onBeforeUnmount(() => ro?.disconnect());
 </script>
 
 <style scoped>
 .ls { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 1.3vh; padding: 1.3vh; }
-.ls-stats { flex: 0 0 13vh; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.3vh; }
+.ls-stats { flex: 0 0 13vh; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.3vh; }
 .ls-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 46vh; gap: 1.3vh; }
 .ls-side { min-height: 0; display: grid; grid-template-rows: 1fr 1.25fr; gap: 1.3vh; }
 
@@ -155,6 +161,7 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 .ls-key i.run { background: var(--m-on); }
 .ls-key i.idle { background: var(--m-idle); }
 .ls-key i.stop { background: var(--m-off); }
+.ls-key i.unknown { border: 1px dashed var(--m-sub); }
 
 /* 배치도 */
 .ls-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -162,8 +169,11 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 .ls-canvas { position: absolute; left: 0; top: 0; transform-origin: top left; border-radius: 12px; background-color: var(--m-surface-2);
     background-image: linear-gradient(to right, var(--m-border-soft) 1px, transparent 1px), linear-gradient(to bottom, var(--m-border-soft) 1px, transparent 1px);
     background-size: 40px 40px; border: 1px solid var(--m-border); }
-.ls-empty { text-align: center; font-size: 2.2vh; font-weight: 700; color: var(--m-sub); line-height: 1.6; }
-.ls-empty small { font-size: 1.6vh; font-weight: 500; color: var(--m-mute); }
+.ls-grid { position: absolute; inset: 0; display: grid; }
+.ls-unplaced { display: grid; place-content: center; text-align: center; border-radius: 1vh; gap: 0.8vh; padding: 1vh; font-size: 1.8vh; color: var(--card-text); overflow: hidden; }
+.ls-unplaced strong { font-size: 2.4vh; color: var(--card-name); }
+.ls-unplaced .m-card-st { color: var(--card-st); font-weight: 700; }
+.ls-unplaced > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .zone { position: absolute; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--m-border); border-radius: 10px; background: color-mix(in srgb, var(--m-mute) 8%, transparent); }
 .zone span { font-size: 28px; font-weight: 700; color: var(--m-mute); text-align: center; }   /* 좁은 통로에서 줄이 나뉘어도 가운데 ( 12-02 ) */
@@ -184,10 +194,11 @@ onBeforeUnmount(() => { clearInterval(timer); ro?.disconnect(); });
 .eq.stop .eq-bot b.dur { font-size: 32px; }   /* 정지 : 지난 시간을 크게 */
 
 /* 오른쪽 목록 */
-.ls-list { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.8vh; }
+.ls-list { position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.8vh; }
 .ls-none { margin: auto; font-size: 1.6vh; color: var(--m-mute); }
-.al { --c: var(--m-idle); flex: none; display: grid; grid-template-columns: 1.2vh minmax(0, 0.9fr) minmax(0, 1.1fr) auto; align-items: center; gap: 1vh; padding: 0.9vh 1.1vh; border-radius: 0.9vh; background: var(--m-surface-2); border: 1px solid var(--m-border-soft); }
+.al { --c: var(--m-idle); flex: none; display: grid; grid-template-columns: 1.2vh minmax(0, 1.35fr) minmax(0, 1fr) auto; align-items: center; gap: 1vh; padding: 0.8vh 1.1vh; border-radius: 0.9vh; background: var(--m-surface-2); border: 1px solid var(--m-border-soft); }
 .al.stop { --c: var(--m-off); background: var(--m-off-soft); }
+.al.unknown { --c: var(--m-sub); }
 .al .dot { width: 1.2vh; height: 1.2vh; border-radius: 50%; background: var(--c); }
 .al .nm { font-size: 1.7vh; font-weight: 800; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .al .why { font-size: 1.4vh; color: var(--m-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
