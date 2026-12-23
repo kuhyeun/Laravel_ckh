@@ -1,21 +1,12 @@
-<!-- 설비별 가동률 ( 모니터링 12002 · 11-26 ) — 가운데만 ( 머리 · 아래 · 메뉴 이동 · 밝게 / 어둡게는 MonitorLayout 공통 )
-     - 왼쪽 : 설비별 시간별 가동률 — 제목 줄 [히트맵 | 차트] 로 바꿔 본다 ( 고른 것은 이 브라우저에 기억 )
-         히트맵 : 세로 설비 · 가로 00 ~ 23시 · 칸 = 가동률 진하기( 숫자도 ) · 오른쪽 끝 평균
-           0% = 공장이 일한 시간이면 멈춤( 연한 붉은색 ) · 아니면 비가동( 회색 · 밤 · 쉬는 시간 ) · 아직 오지 않은 시간 = 빈 칸 · 지금 시각 열은 테두리로
-           줄이 판을 넘으면 장 수만큼 고르게 나눠 10초마다 위로 밀며 다음 장 ( 시간 머리줄은 그대로 · 위아래 여백 — 테두리가 잘리지 않게 )
-         차트 : 꺾은선 ( 00 ~ 23시 ) — 한 장에 8대까지 · 넘으면 장 수만큼 고르게 나눠 10초마다 옆으로 밀며 다음 장 ( 많으면 선이 겹쳐 읽을 수 없다 )
-         평균 = 공장이 일한 시간( 어느 설비든 가동률 > 0 인 시간 )만으로
-     - 오른쪽 : 오늘 생산 계획 ( MonitorPlanPanel — 생산종합현황과 같은 판 )
-     - 색 : 히트맵은 CSS 변수( --m-heat … · color-mix 로 진하기 ) · 차트는 chartColors ( 밝게 / 어둡게 바꾸면 다시 그림 )
-     - 지금은 예시 데이터( equipmentRateMock · productionMock.plans ) — 데이터 연결은 나중에 -->
+<!-- 설비별 가동률 ( 모니터링 12002 ) · SKFI가 상태를 수집한 시간 중 가동한 비율 -->
 <template>
     <div class="er">
         <MonitorPanel title="설비별 시간별 가동률" :slide-on="pages > 1" :slide-cycle="cycle">
-            <template #sub>{{ names.length }}대</template>
+            <template #sub>{{ data.equipments.length }}대</template>
             <template #right>
                 <span v-if="view === 'heat'" class="er-legend">
-                    <i class="idle"></i>비가동
-                    <i class="stop"></i>멈춤
+                    <i class="missing">–</i>미수집
+                    <i class="future"></i>예정
                     <b class="lo">0%</b><span class="bar"></span><b>100%</b>
                 </span>
                 <span v-if="pages > 1" class="er-pager">
@@ -36,16 +27,16 @@
                 <div class="er-row er-head">
                     <div class="er-name">설비</div>
                     <div v-for="h in 24" :key="h" class="er-h" :class="{ now: h - 1 === nowH }">{{ pad(h - 1) }}</div>
-                    <div class="er-avg">평균</div>
+                    <div class="er-avg" title="오늘 수집된 시간 중 가동한 비율">오늘</div>
                 </div>
                 <div ref="stage" class="er-stage" :class="{ back }">
                     <Transition name="er-slide">
                         <div :key="`h${pageNo}`" class="er-rows" :style="rowStyle">
-                            <div v-for="n in pageNames" :key="n" class="er-row">
-                                <div class="er-name" :title="n">{{ n }}</div>
-                                <div v-for="(v, h) in data.hourly[n]" :key="h" class="er-cell" :class="cellClass(v, h)" :style="cellStyle(v)"
-                                    :title="v === null ? `${n} ${pad(h)}시 · 아직` : `${n} ${pad(h)}시 · ${v}%`">{{ v ? v : '' }}</div>
-                                <div class="er-avg"><b>{{ avgOf(n) }}</b><small>%</small></div>
+                            <div v-for="e in pageItems" :key="e.id" class="er-row">
+                                <div class="er-name" :title="e.name">{{ e.name }}</div>
+                                <div v-for="(v, h) in e.hourly" :key="h" class="er-cell" :class="cellClass(v, h)" :style="cellStyle(v)"
+                                    :title="`${e.name} ${pad(h)}시 · ${h > nowH ? '예정' : v == null ? '미수집' : v + '%'}`">{{ h > nowH ? '' : v ?? '–' }}</div>
+                                <div class="er-avg"><b>{{ e.rate ?? '–' }}</b><small v-if="e.rate != null">%</small></div>
                             </div>
                         </div>
                     </Transition>
@@ -56,25 +47,25 @@
             <div v-else class="er-chart-stage" :class="{ back }">
                 <Transition name="er-side">
                     <div :key="`c${pageNo}-${chartKey}`" class="er-chart">
-                        <Line :data="lineData" :options="lineOptions" />
+                        <Line :data="lineData" :options="lineOptions" dataset-id-key="id" />
+                        <p v-if="pageItems.length && !hasReadings" class="er-empty">오늘 수집된 가동 이력이 없습니다.</p>
                     </div>
                 </Transition>
             </div>
         </MonitorPanel>
 
-        <MonitorPlanPanel :plans="plans" />
+        <MonitorPlanPanel :plans="data.plans" />
     </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend } from 'chart.js';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
 import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
 import MonitorPlanPanel from '@core/Components/Monitor/MonitorPlanPanel.vue';
-import { equipmentRateMock } from '@core/Components/Monitor/equipmentRateMock';
-import { productionMock } from '@core/Components/Monitor/productionMock';
+import { useMonitorData } from '@core/Components/Monitor/useMonitorData';
 import { chartColors, monitorDark } from '@core/Components/Monitor/monitorTheme';
 import { useSlideTimer } from '@core/Components/Monitor/monitorSettings';
 
@@ -83,9 +74,8 @@ ChartJS.register(LineElement, PointElement, CategoryScale, LinearScale, Tooltip,
 const CHART_PER = 8;          // 차트 한 장에 설비 수 ( 넘으면 선이 겹친다 )
 const VIEW_KEY = 'mes:monitor:rateView';
 
-const data  = reactive(equipmentRateMock());
-const plans = productionMock().plans;
-const names = computed(() => Object.keys(data.hourly));
+const data = useMonitorData('rate');
+const nowH = computed(() => Math.floor(data.nowMinute / 60));
 const pad = (n) => String(n).padStart(2, '0');
 
 // ---- 보기 ( 히트맵 / 차트 · 이 브라우저에 기억 ) ----
@@ -98,23 +88,12 @@ function setView(v) {
     try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* 이번만 */ }
 }
 
-// 지금 시각 ( 1분마다 )
-const nowH = ref(new Date().getHours());
-
 // ---- 히트맵 칸 ----
 const cellClass = (v, h) => ({
-    future: v === null, strong: v >= 55, now: h === nowH.value,
-    stop: v === 0 && workHours.value.includes(h),    // 공장은 일하는데 이 설비만 0 = 멈춤
-    idle: v === 0 && !workHours.value.includes(h),   // 공장 전체가 쉬는 시간
+    future: h > nowH.value, missing: h <= nowH.value && v == null,
+    strong: v >= 55, now: h === nowH.value,
 });
-const cellStyle = (v) => v ? { background: `color-mix(in srgb, var(--m-heat) ${Math.round(12 + v * 0.88)}%, var(--m-heat-0))` } : null;
-
-// 평균 : 공장이 일한 시간( 어느 설비든 > 0 )만으로
-const workHours = computed(() => Array.from({ length: 24 }, (_, h) => h).filter(h => names.value.some(n => (data.hourly[n][h] ?? 0) > 0)));
-const avgOf = (n) => {
-    const vals = workHours.value.map(h => data.hourly[n][h]).filter(v => v !== null);
-    return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : 0;
-};
+const cellStyle = (v) => v == null ? null : { background: `color-mix(in srgb, var(--m-heat) ${Math.round(12 + v * 0.88)}%, var(--m-heat-0))` };
 
 // ---- 한 장 수 : 히트맵 = 판 높이 ÷ 줄 최소 높이 / 차트 = 8대 — 넘치면 장 수만큼 고르게 ----
 const stage = ref(null);
@@ -123,7 +102,7 @@ const vh = () => window.innerHeight / 100;
 const PAD_Y = 6;   // 히트맵 위아래 여백 px ( 지금 시각 테두리 · 칸 테두리가 잘리지 않게 )
 const even = (n, max) => n <= max ? n : Math.ceil(n / Math.ceil(n / max));
 const per = computed(() => {
-    const n = names.value.length;
+    const n = data.equipments.length;
     if (!n) return 1;
     if (view.value === 'chart') return even(n, CHART_PER);
     if (!boxH.value) return n;
@@ -134,11 +113,12 @@ const rowStyle = computed(() => {
     const free = (boxH.value - PAD_Y * 2) / per.value;
     return { gridTemplateRows: `repeat(${per.value}, minmax(0, ${free > 7 * vh() ? `${7 * vh()}px` : '1fr'}))`, padding: `${PAD_Y}px 3px` };
 });
-const colStyle = { '--er-cols': '11vh repeat(24, minmax(0, 1fr)) 7.5vh' };
+const colStyle = { '--er-cols': '17vh repeat(24, minmax(0, 1fr)) 7.5vh' };
 
-const pages  = computed(() => Math.max(1, Math.ceil(names.value.length / per.value)));
+const pages  = computed(() => Math.max(1, Math.ceil(data.equipments.length / per.value)));
 const { pageNo, cycle, restart, step, back } = useSlideTimer(pages);   // 시스템 설정 초마다 ( 진행 막대 cycle )
-const pageNames = computed(() => names.value.slice(pageNo.value * per.value, (pageNo.value + 1) * per.value));
+const pageItems = computed(() => data.equipments.slice(pageNo.value * per.value, (pageNo.value + 1) * per.value));
+const hasReadings = computed(() => pageItems.value.some(e => e.hourly.some(v => v != null)));
 
 // ---- 차트 ----
 const HOURS = Array.from({ length: 24 }, (_, h) => `${pad(h)}시`);
@@ -150,12 +130,12 @@ const lineData = computed(() => {
     const c = chartColors.value;
     return {
         labels: HOURS,
-        datasets: pageNames.value.map((name, i) => {
+        datasets: pageItems.value.map((e, i) => {
             const color = c.series[i % c.series.length];
             return {
-                label: name, data: data.hourly[name], borderColor: color, backgroundColor: color,
-                borderWidth: 3, tension: 0.35, fill: false,
-                pointRadius: 0, pointHoverRadius: 6, pointBackgroundColor: color, pointBorderColor: c.point, pointBorderWidth: 2,
+                id: e.id, label: e.name, data: e.hourly.slice(), borderColor: color, backgroundColor: color,
+                borderWidth: 3, tension: 0.35, fill: false, spanGaps: false,
+                pointRadius: 3, pointHoverRadius: 6, pointBackgroundColor: color, pointBorderColor: c.point, pointBorderWidth: 2,
             };
         }),
     };
@@ -185,15 +165,13 @@ watch(stage, (el, old) => {
     if (el) ro?.observe(el);
 });
 
-let clockTimer = null;
 onMounted(() => {
     ro = new ResizeObserver(([e]) => { boxH.value = e.contentRect.height; });
     if (stage.value) ro.observe(stage.value);
-    clockTimer = setInterval(() => { nowH.value = new Date().getHours(); }, 60000);
     window.addEventListener('resize', onResize);
 });
 onBeforeUnmount(() => {
-    ro?.disconnect(); clearInterval(clockTimer);
+    ro?.disconnect();
     window.removeEventListener('resize', onResize);
 });
 </script>
@@ -204,8 +182,8 @@ onBeforeUnmount(() => {
 /* 범례 · 쪽 · 보기 바꾸기 */
 .er-legend { display: flex; align-items: center; gap: 0.6vh; font-size: 1.35vh; }
 .er-legend i { width: 1.4vh; height: 1.4vh; border-radius: 0.3vh; border: 1px solid var(--m-border); }
-.er-legend i.idle { background: var(--m-heat-idle); }
-.er-legend i.stop { background: var(--m-heat-stop); margin-left: 0.8vh; }
+.er-legend i.missing { display: grid; place-content: center; font-style: normal; }
+.er-legend i.future { margin-left: 0.8vh; border-style: dashed; }
 .er-legend b { font-size: 1.25vh; font-weight: 600; color: var(--m-mute); }
 .er-legend b.lo { margin-left: 1.4vh; }
 .er-legend .bar { width: 12vh; height: 1.1vh; border-radius: 0.6vh; background: linear-gradient(90deg, color-mix(in srgb, var(--m-heat) 12%, var(--m-heat-0)), var(--m-heat)); }
@@ -236,8 +214,7 @@ onBeforeUnmount(() => {
 .er-name { display: flex; align-items: center; padding-left: 0.4vh; font-size: 1.55vh; font-weight: 700; color: var(--m-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .er-cell { display: flex; align-items: center; justify-content: center; min-width: 0; border-radius: 0.5vh; font-size: 1.25vh; font-weight: 700; color: var(--m-text-2); font-variant-numeric: tabular-nums; background: var(--m-heat-0); transition: background 0.3s; }
 .er-cell.strong { color: var(--m-heat-text); }
-.er-cell.idle { background: var(--m-heat-idle); }
-.er-cell.stop { background: var(--m-heat-stop); }
+.er-cell.missing, .er-legend i.missing { background: var(--m-heat-idle); color: var(--m-sub); }
 .er-cell.future { background: transparent; border: 1px dashed var(--m-border); }
 .er-cell.now { box-shadow: 0 0 0 2px var(--m-now); }
 .er-avg { display: flex; align-items: center; justify-content: flex-end; gap: 0.2vh; padding-right: 0.4vh; font-size: 1.3vh; color: var(--m-sub); }
@@ -247,6 +224,7 @@ onBeforeUnmount(() => {
 /* 차트 — 장 넘김은 옆으로 밀기 */
 .er-chart-stage { position: absolute; inset: 0; overflow: hidden; }
 .er-chart { position: absolute; inset: 0; }
+.er-empty { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 1vh 2vh; border-radius: 0.8vh; font-size: 1.6vh; color: var(--m-sub); background: var(--m-surface); }
 .er-side-enter-active, .er-side-leave-active { transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.7s; }
 .er-side-enter-from { transform: translateX(100%); opacity: 0.3; }
 .er-side-leave-to { transform: translateX(-100%); opacity: 0.3; }

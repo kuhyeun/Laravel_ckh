@@ -85,9 +85,14 @@ const myPerm    = computed(() => page.props.permissions?.[menuCode] ?? {});
 const canWrite  = computed(() => myPerm.value.can_write  === true);
 const canDelete = computed(() => myPerm.value.can_delete === true);
 
-// 설비 위치 지정 ( 11-30 )
+// 편집기의 Esc 키는 도구 선택을 해제한다. 닫기 버튼과 제목 표시줄 모두 편집 여부를 확인한다.
 function openLayout() {
-    modalStore.open(EquipmentLayoutModal, { modalTitle: '설비 위치 지정', canWrite: canWrite.value }, { size: 'full', closeOnClickOutside: false });
+    let editor;
+    modalStore.open(EquipmentLayoutModal, {
+        modalTitle: '설비 위치 지정', canWrite: canWrite.value, ref: el => { editor = el; },
+    }, {
+        size: 'full', closeOnClickOutside: false, closeOnEsc: false, beforeClose: () => editor?.canClose(),
+    });
 }
 
 // ---- 검색 ----

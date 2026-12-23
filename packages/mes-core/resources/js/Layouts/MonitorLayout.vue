@@ -7,26 +7,35 @@
      - [⚙] ( 시스템 계정만 · ☰ 옆 ) : 장 넘김 시간( 초 ) — 시스템 설정 monitor.slide_sec · 모든 모니터링 화면 · 모든 TV 공통 ( 11-26 )
        장 넘김이 있는 판은 제목 줄 아래 얇은 진행 막대로 다음 장까지 남은 시간을 보여 준다 ( MonitorPanel · useSlideTimer )
      - 색은 CSS 변수( --m-… ) — .mon( 밝게 ) / .mon.dark( 어둡게 ) · 화면 · 공통 부품은 변수만 쓴다 · 차트 색은 monitorTheme.chartColors
-     - 회사는 지금 예시( monitorMock ) — 나중에 자사정보로
      - 공지 = 기준정보관리 > 공지사항 ( 오늘 게시할 공지 · 흐름 시간 — 5분마다 다시 불러온다 · 11-27 )
      - 긴급 공지 ( 11-27 ) : 10초마다 확인 · 처음 보이면 10초 동안 화면 가운데 크게( 뒤 어둡게 · 테두리 깜빡 ) → 그 뒤 끝날 때까지 머리 아래 빨간 띠 · 소리 없음
        남은 시간은 보이지 않는다 ( 12-22 — 공지가 떠 있는 기간일 뿐 · 상황이 끝나는 시각으로 읽혀서 뺌 ) · 끝나거나 내리면 사라진다 ( 다음 확인 때 · 서버 기준 )
        띠 글이 칸보다 길면 ( 12-22 ) 아래 공지처럼 오른쪽 → 왼쪽으로 흐른다 · 빠르기 = 띠 폭을 약 10초에 지나가게( 글 길이에 맞춰 시간 ) · 짧으면 그대로 멈춰 있다 -->
 <template>
-    <div class="mon" :class="{ dark: monitorDark }">
-        <header class="mon-head">
+    <div ref="monitorEl" class="mon" :class="{ dark: monitorDark }">
+        <header v-if="expanded" class="mon-expanded-bar">
+            <strong>{{ title }}</strong>
+            <span role="status">전체화면이 제한되어 창 안에서 확대 중입니다.</span>
+            <button ref="exitButton" type="button" aria-keyshortcuts="Escape" @click="toggleFull">확대 종료 <kbd>Esc</kbd></button>
+        </header>
+        <header v-show="!expanded" class="mon-head">
             <div class="mon-head-left">
                 <!-- 모니터링 메뉴 이동 -->
-                <div class="mon-nav">
-                    <button type="button" class="mon-nav-btn" aria-label="모니터링 메뉴"><Bars3Icon /></button>
-                    <div class="mon-nav-pop">
+                <div ref="navEl" class="mon-nav"
+                     @pointerenter="$event.pointerType === 'mouse' && (navOpen = true)"
+                     @pointerleave="$event.pointerType === 'mouse' && (navOpen = false)"
+                     @focusout="$event.relatedTarget && !navEl.contains($event.relatedTarget) && (navOpen = false)"
+                     @keydown.esc="closeNav">
+                    <button ref="navButton" type="button" class="mon-nav-btn" aria-label="모니터링 메뉴"
+                            aria-controls="monitor-menu" :aria-expanded="navOpen" @click="navOpen = true"><Bars3Icon /></button>
+                    <div v-show="navOpen" id="monitor-menu" class="mon-nav-pop">
                         <div class="mon-nav-title">{{ group?.menu_name?.replace(/\s*\(.*\)\s*$/, '') || '모니터링' }}</div>
                         <template v-for="m in navItems" :key="m.menu_code">
                             <Link v-if="m.url_path" :href="m.url_path" class="mon-nav-item" :class="{ on: m.menu_code === page.props.menuCode }">{{ m.menu_name }}</Link>
                             <span v-else class="mon-nav-item off" title="아직 화면이 없습니다">{{ m.menu_name }} <small>준비 중</small></span>
                         </template>
                         <div class="mon-nav-foot">
-                            <button type="button" @click="toggleFull">{{ isFull ? '⤡ 전체화면 끝' : '⛶ 전체화면' }}</button>
+                            <button type="button" :disabled="fullBusy" @click="toggleFull">{{ isFull ? '⤡ 전체화면 끝' : '⛶ 전체화면' }}</button>
                             <button type="button" @click="leave">← 나가기</button>
                         </div>
                     </div>
@@ -48,6 +57,7 @@
                 </div>
                 <!-- 자사정보관리 로고 · 상호 ( 11-27 · 로고가 없으면 칸을 뺀다 · 상호가 없으면 MES ) -->
                 <img v-if="company.logo" :src="company.logo" class="mon-logo-img" alt="" />
+                <span v-if="monitor?.time && !monitor.message" class="mon-updated">조회 {{ monitor.time }}</span>
             </div>
             <div class="mon-title">{{ title }}</div>
             <div class="mon-head-right">
@@ -73,8 +83,11 @@
             </span>
         </div>
 
+        <div v-if="exitFailed" role="alert" class="mon-warning">Esc 키를 눌러 전체화면을 종료하세요.</div>
+        <div v-if="monitor?.warning && !monitor.message" role="status" class="mon-warning">{{ monitor.warning }}</div>
         <main class="mon-body">
             <slot />
+            <div v-if="monitor?.message" role="status" class="mon-message">{{ monitor.message }}</div>
         </main>
 
         <!-- 긴급 공지 크게 ( 처음 10초 ) -->
@@ -85,7 +98,7 @@
             </div>
         </div>
 
-        <footer class="mon-foot">
+        <footer v-show="!expanded" class="mon-foot">
             <div class="mon-notice-label">공지사항</div>
             <div class="mon-notice-track">
                 <div v-if="notices.length" :key="marqueeKey" class="mon-notice-text" :style="{ animationDuration: `${marqueeSec}s` }">
@@ -97,18 +110,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, provide } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { ClockIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline';
-import { monitorMock } from '@core/Components/Monitor/monitorMock';
+import { useMonitorFullscreen } from '@core/Components/Monitor/useMonitorFullscreen';
+import { monitorStatusKey } from '@core/Components/Monitor/useMonitorData';
 import { monitorDark, toggleMonitorDark } from '@core/Components/Monitor/monitorTheme';
 import { slideSec, loadMonitorSettings, saveSlideSec } from '@core/Components/Monitor/monitorSettings';
 import { loadMonitorNotices, NOTICE_DEFAULT_SEC, loadUrgent, URGENT_POLL_MS, URGENT_BIG_MS, loadNoticeStamp, STAMP_POLL_MS } from '@core/Components/Monitor/monitorNotice';
 
 const page = usePage();
 const company = computed(() => page.props.company ?? {});   // 자사정보관리 상호 · 로고 ( 11-27 )
-const info = reactive(monitorMock());
+const monitor = ref(null);
+provide(monitorStatusKey, monitor);
 
 // ---- 메뉴 : 지금 화면이 속한 상위 메뉴( 모니터링 )의 하위 화면들 ----
 const findPath = (items, code, trail = []) => {
@@ -159,7 +174,17 @@ async function saveSec() {
         saving.value = false;
     }
 }
-const onDocClick = (e) => { if (setOpen.value && setEl.value && !setEl.value.contains(e.target)) setOpen.value = false; };
+const navOpen = ref(false);
+const navEl = ref(null);
+const navButton = ref(null);
+function closeNav() {
+    navOpen.value = false;
+    navButton.value?.focus();
+}
+function onDocClick(e) {
+    if (!navEl.value?.contains(e.target)) navOpen.value = false;
+    if (!setEl.value?.contains(e.target)) setOpen.value = false;
+}
 
 // ---- 시계 ----
 const clock = reactive({ date: '', time: '' });
@@ -241,27 +266,28 @@ watch(() => [urgent.value?.content, urgentBig.value], () => nextTick(() => {
 }));
 
 // ---- 전체화면 · 나가기 ----
-const isFull = ref(false);
-const syncFull = () => { isFull.value = !!document.fullscreenElement; };
+const monitorEl = ref(null);
+const exitButton = ref(null);
+const { active: isFull, expanded, busy: fullBusy, exitFailed, toggle } = useMonitorFullscreen(monitorEl);
 async function toggleFull() {
-    try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-    } catch (e) { /* 브라우저가 막으면 그대로 */ }
+    navOpen.value = false;
+    await toggle();
+    nextTick(() => (expanded.value ? exitButton : navButton).value?.focus());
 }
 async function leave() {
-    if (document.fullscreenElement) {
-        try { await document.exitFullscreen(); } catch (e) { /* 무시 */ }
-    }
+    if (isFull.value) await toggleFull();
     router.visit(route('user.dashboard'));   // 늘 대시보드로 ( 11-26 — 뒤로 가기면 모니터링 화면끼리 오갔다 )
 }
+watch(() => page.props.menuCode, () => {
+    navOpen.value = false;
+    expanded.value = false;
+});
 
 let timer = null;
 onMounted(() => {
     tick();
     timer = setInterval(tick, 1000);
-    document.addEventListener('fullscreenchange', syncFull);
-    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('pointerdown', onDocClick);
     loadMonitorSettings();
     refreshNotices();
     noticeTimer = setInterval(refreshNotices, NOTICE_REFRESH_MS);
@@ -277,8 +303,7 @@ onBeforeUnmount(() => {
     clearInterval(stampTimer);
     clearTimeout(urgentEndTimer);
     bandRo?.disconnect();
-    document.removeEventListener('fullscreenchange', syncFull);
-    document.removeEventListener('mousedown', onDocClick);
+    document.removeEventListener('pointerdown', onDocClick);
 });
 </script>
 
@@ -342,14 +367,24 @@ onBeforeUnmount(() => {
 .mon-theme :deep(svg) { width: 2.3vh; height: 2.3vh; }
 .mon.dark .mon-theme { color: #f6c76b; }
 
-/* 모니터링 메뉴 이동 ( 마우스를 올리면 목록 ) */
+/* 브라우저 전체화면이 제한된 경우. 도면과 긴급 공지를 가리지 않도록 한 줄을 따로 쓴다. */
+.mon-expanded-bar { flex: none; display: flex; align-items: center; gap: 1vw; padding: 4px 1.2vw; background: var(--m-surface); border-bottom: 1px solid var(--m-border); font-size: 13px; position: relative; z-index: 110; }
+.mon-expanded-bar strong { white-space: nowrap; }
+.mon-expanded-bar span { color: var(--m-sub); word-break: keep-all; }
+.mon-expanded-bar button { flex: none; margin-left: auto; padding: 5px 12px; border: 1px solid var(--m-accent); border-radius: 6px; background: var(--m-accent-soft); color: var(--m-accent); font-weight: 700; cursor: pointer; }
+.mon-expanded-bar kbd { margin-left: 4px; font-size: 11px; }
+@media (max-width: 600px) {
+    .mon-expanded-bar strong, .mon-expanded-bar kbd { display: none; }
+    .mon-expanded-bar { font-size: 12px; }
+}
+
+/* 모니터링 메뉴 이동 */
 .mon-nav { position: relative; flex: none; display: flex; }
 /* ☰ · 시계 단추 — 같은 크기 상자 · 아이콘 가운데 ( 글자 기준선 차이로 어긋나지 않게 flex ) */
 .mon-nav-btn { display: flex; align-items: center; justify-content: center; padding: 0; width: 4.2vh; height: 4.2vh; border-radius: 1vh; line-height: 0; color: var(--m-sub); background: var(--m-surface-2); border: 1px solid var(--m-border); cursor: pointer; transition: color 0.15s, background 0.15s; }
 .mon-nav-btn :deep(svg) { width: 2.3vh; height: 2.3vh; flex: none; }
 .mon-nav:hover .mon-nav-btn { color: var(--m-accent); background: var(--m-accent-soft); }
-.mon-nav-pop { position: absolute; top: 100%; left: 0; padding-top: 0.8vh; min-width: 230px; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s; }
-.mon-nav:hover .mon-nav-pop { opacity: 1; visibility: visible; transform: none; }
+.mon-nav-pop { position: absolute; top: 100%; left: 0; padding-top: 0.8vh; min-width: 230px; max-height: 91vh; overflow-y: auto; }
 .mon-nav-pop > * { display: block; }
 .mon-nav-title { padding: 10px 14px 6px; font-size: 12px; font-weight: 700; color: var(--m-mute); background: var(--m-surface); border: 1px solid var(--m-border); border-bottom: 0; border-radius: 10px 10px 0 0; }
 .mon-nav-item { padding: 9px 14px; font-size: 15px; font-weight: 600; color: var(--m-text-2); background: var(--m-surface); border-left: 1px solid var(--m-border); border-right: 1px solid var(--m-border); text-decoration: none; }
@@ -380,6 +415,9 @@ onBeforeUnmount(() => {
 
 /* 가운데 ( 화면마다 ) */
 .mon-body { flex: 1 1 0; min-height: 0; position: relative; }
+.mon-updated { font-size: 1.4vh; font-variant-numeric: tabular-nums; color: var(--m-sub); white-space: nowrap; }
+.mon-message { position: absolute; inset: 0; z-index: 10; background: var(--m-bg); color: var(--m-sub); display: grid; place-content: center; text-align: center; font-size: 2.2vh; }
+.mon-warning { flex: none; padding: 0.55vh 1.4vw; background: var(--m-off-soft); color: var(--m-off-text); font-weight: 600; font-size: 1.5vh; text-align: center; }
 
 /* 아래 : 공지 */
 .mon-foot { flex: 0 0 7vh; display: flex; align-items: center; gap: 1.6vw; padding: 0 2.2vw; background: var(--m-surface); border-top: 1px solid var(--m-border); overflow: hidden; transition: background 0.3s, border-color 0.3s; }
@@ -401,6 +439,7 @@ onBeforeUnmount(() => {
     background: var(--card-bg, var(--m-surface-2)); border: var(--card-bw, 1px) solid var(--m-border); transition: background 0.3s, border-color 0.3s; }
 .mon .m-card.idle { --c: var(--m-idle); --card-name: var(--m-sub); --card-st: var(--m-sub); --card-val: var(--m-sub);
     background: var(--m-idle-soft); border-style: dashed; border-color: color-mix(in srgb, var(--m-idle) 60%, transparent); }
+.mon .m-card.unknown { --c: var(--m-sub); --card-st: var(--m-sub); --card-val: var(--m-text); border-style: dashed; border-color: var(--m-mute); background: var(--m-surface-2); }
 .mon .m-card.stop { --c: #ffffff; --card-name: #ffffff; --card-st: #ffffff; --card-val: #ffffff; --card-text: rgba(255, 255, 255, 0.92); --card-mute: rgba(255, 255, 255, 0.8);
     background: var(--m-off-fill); border-color: var(--m-off-fill); animation: m-card-alert 2s ease-in-out infinite; }
 .mon .m-card-st::before { content: ''; display: inline-block; width: var(--card-dot, 1.1vh); height: var(--card-dot, 1.1vh); margin-right: 0.45em; border-radius: 50%; background: var(--c); vertical-align: 0.05em; }

@@ -1,21 +1,25 @@
 <!-- 오늘 생산 계획 판 ( 모니터링 공통 · 11-26 ) — 생산종합현황 · 설비별 가동률 오른쪽
      - plans : [ { equip, item, code, qty, due } ] · 납기는 월-일만( 전체는 마우스 ) -->
 <template>
-    <MonitorPanel title="오늘 생산 계획">
+    <MonitorPanel title="오늘 생산 계획" :slide-on="pages > 1" :slide-cycle="cycle">
         <template #sub>{{ plans.length }}건</template>
-        <div class="pp-wrap">
+        <template v-if="pages > 1" #right>
+            {{ pageNo + 1 }} / {{ pages }}
+            <MonitorPageArrows @step="step" />
+        </template>
+        <div ref="stage" class="pp-wrap">
             <table class="pp">
                 <colgroup><col style="width: 19%"><col style="width: 29%"><col style="width: 23%"><col style="width: 13%"><col style="width: 16%"></colgroup>
                 <thead>
                     <tr><th>설비</th><th>품목명</th><th>품목코드</th><th>수량</th><th>납기일</th></tr>
                 </thead>
                 <tbody>
-                    <tr v-for="(p, i) in plans" :key="i">
-                        <td class="equip">{{ p.equip }}</td>
-                        <td class="item" :title="p.item">{{ p.item }}</td>
-                        <td class="code">{{ p.code }}</td>
-                        <td class="qty">{{ Number(p.qty ?? 0).toLocaleString() }}</td>
-                        <td class="due" :title="p.due">{{ String(p.due ?? '').slice(5) }}</td>
+                    <tr v-for="(p, i) in pageItems" :key="i">
+                        <td class="equip" :title="p.equip">{{ p.equip || '—' }}</td>
+                        <td class="item" :title="p.item">{{ p.item || '—' }}</td>
+                        <td class="code" :title="p.code">{{ p.code || '—' }}</td>
+                        <td class="qty">{{ p.qty == null ? '—' : Number(p.qty).toLocaleString() }}</td>
+                        <td class="due" :title="p.due">{{ p.due ? p.due.slice(5, 10) : '—' }}</td>
                     </tr>
                     <tr v-if="!plans.length"><td colspan="5" class="empty">오늘 계획이 없습니다.</td></tr>
                 </tbody>
@@ -25,9 +29,14 @@
 </template>
 
 <script setup>
+import { toRef } from 'vue';
 import MonitorPanel from '@core/Components/Monitor/MonitorPanel.vue';
+import MonitorPageArrows from '@core/Components/Monitor/MonitorPageArrows.vue';
+import { useRowPager } from '@core/Components/Monitor/useMonitorPager';
 
-defineProps({ plans: { type: Array, default: () => [] } });
+const props = defineProps({ plans: { type: Array, default: () => [] } });
+// 표 머리글과 줄 간격을 포함해 화면에 들어가는 만큼 보여 준다.
+const { stage, pageNo, pages, pageItems, cycle, step } = useRowPager(toRef(props, 'plans'), { minRowVh: 6, gapVh: 0.7 });
 </script>
 
 <style scoped>

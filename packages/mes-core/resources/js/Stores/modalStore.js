@@ -63,6 +63,7 @@ export const useModalStore = defineStore('modal', {
         // 옵션이 명시적으로 false가 아니면 모두 true로 처리
         closeOnEsc: options.closeOnEsc !== false,
         closeOnClickOutside: options.closeOnClickOutside !== false,
+        beforeClose: options.beforeClose,
       });
     },
 
@@ -73,6 +74,7 @@ export const useModalStore = defineStore('modal', {
     close(id) {
       const targetId = id || this.active.at(-1)?.id;
       if (!targetId) return;
+      if (this.modals.find(m => m.id === targetId)?.beforeClose?.() === false) return;
 
       // 최소화해 둔 자식 · 손자 창도 같이 닫는다 ( 12-14 — 떠 있는 자식은 그대로 : 창을 열고 자기를 닫는 흐름 )
       const ids = [targetId];
