@@ -3,22 +3,29 @@
         :data-monitor-expanded="expanded || undefined" aria-label="SKFI 공장 배치도">
         <div v-if="manage" class="floor-tools">
             <div v-if="ready" class="floor-title">
-                <strong>PLC 연결 {{ count }}대</strong>
+                <FloorManager :floors="floors" :floor-id="floorId" :machines="eligible" :pins="pins" :busy="busy"
+                    :editable="canManage" :deletable="canDelete" :writable="writable" :apply="manageFloor" @switch="switchFloor" />
                 <span v-if="!writable">조회 전용 · {{ canWrite ? 'SKFI 배치도 수정 권한과 설비 범위를 확인하세요.' : '설비관리 쓰기 권한이 필요합니다.' }}</span>
                 <span v-else-if="!count">사용 중인 설비에 SKFI 설비 ID와 일치하는 PLC 코드를 등록하세요.</span>
-                <span v-else>설비를 끌어 위치를 조정하고 배치 저장을 누르세요.</span>
+                <span v-else-if="floorId !== 'default' && !pins.length">설비 선택에서 배치할 설비를 지정하세요.</span>
             </div>
             <div class="floor-end">
-                <button v-if="ready" type="button" :disabled="busy" @click="reload">새로고침</button>
+                <button v-if="ready" type="button" :disabled="busy" @click="reload()">새로고침</button>
                 <slot />
             </div>
         </div>
         <div v-if="error" role="alert" class="floor-error" :class="{ center: !ready }">
             {{ error }}
-            <button v-if="!ready" type="button" :disabled="busy" @click="reload">다시 불러오기</button>
+            <button v-if="!ready" type="button" :disabled="busy" @click="reload()">다시 불러오기</button>
         </div>
         <div v-else-if="!ready" class="floor-wait" role="status">SKFI 공장 배치도를 불러오고 있습니다.</div>
         <div ref="host" v-show="ready" class="floor-host"></div>
+        <Teleport v-if="caption && floors.length > 1" :to="caption">
+            <select class="floor-picker" aria-label="공장 배치도 선택" :value="floorId" :disabled="busy"
+                @change="switchFloor($event.target.value)">
+                <option v-for="item in floors" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+        </Teleport>
         <Teleport v-if="cameraTools" :to="cameraTools">
             <button type="button" class="floor-full" :disabled="fullBusy" :title="fullLabel" :aria-label="fullLabel"
                 aria-keyshortcuts="Escape" @click.stop="toggleFull">
@@ -37,11 +44,20 @@ import { useMonitorFullscreen } from '../Monitor/useMonitorFullscreen';
 import { createFloorApi, floorPath, importFloorPins, loadFloorAssets, requestFloorTicket } from './floorApi';
 import { applyFloorStatus, openFloorStream, refreshFloorLayout } from './floorStream';
 import { createLocationViewer } from './locationViewer';
+import { createFloorEditor } from './floorEditor';
+import FloorManager from './FloorManager.vue';
 
 const props = defineProps({ manage: Boolean, canWrite: Boolean, status: String });
 const emit = defineEmits(['machines']);
 const floorEl = ref(null);
 const cameraTools = shallowRef(null);
+const caption = shallowRef(null);
+const floorId = ref('default');
+const floors = shallowRef([]);
+const eligible = shallowRef([]);
+const pins = shallowRef([]);
+const canManage = ref(false);
+const canDelete = ref(false);
 const { active: isFull, expanded, busy: fullBusy, exitFailed, toggle: toggleFull } = useMonitorFullscreen(floorEl);
 const fullLabel = computed(() => isFull.value ? '3D 전체화면 종료' : '3D 전체화면');
 const host = ref(null);
@@ -51,7 +67,6 @@ const count = ref(0);
 const phase = ref('connecting');
 const writable = ref(false);
 const error = ref('');
-const request = createFloorApi(props.manage);
 const life = new AbortController();
 let assets, snapshot, page, live, timer, stopStream;
 let settings = {};
@@ -73,9 +88,10 @@ function receive(message) {
     page.update();
 }
 
-function accept(result, pollVersion) {
+function accept(result, pollVersion, id) {
     if (!Array.isArray(result?.machines) || !Array.isArray(result.allowed_machine_ids)
-        || typeof result.revision !== 'string' || !result.layout_token) {
+        || typeof result.revision !== 'string' || !result.layout_token || result.floor_id !== id
+        || !result.floors?.some(item => item.id === id) || (result.unchanged && id !== floorId.value)) {
         throw new Error('SKFI 배치도 응답을 확인할 수 없습니다.');
     }
     snapshot = result.unchanged ? { ...result, data: snapshot.data } : result;
@@ -85,20 +101,28 @@ function accept(result, pollVersion) {
         live = new Map(result.machines.map(m => [m.machine_id, m]));
     }
     count.value = live.size;
+    floorId.value = id;
+    floors.value = result.floors;
+    eligible.value = props.manage ? result.machines : [];
     writable.value = props.manage && props.canWrite && result.can_write === true;
+    canManage.value = props.manage && props.canWrite && result.can_manage_floors === true;
+    canDelete.value = canManage.value && result.can_delete_floor === true;
     publish();
 }
 
-async function fetchLayout(signal, token) {
+async function fetchLayout(signal, id, token) {
     const pollVersion = streamVersion;
+    const request = createFloorApi(props.manage, id);
     const result = await request(floorPath, { signal, params: token ? { layout_token: token } : {} });
     signal.throwIfAborted();
-    accept(result, pollVersion);
+    accept(result, pollVersion, id);
     return result.unchanged;
 }
 
 // SKFI 2D 편집기와 3D 뷰어는 API, 설비 목록, 상태 이력을 같은 시점의 값으로 읽는다.
 function context() {
+    const id = floorId.value;
+    const request = createFloorApi(props.manage, id);
     let initial = true;
     return {
         site: () => ({ site_name: 'SKFI', ...settings }),
@@ -123,7 +147,7 @@ function context() {
                     snapshot = { ...snapshot, data: body.data, revision: saved.revision, layout_token: saved.layout_token };
                     return saved;
                 }
-                if (!initial) await fetchLayout(options.signal);
+                if (!initial) await fetchLayout(options.signal, id);
                 initial = false;
                 return snapshot;
             } catch (e) {
@@ -136,6 +160,7 @@ function context() {
 
 function dispose() {
     cameraTools.value = null;
+    caption.value = null;
     stopStream?.();
     stopStream = null;
     settings = {};
@@ -146,25 +171,15 @@ function dispose() {
 }
 
 function createEditor() {
-    // SKFI가 도면을 모두 읽은 다음 편집 모드로 진입한다. 저장·취소 후에도 같은 도구를 유지한다.
-    class EquipmentEditor extends assets.MobileFloorPage {
-        update() {
-            super.update();
-            if (this.root && this.allowed && !this.editing && !this.busy && this.revision !== null) {
-                error.value = '';
-                this.get('[data-mf="edit"]')?.click();
-            }
-        }
-
-        importPins(plan, signal) {
-            return importFloorPins(plan, live, signal);
-        }
-    }
-    return new EquipmentEditor(context());
+    return createFloorEditor(assets, context(), {
+        named: floorId.value !== 'default',
+        importPins: (plan, signal) => importFloorPins(plan, live, signal),
+        onUpdate: ids => { pins.value = ids; },
+    });
 }
 
-async function mountPage() {
-    const picked = page?.picked;
+async function mountPage(changed) {
+    const picked = changed ? undefined : page?.picked;
     dispose();
     await nextTick();
     if (life.signal.aborted) return;
@@ -173,24 +188,63 @@ async function mountPage() {
     await page.mount(host.value);
     if (props.manage || life.signal.aborted) return;
     const card = page.get('.ft-panel');
+    caption.value = page.get('.ft-caption');
     card.setAttribute('aria-label', '선택 설비');
     page.get('.ft-viewport').append(card);
     const fit = page.get('[data-ft="fit"]');
     fit.textContent = '맞춤';
     cameraTools.value = fit.parentElement;
     if (count.value) {
+        const id = floorId.value;
         const token = snapshot.layout_token;
         stopStream = openFloorStream({
-            issue: signal => requestFloorTicket(token, signal),
+            issue: signal => requestFloorTicket(id, token, signal),
             receive,
             phase: value => { phase.value = value; },
         });
     }
 }
 
-async function reload(poll = false) {
+function switchFloor(id) {
+    if (id === floorId.value || busy.value || page?.busy) return;
+    if (editing() && !window.confirm('저장하지 않은 편집 내용을 버리고 배치도를 전환할까요?')) return;
+    return reload(false, id);
+}
+
+async function manageFloor(action, name, ids) {
+    if (busy.value || page?.busy) throw new Error('진행 중인 작업이 끝나면 다시 시도하세요.');
+    if (action === 'machines') {
+        if (!page?.canEdit()) throw new Error('설비 편집 권한을 확인하세요.');
+        page.setMachines(ids);
+        return true;
+    }
+    if (!canManage.value || (action === 'delete' && !canDelete.value)) throw new Error('배치도 관리 권한을 확인하세요.');
+    if (action !== 'rename' && editing() && !window.confirm('저장하지 않은 편집 내용을 버리고 계속할까요?')) return false;
+    const request = createFloorApi(true, floorId.value);
+    const body = { action, catalog_revision: snapshot.catalog_revision };
+    if (action === 'delete') Object.assign(body, { revision: snapshot.revision, layout_token: snapshot.layout_token });
+    else body.name = name;
+    busy.value = true;
+    let result;
+    try {
+        result = await request(floorPath, { method: 'POST', signal: life.signal, body });
+        life.signal.throwIfAborted();
+        snapshot.catalog_revision = result.catalog_revision;
+        error.value = '';
+    } finally {
+        busy.value = false;
+    }
+    if (action === 'rename') {
+        floors.value = floors.value.map(f => f.id === floorId.value ? { ...f, name } : f);
+    } else {
+        await reload(false, action === 'delete' ? 'default' : result.floor_id);
+    }
+    return true;
+}
+
+async function reload(poll = false, id = floorId.value) {
     if (busy.value || page?.busy) return;
-    if (editing()) {
+    if (editing() && id === floorId.value) {
         error.value = '편집을 저장하거나 취소한 뒤 새로고침하세요.';
         return;
     }
@@ -199,8 +253,13 @@ async function reload(poll = false) {
     busy.value = true;
     try {
         if (poll === true && document.hidden) return;
+        const previous = floorId.value;
         const [module, unchanged] = await Promise.all([
-            loadFloorAssets(), fetchLayout(signal, poll === true ? snapshot?.layout_token : null),
+            loadFloorAssets(), fetchLayout(signal, id, poll ? snapshot?.layout_token : null)
+                .catch(e => {
+                    if (e.status !== 404 || id === 'default') throw e;
+                    return fetchLayout(signal, 'default');
+                }),
         ]);
         if (signal.aborted) return;
         assets = module;
@@ -208,9 +267,13 @@ async function reload(poll = false) {
         ready.value = true;
         // 배치와 PLC 연결이 그대로면 카메라·선택·검색 조건을 유지하고 상태만 갱신한다.
         if (unchanged && page) page.update();
-        else await mountPage();
+        else await mountPage(previous !== floorId.value);
     } catch (e) {
         if (signal.aborted) return;
+        if (page && id !== floorId.value) {
+            error.value = e.message;
+            return;
+        }
         dispose();
         snapshot = null;
         ready.value = false;
@@ -287,6 +350,11 @@ onBeforeUnmount(() => {
 
 /* 선택 설비 카드는 3D 뷰포트 안에서 시점 도구 아래에 고정한다. */
 .floor-monitor { border: 0; padding: 0; container-type: inline-size; }
+.floor-monitor .floor-picker {
+    order: -1; min-width: 0; max-width: min(45%, 260px); padding: 3px 9px; border-radius: 6px;
+    border: 1px solid var(--m-border); color: var(--m-text); background: var(--m-surface);
+    font-size: 14px; font-weight: 700; cursor: pointer; text-overflow: ellipsis;
+}
 .mes-floor:fullscreen, .mes-floor[data-monitor-expanded] {
     position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; border-radius: 0;
 }

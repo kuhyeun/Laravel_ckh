@@ -3,24 +3,28 @@ import { route } from 'ziggy-js';
 const modelPath = /^\/v1\/factory-models(?:\/([0-9a-f]{64}))?$/;
 export const floorPath = '/v1/mobile-layout/floor';
 
-export async function requestFloorTicket(token, signal) {
+export async function requestFloorTicket(floorId, token, signal) {
     const { data } = await window.axios.post(route('production.monitor.location.stream'),
-        { layout_token: token }, { signal, background: true, timeout: 10000 });
+        { layout_token: token }, { params: { floor_id: floorId }, signal, background: true, timeout: 10000 });
     return data;
 }
 
 // SKFI 편집기의 요청 중 배치도·모델 API만 같은 출처의 MES 메뉴 권한으로 보낸다.
-export function createFloorApi(manage) {
+export function createFloorApi(manage, floorId) {
     const prefix = manage ? 'config.equipment.' : 'production.monitor.location.';
     return async (path, options = {}) => {
         const { method = 'GET', signal, body, responseType, params } = options;
         const [resource, query] = path.split('?');
         const model = resource.match(modelPath);
         const id = model?.[1];
-        const config = { method, signal, responseType, params, background: true, timeout: 30000 };
+        const config = { method, signal, responseType, params: { ...params, floor_id: floorId }, background: true, timeout: 30000 };
         let name;
         if (resource === floorPath && method === 'GET') {
             name = 'layout';
+        } else if (manage && resource === floorPath && method === 'POST') {
+            name = 'layout.manage';
+            config.params = {};
+            config.data = { ...body, floor_id: floorId };
         } else if (manage && resource === floorPath && method === 'PUT') {
             name = 'layout.save';
             config.method = 'POST';
