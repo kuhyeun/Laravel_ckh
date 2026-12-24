@@ -4,7 +4,8 @@
      - 신규등록 / 수정 / 삭제 / 권한 수정
      - 순서 변경 : 트리에서 끌어다 놓기 ( 같은 상위 메뉴 안 ) → 전체 레벨 같은 순서 또는 레벨 하나만
      - menus.php 반영 ( 12-18 · 개발 PC 만 ) : 헤더 오른쪽 버튼 → MenuSyncModal ( 차이 확인 · 뺄 줄 고르기 → 반영 )
-     - 트리 접기 : 하위가 있는 메뉴 앞 ▾ / ▸ · 머리 아래 [전체 펼치기 / 전체 접기] ( 평소 · 순서 변경 같이 쓴다 · 접힌 메뉴를 옮기면 하위도 같이 ) -->
+     - 트리 접기 : 하위가 있는 메뉴 앞 ▾ / ▸ · 머리 아래 [전체 펼치기 / 전체 접기] ( 평소 · 순서 변경 같이 쓴다 · 접힌 메뉴를 옮기면 하위도 같이 )
+     - 일괄 변경 ( 12-23 ) : 줄을 눌러 고르고( 상위를 고르면 하위도 · 다시 누르면 빼기 ) [사용] [미사용] [표시] [표시 안 함] → 바로 저장 · 메뉴관리 자신은 미사용 안 됨 -->
 
 <template>
     <div class="flex flex-col flex-1 min-h-0 text-gray-800 antialiased">
@@ -18,12 +19,12 @@
                     type="button"
                     class="px-3 py-1 transition-colors disabled:cursor-not-allowed"
                     :class="activeTab === tab.value ? 'bg-blue-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
-                    :disabled="sortMode"
+                    :disabled="sortMode || bulkMode"
                     @click="activeTab = tab.value"
                 >{{ tab.label }}</button>
             </div>
             <!-- menus.php 반영 ( 12-18 · 개발 PC 에서만 — 서버가 sync 로 알려 준다 ) -->
-            <BaseButton v-if="syncEnabled" size="sm" variant="secondary" class="ml-auto" :disabled="sortMode || !canWrite"
+            <BaseButton v-if="syncEnabled" size="sm" variant="secondary" class="ml-auto" :disabled="sortMode || bulkMode || !canWrite"
                 title="메뉴관리 값을 새 설치 · 업데이트용 menus.php 에 반영" @click="openSync">menus.php 반영</BaseButton>
         </div>
 
@@ -33,13 +34,18 @@
             <div class="flex-[1] min-w-0 flex flex-col border border-gray-200 rounded-lg overflow-hidden">
                 <!-- 머리 : 제목 · 전체 펼치기 / 접기 ( 하나라도 접혀 있으면 펼치기 ) -->
                 <div class="flex items-center justify-between gap-2 px-3 py-2 border-b bg-gray-50/70 shrink-0">
-                    <span class="text-sm font-semibold text-gray-600">{{ sortMode ? '순서 변경' : '메뉴 트리' }}</span>
+                    <span class="text-sm font-semibold text-gray-600">{{ sortMode ? '순서 변경' : bulkMode ? '일괄 변경' : '메뉴 트리' }}</span>
                     <BaseButton v-if="foldable" size="sm" variant="secondary" @click="anyCollapsed ? expandAll() : collapseAll()">{{ anyCollapsed ? '전체 펼치기' : '전체 접기' }}</BaseButton>
                 </div>
 
                 <!-- 버튼 줄 : 순서 변경 · 신규 ( 순서 변경 중 = 취소 · 저장 ) -->
                 <div class="flex items-center justify-end gap-1.5 px-3 py-1.5 border-b shrink-0">
-                    <template v-if="!sortMode">
+                    <template v-if="bulkMode">
+                        <BaseButton size="sm" variant="secondary" :disabled="!bulkSel.size" @click="bulkSel = new Set()">선택 해제</BaseButton>
+                        <BaseButton size="sm" variant="primary" @click="endBulk">완료</BaseButton>
+                    </template>
+                    <template v-else-if="!sortMode">
+                        <BaseButton size="sm" variant="secondary" :disabled="!canWrite || !flatTree.length" @click="startBulk">일괄 변경</BaseButton>
                         <BaseButton size="sm" variant="secondary" :disabled="!canWrite || !flatTree.length" @click="startSort">순서 변경</BaseButton>
                         <BaseButton size="sm" variant="secondary" @click="newMenu">+ 신규</BaseButton>
                     </template>
@@ -56,6 +62,19 @@
                     </p>
                 </div>
 
+                <!-- 일괄 변경 : 고른 메뉴에 바로 저장 -->
+                <div v-if="bulkMode" class="px-3 py-2 border-b shrink-0 space-y-1.5">
+                    <div class="grid grid-cols-4 gap-1">
+                        <BaseButton size="sm" variant="secondary" :disabled="bulkSaving || !bulkSel.size" @click="applyBulk('is_use', 'Y')">사용</BaseButton>
+                        <BaseButton size="sm" variant="secondary" :disabled="bulkSaving || !bulkSel.size" @click="applyBulk('is_use', 'N')">미사용</BaseButton>
+                        <BaseButton size="sm" variant="secondary" :disabled="bulkSaving || !bulkSel.size" @click="applyBulk('is_display', 'Y')">표시</BaseButton>
+                        <BaseButton size="sm" variant="secondary" :disabled="bulkSaving || !bulkSel.size" @click="applyBulk('is_display', 'N')">표시 안 함</BaseButton>
+                    </div>
+                    <p class="text-xs text-gray-400 break-keep">
+                        {{ bulkSel.size ? `${bulkSel.size}개 골랐습니다. 버튼을 누르면 바로 저장됩니다.` : '바꿀 메뉴 줄을 누르세요. 상위 메뉴를 누르면 하위도 같이 골라집니다.' }}
+                    </p>
+                </div>
+
                 <div class="flex-1 min-h-0 overflow-y-auto py-1">
                     <p v-if="!flatTree.length" class="px-3 py-4 text-sm text-gray-400">메뉴가 없습니다.</p>
 
@@ -65,15 +84,17 @@
                             :key="node.menu.menu_idx"
                             type="button"
                             class="w-full text-left px-3 py-1.5 text-sm flex items-center gap-1.5 transition-colors"
-                            :class="selectedIdx === node.menu.menu_idx ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-50 text-gray-700'"
+                            :class="rowOn(node.menu) ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-50 text-gray-700'"
                             :style="{ paddingLeft: (12 + node.depth * 16) + 'px' }"
-                            @click="selectMenu(node.menu)"
+                            @click="bulkMode ? toggleBulk(node.menu) : selectMenu(node.menu)"
                         >
                             <span v-if="node.hasChildren" class="w-3 shrink-0 text-xs text-gray-400 hover:text-blue-600 cursor-pointer" :title="node.collapsed ? '펼치기' : '접기'" @click.stop="toggleFold(node.menu.menu_code)">{{ node.collapsed ? '▸' : '▾' }}</span>
                             <span v-else class="w-3 shrink-0"></span>
                             <span class="text-gray-300" v-if="node.depth > 0">└</span>
-                            <span class="truncate" :title="node.menu.menu_name">{{ node.menu.menu_name }}</span>
-                            <span v-if="node.menu.is_use === 'N'" class="text-xs text-gray-400">(미사용)</span>
+                            <!-- 미사용 : 이름까지 흐리게 + (미사용) · 메뉴 표시 안 함 : 눈 감은 아이콘 ( 둘 다면 미사용만 · 12-23 ) -->
+                            <span class="truncate" :class="{ 'text-gray-400': node.menu.is_use === 'N' && !rowOn(node.menu) }" :title="node.menu.menu_name">{{ node.menu.menu_name }}</span>
+                            <span v-if="node.menu.is_use === 'N'" class="shrink-0 text-xs text-gray-400">(미사용)</span>
+                            <span v-else-if="node.menu.is_display === 'N'" class="shrink-0 text-gray-400" title="메뉴 표시 안 함"><EyeSlashIcon class="w-3.5 h-3.5" /></span>
                         </button>
                     </template>
 
@@ -100,8 +121,8 @@
                 </div>
             </div>
 
-            <!-- 우: 상세 ( 순서 변경 중에는 잠금 ) -->
-            <div class="flex-[3] min-w-0 min-h-0 overflow-y-auto pr-1" :class="sortMode ? 'opacity-50 pointer-events-none' : ''">
+            <!-- 우: 상세 ( 순서 변경 · 일괄 변경 중에는 잠금 ) -->
+            <div class="flex-[3] min-w-0 min-h-0 overflow-y-auto pr-1" :class="sortMode || bulkMode ? 'opacity-50 pointer-events-none' : ''">
                 <div class="border border-gray-200 rounded-lg p-5">
                     <div class="flex items-center justify-between mb-4">
                         <h3 class="text-base font-bold tracking-tight">
@@ -240,6 +261,7 @@ import { useToast } from '@core/Composables/useToast';
 import FieldError from '@core/Components/Common/FieldError.vue';
 import MenuSyncModal from '@core/Components/Basic/MenuSyncModal.vue';
 import { useModalStore } from '@core/Stores/modalStore';
+import { EyeSlashIcon } from '@heroicons/vue/24/outline';
 
 defineOptions({
     layout: AppLayout
@@ -463,6 +485,66 @@ async function saveSort() {
         showFlash('순서 저장에 실패했습니다', true);
     } finally {
         sortSaving.value = false;
+    }
+}
+
+// ---- 일괄 변경 ( 12-23 ) : 사용 여부 · 메뉴 표시를 여러 메뉴에 한 번에 ----
+const bulkMode   = ref(false);
+const bulkSel    = ref(new Set());   // menu_idx
+const bulkSaving = ref(false);
+
+// 줄 칠하기 : 일괄 변경 = 고른 메뉴 / 평소 = 열어 둔 메뉴
+const rowOn = m => bulkMode.value ? bulkSel.value.has(m.menu_idx) : selectedIdx.value === m.menu_idx;
+
+// 메뉴와 그 아래 모든 메뉴 ( 접혀 있어도 )
+function withDescendants(m) {
+    const out = [m.menu_idx];
+    const walk = (code) => {
+        for (const c of tabMenus.value) {
+            if (c.parent_menu_code === code) { out.push(c.menu_idx); walk(c.menu_code); }
+        }
+    };
+    walk(m.menu_code);
+    return out;
+}
+// 안 고른 줄 = 하위까지 고르기 · 고른 줄 = 하위까지 빼기 ( 하위만 따로 빼려면 하위 줄을 누른다 )
+function toggleBulk(m) {
+    const next = new Set(bulkSel.value);
+    const ids  = withDescendants(m);
+    const on   = !next.has(m.menu_idx);
+    ids.forEach(id => on ? next.add(id) : next.delete(id));
+    bulkSel.value = next;
+}
+function startBulk() {
+    bulkSel.value  = new Set();
+    bulkMode.value = true;
+}
+function endBulk() {
+    bulkMode.value = false;
+    bulkSel.value  = new Set();
+}
+
+const BULK_LABEL = { is_use: { Y: '사용', N: '미사용' }, is_display: { Y: '메뉴 표시', N: '메뉴 표시 안 함' } };
+
+async function applyBulk(field, value) {
+    const ids = [...bulkSel.value];
+    if (!ids.length) return;
+    const cfm = await showAlert('일괄 변경', `선택한 ${ids.length}개 메뉴를 ${BULK_LABEL[field][value]}(으)로 바꿉니다.\n\n계속하시겠습니까?`, 'question', 'confirm');
+    if (!cfm.isConfirmed) return;
+
+    bulkSaving.value = true;
+    try {
+        const { data } = await window.axios.post(route('menu.flags.save'), { menu_idxs: ids, field, value });
+        await loadMenus();
+        // 열어 둔 메뉴가 바뀌었으면 오른쪽 상세도 새 값으로
+        const cur = menus.value.find(x => x.menu_idx === form.menu_idx);
+        if (cur) selectMenu(cur);
+        refreshSidebar();
+        showFlash(data.skipped ? `${data.updated}개를 바꿨습니다. 메뉴관리 메뉴는 미사용으로 바꿀 수 없어 뺐습니다.` : `${data.updated}개를 바꿨습니다`);
+    } catch (e) {
+        showFlash('일괄 변경에 실패했습니다', true);
+    } finally {
+        bulkSaving.value = false;
     }
 }
 

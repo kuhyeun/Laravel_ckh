@@ -30,6 +30,7 @@ Route::prefix('menu')->name('menu.')->middleware([AdminAuth::class, LevelAuth::c
         Route::post('/updateUserMenu',  [MenuController::class, 'updateUserMenu'])->name('upt.user');
         Route::post('/saveMenuOptions', [MenuController::class, 'saveMenuOptions'])->name('opt.save');
         Route::post('/saveMenuSort',    [MenuController::class, 'saveMenuSort'])->name('sort.save');
+        Route::post('/saveMenuFlags',   [MenuController::class, 'saveMenuFlags'])->name('flags.save');   // 일괄 변경 : 사용 · 메뉴 표시 ( 12-23 )
         Route::post('/sync',            [MenuController::class, 'syncApply'])->name('sync.apply');   // menus.php 반영 ( 12-18 )
     });
 

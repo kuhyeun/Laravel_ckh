@@ -250,6 +250,37 @@ class MenuController extends Controller {
         }
     }
 
+    // 일괄 변경 ( 12-23 ) : 고른 메뉴들의 사용 여부( is_use ) 또는 메뉴 표시( is_display ) 를 한 번에
+    //   메뉴관리 메뉴 자신은 미사용으로 바꾸지 않는다 ( 끄면 다시 켤 화면이 없다 ) — 건너뛴 수를 돌려준다
+    public function saveMenuFlags( Request $request ) {
+        $validated = $request->validate([
+            'menu_idxs'   => 'required|array|min:1',
+            'menu_idxs.*' => 'required|integer|distinct',
+            'field'       => 'required|in:is_use,is_display',
+            'value'       => 'required|in:Y,N',
+        ]);
+
+        $query = Menu::whereIn( 'menu_idx', $validated['menu_idxs'] );
+        $skipped = 0;
+        if( $validated['field'] === 'is_use' && $validated['value'] === 'N' ) {
+            $skipped = ( clone $query )->where( 'page_component', self::SYSTEM_ONLY_PAGE )->count();
+            $query->where( function ( $q ) {
+                $q->whereNull( 'page_component' )->orWhere( 'page_component', '!=', self::SYSTEM_ONLY_PAGE );
+            } );
+        }
+
+        try {
+            $updated = $query->update( [ $validated['field'] => $validated['value'], 'update_account_idx' => Auth::id() ] );
+
+            $this->bump();
+            return response()->json([ 'message' => 'Success', 'updated' => $updated, 'skipped' => $skipped ], 200 );
+        } catch( \Throwable $e ) {
+            Log::error( '메뉴 일괄 변경 실패 : '. $e->getMessage() );
+
+            return response()->json([ 'message' => 'Failed' ], 500 );
+        }
+    }
+
     // ---- menus.php 반영 ( 12-18 · 개발 PC 전용 — APP_ENV=local 이고 파일을 쓸 수 있을 때 · 업체 서버에서는 없는 주소 ) ----
     //   지금 연결된 DB 의 메뉴 ↔ packages/mes-core/config/menus.php — 화면에 DB 이름을 보여 준다 ( 시연 DB 등에 붙어 있으면 바로 알게 )
     public function syncDiff() {
