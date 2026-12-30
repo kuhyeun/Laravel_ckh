@@ -65,7 +65,6 @@
 
     <main class="card">
         <h1>로그인</h1>
-
         {{-- 로그인 실패 · 빈 칸 --}}
         @if($errors->any())
             <p class="msg error" role="alert">
