@@ -105,8 +105,6 @@ const menuPath = computed(() => {
 const openUserInfo = () => {
     const me = page.props.auth?.user ?? {};
 
-    console.log( me );
-
     const user = {
         id: me.user_id ?? '',
         name: me.user_name ?? '',

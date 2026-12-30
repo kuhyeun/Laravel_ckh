@@ -56,17 +56,28 @@ class CodeGenerator {
         return self::next('partner', 'partner_code', $prefix, $reserved);
     }
 
+    // 12-30 : 동시에 두 사람이 비워 두고 등록하면 같은 번호가 나왔다 ( 잠금 없이 최대값 + 1 )
+    //   → 순번 표 doc_seq 에 「CODE:표:머리글자」 행을 두고 잠근 뒤 번호를 가져간다 ( DocNumber 와 같은 방식 )
+    //   가져간 번호는 바로 확정( 따로 커밋 ) — 저장이 실패하면 그 번호는 비어도 된다 ( 문서 번호와 같음 )
+    //   손으로 넣은 코드( MT-0050 )가 순번보다 크면 그 다음부터 · 이미 있는 코드는 건너뛴다 ( 전과 같음 )
     private static function next(string $table, string $column, string $prefix, array $reserved = [], int $digits = self::DIGITS): string {
-        $max   = 0;
-        $taken = array_flip(array_map('strval', $reserved));
-        foreach (DB::table($table)->where($column, 'like', "{$prefix}-%")->pluck($column)->concat($reserved) as $code) {
-            if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', (string) $code, $m)) {
-                $max = max($max, (int) $m[1]);
+        return DB::transaction(function () use ($table, $column, $prefix, $reserved, $digits) {
+            $key = "CODE:{$table}:{$prefix}";
+            DB::table('doc_seq')->insertOrIgnore(['seq_key' => $key, 'last_seq' => 0]);
+            $max = (int) DB::table('doc_seq')->where('seq_key', $key)->lockForUpdate()->value('last_seq');
+
+            $taken = array_flip(array_map('strval', $reserved));
+            foreach (DB::table($table)->where($column, 'like', "{$prefix}-%")->pluck($column)->concat($reserved) as $code) {
+                if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', (string) $code, $m)) {
+                    $max = max($max, (int) $m[1]);
+                }
             }
-        }
-        do {
-            $code = sprintf('%s-%0' . $digits . 'd', $prefix, ++$max);
-        } while (isset($taken[$code]) || DB::table($table)->where($column, $code)->exists());
-        return $code;
+            do {
+                $code = sprintf('%s-%0' . $digits . 'd', $prefix, ++$max);
+            } while (isset($taken[$code]) || DB::table($table)->where($column, $code)->exists());
+
+            DB::table('doc_seq')->where('seq_key', $key)->update(['last_seq' => $max]);
+            return $code;
+        });
     }
 }

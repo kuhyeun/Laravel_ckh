@@ -15,6 +15,8 @@ use MesCore\Stock\Models\StockTxn;
 use MesCore\Stock\Models\StockTxnLine;
 use MesCore\Stock\Services\LotService;
 use MesCore\Stock\Services\StockService;
+use MesCore\Stock\Services\StockTxnDateService;
+use MesCore\Support\DateEdit;
 
 /**
  * 품목 외주 ( 11-26 ) — 작업지시 없이 품목으로 외주 발주 → 출고 → 입고 ( SubconService 가 작업지시 공정이 없는 출고를 여기로 넘긴다 )
@@ -202,15 +204,26 @@ class SubconItemService {
         $this->reverseTxn((int) $rc->stock_txn_idx);
     }
 
-    // 날짜 수정 ( 출고 · 입고 · 검사 일시 — 전표 · 원장 · 입고 LOT 입고일 )
-    public function moveTxn(?int $txnIdx, Carbon $at, ?int $lotIdx = null): void {
-        if (!$txnIdx) return;
-        DB::table('stock_txn')->where('stock_txn_idx', $txnIdx)->update(['occurred_at' => $at]);
-        DB::table('stock_txn_line')->where('stock_txn_idx', $txnIdx)->where('line_status', 'DONE')->update(['done_at' => $at]);
-        DB::table('stock_ledger')->where('stock_txn_idx', $txnIdx)->whereNull('reverses_idx')->update(['occurred_at' => $at]);
-        if ($lotIdx) {
-            DB::table('lot')->where('lot_idx', $lotIdx)->update(['in_at' => $at]);
-        }
+    /**
+     * 날짜 수정 ( 출고 · 입고 · 검사 일시 — 전표 · 원장 · 입고 LOT 입고일 )
+     *   12-30 : 재고 쪽 정식 일시 수정( StockTxnDateService::move )으로 — 전표 잠금 · 소급 차단 · 「LOT 를 이미 출고한 시각보다 늦출 수 없음」
+     *           · 「쓴 LOT 가 들어온 시각보다 앞당길 수 없음」 을 같이 본다 ( 전에는 검사 없이 바로 UPDATE )
+     *   활동 로그 _before : 부르는 쪽이 먼저 남긴 값에 전표 쪽을 더한다 ( move() 는 덮어쓴다 )
+     * @return string[] 경고 ( 소급 )
+     */
+    public function moveTxn(?int $txnIdx, Carbon $at, ?int $lotIdx = null, string $field = 'occurred_at'): array {
+        if (!$txnIdx) return [];
+        $prev   = (array) request()->attributes->get(DateEdit::BEFORE, []);
+        $myLots = fn (StockTxn $t) => $lotIdx ? [$lotIdx] : [];
+        [, $warnings] = app(StockTxnDateService::class)->move(
+            $txnIdx, [self::OUT_TYPE, self::IN_TYPE], $at, $field, $myLots,
+            function (Carbon $from, Carbon $to, StockTxn $t) use ($lotIdx) {
+                $n = $lotIdx ? Lot::whereKey($lotIdx)->update(['in_at' => $to]) : 0;
+                return ['lot_in_at' => $n];
+            },
+        );
+        DateEdit::remember($prev + (array) request()->attributes->get(DateEdit::BEFORE, []));
+        return $warnings;
     }
 
     // 발주 줄 품목 확인 ( SubconOrderService::save )

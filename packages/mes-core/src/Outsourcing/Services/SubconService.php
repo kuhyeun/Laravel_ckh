@@ -320,7 +320,7 @@ class SubconService {
                 $before['run.worked_at'] = $run->worked_at?->format('Y-m-d H:i:s');
                 $warnings = $this->results->editRunDate($run, $run->started_at, $at, true);
             }
-            $this->items->moveTxn($rc->stock_txn_idx ? (int) $rc->stock_txn_idx : null, $at, $rc->lot_idx ? (int) $rc->lot_idx : null);   // 품목 외주 입고 전표
+            $warnings = array_merge($warnings, $this->items->moveTxn($rc->stock_txn_idx ? (int) $rc->stock_txn_idx : null, $at, $rc->lot_idx ? (int) $rc->lot_idx : null, 'inspected_at'));   // 품목 외주 입고 전표
             $dates->move($inspection, $at, $before);   // 활동 로그 _before 는 이것으로 ( 실적 쪽 remember 를 덮는다 — 실적 시각도 $before 에 )
             DB::table('subcon_receipt')->where('subcon_receipt_idx', $receiptIdx)->update(['done_at' => $at, 'update_account_idx' => Auth::id()]);
             return $warnings;
@@ -364,10 +364,10 @@ class SubconService {
             DateEdit::remember(['issue_no' => $issue->issue_no, 'issued_at' => substr((string) $issue->issued_at, 0, 16)]);
 
             DB::table('subcon_issue')->where('subcon_issue_idx', $issueIdx)->update(['issued_at' => $at, 'update_account_idx' => Auth::id()]);
-            $this->items->moveTxn($issue->stock_txn_idx ? (int) $issue->stock_txn_idx : null, $at);   // 품목 외주 : 자재 출고 전표
+            $warnings = $this->items->moveTxn($issue->stock_txn_idx ? (int) $issue->stock_txn_idx : null, $at, null, 'issued_at');   // 품목 외주 : 자재 출고 전표
             // 재공 이력 : 이 출고의 줄 ( 취소 반대 줄은 취소 시각이라 그대로 )
             DB::table('wip_txn')->where('subcon_issue_idx', $issueIdx)->where('is_reversal', 'N')->update(['occurred_at' => $at]);
-            return [];
+            return $warnings;
         });
     }
 
@@ -399,7 +399,7 @@ class SubconService {
                     $warnings = $this->results->editRunDate($run, $run->started_at, $at, true);
                     $before  += (array) request()->attributes->get(DateEdit::BEFORE, []);   // 실적 · 전표 쪽 _before ( editRunDate 가 남긴 것 )
                 }
-                $this->items->moveTxn($rc->stock_txn_idx ? (int) $rc->stock_txn_idx : null, $at, $rc->lot_idx ? (int) $rc->lot_idx : null);   // 품목 외주 입고 전표
+                $warnings = array_merge($warnings, $this->items->moveTxn($rc->stock_txn_idx ? (int) $rc->stock_txn_idx : null, $at, $rc->lot_idx ? (int) $rc->lot_idx : null, 'received_at'));   // 품목 외주 입고 전표
             }
             DB::table('subcon_receipt')->where('subcon_receipt_idx', $receiptIdx)->update($set);
             DateEdit::remember($before);

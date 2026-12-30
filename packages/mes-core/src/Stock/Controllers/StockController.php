@@ -163,66 +163,84 @@ class StockController extends Controller {
         $byWh     = !empty($v['warehouse_idx']) && (empty($v['lot_idx']) || $request->boolean('warehouse_only'));   // 전체 이력은 창고별 재고관리에서 연 창고 그대로
         $canceled = $request->boolean('show_canceled');
 
-        $ledger = StockLedger::query()
-            ->where('item_idx', $v['item_idx'])
+        // 12-30 ( 코드 점검 ) : 전에는 그 품목의 원장 전체를 모델로 불러와 PHP 에서 누계 · 이동 짝 · 페이지를 만들었다 ( 몇 년이면 수만 행 )
+        //   → DB 에서 윈도 함수로 누계 · 짝을 매기고 이 페이지 행만 읽는다 ( 결과는 전과 같음 )
+        //   이동 짝 : 같은 전표 줄 · 같은 LOT · 취소 여부 같은 이동 행 2개 → 먼저 것 한 줄만 보이고 누계에는 넣지 않는다
+        $move = \MesCore\Stock\Services\StockMoveService::TXN_TYPE;
+        $key  = 'l.stock_txn_line_idx, l.lot_idx, (l.reverses_idx IS NULL)';
+        $rowsQ = DB::table('stock_ledger as l')
+            ->where('l.item_idx', $v['item_idx'])
+            ->when(!empty($v['lot_idx']), fn ($q) => $q->where('l.lot_idx', $v['lot_idx']))
+            ->when($byWh, fn ($q) => $q->where('l.warehouse_idx', $v['warehouse_idx']))
+            ->when(!$canceled, fn ($q) => $q->whereNull('l.reversed_by_idx')->whereNull('l.reverses_idx'))
+            ->select(['l.stock_ledger_idx', 'l.occurred_at', 'l.recorded_at', 'l.stock_txn_idx', 'l.stock_txn_line_idx', 'l.txn_type',
+                'l.lot_idx', 'l.warehouse_idx', 'l.qty_delta', 'l.reverses_idx', 'l.reversed_by_idx']);
+        if ($byWh) {
+            $rowsQ->selectRaw('0 as pair_n, 1 as pair_rn');   // 창고로 거르면 이동도 그 창고 쪽 한 줄
+        } else {
+            $rowsQ->selectRaw("CASE WHEN l.txn_type = ? AND l.stock_txn_line_idx IS NOT NULL THEN COUNT(*) OVER (PARTITION BY {$key}) ELSE 0 END as pair_n", [$move])
+                  ->selectRaw("ROW_NUMBER() OVER (PARTITION BY {$key} ORDER BY l.occurred_at, l.stock_ledger_idx) as pair_rn");
+        }
+        $withRunning = DB::query()->fromSub($rowsQ, 'b')->select('b.*')
+            ->selectRaw('SUM(CASE WHEN b.pair_n = 2 THEN 0 ELSE b.qty_delta END) OVER (ORDER BY b.occurred_at, b.stock_ledger_idx) as running');
+        $shown = DB::query()->fromSub($withRunning, 'r')->where(fn ($q) => $q->where('r.pair_n', '!=', 2)->orWhere('r.pair_rn', 1));
+
+        $total   = (clone $shown)->count();
+        $perPage = (int) ($v['per_page'] ?? self::HISTORY_PER_PAGE);
+        $page    = min((int) ($v['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
+        $dir     = $asc ? 'asc' : 'desc';
+        $pageRows = $shown->orderBy('r.occurred_at', $dir)->orderBy('r.stock_ledger_idx', $dir)
+            ->offset(($page - 1) * $perPage)->limit($perPage)->get();
+
+        // 이 페이지의 이동 짝 : 상대 행( 같은 거르기 안에서 )
+        $pairRows = $pageRows->where('pair_n', 2);
+        $partners = $pairRows->isEmpty() ? collect() : DB::table('stock_ledger')
+            ->where('item_idx', $v['item_idx'])->where('txn_type', $move)
+            ->whereIn('stock_txn_line_idx', $pairRows->pluck('stock_txn_line_idx')->unique())
             ->when(!empty($v['lot_idx']), fn ($q) => $q->where('lot_idx', $v['lot_idx']))
-            ->when($byWh, fn ($q) => $q->where('warehouse_idx', $v['warehouse_idx']))
             ->when(!$canceled, fn ($q) => $q->whereNull('reversed_by_idx')->whereNull('reverses_idx'))
-            ->orderBy('occurred_at')->orderBy('stock_ledger_idx')
-            ->get();
+            ->get(['stock_ledger_idx', 'stock_txn_line_idx', 'lot_idx', 'reverses_idx', 'warehouse_idx', 'qty_delta']);
+        $moveKey = fn ($l) => $l->stock_txn_line_idx . ':' . $l->lot_idx . ':' . ($l->reverses_idx ? 'R' : 'N');
+        $pairs   = $partners->groupBy($moveKey);
 
-        $txns = StockTxn::whereIn('stock_txn_idx', $ledger->pluck('stock_txn_idx')->unique())->pluck('txn_no', 'stock_txn_idx');
-        $whs  = Warehouse::whereIn('warehouse_idx', $ledger->pluck('warehouse_idx')->unique())->pluck('warehouse_name', 'warehouse_idx');
+        $txns = StockTxn::whereIn('stock_txn_idx', $pageRows->pluck('stock_txn_idx')->unique())->pluck('txn_no', 'stock_txn_idx');
+        $whs  = Warehouse::whereIn('warehouse_idx', $pageRows->pluck('warehouse_idx')->concat($partners->pluck('warehouse_idx'))->unique())->pluck('warehouse_name', 'warehouse_idx');
         $lots = empty($v['lot_idx'])
-            ? \MesCore\Stock\Models\Lot::whereIn('lot_idx', $ledger->pluck('lot_idx')->filter()->unique())->get(['lot_idx', 'lot_no', 'lot_title'])->mapWithKeys(fn ($l) => [$l->lot_idx => $l->lot_no])
+            ? \MesCore\Stock\Models\Lot::whereIn('lot_idx', $pageRows->pluck('lot_idx')->filter()->unique())->get(['lot_idx', 'lot_no', 'lot_title'])->mapWithKeys(fn ($l) => [$l->lot_idx => $l->lot_no])
             : collect();
+        $at = fn ($t) => $t ? substr((string) $t, 0, 16) : null;
 
-        // 창고로 거르지 않으면 이동 짝( 같은 전표 줄 · 같은 LOT · 취소 여부 같음 )을 한 줄로
-        $moveKey = fn (StockLedger $l) => $l->stock_txn_line_idx . ':' . $l->lot_idx . ':' . ($l->reverses_idx ? 'R' : 'N');
-        $pairs   = !$byWh ? $ledger->where('txn_type', \MesCore\Stock\Services\StockMoveService::TXN_TYPE)->whereNotNull('stock_txn_line_idx')->groupBy($moveKey)->filter(fn ($g) => $g->count() === 2) : collect();
-        $skip    = [];   // 짝의 둘째 행 ( 첫 행에 합친다 )
-
-        $running = 0.0;
-        $out = [];
-        foreach ($ledger as $l) {
-            if (isset($skip[$l->stock_ledger_idx])) continue;
+        $rows = [];
+        foreach ($pageRows as $l) {
             $base = [
-                'stock_ledger_idx' => $l->stock_ledger_idx,
-                'occurred_at'      => $l->occurred_at?->format('Y-m-d H:i'),
-                'recorded_at'      => $l->recorded_at?->format('Y-m-d H:i'),
+                'stock_ledger_idx' => (int) $l->stock_ledger_idx,
+                'occurred_at'      => $at($l->occurred_at),
+                'recorded_at'      => $at($l->recorded_at),
                 'txn_no'           => $txns[$l->stock_txn_idx] ?? '',
                 'txn_type'         => $l->txn_type,
                 'txn_type_label'   => (StockTxn::TYPES[$l->txn_type] ?? $l->txn_type) . ($l->reverses_idx ? ' 취소' : ''),
                 'lot_no'           => $l->lot_idx ? ($lots[$l->lot_idx] ?? null) : null,
                 'reversed'         => (bool) $l->reversed_by_idx,
             ];
-            $pair = $l->txn_type === \MesCore\Stock\Services\StockMoveService::TXN_TYPE && $l->stock_txn_line_idx ? $pairs->get($moveKey($l)) : null;
-            if ($pair) {
+            if ((int) $l->pair_n === 2) {
+                $pair = $pairs->get($moveKey($l), collect());
                 $from = $pair->first(fn ($x) => (float) $x->qty_delta < 0);
                 $to   = $pair->first(fn ($x) => (float) $x->qty_delta > 0);
-                foreach ($pair as $x) if ($x->stock_ledger_idx !== $l->stock_ledger_idx) $skip[$x->stock_ledger_idx] = true;
-                $out[] = $base + [
+                $rows[] = $base + [
                     'warehouse_name' => ($whs[$from?->warehouse_idx] ?? '?') . ' → ' . ($whs[$to?->warehouse_idx] ?? '?'),
                     'qty_delta'      => 0.0,
                     'move_qty'       => abs((float) ($to?->qty_delta ?? 0)),   // 이동 수량 ( 증감 칸에 「이동 N」 )
-                    'running'        => $running,
+                    'running'        => (float) $l->running,
                 ];
                 continue;
             }
-            $running += (float) $l->qty_delta;
-            $out[] = $base + [
+            $rows[] = $base + [
                 'warehouse_name' => $whs[$l->warehouse_idx] ?? '',
                 'qty_delta'      => (float) $l->qty_delta,
                 'move_qty'       => null,
-                'running'        => $running,
+                'running'        => (float) $l->running,
             ];
         }
-
-        if (!$asc) $out = array_reverse($out);
-        $total   = count($out);
-        $perPage = (int) ($v['per_page'] ?? self::HISTORY_PER_PAGE);
-        $page    = min((int) ($v['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
-        $rows    = array_slice($out, ($page - 1) * $perPage, $perPage);
 
         return response()->json(['rows' => $rows, 'pagination' => ['page' => $page, 'per_page' => $perPage, 'total' => $total]]);
     }

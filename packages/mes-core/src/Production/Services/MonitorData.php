@@ -3,6 +3,7 @@
 namespace MesCore\Production\Services;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 class MonitorData
 {
@@ -11,7 +12,7 @@ class MonitorData
     public function read(string $screen): array
     {
         $snapshot = $this->skfi->snapshot($screen);
-        $context = $this->mes->read($screen);
+        $context = $this->mesContext($screen);
         $now = $snapshot['now'];
         $minute = $now->hour * 60 + $now->minute;
         $warnings = $snapshot['warnings'];
@@ -70,6 +71,15 @@ class MonitorData
             'nowMinute' => $minute,
             'warnings' => array_values(array_unique($warnings)),
         ];
+    }
+
+    // MES 쪽( 설비 · 작업지시 · 계획 · 오늘 실적 )도 SKFI 와 같은 10초 경계로 TV 끼리 나눠 쓴다 ( 12-30 · 코드 점검 )
+    //   TV 가 여러 대여도 10초에 한 번만 조회 — 날짜가 바뀌면 키가 달라진다
+    private function mesContext(string $screen): array
+    {
+        $clock = CarbonImmutable::now();
+        $expires = $clock->addSeconds(10 - $clock->second % 10)->startOfSecond();
+        return Cache::remember('monitor:mes:'.$screen.':'.$clock->toDateString(), $expires, fn () => $this->mes->read($screen));
     }
 
     private function key(string $id): string

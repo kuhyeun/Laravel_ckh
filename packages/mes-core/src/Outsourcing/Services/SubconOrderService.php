@@ -11,6 +11,7 @@ use MesCore\Config\Models\Partner;
 use MesCore\Production\Models\WorkOrder;
 use MesCore\Production\Models\WorkOrderOp;
 use MesCore\Production\Services\OpResultService;
+use MesCore\Support\Money;
 
 /**
  * 외주 발주 ( 11-23 · docs/외주발주-설계.md ) — 외주 출고 앞의 선택 단계 ( 없어도 지금 흐름 그대로 · 확정 단계 없음 )
@@ -166,13 +167,13 @@ class SubconOrderService {
             foreach ($lines as $i => $l) {
                 [$op, $was] = $opRows[$i];
                 $qty   = (float) $l['qty'];
-                $price = round((float) ($l['unit_price'] ?? 0), 2);
+                $price = Money::round($l['unit_price'] ?? 0, 2);   // 십진수 반올림 ( 12-30 )
                 $row   = [
                     'line_no' => $i + 1,
                     ...($kind === 'ITEM'
                         ? ['work_order_idx' => null, 'work_order_op_idx' => null, 'item_idx' => $op->item_idx, 'work_name' => $this->workName($l)]
                         : ['work_order_idx' => $op->work_order_idx, 'work_order_op_idx' => $op->work_order_op_idx, 'item_idx' => null, 'work_name' => null]),
-                    'qty' => $this->str($qty), 'unit_price' => $price, 'amount' => round($qty * $price, 2),
+                    'qty' => $this->str($qty), 'unit_price' => $price, 'amount' => Money::mulRound($l['qty'], $price, 2),
                     'due_date' => $l['due_date'] ?? null, 'remark' => $l['remark'] ?? null,
                 ];
                 if ($was) {

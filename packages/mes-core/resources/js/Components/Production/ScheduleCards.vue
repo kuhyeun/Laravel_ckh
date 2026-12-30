@@ -169,8 +169,6 @@ const counts = computed(() => all.value.flatMap(s => s.cards).reduce((m, c) => (
 const shown  = computed(() => all.value
     .map(s => ({ ...s, cards: s.cards.filter(c => filter.value ? c.state === filter.value : (showDone.value || c.state !== 'done')) }))
     .filter(s => s.cards.length));
-
-console.log( shown );
 </script>
 
 <style scoped>

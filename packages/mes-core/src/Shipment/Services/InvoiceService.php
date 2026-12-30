@@ -12,6 +12,7 @@ use MesCore\Shipment\Models\Invoice;
 use MesCore\Shipment\Models\InvoiceLine;
 use MesCore\Shipment\Models\Shipment;
 use MesCore\Shipment\Models\ShipmentLine;
+use MesCore\Support\Money;
 
 /**
  * 거래명세서 ( 7003 ) — docs/screens/60-출하.md §9
@@ -317,6 +318,6 @@ class InvoiceService {
     }
 
     private function won(float $v): float {
-        return $this->rounding() === 'ROUND' ? round($v) : floor($v + 1e-9);
+        return $this->rounding() === 'ROUND' ? (float) Money::round($v, 0) : floor($v + 1e-9);   // 반올림은 십진수로 ( 28.4999… → 29 · 12-30 )
     }
 }

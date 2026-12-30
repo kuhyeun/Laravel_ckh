@@ -14,6 +14,7 @@ use MesCore\Purchase\Models\PurchaseOrderLineSource;
 use MesCore\Purchase\Models\PurchaseRequest;
 use MesCore\Purchase\Models\PurchaseRequestLine;
 use Illuminate\Support\Facades\Auth;
+use MesCore\Support\Money;
 
 /**
  * 발주 저장 · 채번 · 삭제 ( 트랜잭션 경계 ) — docs/screens/40-구매자재.md
@@ -240,7 +241,7 @@ class PurchaseOrderService {
 
                 // decimal 캐스트에는 문자열로 넘긴다 ( float 은 brick/math 에서 경고 )
                 $price  = (float) ($row['unit_price'] ?? 0);
-                $amount = round((float) $row['qty'] * $price, 0);
+                $amount = Money::mulRound($row['qty'], $row['unit_price'] ?? 0, 0);   // 십진수 계산 ( float 반올림 오차 — 12-30 )
                 $line->fill([
                     'line_no'    => $n + 1,
                     'item_idx'   => $row['item_idx'],

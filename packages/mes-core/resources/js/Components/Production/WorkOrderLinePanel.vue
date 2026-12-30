@@ -85,7 +85,7 @@
                 <div class="flex flex-wrap items-start gap-x-4 gap-y-3">
                     <div class="w-[448px]">
                         <label class="lbl">라우팅</label>
-                        <BaseSelect v-model="line.routing_idx" :options="routingOptions" class="w-full" :disabled="!structEditable" @update:modelValue="onRoutingChange" />
+                        <BaseSelect :key="routingKey" :model-value="line.routing_idx" :options="routingOptions" class="w-full" :disabled="!structEditable" @update:modelValue="onRoutingChange" />
                     </div>
                     <div class="w-44">
                         <label class="lbl">LOT 규칙</label>
@@ -264,6 +264,7 @@ import BaseButton from '@core/Components/Base/BaseButton.vue';
 import AttachFiles from '@core/Components/Common/AttachFiles.vue';
 import { useModalStore } from '@core/Stores/modalStore';
 import { showAlert } from '@core/Utils/message';
+import { useLatest } from '@core/Composables/useLatest';
 import { woStatusLabel, woStatusColor, processKindLabel, isIfl, opSeqLabels } from '@core/Components/Production/productionCodes';
 import { usePage } from '@inertiajs/vue3';
 import { LockClosedIcon } from '@heroicons/vue/24/outline';
@@ -421,14 +422,28 @@ async function onItemChange(v) {
     }
 }
 
+// 라우팅 변경 : 확인을 받은 뒤에만 값을 바꾼다 ( 취소하면 원래 라우팅 · 공정 그대로 — 12-30 )
+const routingLatest = useLatest();   // 빠르게 두 번 바꾸면 마지막 것만
+const routingKey    = ref(0);        // 취소 · 실패 때 선택칸을 다시 그려 원래 라우팅을 보이게 ( <select> 는 값이 같으면 다시 그리지 않음 )
 async function onRoutingChange(v) {
+    if (String(v ?? '') === String(props.line.routing_idx ?? '')) return;
     if (props.line.ops.length) {
         const r = await showAlert('라우팅 변경', '공정 탭을 이 라우팅의 공정으로 다시 채웁니다. 지금 공정 구성은 사라집니다.', 'question', 'confirm');
-        if (!r.isConfirmed) return;
+        if (!r.isConfirmed) { routingKey.value++; return; }
     }
-    if (!v) { props.line.ops = []; return; }
-    const { data } = await window.axios.get(route('production.workOrder.routingOps', v));
-    props.line.ops = toOps(data.ops ?? []);
+    const isLatest = routingLatest.begin();
+    if (!v) { props.line.routing_idx = v; props.line.ops = []; return; }
+    try {
+        const { data } = await window.axios.get(route('production.workOrder.routingOps', v));
+        if (!isLatest()) return;
+        props.line.routing_idx = v;
+        props.line.ops = toOps(data.ops ?? []);
+    } catch (e) {
+        if (isLatest()) {
+            routingKey.value++;
+            showAlert('라우팅', '라우팅 공정을 불러오지 못했습니다. 라우팅은 바꾸지 않았습니다.', 'error');
+        }
+    }
 }
 
 // ---- 수주 연결 ( 같은 품목 ) ----

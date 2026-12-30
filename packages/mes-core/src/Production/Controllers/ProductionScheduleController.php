@@ -117,6 +117,8 @@ class ProductionScheduleController extends Controller {
                         'seq_label'      => \MesCore\Support\OpSeq::label($op->seq, $op->isRmOut()),
                         'item'           => \MesCore\Support\ItemLabel::of($wo->item),
                         'item_spec'      => $wo->item?->spec,
+                        'item_code'      => $wo->item?->item_code,   // 막대 글자 [품목명 / 품번] 고르기 ( 12-30 )
+                        'item_name'      => $wo->item?->item_name,
                         'spec_unit'      => $wo->item?->spec_unit,
                         'target'         => (float) $wo->target_qty,
                         'done'           => (float) $op->qty,
