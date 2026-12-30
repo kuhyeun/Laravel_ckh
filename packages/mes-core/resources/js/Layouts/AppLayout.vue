@@ -2,7 +2,7 @@
      메뉴 접기 = html.sidebar-collapsed ( 폭은 core.css · 아이콘만 남는다 ) -->
 <template>
     <div class="flex h-screen">
-        <aside id="app-sidebar" class="app-sidebar w-[236px] shrink-0 border-r border-gray-200 bg-white overflow-hidden transition-[width] duration-200 ease-in-out">
+        <aside id="app-sidebar" class="app-sidebar w-[236px] shrink-0 border-r border-gray-200 bg-white overflow-hidden transition-[width] duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)]">
             <LeftMenu :menu-items="menuItems" :admin-items="adminItems"></LeftMenu>
         </aside>
 

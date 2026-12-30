@@ -4,16 +4,19 @@
 <template>
     <div class="flex flex-col h-full">
         <!-- 회사 로고 가운데 ( 자사정보관리 ) — 로고가 없을 때만 첫 글자 네모 + 상호( 상호도 없으면 MES ) · 접으면 집 아이콘( 로고는 지우지 않고 숨기기만 — 펼 때 다시 불러오지 않게 ) · 누르면 대시보드 -->
-        <Link :href="route('user.dashboard')" class="flex items-center justify-center gap-2.5 h-14 px-2 shrink-0 whitespace-nowrap overflow-hidden" title="대시보드로">
-            <span v-show="collapsed" class="grid place-items-center w-[38px] h-[38px] rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"><HomeIcon class="w-5 h-5" /></span>
-            <img v-if="page.props.company?.logo" v-show="!collapsed" :src="page.props.company.logo" alt="" class="h-11 w-auto max-w-[200px] object-contain" />
-            <template v-else>
-                <span v-show="!collapsed" class="grid place-items-center w-[30px] h-[30px] rounded-[7px] bg-blue-600 text-white text-sm font-bold shrink-0">{{ companyMark }}</span>
-                <span v-show="!collapsed" class="text-[15px] font-bold text-gray-800 truncate">{{ company }}</span>
+        <!-- 폭 고정 ( 12-30 ) : 사이드바 폭이 줄고 느는 동안 가운데 아이콘 · 로고가 따라 미끄러지지 않게 ( 접힘 56 · 펼침 235 ) -->
+        <Link :href="route('user.dashboard')" class="flex items-center justify-center gap-2.5 h-14 px-2 shrink-0 whitespace-nowrap overflow-hidden" :class="collapsed ? 'w-[56px]' : 'w-[235px]'" title="대시보드로">
+            <Transition name="side-fade"><span v-show="collapsed" class="grid place-items-center w-[38px] h-[38px] rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"><HomeIcon class="w-5 h-5" /></span></Transition>
+            <Transition name="side-fade"><img v-if="page.props.company?.logo" v-show="!collapsed" :src="page.props.company.logo" alt="" class="h-11 w-auto max-w-[200px] object-contain" /></Transition>
+            <template v-if="!page.props.company?.logo">
+                <Transition name="side-fade"><span v-show="!collapsed" class="grid place-items-center w-[30px] h-[30px] rounded-[7px] bg-blue-600 text-white text-sm font-bold shrink-0">{{ companyMark }}</span></Transition>
+                <Transition name="side-fade"><span v-show="!collapsed" class="text-[15px] font-bold text-gray-800 truncate">{{ company }}</span></Transition>
             </template>
         </Link>
 
         <!-- 펼침 -->
+        <!-- 바뀔 때 흐려졌다 나타나기 ( 12-30 · side-fade — core.css ) : 나타나는 쪽만 · 사라지는 쪽은 바로 숨김 ( 둘이 함께 있으면 위아래로 쌓여 튄다 ) -->
+        <Transition name="side-fade">
         <nav v-show="!collapsed" class="flex-1 min-h-0 w-[235px] overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] pl-3 pr-1.5 pb-3 whitespace-nowrap">
             <ul>
                 <MenuItem v-for="item in menuItems" :key="keyOf(item)" :menu-item="item" />
@@ -26,9 +29,11 @@
                 </ul>
             </div>
         </nav>
+        </Transition>
 
-        <!-- 접음 : 아이콘만 -->
-        <nav v-show="collapsed" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-[9px] pb-3" @scroll="closeFly">
+        <!-- 접음 : 아이콘만 — 폭 고정 ( 12-30 · 전에는 접는 동안 넓은 사이드바 가운데에서 왼쪽으로 미끄러져 덜컹거렸다 ) -->
+        <Transition name="side-fade">
+        <nav v-show="collapsed" class="flex-1 min-h-0 w-[56px] overflow-y-auto overflow-x-hidden px-[9px] pb-3" @scroll="closeFly">
             <template v-for="(item, i) in [...menuItems, ...adminItems]" :key="keyOf(item)">
                 <div v-if="adminItems.length && i === menuItems.length" class="my-2 border-t border-gray-200"></div>
                 <button type="button" class="grid place-items-center w-[38px] h-[38px] mt-0.5 mx-auto rounded-lg"
@@ -40,6 +45,7 @@
                 </button>
             </template>
         </nav>
+        </Transition>
 
         <Teleport to="body">
             <div v-if="collapsed && fly" ref="flyEl" class="fixed z-[900] pl-1" :style="{ left: fly.left + 'px', top: fly.top + 'px' }" @mouseenter="keepFly" @mouseleave="leaveFly">

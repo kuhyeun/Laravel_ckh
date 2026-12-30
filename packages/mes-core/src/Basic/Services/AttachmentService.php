@@ -15,9 +15,10 @@ use MesCore\Basic\Models\Attachment;
  *   대상( ref_type )은 등록한 것만 받는다 : ref_type → [ 권한을 따를 화면( page_component — 여럿이면 하나라도 ), 대상 모델 ]
  *     권한은 그 화면의 메뉴 권한 ( 보기 · 받기 = can_read, 올리기 · 삭제 = can_write )
  *     업체 모듈은 resolving 으로 더 붙일 수 있다 ( ExcelImportService 와 같은 방식 )
- *   저장 경로 : attachments/{DB명}/{yyyyMM}/{대상 종류 ref_type}/{uuid}.{확장자} — 업체 구분 폴더 ( 멀티테넌시 대비, ADR 0027 )
+ *   저장 경로 ( 12-30 ) : attachments/{DB명}/{대상 종류 ref_type}/{yyyy}/{mm}/{dd}/{uuid}.{확장자} — 업체 구분 폴더 ( 멀티테넌시 대비, ADR 0027 )
+ *     대상 종류가 먼저 : 「도면( item_cad )만 백업」 처럼 종류 폴더 하나로 다룰 수 있게 · 날짜는 올린 날( 일 단위 — 매일 백업이 어제 폴더만 복사 · backup.ps1 )
  *     대상 종류 폴더 ( 12-03 ) : 메뉴가 아니라 무엇에 붙었나로 — 같은 대상을 여러 메뉴에서 올린다( 수주 = 수주관리 · 성적서관리 등 )
- *     그 전에 올린 파일은 attachments/{DB명}/{yyyyMM}/ 바로 아래 그대로 ( 행마다 storage_path 가 있어 그대로 열린다 )
+ *     그 전에 올린 파일은 옛 경로 그대로 ( 행마다 storage_path 가 있어 그대로 열린다 )
  *   삭제 : 행과 파일 모두. 파일은 커밋 후에 지운다 ( 롤백되면 파일만 사라지는 일이 없도록 )
  */
 class AttachmentService {
@@ -78,7 +79,7 @@ class AttachmentService {
      */
     public function store(string $refType, int $refIdx, string $category, array $files): array {
         $disk  = config('mes.attachment_disk', 'local');
-        $dir   = 'attachments/' . DB::connection()->getDatabaseName() . '/' . now()->format('Ym') . '/' . $this->folderOf($refType);
+        $dir   = 'attachments/' . DB::connection()->getDatabaseName() . '/' . $this->folderOf($refType) . '/' . now()->format('Y/m/d');
         $saved = [];   // 실패 시 지울 경로
 
         try {

@@ -20,6 +20,9 @@
 html.sidebar-collapsed #app-sidebar {   /* 접으면 아이콘만 ( 12-07 · 전에는 0 ) */
   width: 57px;
 }
+/* 왼쪽 메뉴 접기 · 펴기 때 새로 나타나는 쪽만 흐려졌다 나타남 ( 12-30 · LeftMenu side-fade ) — 사라지는 쪽은 바로 숨긴다 */
+.side-fade-enter-active { transition: opacity 0.25s ease-out; }
+.side-fade-enter-from { opacity: 0; }
 
 :focus-visible {
   outline: 2px solid theme('colors.gray.300');
