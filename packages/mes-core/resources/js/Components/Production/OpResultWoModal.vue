@@ -600,7 +600,7 @@ function openStart() {
 // 시작 코드 바로 시작 ( 12-01 · 설정 production.op_scan_start_instant ) — 설비 = 그 공정 설비 · 작업자 = 나 · 시각 = 지금 ( 서버 기본 )
 async function startInstant() {
     const o = op.value;
-    busy.value = true;
+    busy.value = true; 
     try {
         await window.axios.post(route('production.opResult.session.start'), {
             work_order_op_idx: o.work_order_op_idx, equipment_idx: o.equipment_idx ?? null, operator_idx: props.ctx.me ?? null, started_at: null,
